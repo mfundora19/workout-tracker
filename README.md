@@ -92,7 +92,7 @@ bundled Unicode font keeps symbols legible.
 - A **workout day** = a calendar day with at least one workout; for streaks, 2 workouts on the same day still count as **one** day.
 - **Current streak**: consecutive workout days ending today — or yesterday if today has none yet (the streak stays alive until today ends).
 - Entry requires only **date + type**; duration, calories and notes are optional. Negative values and invalid dates are rejected.
-- Use **⚡ Quick add** on the Dashboard (switch to the 📏 Measurement tab for weight/waist/etc.), the **+ Add Workout** button anywhere, or click a day on the calendar.
+- Use **⚡ Quick add** on the Dashboard (switch to the 📏 Measurement tab for weight/waist/etc. — **Add another** stacks a second row on the same date, Weight suggesting Waist, with ✕ to drop it again; saving with a row left blank asks whether to add only the filled one, and saving nothing reminds you to enter at least one value), the **+ Add Workout** button anywhere, or click a day on the calendar.
 
 ## How measurements work
 

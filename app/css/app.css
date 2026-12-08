@@ -412,6 +412,15 @@ html:not(.no-anim) .type-picker-body:not([hidden]) { animation: picker-in .18s e
 .quick-add .form-grid { grid-template-columns: 1.1fr 1fr 1fr .9fr; }
 .quick-actions { display: flex; gap: 10px; margin-top: 4px; }
 .quick-actions .btn { flex: 1; }
+/* Quick add measurements: one row per measurement sharing the date above, so
+   weight and waist can be logged in the same save. */
+#quickMeasForm > .field { max-width: 240px; }
+.qa-meas-rows { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.qa-meas-row { display: grid; grid-template-columns: 1.3fr 1fr .8fr auto; gap: 0 14px; align-items: start; }
+/* The first row is always required, so only extra rows can be removed. */
+.qa-meas-row[data-qa-row="0"] .qa-meas-remove { display: none; }
+.qa-meas-remove { margin-top: 24px; width: 32px; height: 32px; flex: none; }
+.qa-meas-row + .qa-meas-row { padding-top: 12px; border-top: 1px dashed var(--border); }
 
 /* ---------- Calendar ---------- */
 .cal-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
@@ -878,9 +887,12 @@ table.data-table { width: 100%; border-collapse: collapse; background: var(--sur
 .progress-more dd { margin: 0; font-variant-numeric: tabular-nums; color: var(--text-dim); }
 /* Insights: compact content-driven cards, one <details> per card. No fixed
    heights — the card grows only when a dropdown opens. */
-.progress-insights { flex: 1 1 auto; min-width: 0; }
-.ins-cards { display: grid; gap: 8px; }
-.ins-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+/* Content-sized: the Insights card never stretches to fill leftover column
+   height (that produced an empty band below the last insight card). */
+.progress-insights { flex: 0 0 auto; min-width: 0; }
+.ins-cards > .ins-card:last-child { padding-bottom: 8px; }
+.ins-cards { display: grid; gap: 8px; align-content: start; align-items: start; }
+.ins-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; min-width: 0; display: flex; flex-direction: column; }
 .ins-head h4 { margin: 0; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-faint); }
 .ins-main { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
 .ins-main b { font-variant-numeric: tabular-nums; }
@@ -889,7 +901,7 @@ table.data-table { width: 100%; border-collapse: collapse; background: var(--sur
 .ins-trend.is-up { color: var(--warn); }
 .ins-trend.is-steady { color: var(--text); }
 .ins-muted { color: var(--text-faint); font-weight: 400; font-size: 12px; }
-.ins-details { margin-top: 6px; }
+.ins-details { margin-top: auto; padding-top: 6px; }
 .ins-details summary { cursor: pointer; display: inline-block; font-size: 12px; font-weight: 700; color: var(--accent); border-radius: 6px; padding: 6px 2px; min-height: 32px; line-height: 20px; }
 .ins-details summary:hover { text-decoration: underline; }
 .ins-details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -911,7 +923,7 @@ table.data-table { width: 100%; border-collapse: collapse; background: var(--sur
 .progress-chart-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; color: var(--text-faint); font-size: 10.5px; }
 .progress-chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .progress-chart-legend i { display: inline-block; width: 16px; height: 2px; background: var(--accent); }
-.progress-chart-legend i.fit { background: var(--success); opacity: .5; }
+.progress-chart-legend i.fit { background: var(--success); opacity: .35; }
 .progress-chart-legend i.forecast { height: 0; border-top: 2px dashed var(--warn); background: transparent; opacity: .6; }
 .composition-meter { height: 5px; overflow: hidden; margin-top: 10px; border-radius: 99px; background: var(--border); }
 .composition-meter span { display: block; height: 100%; border-radius: inherit; }
@@ -1071,6 +1083,8 @@ table.data-table { width: 100%; border-collapse: collapse; background: var(--sur
   .nav-item { width: auto; flex: 0 0 auto; padding: 9px 12px; }
   .topbar { flex-wrap: wrap; }
   .quick-add .form-grid { grid-template-columns: 1fr 1fr; }
+  .qa-meas-row { grid-template-columns: 1fr 1fr; }
+  #quickMeasForm > .field { max-width: none; }
   .form-grid { grid-template-columns: 1fr; }
   .day-actions { flex-direction: column; }
   .data-stats { grid-template-columns: repeat(2, 1fr); }

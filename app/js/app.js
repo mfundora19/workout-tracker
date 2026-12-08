@@ -226,6 +226,31 @@
 
   /* ---------------- quick add (dashboard inline) ---------------- */
 
+  /** Renumber quick-add measurement rows after one is removed, keeping the
+   *  typed values: ids, labels and data-row indexes must stay consistent. */
+  function reindexQaMeasRows(rowsEl) {
+    Array.from(rowsEl.querySelectorAll('.qa-meas-row')).forEach((row, i) => {
+      const id = 'qm' + (i === 0 ? '' : i + 1);
+      row.dataset.qaRow = String(i);
+      const labels = row.querySelectorAll('label');
+      const fields = [
+        ['.qm-type', 'Type', 'Measurement'],
+        ['.qm-value', 'Value', 'Value'],
+        ['.qm-unit', 'Unit', 'Unit']
+      ];
+      fields.forEach(([selector, suffix, text], li) => {
+        const input = row.querySelector(selector);
+        if (input) input.id = id + suffix;
+        if (labels[li]) {
+          labels[li].textContent = li === 0 && i > 0 ? 'Measurement ' + (i + 1) : text;
+          labels[li].setAttribute('for', id + suffix);
+        }
+      });
+      const custom = row.querySelector('.qm-custom');
+      if (custom) custom.id = id + 'CustomType';
+    });
+  }
+
   function initQuickAdd() {
     document.addEventListener("submit", (e) => {
       if (e.target.id !== "quickAddForm") return;
@@ -249,10 +274,12 @@
     });
 
     document.addEventListener("change", (e) => {
-      if (e.target.id === "qmType") {
-        const custom = document.getElementById("qmCustomType");
+      if (e.target.classList.contains("qm-type")) {
+        // Each measurement row owns its custom-name input and unit select.
+        const row = e.target.closest(".qa-meas-row");
+        const custom = row && row.querySelector(".qm-custom");
         if (custom) custom.style.display = e.target.value === "__custom__" ? "" : "none";
-        const unit = document.getElementById("qmUnit");
+        const unit = row && row.querySelector(".qm-unit");
         if (unit) unit.value = Focus.UI.unitDefault(e.target.value);
       }
       if (e.target.id === "anaA") { Focus.UI.state.anaA = Number(e.target.value); renderCurrent(); }
@@ -272,22 +299,112 @@
       if (mf) mf.hidden = Focus.UI.state.qaMode !== "measurement";
     });
 
-    // quick add: measurement form submit
+    // quick add: append another measurement row (same date, sensible type)
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest('[data-action="add-meas-row"]');
+      if (!btn) return;
+      e.preventDefault();
+      const rows = document.getElementById("qaMeasRows");
+      if (!rows) return;
+      const types = Focus.UI.state.qaMeasTypes || ["Weight"];
+      // Weight is usually logged with waist, so a Weight row suggests Waist next.
+      const next = types[types.length - 1] === "Weight" ? "Waist" : "Weight";
+      types.push(next);
+      Focus.UI.state.qaMeasTypes = types;
+      rows.insertAdjacentHTML("beforeend", Focus.UI.quickMeasRowHTML(types.length - 1, next));
+      const submit = document.querySelector('#quickMeasForm button[type="submit"]');
+      if (submit && submit.lastChild && submit.lastChild.nodeType === 3) submit.lastChild.textContent = " Add measurements";
+      const added = rows.lastElementChild && rows.lastElementChild.querySelector(".qm-value");
+      if (added) added.focus();
+    });
+
+    // quick add: drop an extra measurement row added by mistake
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest('[data-action="remove-meas-row"]');
+      if (!btn) return;
+      e.preventDefault();
+      const rowsEl = document.getElementById("qaMeasRows");
+      const row = btn.closest(".qa-meas-row");
+      if (!rowsEl || !row) return;
+      const index = Number(row.dataset.qaRow);
+      if (index === 0) return; // the first row always stays
+      row.remove();
+      const types = Focus.UI.state.qaMeasTypes || ["Weight"];
+      types.splice(index, 1);
+      Focus.UI.state.qaMeasTypes = types.length ? types : ["Weight"];
+      reindexQaMeasRows(rowsEl);
+      const submit = document.querySelector('#quickMeasForm button[type="submit"]');
+      if (submit && submit.lastChild && submit.lastChild.nodeType === 3) {
+        submit.lastChild.textContent = rowsEl.children.length > 1 ? " Add measurements" : " Add measurement";
+      }
+    });
+
+    // quick add: measurement form submit — every filled row saves in one go
     document.addEventListener("submit", (e) => {
       if (e.target.id !== "quickMeasForm") return;
       e.preventDefault();
       const f = e.target;
       const date = f.date.value || S().todayISO();
-      const type = f.type.value === "__custom__" ? (f.customType.value || "").trim() : f.type.value;
-      const value = f.value.value === "" ? NaN : Number(f.value.value);
       if (!date) { Focus.UI.toast("Pick a date", "warn"); return; }
-      if (!type) { Focus.UI.toast("Choose a measurement type", "warn"); return; }
-      if (!isFinite(value) || value < 0) { Focus.UI.toast("Value must be a positive number", "warn"); return; }
-      Focus.Store.addMeasurement({ date, type, value, unit: f.unit.value, notes: "" }).then(() => {
-        Focus.UI.toast("Measurement added 📏");
-        f.value.value = "";
-        f.value.focus();
-      });
+      const rows = Array.from(f.querySelectorAll(".qa-meas-row"));
+      const readRow = (row, index) => {
+        const sel = row.querySelector(".qm-type");
+        const type = sel.value === "__custom__" ? (row.querySelector(".qm-custom").value || "").trim() : sel.value;
+        return { type, unit: row.querySelector(".qm-unit").value, raw: row.querySelector(".qm-value").value, row, index };
+      };
+
+      const entries = [];
+      const skipped = [];
+      for (const [rowIndex, row] of rows.entries()) {
+        const r = readRow(row, rowIndex);
+        if (r.raw === "" || r.raw == null) { skipped.push(r); continue; }
+        const value = Number(r.raw);
+        if (!r.type) { Focus.UI.toast("Name the custom measurement", "warn"); return; }
+        if (!isFinite(value) || value < 0) { Focus.UI.toast(`${r.type}: value must be a positive number`, "warn"); return; }
+        entries.push({ date, type: r.type, value, unit: r.unit, notes: "" });
+      }
+
+      // Nothing at all to save: remind instead of failing silently.
+      if (!entries.length) {
+        Focus.UI.openModal(`
+          <h2>Add at least one value</h2>
+          <p class="modal-sub">Every measurement row is empty. Fill in a value for at least one of them —${rows.length > 1 ? " the others can stay blank." : ""}</p>
+          <div class="modal-actions"><button class="btn btn-primary" data-close>Got it</button></div>`);
+        const first = document.querySelector("#quickMeasForm .qm-value");
+        if (first) first.focus();
+        return;
+      }
+
+      const commit = () => {
+        // Remember the chosen types so the rows survive the re-render after saving.
+        Focus.UI.state.qaMeasTypes = rows.map((row) => {
+          const sel = row.querySelector(".qm-type");
+          return sel.value === "__custom__" ? "Weight" : sel.value;
+        });
+        Promise.all(entries.map((entry) => Focus.Store.addMeasurement(entry))).then(() => {
+          Focus.UI.toast(entries.length === 1 ? "Measurement added 📏" : `${entries.length} measurements added 📏`);
+          const first = document.querySelector("#quickMeasForm .qm-value");
+          if (first) first.focus();
+        });
+      };
+
+      // Mixed rows: some filled, some left blank — confirm before dropping the blanks.
+      if (skipped.length) {
+        const filled = entries.map((entry) => `${entry.type} ${S().fmtNum(entry.value, 1)}${entry.unit ? " " + entry.unit : ""}`).join(" + ");
+        // Rows can share a type, so name the row position too.
+        const one = skipped.length === 1;
+        const blank = skipped.map((r) => `row ${r.index + 1} (${r.type || "no type"})`).join(", ");
+        Focus.UI.confirmDialog({
+          title: "Add only the filled measurement?",
+          message: `${filled} will be saved — ${blank} ${one ? "was" : "were"} left out because ${one ? "it has" : "they have"} no value. Fill ${one ? "it" : "them"} in first if you meant to log ${one ? "it" : "them"}.`,
+          confirmLabel: entries.length === 1 ? "Add this value" : "Add these values",
+          danger: false,
+          onConfirm: commit
+        });
+        return;
+      }
+
+      commit();
     });
   }
 

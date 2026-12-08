@@ -118,8 +118,8 @@ Devuelve `{ weight, waist, composition }`.
    `waist`), e `interpretation`. Si falta todo → tarjeta con el texto de qué añadir.
    Los ⓘ abren popovers vía `bindCompInfoButtons` (rangos por sexo).
 3. **`progressChartCard`** (`renderProgressChart`): `"TYPE over time"` con `progChart`
-   (SVG `lineChart`): serie Reading (accent, opacidad 1 + puntos `points:true`) +
-   Trend (success, `opacity:0.5`) + Projection (warn, `opacity:0.3`,
+   (SVG `lineChart`): serie Reading (accent, opacidad 1, `width:3.5`, puntos `points:true, pointR:4`) +
+   Trend (success, `opacity:0.35`) + Projection (warn, `opacity:0.3`,
    discontinua `dashedSeries:[2]`); la leyenda refleja las opacidades.
    Eje X en posición temporal real ene→ene+1 con ticks
    mensuales (`Jan '26`), línea vertical "hoy" (`currentX`), `yMin` = mín·0.98.
@@ -136,7 +136,14 @@ Devuelve `{ weight, waist, composition }`.
    + tarjeta Insights con `.ins-cards`: 1–4 tarjetas (`buildProgressInsights` +
    `insightCardHTML` en `ui.js`, solo lectura del motor — sin refits). Cada tarjeta =
    título + conclusión (`<b>` valores, `.ins-hl` acento solo en la idea clave) +
-   `<details class="ins-details">` con grupos de evidencia (ventana de análisis,
+   `<details class="ins-details">` al fondo de la tarjeta (`margin-top:auto`, con
+   `.ins-cards` en `align-content/align-items:start`, y `.progress-insights` en
+   `flex:0 0 auto` — la tarjeta se mide por su contenido y **nunca** se estira
+   para rellenar la altura sobrante de la columna (eso producía la banda vacía
+   bajo la última tarjeta); el padding del `.card` se deja intacto (18px arriba
+   y abajo, sin overrides) y la última tarjeta lleva `padding-bottom:8px`, de modo
+   que el hueco bajo "View details" iguala el de arriba (~19px))
+   con grupos de evidencia (ventana de análisis,
    promedios reciente/histórico, fit R² explicado en llano, variación típica,
    mes a mes, hitos 1/3/6 + fin de año, ETA de objetivo). Selección adaptativa:
    Trend siempre; Recent solo si diverge de la media, discrepa de la historia,
@@ -147,7 +154,7 @@ Devuelve `{ weight, waist, composition }`.
    redactada como cautela, nunca como porcentaje de certeza.
 5. **`progressTable`** (`renderProgressTable`): últimas **2** lecturas (fecha, valor+unidad,
    notas, editar ✏️ / borrar 🗑️ con confirmación) + "View all (N)" → modal historial
-   completo (`openMeasurementList`); nota "Showing 2 of N" si hay más.
+   completo (`openMeasurementList`); nota "Showing 4 of N" si hay más.
 
 ## 6. Formularios y CRUD de medidas
 
