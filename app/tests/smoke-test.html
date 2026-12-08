@@ -13,7 +13,6 @@
 <script src="../js/version.js"></script>
 <script src="../js/store.js?v=12"></script>
 <script src="../js/stats.js?v=11"></script>
-<script src="../js/foodEngine.js?v=2"></script>
 <script src="../js/progressEngine.js?v=3"></script>
 <script src="../js/charts.js?v=12"></script>
 <script src="../js/excel.js"></script>
@@ -102,12 +101,7 @@ function dump() {
         S.restStreakEnd("2026-09-01", "2026-09-30", "2026-09-10") + "/" +
         S.restStreakEnd("2026-10-01", "2026-10-31", "2026-09-10"));
 
-    // --- food habit + recovery analytics (explicit outcomes; unlogged stays unknown) ---
-    const habitLog = { "2024-02-01": true, "2024-02-02": false, "2024-02-03": null, "2024-02-30": true, "2024-03-01": true, "2024-03-02": false, "2024-03-03": "some", "2024-03-05": true, "2024-03-06": false };
-    const habit = S.foodHabitStats(habitLog, 2024, "2024-03-03");
-    ok("food-habit stats count full, partial, avoided, and unknown dates distinctly", habit.elapsedDays === 63 && habit.loggedDays === 5 && habit.avoidedDays === 2 && habit.partialJunkFoodDays === 1 && habit.junkFoodDays === 2 && habit.unloggedDays === 58 && habit.avoidanceRate === 0.4, JSON.stringify(habit));
-    ok("food-habit leap February has 29 elapsed days and partial March day is explicit", habit.months[1].elapsedDays === 29 && habit.months[1].loggedDays === 2 && habit.months[2].elapsedDays === 3 && habit.months[2].loggedDays === 3 && habit.months[2].partialJunkFoodDays === 1, JSON.stringify([habit.months[1], habit.months[2]]));
-    ok("future year and empty logs remain unknown", S.foodHabitStats({ "2026-01-01": true }, 2027, "2026-06-01").elapsedDays === 0 && S.foodHabitStats({}, 2024, "2024-03-03").avoidanceRate === null);
+    // --- recovery analytics (deduplicated workout days) ---
     const recovery = S.trainingRecoveryStats([
       { date: "2024-03-01" }, { date: "2024-03-01" }, { date: "2024-03-03" }, { date: "2024-03-09" }
     ], 2024, "2024-03-10");
@@ -116,17 +110,6 @@ function dump() {
     ok("history rest days span first-to-last workout and dedupe same-day sessions", historyStats.elapsedDays === 3 && historyStats.workoutDays === 2 && historyStats.restDays === 1, JSON.stringify(historyStats));
     ok("empty workout history reports zero days without inventing resting days", S.workoutHistoryStats([]).workoutDays === 0 && S.workoutHistoryStats([]).restDays === 0);
     ok("invalid ISO dates rejected", !S.validISODate("2024-02-30") && S.validISODate("2024-02-29"));
-    // --- centralized Food engine: single source of truth (NONE/SOME/FULL) ---
-    const FD = window.Focus.Food;
-    ok("food engine loads with canonical states", !!FD && FD.NONE === "none" && FD.SOME === "some" && FD.FULL === "full");
-    ok("food engine maps legacy values", FD.fromLegacy(true) === "none" && FD.fromLegacy("some") === "some" && FD.fromLegacy(false) === "full" && FD.getStatus({}, "2026-01-01") === null);
-    const fr = FD.rangeStats({ "2026-01-01": true, "2026-01-02": "some", "2026-01-03": false }, "2026-01-01", "2026-01-03", "2026-01-03");
-    ok("food engine range counts three states", fr.noneDays === 1 && fr.someDays === 1 && fr.fullDays === 1 && fr.loggedDays === 3 && fr.avoidanceRate === 1 / 3, JSON.stringify(fr));
-    const fs = FD.streaks({ "2026-01-01": true, "2026-01-02": true, "2026-01-03": "some" }, "2026-01-04");
-    ok("food engine SOME breaks junk-free streak", fs.currentNone === 0 && fs.longestNone === 2 && fs.longestJunk === 1, JSON.stringify(fs));
-    ok("food engine emits no insights without data", FD.insights({}, "2026-01-05").length === 0);
-    ok("food engine avoids fake trends on one day", FD.insights({ "2026-01-01": true }, "2026-01-02").every((i) => !/improving|worsening/i.test(i.text)));
-    ok("food goal met only on NONE", FD.isGoalMet({ "2026-01-01": true }, "2026-01-01") === true && FD.isGoalMet({ "2026-01-01": "some" }, "2026-01-01") === false);
 
     // --- compareYears ---
     const cmp = S.compareYears(Focus.Store.workouts, 2026, 2025);
@@ -563,29 +546,6 @@ function dump() {
     // --- intensity levels ---
     ok("intensity mapping", S.intensityForCalories(0) === 0 && S.intensityForCalories(200) === 1 && S.intensityForCalories(400) === 2 && S.intensityForCalories(700) === 3 && S.intensityForCalories(1000) === 4);
 
-    // --- store's optional date-keyed food log and backwards-compatible backup merge ---
-    ok("legacy settings default the food goal on", Focus.Store.settings.goals.avoidJunkFood !== false && typeof Focus.Store.settings.noJunkFoodLog === "object");
-    await Focus.Store.setNoJunkFoodDay("2024-02-01", true);
-    await Focus.Store.setNoJunkFoodDay("2024-02-02", false);
-    await Focus.Store.setNoJunkFoodDay("2024-02-02", true);
-    await Focus.Store.setNoJunkFoodDay("2024-02-03", "some");
-    ok("food outcome can be created, corrected, and partially logged", Focus.Store.settings.noJunkFoodLog["2024-02-01"] === true && Focus.Store.settings.noJunkFoodLog["2024-02-02"] === true && Focus.Store.settings.noJunkFoodLog["2024-02-03"] === "some");
-    let invalidFoodDate = false, invalidFoodStatus = false;
-    try { await Focus.Store.setNoJunkFoodDay("2024-02-30", true); } catch (e) { invalidFoodDate = true; }
-    try { await Focus.Store.setNoJunkFoodDay("2024-02-04", "true"); } catch (e) { invalidFoodStatus = true; }
-    ok("food log rejects invalid dates and unsupported statuses", invalidFoodDate && invalidFoodStatus);
-    const foodBackup = Focus.Store.exportBackup();
-    ok("JSON backup includes full, partial, and avoided food outcomes", foodBackup.settings.noJunkFoodLog["2024-02-01"] === true && foodBackup.settings.noJunkFoodLog["2024-02-02"] === true && foodBackup.settings.noJunkFoodLog["2024-02-03"] === "some");
-    foodBackup.settings.noJunkFoodLog["2024-02-01"] = false;
-    foodBackup.settings.noJunkFoodLog["2024-02-04"] = "some";
-    await Focus.Store.importBackup(foodBackup);
-    ok("backup restores missing partial-food dates but local dates win conflicts", Focus.Store.settings.noJunkFoodLog["2024-02-01"] === true && Focus.Store.settings.noJunkFoodLog["2024-02-04"] === "some");
-    await Focus.Store.setNoJunkFoodDay("2024-02-01", null);
-    await Focus.Store.setNoJunkFoodDay("2024-02-03", null);
-    ok("full and partial food outcomes can be cleared", !Object.prototype.hasOwnProperty.call(Focus.Store.settings.noJunkFoodLog, "2024-02-01") && !Object.prototype.hasOwnProperty.call(Focus.Store.settings.noJunkFoodLog, "2024-02-03"));
-    await Focus.Store.importBackup({ app: "focus", kind: "backup", version: 1, settings: {}, workouts: [], measurements: [] });
-    ok("older JSON backups without a food-log key still import", Focus.Store.settings.noJunkFoodLog["2024-02-04"] === "some");
-
     // --- independent daily goals: calorie and time complete on their own ---
     const gTest = [
       { id: "t1", date: "2026-01-01", type: "Cardio", calories: 550, duration: 35 },
@@ -626,7 +586,6 @@ function dump() {
       <div id="calModeSeg"><button class="seg-btn is-active" data-cal-mode="year">Year</button><button class="seg-btn" data-cal-mode="month">Month</button></div>
       <div id="calLegend"></div>
       <div id="calendarBody"></div>
-      <div id="challengesBody"></div>
       <div id="toolsBody"></div>
       <div id="progressHead"></div><div class="grid-2 progress-grid"><div class="progress-left"><div id="progressChartCard"></div><div id="progressCompCard"></div></div><div id="progressStatsCard"></div></div><div id="progressTable"></div>
       <div id="analyticsCompare"></div><div id="analyticsCharts"></div>
@@ -656,268 +615,6 @@ function dump() {
     Focus.UI.closeModal();
     await Focus.Store.deleteWorkout(yogaW.id);
     ok("cleanup back to 92 after picker tests", Focus.Store.workouts.length === 92);
-
-    // --- monthly challenge persistence, validation, UI, calendar, and badges ---
-    ok("challenge store starts empty", Focus.Store.challenges.length === 0);
-    let badChallengeRejected = false;
-    try { await Focus.Store.addChallenge({ month: 13, year: 2026, description: "Invalid month" }); } catch (e) { badChallengeRejected = /month/i.test(e.message); }
-    ok("challenge rejects out-of-range month", badChallengeRejected);
-    badChallengeRejected = false;
-    try { await Focus.Store.addChallenge({ month: 1, year: 2026, description: "   " }); } catch (e) { badChallengeRejected = /description/i.test(e.message); }
-    ok("challenge rejects empty description", badChallengeRejected);
-    const originalTodayISO = S.todayISO;
-    S.todayISO = () => "2026-08-12";
-    const janChallenge = await Focus.Store.addChallenge({ month: 1, year: 2026, description: "Close all rings", completed: true });
-    const febChallenge = await Focus.Store.addChallenge({ month: 2, year: 2026, description: "Walk 10k steps", completed: false });
-    ok("challenge add assigns id, timestamps, and completion date", !!janChallenge.id && !!janChallenge.createdAt && !!janChallenge.updatedAt && janChallenge.completionDate === "2026-08-12");
-    ok("challenges sort by descending year then month", Focus.Store.challenges[0].month === 2 && Focus.Store.challenges[1].month === 1);
-    const createdAt = janChallenge.createdAt;
-    const updatedChallenge = await Focus.Store.updateChallenge(janChallenge.id, { description: "Close every ring", completed: false });
-    ok("challenge update preserves id/createdAt and clears completion date", updatedChallenge.id === janChallenge.id && updatedChallenge.createdAt === createdAt && Date.parse(updatedChallenge.updatedAt) >= Date.parse(createdAt) && !updatedChallenge.completed && updatedChallenge.completionDate === null);
-    await Focus.Store.updateChallenge(janChallenge.id, { completed: true, completionDate: "2026-01-31" });
-    Focus.UI.renderChallenges();
-    ok("challenge management groups challenges by year and offers actions", document.querySelectorAll("#challengesBody .challenge-year-group").length === 1 && document.querySelectorAll("#challengesBody [data-action='edit-challenge']").length === 2 && !!document.querySelector("#challengesBody [data-action='add-challenge']"));
-    // Earned badges live in the KPI cards now: the year's totals row and the
-    // year-over-year row (January completed, February still open → 1 vs 0).
-    const dashBadgeRows = () => {
-      const found = { totals: "", vs: "" };
-      document.querySelectorAll("#dashGrid .dash-stats .card.stat").forEach((card) => {
-        const label = (card.querySelector(".stat-label") || {}).textContent || "";
-        const row = Array.from(card.querySelectorAll("div")).find((d) => d.textContent.includes("Challenge badges"));
-        if (!row) return;
-        if (label === Focus.App.year() + " totals") found.totals = row.textContent;
-        else if (label === Focus.App.year() + " vs " + (Focus.App.year() - 1)) found.vs = row.textContent;
-      });
-      return found;
-    };
-    Focus.UI.renderDashboard();
-    ok("dashboard totals card counts the selected year's earned badges", /Challenge badges/.test(dashBadgeRows().totals) && dashBadgeRows().totals.trim().endsWith("1"), dashBadgeRows().totals);
-    ok("dashboard year-over-year card compares badge counts", /1 vs 0/.test(dashBadgeRows().vs), dashBadgeRows().vs);
-    const backupWithChallenges = Focus.Store.exportBackup();
-    ok("JSON backup includes monthly challenges", backupWithChallenges.monthlyChallenges.length === 2 && backupWithChallenges.monthlyChallenges.some((challenge) => challenge.id === janChallenge.id));
-    const badCompletion = await Focus.Store.updateChallenge(janChallenge.id, { completionDate: "2026-02-31" }).then(() => false, () => true);
-    ok("challenge rejects invalid completion date", badCompletion);
-    Focus.UI.state.calMode = "year"; Focus.App.currentView = "calendar";
-    Focus.UI.renderCalendar();
-    ok("calendar year view shows completed challenge shield on matching month", !!document.querySelector("#calendarBody .month-card[data-month='1'] .challenge-shield") && !document.querySelector("#calendarBody .month-card[data-month='2'] .challenge-shield"));
-    Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 1;
-    Focus.UI.renderCalendar();
-    ok("calendar month view shows completed challenge shield in its header", !!document.querySelector("#calendarBody .challenge-month-label .challenge-shield"));
-    Focus.UI.openChallengeForm({ month: 2, year: 2026, description: "Date field interaction", completed: false });
-    const completeBox = document.getElementById("challengeCompleted");
-    const completionField = document.getElementById("challengeCompletionField");
-    const completionDate = document.getElementById("challengeCompletionDate");
-    ok("completion date starts hidden and optional", completionField.hidden && !completionDate.required);
-    completeBox.checked = true;
-    completeBox.dispatchEvent(new Event("change", { bubbles: true }));
-    // "Today" is mocked as 2026-08-12, so a February 2026 challenge defaults into
-    // its own (past) month — the last day of it — rather than to today.
-    ok("checking complete reveals a required date defaulted into the challenge's month", !completionField.hidden && completionDate.required && completionDate.value === "2026-02-28", completionDate.value);
-    ok("the date hint names the challenge's month", /February 2026/.test(document.getElementById("challengeDateHint").textContent), document.getElementById("challengeDateHint").textContent);
-
-    // --- the default follows the month/year you are entering, until you edit it ---
-    ok("suggestedCompletionDate: past month lands on its last day", S.suggestedCompletionDate(3, 2025, "2026-08-12") === "2025-03-31", S.suggestedCompletionDate(3, 2025, "2026-08-12"));
-    ok("suggestedCompletionDate: leap February is 29 days", S.suggestedCompletionDate(2, 2024, "2026-08-12") === "2024-02-29", S.suggestedCompletionDate(2, 2024, "2026-08-12"));
-    ok("suggestedCompletionDate: the current month lands on today", S.suggestedCompletionDate(8, 2026, "2026-08-12") === "2026-08-12", S.suggestedCompletionDate(8, 2026, "2026-08-12"));
-    ok("suggestedCompletionDate: a future month also lands on today", S.suggestedCompletionDate(12, 2026, "2026-08-12") === "2026-08-12", S.suggestedCompletionDate(12, 2026, "2026-08-12"));
-    ok("suggestedCompletionDate: unusable input falls back to today", S.suggestedCompletionDate(0, 2026, "2026-08-12") === "2026-08-12" && S.suggestedCompletionDate(2, "nope", "2026-08-12") === "2026-08-12");
-    const monthField = document.getElementById("challengeMonth");
-    monthField.value = "8";
-    monthField.dispatchEvent(new Event("change", { bubbles: true }));
-    ok("moving to the live month re-defaults the date to today", completionDate.value === "2026-08-12", completionDate.value);
-    document.getElementById("challengeYear").value = "2024";
-    document.getElementById("challengeYear").dispatchEvent(new Event("input", { bubbles: true }));
-    ok("moving to an older year re-defaults into that month", completionDate.value === "2024-08-31", completionDate.value);
-    completionDate.value = "2024-08-05";
-    completionDate.dispatchEvent(new Event("input", { bubbles: true }));
-    monthField.value = "9";
-    monthField.dispatchEvent(new Event("change", { bubbles: true }));
-    ok("a date you typed is never overwritten by a later month change", completionDate.value === "2024-08-05", completionDate.value);
-    completionDate.value = "2026-02-28";
-    completeBox.checked = false;
-    completeBox.dispatchEvent(new Event("change", { bubbles: true }));
-    ok("unchecking complete hides and disables date requirement", completionField.hidden && !completionDate.required);
-    Focus.UI.closeModal();
-    Focus.UI.openChallengeForm({ month: 2, year: 2026, description: "Date field interaction", completed: false });
-    document.getElementById("challengeDescription").value = "Date field interaction";
-    document.getElementById("challengeCompleted").checked = true;
-    document.getElementById("challengeCompleted").dispatchEvent(new Event("change", { bubbles: true }));
-    document.getElementById("challengeCompletionDate").value = "2026-02-28";
-    document.getElementById("challengeForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    await new Promise((r) => setTimeout(r, 20));
-    const datedChallenge = Focus.Store.challenges.find((challenge) => challenge.description === "Date field interaction");
-    ok("challenge form persists the chosen completion date", !!datedChallenge && datedChallenge.completed && datedChallenge.completionDate === "2026-02-28");
-    if (datedChallenge) await Focus.Store.deleteChallenge(datedChallenge.id);
-    const toggleButton = document.querySelector("#challengesBody [data-action='toggle-challenge-complete'][data-id='" + febChallenge.id + "']");
-    ok("challenge list includes completion toggle", !!toggleButton && toggleButton.getAttribute("aria-pressed") === "false");
-    // Marking complete from the list (app.js delegates here) stamps the challenge's
-    // own month, not today.
-    const oldMarch = await Focus.Store.addChallenge({ month: 3, year: 2025, description: "Old March goal" });
-    await Focus.UI.toggleChallengeComplete(oldMarch);
-    const markedOld = Focus.Store.challenges.find((challenge) => challenge.id === oldMarch.id);
-    ok("marking a past challenge complete stamps a date in its own month", markedOld.completed && markedOld.completionDate === "2025-03-31", JSON.stringify(markedOld));
-    Focus.UI.renderChallenges();
-    ok("the list shows the stamped date", /March 2025/.test(document.getElementById("challengesBody").textContent) && /March 31, 2025/.test(document.getElementById("challengesBody").textContent));
-    ok("marking complete toasts the earned-badge message", /Badge earned/.test(document.getElementById("toastRegion").textContent), document.getElementById("toastRegion").textContent);
-    await Focus.UI.toggleChallengeComplete(markedOld);
-    ok("unmarking a challenge clears its completion date again", !markedOld.completed && markedOld.completionDate === null, JSON.stringify(markedOld));
-    ok("unmarking toasts the in-progress message", /marked in progress/.test(document.getElementById("toastRegion").textContent), document.getElementById("toastRegion").textContent);
-    await Focus.UI.toggleChallengeComplete(markedOld);
-    ok("re-marking keeps using the challenge's own month", markedOld.completed && markedOld.completionDate === "2025-03-31", JSON.stringify(markedOld));
-    await Focus.UI.toggleChallengeComplete(markedOld);
-    await Focus.Store.deleteChallenge(oldMarch.id);
-    ok("cleanup removed the old-march challenge", !Focus.Store.challenges.some((challenge) => challenge.id === oldMarch.id));
-    // Year groups: the selected year starts expanded, other years collapsed.
-    const savedYear = Focus.Store.settings.selectedYear;
-    await Focus.Store.setSetting("selectedYear", 2026);
-    const histChallenge = await Focus.Store.addChallenge({ month: 5, year: 2025, description: "Old May goal", completed: true, completionDate: "2025-05-31" });
-    Focus.App.currentView = "challenges";
-    Focus.UI.renderChallenges();
-    ok("year groups start with the selected year expanded and the rest collapsed", document.querySelectorAll("#challengesBody .challenge-year-group").length === 2 && document.querySelector("#challengesBody [data-action='toggle-challenge-year'][data-year='2026']").getAttribute("aria-expanded") === "true" && !document.querySelector("#challenge-year-m-2026").hidden && document.querySelector("#challengesBody [data-action='toggle-challenge-year'][data-year='2025']").getAttribute("aria-expanded") === "false" && document.querySelector("#challenge-year-m-2025").hidden);
-    ok("a collapsed year still reports its completion count", /1\/1 complete/.test(document.querySelector("#challengesBody [data-action='toggle-challenge-year'][data-year='2025']").textContent));
-    Focus.UI.toggleChallengeYear("2025");
-    ok("toggling a collapsed year expands it", document.querySelector("#challengesBody [data-action='toggle-challenge-year'][data-year='2025']").getAttribute("aria-expanded") === "true" && !document.querySelector("#challenge-year-m-2025").hidden && /Old May goal/.test(document.querySelector("#challenge-year-m-2025").textContent));
-    Focus.UI.toggleChallengeYear("2025");
-    ok("toggling an expanded year collapses it again", document.querySelector("#challenge-year-m-2025").hidden);
-    await Focus.Store.deleteChallenge(histChallenge.id);
-    if (savedYear === undefined || savedYear === null) delete Focus.Store.settings.selectedYear;
-    else await Focus.Store.setSetting("selectedYear", savedYear);
-    Focus.App.currentView = "analytics";
-    Focus.UI.renderAnalytics();
-    const analyticsChallenges = document.querySelector("#analyticsCharts .analytics-challenges");
-    ok("analytics includes yearly challenge progress summary", !!analyticsChallenges && analyticsChallenges.querySelector("h3").textContent === "Challenges · 2026" && analyticsChallenges.textContent.includes("complete") && !!analyticsChallenges.querySelector("[role='meter']"));
-    ok("analytics challenge summary shows months and completion status", analyticsChallenges.querySelectorAll(".analytics-challenge-month").length === 2 && analyticsChallenges.querySelector(".analytics-challenge-month.is-complete"));
-    // The month we are living through reads as "in progress", never as a miss.
-    const liveChallenge = await Focus.Store.addChallenge({ month: 8, year: 2026, description: "August streak" });
-    Focus.UI.renderAnalytics();
-    const liveChip = document.querySelector("#analyticsCharts .analytics-challenge-month.is-progress");
-    ok("analytics marks the current month as in progress", !!liveChip && document.querySelectorAll("#analyticsCharts .analytics-challenge-month.is-progress").length === 1 && liveChip.textContent.includes("in progress") && /^August/.test(liveChip.getAttribute("title") || "") && /in progress/.test(liveChip.getAttribute("aria-label") || "") && !liveChip.classList.contains("is-complete"), liveChip ? liveChip.getAttribute("title") : "no progress chip");
-    const liveNote = document.querySelector("#analyticsCharts .analytics-challenge-note");
-    ok("analytics progress row calls out the live month", !!liveNote && liveNote.textContent === "1 in progress" && document.querySelector("#analyticsCharts .analytics-challenge-month.is-pending").textContent.includes("Feb"), liveNote ? liveNote.textContent : "no note");
-    await Focus.Store.deleteChallenge(liveChallenge.id);
-    Focus.UI.renderAnalytics();
-    ok("analytics drops the in-progress note when the live month has no challenge", !document.querySelector("#analyticsCharts .analytics-challenge-note") && !document.querySelector("#analyticsCharts .analytics-challenge-month.is-progress"));
-    Focus.App.currentView = "challenges";
-    Focus.UI.renderChallenges();
-    const exportBefore = Focus.Store.exportBackup();
-    const cloneBackup = JSON.parse(JSON.stringify(exportBefore));
-    await Focus.Store.deleteChallenge(janChallenge.id);
-    const restoreResult = await Focus.Store.importBackup(cloneBackup);
-    ok("JSON backup restores monthly challenges additively", restoreResult.challengesAdded === 1 && Focus.Store.challenges.some((challenge) => challenge.id === janChallenge.id));
-    const restoredCount = Focus.Store.challenges.length;
-    const duplicateRestore = await Focus.Store.importBackup(cloneBackup);
-    ok("re-importing a challenge backup does not duplicate challenges", duplicateRestore.challengesAdded === 0 && Focus.Store.challenges.length === restoredCount);
-    const badgesBefore = dashBadgeRows().totals;
-    await Focus.Store.updateChallenge(febChallenge.id, { completed: true, completionDate: "2024-02-29" });
-    Focus.UI.renderDashboard();
-    ok("completing a challenge immediately bumps the totals badge count", badgesBefore.trim().endsWith("1") && dashBadgeRows().totals.trim().endsWith("2") && /2 vs 0/.test(dashBadgeRows().vs), dashBadgeRows().totals + " / " + dashBadgeRows().vs);
-    const imported = await Focus.Store.importChallenges([janChallenge, { id: "bad-row", month: 0, year: 2026, description: "Bad" }, janChallenge]);
-    ok("challenge backup import deduplicates IDs and skips malformed rows", imported.added === 0 && imported.skipped === 3);
-    await Focus.Store.deleteChallenge(febChallenge.id);
-    await Focus.Store.deleteChallenge(janChallenge.id);
-    Focus.Store.challenges.splice(0, Focus.Store.challenges.length);
-    S.todayISO = originalTodayISO;
-    Focus.App.currentView = "dashboard";
-    Focus.UI.renderDashboard();
-    ok("challenge cleanup zeroes the dashboard badge rows", Focus.Store.challenges.length === 0 && dashBadgeRows().totals.trim().endsWith("0") && /0 vs 0/.test(dashBadgeRows().vs), dashBadgeRows().totals + " / " + dashBadgeRows().vs);
-
-    // --- challenge kinds: the month-labelled default and named special editions ---
-    let kindRejected = false;
-    try { await Focus.Store.addChallenge({ kind: "weekly", month: 3, year: 2026, description: "Unknown kind" }); } catch (e) { kindRejected = /type/i.test(e.message); }
-    ok("challenge rejects an unknown kind", kindRejected);
-    kindRejected = false;
-    try { await Focus.Store.addChallenge({ kind: "special", name: "   ", month: 10, year: 2026, description: "Nameless special" }); } catch (e) { kindRejected = /name/i.test(e.message); }
-    ok("special challenge requires a name", kindRejected);
-    Focus.App.currentView = "challenges";
-    Focus.UI.renderChallenges();
-    ok("no kind groups render while there are no challenges", !document.querySelector("#challengesBody [data-challenge-kind='special']") && !document.querySelector("#challengesBody [data-challenge-kind='monthly']"));
-
-    const monthlyOnly = await Focus.Store.addChallenge({ month: 3, year: 2026, name: "Dropped name", description: "March streak" });
-    ok("challenges default to monthly and drop a stray name", monthlyOnly.kind === "monthly" && monthlyOnly.name === "");
-    Focus.UI.renderChallenges();
-    ok("the special editions group stays hidden while only monthly challenges exist", !document.querySelector("#challengesBody [data-challenge-kind='special']") && !!document.querySelector("#challengesBody [data-challenge-kind='monthly']"));
-
-    const specialChallenge = await Focus.Store.addChallenge({ kind: "special", name: "  World Mental Health Day  ", month: 10, year: 2026, description: "Walk 10k and check in on a friend", completed: true, completionDate: "2026-10-10" });
-    ok("special challenge stores its kind, trimmed name and completion date", specialChallenge.kind === "special" && specialChallenge.name === "World Mental Health Day" && specialChallenge.completionDate === "2026-10-10", JSON.stringify({ kind: specialChallenge.kind, name: specialChallenge.name }));
-    Focus.UI.renderChallenges();
-    const monthlyKind = document.querySelector("#challengesBody [data-challenge-kind='monthly']");
-    const specialKind = document.querySelector("#challengesBody [data-challenge-kind='special']");
-    ok("challenges view groups monthly goals and special editions by type", !!monthlyKind && !!specialKind && /March streak/.test(monthlyKind.textContent) && /World Mental Health Day/.test(specialKind.textContent) && !/World Mental Health Day/.test(monthlyKind.textContent));
-    const specialRow = specialKind.querySelector(".challenge-item.is-special");
-    ok("special rows lead with the name, keep the date, and carry a tag", !!specialRow && specialRow.querySelector("b").textContent === "World Mental Health Day" && /Walk 10k/.test(specialRow.textContent) && /October 2026/.test(specialRow.textContent) && /Completed/.test(specialRow.textContent) && !!specialRow.querySelector(".challenge-kind-tag"));
-    const legacyImport = await Focus.Store.importChallenges([{ id: "legacy-monthly-row", month: 4, year: 2026, description: "Legacy goal" }]);
-    ok("challenges saved before kinds existed import as monthly", legacyImport.added === 1 && Focus.Store.challenges.find((entry) => entry.id === "legacy-monthly-row").kind === "monthly");
-    await Focus.Store.deleteChallenge("legacy-monthly-row");
-
-    Focus.App.currentView = "dashboard"; Focus.UI.renderDashboard();
-    ok("a completed special edition counts toward the totals badge row", /Challenge badges/.test(dashBadgeRows().totals) && dashBadgeRows().totals.trim().endsWith("1"), dashBadgeRows().totals);
-
-    Focus.App.currentView = "analytics"; Focus.UI.renderAnalytics();
-    const specialChip = document.querySelector("#analyticsCharts .analytics-challenge-month.is-special");
-    ok("analytics gives a special edition a ★ chip named in its tooltip", !!specialChip && specialChip.textContent.includes("★") && /World Mental Health Day/.test(specialChip.getAttribute("title") || ""), specialChip ? specialChip.getAttribute("title") : "no special chip");
-
-    Focus.UI.openChallengeForm({});
-    const kindSelect = document.getElementById("challengeKind");
-    const nameField = document.getElementById("challengeNameField");
-    ok("the form defaults to a monthly challenge with the name field hidden", kindSelect.value === "monthly" && nameField.hidden === true && document.getElementById("challengeName").required === false);
-    kindSelect.value = "special";
-    kindSelect.dispatchEvent(new Event("change", { bubbles: true }));
-    ok("choosing special edition reveals a required name field", nameField.hidden === false && document.getElementById("challengeName").required === true);
-    document.getElementById("challengeName").value = "New Year Kick-off";
-    document.getElementById("challengeDescription").value = "30 workouts in January";
-    document.getElementById("challengeMonth").value = "1";
-    document.getElementById("challengeYear").value = "2027";
-    document.getElementById("challengeForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    await new Promise((r) => setTimeout(r, 20));
-    const formSpecial = Focus.Store.challenges.find((challenge) => challenge.name === "New Year Kick-off");
-    ok("the form saves a named special edition with the same completion rules", !!formSpecial && formSpecial.kind === "special" && formSpecial.year === 2027 && formSpecial.completionDate === null, JSON.stringify(formSpecial));
-    if (formSpecial) await Focus.Store.deleteChallenge(formSpecial.id);
-    Focus.UI.openChallengeForm(specialChallenge);
-    ok("editing a special edition preselects its type and name", document.getElementById("challengeKind").value === "special" && document.getElementById("challengeName").value === "World Mental Health Day" && document.getElementById("challengeNameField").hidden === false);
-    Focus.UI.closeModal();
-    await Focus.Store.updateChallenge(specialChallenge.id, { kind: "monthly" });
-    const switchedBack = Focus.Store.challenges.find((challenge) => challenge.id === specialChallenge.id);
-    ok("switching a special edition back to monthly clears its name", switchedBack.kind === "monthly" && switchedBack.name === "");
-
-    await Focus.Store.deleteChallenge(specialChallenge.id);
-    await Focus.Store.deleteChallenge(monthlyOnly.id);
-    Focus.Store.challenges.splice(0, Focus.Store.challenges.length);
-    Focus.App.currentView = "dashboard";
-    Focus.UI.renderDashboard();
-    ok("kind tests clean up to an empty challenge store", Focus.Store.challenges.length === 0 && dashBadgeRows().totals.trim().endsWith("0"));
-
-    // --- monthly challenges are opt-out (Settings › Preferences) ---
-    // resetAll() keeps settings, and the suite may share its origin with the app,
-    // where the Settings toggle would have written this key. Clear it so the
-    // assertion below really tests the absent-key default (on).
-    delete Focus.Store.settings.challengesEnabled;
-    ok("challenges are on until the user turns them off", Focus.Store.settings.challengesEnabled === undefined);
-    const optOutChallenge = await Focus.Store.addChallenge({ month: 6, year: 2026, description: "Opt-out check", completed: true, completionDate: "2026-06-10" });
-    Focus.App.currentView = "dashboard"; Focus.UI.renderDashboard();
-    ok("dashboard shows badge rows while challenges are on", /Challenge badges/.test(dashBadgeRows().totals) && /Challenge badges/.test(dashBadgeRows().vs) && dashBadgeRows().totals.trim().endsWith("1"), dashBadgeRows().totals + " / " + dashBadgeRows().vs);
-    Focus.App.currentView = "analytics"; Focus.UI.renderAnalytics();
-    ok("analytics shows the challenge summary while challenges are on", !!document.querySelector("#analyticsCharts .analytics-challenges"));
-    Focus.App.currentView = "calendar"; Focus.UI.state.calMode = "year"; Focus.UI.renderCalendar();
-    ok("calendar marks completed challenges while challenges are on", !!document.querySelector("#calendarBody .challenge-shield"));
-
-    await Focus.Store.setSetting("challengesEnabled", false);
-    Focus.App.currentView = "dashboard"; Focus.UI.renderDashboard();
-    ok("dashboard drops the badge rows when challenges are off", !/Challenge badges/.test(document.getElementById("dashGrid").textContent));
-    Focus.App.currentView = "analytics"; Focus.UI.renderAnalytics();
-    ok("analytics drops the challenge summary when challenges are off", !document.querySelector("#analyticsCharts .analytics-challenges"));
-    Focus.App.currentView = "calendar"; Focus.UI.renderCalendar();
-    ok("calendar drops challenge shields when challenges are off", !document.querySelector("#calendarBody .challenge-shield"));
-    Focus.App.currentView = "challenges"; Focus.UI.renderChallenges();
-    const offBody = document.getElementById("challengesBody");
-    ok("challenges view explains the opt-out and offers to re-enable", !!offBody.querySelector(".empty-state") && /are off/i.test(offBody.textContent) && !!offBody.querySelector("[data-action='set-challenges'][data-set-challenges='on']") && !offBody.querySelector("[data-action='add-challenge']"));
-    ok("switching the feature off keeps the stored challenges", Focus.Store.challenges.length === 1 && Focus.Store.challenges[0].id === optOutChallenge.id);
-    ok("the opt-out travels in the JSON backup", Focus.Store.exportBackup().settings.challengesEnabled === false);
-
-    await Focus.Store.setSetting("challengesEnabled", true);
-    Focus.App.currentView = "dashboard"; Focus.UI.renderDashboard();
-    ok("badge rows return when challenges are switched back on", /Challenge badges/.test(dashBadgeRows().totals) && dashBadgeRows().totals.trim().endsWith("1"), dashBadgeRows().totals);
-    await Focus.Store.deleteChallenge(optOutChallenge.id);
-    delete Focus.Store.settings.challengesEnabled;
 
     // --- workout identity: emoji legacy types never create a second record ---
     ok("normalizeTypes strips leading emoji (🚶➡️ Walk -> Walk)", Focus.Store.normalizeTypes("🚶\u200d➡️ Walk") === "Walk", JSON.stringify(Focus.Store.normalizeTypes("🚶\u200d➡️ Walk")));
@@ -971,32 +668,9 @@ function dump() {
 
     // --- analytics comparison: only years with data, never future, hidden until a 2nd year ---
     Focus.UI.state.anaA = null; Focus.UI.state.anaB = null;
-    const savedAnalyticsFoodLog = Object.assign({}, Focus.Store.settings.noJunkFoodLog || {});
-    Focus.Store.settings.noJunkFoodLog = {};
     Focus.UI.renderAnalytics();
     // seed has workouts only in the current year -> no comparison at all
-    // Food chart state is isolated from the browser's persisted log.
     ok("no comparison defaults with a single data year", Focus.UI.state.anaA === null && Focus.UI.state.anaB === null, Focus.UI.state.anaA + " vs " + Focus.UI.state.anaB);
-    ok("Analytics replaces duplicate heatmap with monthly junk-food chart", !document.getElementById("acHeat") && !!document.querySelector("#acJunkFood svg") && document.getElementById("analyticsCharts").textContent.includes("Junk-food days") && document.getElementById("analyticsCharts").textContent.includes("logged days"));
-    ok("Analytics no longer hosts the Food Habits & Recovery card", !document.querySelector(".analytics-recovery") && !document.getElementById("analyticsCharts").textContent.includes("Food habits & recovery"), document.getElementById("analyticsCharts").textContent.slice(0, 120));
-    ok("Analytics hides junk-food bars when no food days are logged", !document.querySelector("#acJunkFood svg path[fill=\"var(--danger)\"]") && !document.querySelector("#acJunkFood svg path[fill=\"var(--warn)\"]"));
-    Focus.Store.settings.noJunkFoodLog = {
-      "2026-01-02": true,
-      "2026-01-03": "some",
-      "2026-01-04": false
-    };
-    Focus.UI.renderAnalytics();
-    const foodChart = document.querySelector("#acJunkFood svg");
-    Focus.Store.settings.noJunkFoodLog = { "2026-01-02": true, "2026-01-03": "some", "2026-01-04": false, "2026-01-05": "some" };
-    Focus.UI.renderAnalytics();
-    const foodBarColors = [...document.querySelectorAll("#acJunkFood svg path")].map((path) => path.getAttribute("fill"));
-    ok("Analytics charts all three food states (full, some, none)", foodBarColors.length === 3 && [...foodBarColors].filter((c) => c === "var(--danger)").length === 1 && [...foodBarColors].filter((c) => c === "var(--warn)").length === 1 && [...foodBarColors].filter((c) => c === "var(--success)").length === 1, JSON.stringify({ colors: foodBarColors }));
-    const foodLegend = [...document.querySelectorAll(".food-chart-legend span")].map((s) => s.textContent);
-    ok("Analytics food legend names all three states", foodLegend.length === 3 && foodLegend.some((t) => t.includes("Full")) && foodLegend.some((t) => t.includes("Some")) && foodLegend.some((t) => t.includes("No junk")), foodLegend.join(" | "));
-    const foodCounts = document.querySelector(".food-habit-counts");
-    ok("Analytics food counts read Full/Some/None", !!foodCounts && foodCounts.textContent.includes("Full: 1") && foodCounts.textContent.includes("Some: 2") && foodCounts.textContent.includes("None: 1"), foodCounts ? foodCounts.textContent : "no counts");
-    Focus.Store.settings.noJunkFoodLog = savedAnalyticsFoodLog;
-    Focus.UI.renderAnalytics();
     ok("comparison row hidden with a single data year", document.getElementById("analyticsCompare").innerHTML.trim() === "" && !document.querySelector("#acCompareWk"), "cmp html: " + document.getElementById("analyticsCompare").innerHTML.slice(0, 40));
     // add a second year (plus a future-dated workout) -> comparison appears with only valid years
     const cmpA = await Focus.Store.addWorkout({ date: "2025-01-10", type: "Other", calories: 500 });
@@ -1022,14 +696,11 @@ function dump() {
     // --- goals: settings card, dashboard card, calendar badges ---
     Focus.UI.state.settingsTab = "goals";
     Focus.UI.renderSettings();
-    ok("settings has goal inputs and food-habit toggle enabled by default", !!document.getElementById("goalCal") && !!document.getElementById("goalDur") && !!document.getElementById("goalWk") && !!document.querySelector('[data-action="toggle-food-goal"][aria-pressed="true"]'));
-    ok("food goal uses the Don't-eat-junk-food label", document.getElementById("settingsBody").textContent.includes("Don't eat junk food"));
+    ok("settings has goal inputs", !!document.getElementById("goalCal") && !!document.getElementById("goalDur") && !!document.getElementById("goalWk"));
     await Focus.Store.setSettings({ goals: { calPerDay: 400, durPerDay: 60, workoutsPerWeek: 5 } });
     Focus.UI.renderDashboard();
     const goalCard = document.getElementById("dashGrid").querySelector(".stat");
     ok("dashboard shows a goals card", document.getElementById("dashGrid").textContent.includes("Goals") && document.getElementById("dashGrid").textContent.includes("/ 400 kcal"), "has Goals card");
-    ok("dashboard goals card lists the Don't-eat-junk-food daily goal", document.getElementById("dashGrid").textContent.includes("Don't eat junk food"));
-    ok("dashboard food-habit card uses the Don't-eat-junk-food label", document.getElementById("dashGrid").textContent.includes("🥗 Don't eat junk food"));
 
     // --- dashboard This week / This month multi-metric comparison cards ---
     Focus.UI.renderDashboard();
@@ -1244,7 +915,7 @@ function dump() {
     // Analytics: calorie and time goals shown as two separate hit-rate bars.
     Focus.UI.renderAnalytics();
     const gaRows = document.querySelectorAll("#analyticsCharts .goal-hits .type-bar-row");
-    ok("analytics shows all enabled calorie, time + no-junk-food goals", gaRows.length === 3 && document.getElementById("analyticsCharts").textContent.includes("Calorie goal") && document.getElementById("analyticsCharts").textContent.includes("Duration goal") && document.getElementById("analyticsCharts").textContent.includes("No junk-food goal"), "rows=" + gaRows.length);
+    ok("analytics shows both enabled calorie and time goals", gaRows.length === 2 && document.getElementById("analyticsCharts").textContent.includes("Calorie goal") && document.getElementById("analyticsCharts").textContent.includes("Duration goal"), "rows=" + gaRows.length);
 
     await Focus.Store.deleteWorkout(Focus.Store.workouts.find((x) => x.date === "2026-09-10").id);
     await Focus.Store.deleteWorkout(Focus.Store.workouts.find((x) => x.date === "2026-09-11").id);
@@ -1294,46 +965,6 @@ function dump() {
     ok("one submit adds weight + waist", duo.length === 2 && duo.some((m) => m.type === "Weight" && m.value === 80) && duo.some((m) => m.type === "Waist" && m.value === 91), JSON.stringify(duo.map((m) => m.type + ":" + m.value)));
     for (const m of duo) await Focus.Store.deleteMeasurement(m.id);
     ok("multi-measurement cleanup restores count", Focus.Store.measurements.length === measBefore, "before=" + measBefore + " after=" + Focus.Store.measurements.length);
-
-    // --- calendar day panel: month insights and explicit food outcome controls ---
-    Focus.Store.settings.noJunkFoodLog = { "2026-08-02": true, "2026-08-03": "some", "2026-08-04": false };
-    Focus.Store.settings.goals.avoidJunkFood = true;
-    Focus.UI.state.calMode = "month";
-    Focus.UI.state.calMonth = 8;
-    Focus.UI.state.calDay = null;
-    Focus.UI.renderCalendar();
-    const monthSummary = document.querySelector("#dayPanel .month-summary");
-    const monthFoodSummary = document.querySelector("#dayPanel .food-summary:not(.month-training-highlight)");
-    ok("Calendar month summary includes workout, elapsed rest, duration and food facts", !!monthSummary && monthSummary.textContent.includes("workout days") && monthSummary.textContent.includes("rest days · elapsed") && monthSummary.textContent.includes("duration") && monthSummary.textContent.includes("junk-food day"));
-    ok("Calendar month summary reports full, partial and avoidance outcomes", monthSummary && monthSummary.textContent.includes("1 full junk-food day") && monthSummary.textContent.includes("1 partial day") && monthSummary.textContent.includes("1 / 3 logged") && monthFoodSummary.textContent.includes("1 full junk-food day"));
-    ok("Calendar month total weights a partial junk-food day as 0.5 (1 full + 1 partial = 1.5)", monthFoodSummary && monthFoodSummary.textContent.includes("1.5 junk-food days"), monthFoodSummary ? monthFoodSummary.textContent : "no summary");
-    Focus.Store.settings.noJunkFoodLog = {};
-    Focus.Store.settings.goals.avoidJunkFood = true;
-    Focus.UI.renderCalendar();
-    const emptyFoodSummary = document.querySelector("#dayPanel .food-summary:not(.month-training-highlight)");
-    ok("Calendar month with no food entries labels the rate unknown", emptyFoodSummary && emptyFoodSummary.textContent.includes("No food days logged yet") && emptyFoodSummary.querySelector(".food-summary-rate b").textContent === "—");
-    Focus.Store.settings.noJunkFoodLog = { "2026-08-02": true, "2026-08-03": "some", "2026-08-04": false };
-    Focus.UI.state.calDay = "2026-08-03";
-    Focus.UI.renderCalendar();
-    const partialFoodStatus = document.querySelector("#dayPanel .food-habit.is-partial .food-habit-status");
-    ok("Calendar selected day shows partial status plus all correction and clear controls", partialFoodStatus && partialFoodStatus.textContent === "Some junk food" && document.querySelector('#dayPanel [data-action="food-log"][data-status="true"]') && document.querySelector('#dayPanel [data-action="food-log"][data-status="some"]') && document.querySelector('#dayPanel [data-action="food-log"][data-status="false"]') && document.querySelector('#dayPanel [data-action="food-log"][data-status="clear"]'));
-    Focus.UI.state.calMode = "month";
-    Focus.UI.state.calMonth = 1;
-    Focus.UI.state.calDay = "2024-02-03";
-    Focus.UI.renderCalendar();
-    Focus.UI.state.calMonth = 8;
-    Focus.UI.state.calDay = null;
-    Focus.UI.renderCalendar();
-    ok("Calendar month summary merges a partial junk-food day into the month total", monthFoodSummary.textContent.includes("1.5 junk-food days"));
-    Focus.Store.settings.noJunkFoodLog = { "2026-08-03": "some" };
-    Focus.UI.state.calMode = "month";
-    Focus.UI.state.calDay = null;
-    Focus.UI.renderCalendar();
-    const partialOnlyFoodSummary = document.querySelector("#dayPanel .food-summary:not(.month-training-highlight)");
-    ok("Calendar month summary weights a single partial junk-food day as 0.5", partialOnlyFoodSummary && partialOnlyFoodSummary.textContent.includes("0.5 junk-food day"), partialOnlyFoodSummary ? partialOnlyFoodSummary.textContent : "no summary");
-    Focus.Store.settings.noJunkFoodLog = { "2026-08-02": true, "2026-08-03": "some", "2026-08-04": false };
-    Focus.UI.state.calMode = "year";
-    Focus.UI.state.calDay = null;
 
     // --- calendar day panel: add measurement with the selected date ---
     Focus.UI.state.calMode = "month";
@@ -1495,12 +1126,16 @@ function dump() {
     Focus.UI.renderProgress();
     ok("progress table shows 2 most recent rows", document.querySelectorAll("#progressTable tbody tr").length === 2, "rows=" + document.querySelectorAll("#progressTable tbody tr").length);
     ok("progress view-all button retains full record count", !!document.querySelector("#progressTable [data-action='view-all-measurements']") && document.querySelector("#progressTable [data-action='view-all-measurements']").textContent.includes("29"));
-    ok("Progress summary groups insights into past, present and future", [...document.querySelectorAll("#progressStatsCard .insight-groups h4")].map((h) => h.textContent).join("|") === "How you did|How you’re doing|How you’ll do");
+    ok("Progress insights are compact cards with dropdown details", (() => { const cards = [...document.querySelectorAll("#progressStatsCard .ins-card")]; return cards.length >= 1 && cards.length <= 4 && cards.every((c) => c.querySelector("h4") && c.querySelector(".ins-main") && c.querySelector("details.ins-details > summary")); })(), (document.querySelector("#progressStatsCard .progress-insights") || { textContent: "missing" }).textContent.slice(0, 160));
+    ok("Progress insight main highlights key values", !!document.querySelector("#progressStatsCard .ins-main b") && !!document.querySelector("#progressStatsCard .ins-main .ins-hl"));
+    ok("Progress insight details group evidence rows", (() => { const d = document.querySelector("#progressStatsCard .ins-details"); return d && d.querySelector(".ins-group-h") && d.querySelector(".ins-row dt") && d.querySelector(".ins-row dd"); })());
+    ok("Progress outlook card shows a 3-month estimate", /in 3 months|around .* by/i.test(document.querySelector("#progressStatsCard .progress-insights").textContent));
     ok("Progress chart shows actual, trend and projection series", document.querySelectorAll("#progChart svg path.ln").length >= 3 && document.querySelector("#progChart svg path.ln-projection[stroke-dasharray='7 5']"));
+    ok("Progress chart hierarchy: readings dominant, trend and projection faded", (() => { const paths = [...document.querySelectorAll("#progChart svg path.ln")]; const dots = document.querySelectorAll("#progChart svg circle.pt").length; const op = (p) => parseFloat(p.getAttribute("opacity") || "1"); const reading = paths[0], trend = paths.find((p) => !p.classList.contains("ln-projection") && p !== reading), proj = paths.find((p) => p.classList.contains("ln-projection")); return dots > 0 && op(reading) === 1 && trend && op(trend) < 1 && proj && op(proj) < op(trend); })(), "paths=" + document.querySelectorAll("#progChart svg path.ln").length);
     ok("Progress chart uses 13 current/next-year month ticks", document.querySelectorAll("#progChart svg text").length >= 18 && [...document.querySelectorAll("#progChart svg text")].some((tick) => tick.textContent === "Jan ’26") && [...document.querySelectorAll("#progChart svg text")].some((tick) => tick.textContent === "Jan ’27") && [...document.querySelectorAll("#progChart svg text")].filter((tick) => /^(Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$/.test(tick.textContent)).length === 11);
     ok("Progress projection runs weekly through Jan 31 next year", (() => { const w = Focus.ProgressEngine.analyze(Focus.Store.measurements, Focus.Store.settings).weight; return w.projectionEnd === "2027-01-31" && w.projectionLine.length > 7 && w.projectionLine[w.projectionLine.length - 1].date === "2027-01-31" && w.weeklyProjection.length === w.projectionLine.length - 1; })(), JSON.stringify(Focus.ProgressEngine.analyze(Focus.Store.measurements, Focus.Store.settings).weight.projectionEnd));
     const journeyTxt = document.querySelector("#progressStatsCard .progress-journey").textContent;
-    ok("Journey card shows last reading, total change and labeled trend/projection", journeyTxt.includes("Last") && journeyTxt.includes("Total change") && journeyTxt.includes("Trend") && journeyTxt.includes("Projection") && !journeyTxt.includes("Records / month") && !journeyTxt.includes("Recent average") && journeyTxt.includes("Dec 31") && journeyTxt.includes("Jan 31"), journeyTxt.slice(0, 120));
+    ok("Journey card shows current, range and total change with details tucked away", document.querySelector("#progressStatsCard .jh-current span").textContent === "Current" && journeyTxt.includes("Lowest") && journeyTxt.includes("Highest") && journeyTxt.includes("Total change") && !!document.querySelector("#progressStatsCard .progress-more") && document.querySelector("#progressStatsCard .progress-more").textContent.includes("Average") && !document.querySelector("#progressStatsCard .journey-trend"), journeyTxt.slice(0, 120));
     Focus.UI.openMeasurementList("Waist");
     ok("view-all modal lists every record", document.querySelectorAll("#modal .preview-scroll tbody tr").length === 29, "rows=" + document.querySelectorAll("#modal .preview-scroll tbody tr").length);
     Focus.UI.closeModal();
@@ -1557,37 +1192,6 @@ function dump() {
     ok("dashboard totals duration matches the shared formatter",
       !dashYearStats.duration || document.getElementById("dashGrid").textContent.includes(S.fmtDuration(dashYearStats.duration)),
       "duration=" + dashYearStats.duration);
-
-    // --- food-habit insights (pure stats, deterministic ref date) ---
-    const fi = S.foodHabitInsights({ "2026-01-01": true, "2026-01-02": true, "2026-01-03": false, "2026-01-04": "some", "2026-01-06": true }, 2026, "2026-01-07");
-    ok("food insights: streaks + weighted load", fi.elapsedDays === 7 && fi.loggedDays === 5 && fi.junkLoad === 1.5 && fi.longestAvoidStreak === 2 && fi.currentAvoidStreak === 1 && fi.longestJunkRun === 2, JSON.stringify(fi));
-    ok("food insights: weekly average + weekend share + peak day", fi.avgJunkPerWeek === 1.5 && Math.abs(fi.weekendShare - 1) < 1e-9 && fi.peakWeekday === 5, JSON.stringify({ avg: fi.avgJunkPerWeek, wknd: fi.weekendShare, peak: fi.peakWeekday }));
-    const fiEmpty = S.foodHabitInsights({}, 2026, "2026-01-07");
-    ok("food insights stay null-safe with no logged days", fiEmpty.loggedDays === 0 && fiEmpty.avgJunkPerWeek === null && fiEmpty.weekendShare === null && fiEmpty.peakWeekday === null);
-
-    // --- analytics renders the three food states + generated insights ---
-    const savedFoodLog = Focus.Store.settings.noJunkFoodLog;
-    const AY = Focus.App.year();
-    Focus.Store.settings.noJunkFoodLog = { [AY + "-01-10"]: true, [AY + "-01-11"]: true, [AY + "-01-12"]: true, [AY + "-01-13"]: false };
-    Focus.UI.renderAnalytics();
-    if (!document.getElementById("foodBody")) { const d0 = document.createElement("div"); d0.id = "foodBody"; document.body.appendChild(d0); }
-    Focus.UI.renderFood();
-    const anaInsights = [...document.querySelectorAll("#foodBody .insights-list li")].map((li) => li.textContent);
-    ok("food section generates food-habit insights", anaInsights.some((t) => t.includes("Longest run without junk food")) && anaInsights.some((t) => t.includes("Best month")), anaInsights.join(" | "));
-    Focus.UI.renderAnalytics();
-    const anaCounts = document.querySelector(".food-habit-counts");
-    ok("analytics counts all three states", !!anaCounts && anaCounts.textContent.includes("Full: 1") && anaCounts.textContent.includes("Some: 0") && anaCounts.textContent.includes("None: 3"), anaCounts ? anaCounts.textContent : "no counts");
-    Focus.Store.settings.noJunkFoodLog = savedFoodLog;
-    Focus.UI.renderAnalytics();
-    // --- dedicated Food section renders overview, today status, insights, history ---
-    if (!document.getElementById("foodBody")) { const d = document.createElement("div"); d.id = "foodBody"; document.body.appendChild(d); }
-    Focus.UI.renderFood();
-    const foodHTML = document.getElementById("foodBody").textContent;
-    ok("food section renders today hero + progress + history", foodHTML.includes("Didn't") && foodHTML.includes("Current streak") && foodHTML.includes("Recent history") && foodHTML.includes("History"), foodHTML.slice(0, 160));
-    Focus.Store.settings.noJunkFoodLog = {};
-    Focus.UI.renderFood();
-    ok("food empty state invites first log", document.getElementById("foodBody").textContent.includes("Start tracking your food habits") && document.getElementById("foodBody").textContent.includes("Didn't") && document.getElementById("foodBody").textContent.includes("What you'll unlock"));
-    Focus.Store.settings.noJunkFoodLog = savedFoodLog;
 
     // --- settings sections: six tabs, each with its content ---
     // (Tab clicks are handled by app.js delegation, which this harness

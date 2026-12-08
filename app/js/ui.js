@@ -10,20 +10,8 @@
   const Store = () => Focus.Store;
   const St = () => Focus.Stats;
   const C = () => Focus.Charts;
-  const F = () => Focus.Food;
 
-  /* Monthly challenges (and the badges they earn) are opt-out: they show unless
-   * the user switched them off in Settings › Preferences. The stored challenges
-   * are always kept — the switch only hides the feature's surfaces. */
-  const challengesOn = () => Store().settings.challengesEnabled !== false;
 
-  /* Two kinds of challenge: the classic monthly goal (labelled with its month)
-   * and named special editions (World Mental Health Day, and so on). Both keep
-   * the same month/year slot, completion date and badge pipeline. */
-  const isSpecialChallenge = (challenge) => Store().challengeKindOf(challenge) === "special";
-  const challengeLabel = (challenge) => (isSpecialChallenge(challenge) ? challenge.name : St().MONTHS_LONG[challenge.month - 1]);
-  /** One-line description of a challenge for tooltips/aria — never empty. */
-  const challengeTip = (challenge) => (isSpecialChallenge(challenge) ? challenge.name : St().MONTHS_LONG[challenge.month - 1]) + " " + challenge.year + ": " + challenge.description;
 
   /* ---------------- shared state ---------------- */
 
@@ -37,10 +25,7 @@
     importPending: null,
     qaMode: "workout",
     accentOpen: false,
-    dashEnter: false,
-    // Year groups the user opened/closed by hand (year -> bool), so re-renders
-    // keep their choice. Years without an entry follow the default below.
-    challengeYearOpen: {}
+    dashEnter: false
   };
 
   /* Set when the Dashboard view is shown — the next render plays the staggered
@@ -598,24 +583,6 @@
    * DASHBOARD
    * =================================================================== */
 
-  function foodHabitCardHTML(iso, compact) {
-    const goals = Store().settings.goals || {};
-    const enabled = goals.avoidJunkFood !== false;
-    if (!enabled) return "";
-    const status = St().foodHabitStatus(Store().settings.noJunkFoodLog, iso);
-    const label = status === true ? "No junk food" : status === "some" ? "Some junk food" : status === false ? "Junk-food day" : "Not logged";
-    const cls = status === true ? "is-avoided" : status === "some" ? "is-partial" : status === false ? "is-junk" : "is-unlogged";
-    return `<div class="food-habit ${compact ? "food-habit-compact" : ""} ${cls}" role="group" aria-label="Don't eat junk food for ${iso}">
-      <div class="food-habit-copy"><b>🥗 Don't eat junk food</b><span class="food-habit-status" role="status">${label}</span></div>
-      <div class="food-habit-actions">
-        <button type="button" class="btn btn-sm ${status === true ? "btn-primary" : "btn-ghost"}" data-action="food-log" data-date="${iso}" data-status="true" aria-pressed="${status === true}">No junk food</button>
-        <button type="button" class="btn btn-sm ${status === "some" ? "btn-warning" : "btn-ghost"}" data-action="food-log" data-date="${iso}" data-status="some" aria-pressed="${status === "some"}">Some junk</button>
-        <button type="button" class="btn btn-sm ${status === false ? "btn-danger" : "btn-ghost"}" data-action="food-log" data-date="${iso}" data-status="false" aria-pressed="${status === false}">Junk-food day</button>
-        ${status !== null ? `<button type="button" class="btn btn-sm btn-ghost" data-action="food-log" data-date="${iso}" data-status="clear">Clear log</button>` : ""}
-      </div>
-    </div>`;
-  }
-
   function renderDashboard() {
     const year = Focus.App.year();
     const today = St().todayISO();
@@ -639,25 +606,8 @@
 
     const grid = document.getElementById("dashGrid");
     const parts = [];
-    // Earned badges live in the KPI cards below (year totals + year-over-year),
-    // not in a panel of their own.
-    const badgesYear = challengesOn() ? Store().challenges.filter((challenge) => challenge.completed && challenge.year === year).length : 0;
-    const badgesPrev = challengesOn() ? Store().challenges.filter((challenge) => challenge.completed && challenge.year === year - 1).length : 0;
 
-    // --- Quick add card + today's explicit food-habit check-in ---
-    // Dashboard consumes the Food engine for its summary; the Food section owns the logic.
     parts.push(quickAddCardHTML());
-    if ((Store().settings.goals || {}).avoidJunkFood !== false) {
-      parts.push(`<div class="card food-habit-card">${foodHabitCardHTML(today, false)}<p class="food-habit-note">Your logged days power the trends in <button type="button" class="link-btn" data-action="goto" data-view="food">Food</button>.</p></div>`);
-      try {
-        if (F() && F().overview) {
-          const fo = F().overview(Store().settings.noJunkFoodLog, today);
-          const statusLabel = fo.todayStatus === "none" ? "No junk food ✓" : fo.todayStatus === "some" ? "Some junk food" : fo.todayStatus === "full" ? "Junk-food day" : "Not logged yet";
-          const trendBit = fo.enoughForTrends ? ` · Trend: ${fo.trend}` : "";
-          parts.push(`<div class="card food-dash-summary" role="note" aria-label="Food summary"><div><b>🥗 Food · ${fo.currentStreak}-day streak</b><span>${statusLabel}${trendBit}</span></div><button type="button" class="btn btn-sm btn-ghost" data-action="goto" data-view="food">Open Food</button></div>`);
-        }
-      } catch (e) { /* dashboard summary is best-effort */ }
-    }
 
     // --- KPI stat cards (4, one row on desktop) ---
     const best = yStats.bestMonth;
@@ -675,7 +625,6 @@
           { label: "Duration", value: yStats.duration ? St().fmtDuration(yStats.duration) : "—" },
           { label: "Avg workouts / month", value: St().fmtNum(yStats.avgWorkoutsPerMonth, 1) },
           { label: "Best month", value: best ? best.label + " (" + St().fmtNum(best.days) + "d)" : "—" },
-          ...(challengesOn() ? [{ label: "Challenge badges", value: St().fmtNum(badgesYear), emoji: "🏆" }] : [])
         ]
       })}
       ${statCard({
@@ -694,7 +643,6 @@
           { label: "Calories", value: St().fmtNum(yStats.calories) + " vs " + St().fmtNum(prev.calories), delta: yStats.calories - prev.calories },
           { label: "Workout days", value: St().fmtNum(yStats.days) + " vs " + St().fmtNum(prev.days), delta: yStats.days - prev.days },
           { label: "Longest streak", value: yStats.longestStreak + " vs " + prev.longestStreak },
-          ...(challengesOn() ? [{ label: "Challenge badges", value: St().fmtNum(badgesYear) + " vs " + St().fmtNum(badgesPrev), delta: badgesYear - badgesPrev }] : [])
         ]
       })}
       ${goalsCardHTML()}
@@ -1079,7 +1027,7 @@
   /** Progress toward the user's goals (set in Settings). Shown as a stat card. */
   function goalsCardHTML() {
     const g = Store().settings.goals || {};
-    const has = g.calPerDay != null || g.durPerDay != null || g.workoutsPerWeek != null || g.avoidJunkFood !== false;
+    const has = g.calPerDay != null || g.durPerDay != null || g.workoutsPerWeek != null;
     if (!has) {
       return statCard({
         title: "Goals", icon: "target", cls: "amber",
@@ -1098,18 +1046,12 @@
       if (goal == null) return null;
       return { label, value: `${St().fmtNum(cur)} / ${St().fmtNum(goal)} ${unit} ${met ? "✅" : "⏳"}`, emoji: icon };
     };
-    // The no-junk-food habit is a daily goal like the others: met only when
-    // today is explicitly logged as a no-junk-food day (single source: Food engine).
-    const foodMet = g.avoidJunkFood !== false
-      ? { label: "Don't eat junk food (today)", value: (F() ? F().isGoalMet(Store().settings.noJunkFoodLog, today) : St().foodHabitStatus(Store().settings.noJunkFoodLog, today) === true) ? "met ✅" : "open ⏳", emoji: "🥗" }
-      : null;
     return statCard({
       title: "Goals", icon: "target", cls: "amber",
       rows: [
         row("Calories (today)", "🔥", cal, g.calPerDay, "kcal", !!(hits && hits.calHit)),
         row("Duration (today)", "⏱️", dur, g.durPerDay, "min", !!(hits && hits.timeHit)),
-        row("Workouts (this week)", "🎯", wk, g.workoutsPerWeek, "", wk >= g.workoutsPerWeek),
-        foodMet
+        row("Workouts (this week)", "🎯", wk, g.workoutsPerWeek, "", wk >= g.workoutsPerWeek)
       ].filter(Boolean)
     });
   }
@@ -1146,13 +1088,6 @@
   function renderCalendar() {
     const year = Focus.App.year();
     const all = Store().workouts;
-    const completedChallenges = challengesOn() ? Store().challenges.filter((challenge) => challenge.completed) : [];
-    const completedByMonth = new Map();
-    completedChallenges.forEach((challenge) => {
-      const key = `${challenge.year}-${String(challenge.month).padStart(2, "0")}`;
-      if (!completedByMonth.has(key)) completedByMonth.set(key, []);
-      completedByMonth.get(key).push(challenge);
-    });
     const seg = document.querySelectorAll("#calModeSeg .seg-btn");
     seg.forEach((b) => b.classList.toggle("is-active", b.dataset.calMode === state.calMode));
     document.getElementById("calLegend").innerHTML = `
@@ -1162,13 +1097,13 @@
 
     const body = document.getElementById("calendarBody");
     if (state.calMode === "year") {
-      body.innerHTML = yearHeatGrid(all, year, true, completedByMonth);
+      body.innerHTML = yearHeatGrid(all, year, true);
     } else {
       renderMonthView();
     }
   }
 
-  function yearHeatGrid(all, year, interactive, completedByMonth = new Map()) {
+  function yearHeatGrid(all, year, interactive) {
     const ms = St().monthlyStats(all, year);
     const g = Store().settings.goals || {};
     // Independent per-day goal statuses (🔥 calories and ⏱️ time evaluated separately).
@@ -1214,12 +1149,9 @@
         g.calPerDay != null && calCnt ? `<span class="goal-chip cal" title="Days that hit your calorie goal">🔥 ${calCnt}</span>` : "",
         g.durPerDay != null && durCnt ? `<span class="goal-chip time" title="Days that hit your duration goal">⏱️ ${durCnt}</span>` : ""
       ].filter(Boolean).join("");
-      const monthChallenges = completedByMonth.get(`${year}-${String(i + 1).padStart(2, "0")}`) || [];
-      const challenge = monthChallenges[0];
-      const shield = challenge ? `<span class="challenge-shield" style="--badge-color:${challengeColor(challenge.month)}" role="img" aria-label="${monthChallenges.length} completed challenge${monthChallenges.length === 1 ? "" : "s"}: ${esc(monthChallenges.map((c) => challengeTip(c)).join("; "))}" title="${esc(monthChallenges.map((c) => challengeTip(c) + (c.completionDate ? " · " + St().prettyDate(c.completionDate) : "")).join("; "))}">${SHIELD_ICON}</span>${monthChallenges.length > 1 ? `<small class="challenge-shield-count">+${monthChallenges.length - 1}</small>` : ""}` : "";
       return `
         <div class="card month-card ${isCur ? "is-current" : ""}" data-action="openmonth" data-month="${i + 1}">
-          <div class="month-head"><strong>${m.label}</strong><span class="${m.days ? "" : "rest"}">${m.days ? m.days + "d · " + St().fmtNum(m.calories) + " kcal" : "rest"}</span>${shield}</div>
+          <div class="month-head"><strong>${m.label}</strong><span class="${m.days ? "" : "rest"}">${m.days ? m.days + "d · " + St().fmtNum(m.calories) + " kcal" : "rest"}</span></div>
           <div class="heat">${cells.join("")}</div>
           <div class="month-foot">${foot}</div>
         </div>`;
@@ -1249,8 +1181,6 @@
     const today = St().todayISO();
     const sel = state.calDay;
     const g = Store().settings.goals || {};
-    const foodLog = Store().settings.noJunkFoodLog || {};
-    const monthChallenge = challengesOn() ? Store().challenges.find((challenge) => challenge.completed && challenge.year === year && challenge.month === month) : null;
     // Independent per-day goal statuses (🔥 calories and ⏱️ time evaluated separately).
     const gs = St().dailyGoalStatus(all, g);
 
@@ -1312,9 +1242,8 @@
           <div class="t"><b>${mStats.duration ? St().fmtDuration(mStats.duration) : "—"}</b><span>duration</span></div>
           <div class="t"><b>${mStats.bestStreak ? mStats.bestStreak + "d" : "—"}</b><span>best workout streak</span></div>
         </div>
-        ${gLine}        ${(() => { const range = St().monthRange(year, month); const top = St().bestTrainingDay(all, range.start, range.end); return `<div class="food-summary month-training-highlight"><div><b>🏅 Best training day</b><span>${top ? St().prettyDate(top.date) + " · " + top.workouts + " workouts · " + St().fmtNum(top.calories) + " kcal" : "No workout recorded this month."}</span></div></div>`; })()}
-        ${foodHabitSummaryHTML(foodLog, year, month, today)}
-        <div style="font-size:13px;color:var(--text-dim)">Click a day to see its workouts and log your food goal.</div>
+        ${gLine}        ${(() => { const range = St().monthRange(year, month); const top = St().bestTrainingDay(all, range.start, range.end); return `<div class="month-training-highlight"><div><b>🏅 Best training day</b><span>${top ? St().prettyDate(top.date) + " · " + top.workouts + " workouts · " + St().fmtNum(top.calories) + " kcal" : "No workout recorded this month."}</span></div></div>`; })()}
+        <div style="font-size:13px;color:var(--text-dim)">Click a day to see its workouts.</div>
         <div class="day-actions">
           <button class="btn btn-primary" data-action="quick-add">${ICONS.plus} Add workout</button>
           <button class="btn btn-ghost" data-action="add-measurement">${ICONS.scale} Add measurement</button>
@@ -1325,7 +1254,7 @@
       <div class="cal-toolbar" style="justify-content:space-between;margin-top:0">
         <div class="year-picker" style="padding:3px">
           <button class="icon-btn" id="calMonthPrev">${ICONS.back}</button>
-          <span class="challenge-month-label" style="font-weight:700;min-width:130px;text-align:center">${St().MONTHS_LONG[month - 1]} ${year}${monthChallenge ? `<span style="--badge-color:${challengeColor(month)}" role="img" aria-label="${isSpecialChallenge(monthChallenge) ? "Special edition completed: " : "Monthly challenge completed: "}${esc(challengeTip(monthChallenge))}" title="${esc(challengeTip(monthChallenge))}${monthChallenge.completionDate ? " · completed " + esc(St().prettyDate(monthChallenge.completionDate)) : ""}">${SHIELD_ICON}</span>` : ""}</span>
+          <span class="cal-month-label" style="font-weight:700;min-width:130px;text-align:center">${St().MONTHS_LONG[month - 1]} ${year}</span>
           <button class="icon-btn" id="calMonthNext">${ICONS.back.replace('M15 18l-6-6 6-6', 'M9 6l6 6-6 6')}</button>
         </div>
         <button class="btn btn-ghost btn-sm" data-action="cal-year">Back to year view</button>
@@ -1342,27 +1271,6 @@
     body.querySelector("#calMonthNext").onclick = () => { state.calMonth = nextM; if (month === 12) Focus.App.setYear(nextY); state.calDay = null; renderCalendar(); };
   }
 
-  function foodHabitSummaryHTML(log, year, month, refDateISO) {
-    const goals = Store().settings.goals || {};
-    if (goals.avoidJunkFood === false) return "";
-    // Calendar consumes the centralized Food engine (single source of truth).
-    let stats = null;
-    try {
-      if (F() && F().monthStats) {
-        const ms = F().monthStats(log, year, month, refDateISO);
-        stats = { ...ms, avoidedDays: ms.noneDays, partialJunkFoodDays: ms.someDays, junkFoodDays: ms.fullDays };
-      } else stats = St().foodHabitMonthStats(log, year, month, refDateISO);
-    } catch (e) { stats = St().foodHabitMonthStats(log, year, month, refDateISO); }
-    if (!stats || stats.elapsedDays === 0) return `<div class="food-summary"><div><b>🥗 Avoid junk food</b><span>No elapsed days in this month yet.</span></div><div class="food-summary-rate"><b>—</b><span>avoidance · 0 logged</span></div><p>Future dates are excluded.</p></div>`;
-    const rate = stats.avoidanceRate == null ? "—" : Math.round(stats.avoidanceRate * 100) + "%";
-    // Full junk-food days count as 1; "some junk food" days count as 0.5.
-    const monthTotal = stats.junkFoodDays + stats.partialJunkFoodDays * 0.5;
-    const monthTotalLabel = monthTotal === 0 ? "—"
-      : `${monthTotal} junk-food day${monthTotal === 1 ? "" : "s"}`;
-
-    return `<div class="food-summary"><div><b>🥗 Avoid junk food</b><span>${stats.junkFoodDays} full junk-food day${stats.junkFoodDays === 1 ? "" : "s"} · ${stats.partialJunkFoodDays} partial day${stats.partialJunkFoodDays === 1 ? "" : "s"} · ${stats.avoidedDays} no-junk-food day${stats.avoidedDays === 1 ? "" : "s"} · ${monthTotalLabel}</span></div><div class="food-summary-rate"><b>${rate}</b><span>fully avoided · ${stats.avoidedDays} / ${stats.loggedDays} logged</span></div>${stats.loggedDays ? `<p>${stats.unloggedDays} unlogged day${stats.unloggedDays === 1 ? "" : "s"} excluded from the rate.</p>` : `<p>No food days logged yet; unknown dates aren't counted.</p>`}</div>`;
-
-  }
 
   /** Progress vs daily goals for a single day ('' when no goals are set).
    *  `hits` comes from Stats.dailyGoalStatus so calorie/time completion uses
@@ -1397,7 +1305,6 @@
           <div class="t"><b>${cal.duration ? St().fmtDuration(cal.duration) : "—"}</b><span>time</span></div>
         </div>
         ${dayGoalsHTML(cal.calories, cal.duration, hits)}
-        ${foodHabitCardHTML(iso, true)}
         <div class="day-wk-list">
           ${all.map((w) => {
             return `
@@ -1813,11 +1720,6 @@
     ["data", "🔒 Data & Privacy"],
     ["about", "ℹ️ About"]
   ];
-  // One vivid hue per month. Every entry sits at a mid lightness so the white
-  // badge numerals clear ~3:1 or better on all twelve (see .challenge-month-dot).
-  const CHALLENGE_COLORS = ["#d2425c", "#d9633f", "#d2751a", "#a87f0a", "#7e9623", "#3e9b5c", "#1f9683", "#2a8cbf", "#3f6fc4", "#6a5ac9", "#9c4fbe", "#c04587"];
-  const challengeColor = (month) => CHALLENGE_COLORS[(Number(month) - 1 + 12) % 12];
-  const SHIELD_ICON = '<span class="challenge-shield" aria-hidden="true"><svg viewBox="0 0 24 26"><path d="M12 1 22 5v7c0 6.5-4.2 10.5-10 13C6.2 22.5 2 18.5 2 12V5l10-4z"/><path d="m7.5 12.5 3 3 6-6"/></svg></span>';
   const PRIVACY_HTML = `
     <b>Privacy</b>
     <ul class="info-list">
@@ -1844,7 +1746,6 @@
     const w = Store().workouts.length, m = Store().measurements.length;
     const accent = s.accent || "violet";
     const anim = s.animations !== false;
-    const challengesEnabled = s.challengesEnabled !== false;
     const rem = s.backupReminder !== false;
     const remUnit = s.backupReminderUnit || "days";
     const remVal = s.backupReminderDays ?? 10;
@@ -1888,13 +1789,6 @@
             <div class="seg" role="group" aria-label="Animations">
               <button class="seg-btn ${anim ? "is-active" : ""}" data-action="set-animations" data-set-animations="on">✨ On</button>
               <button class="seg-btn ${!anim ? "is-active" : ""}" data-action="set-animations" data-set-animations="off">Off</button>
-            </div>
-          </div>
-          <div class="setting-row">
-            <div class="setting-label"><b>🏆 Challenges &amp; badges</b><span>Monthly goals and special editions, each with a badge for every one you complete. Turn it off and its views, badges and summaries disappear — nothing you logged is deleted.</span></div>
-            <div class="seg" role="group" aria-label="Challenges and badges">
-              <button type="button" class="seg-btn ${challengesEnabled ? "is-active" : ""}" data-action="set-challenges" data-set-challenges="on" aria-pressed="${challengesEnabled}">On</button>
-              <button type="button" class="seg-btn ${!challengesEnabled ? "is-active" : ""}" data-action="set-challenges" data-set-challenges="off" aria-pressed="${!challengesEnabled}">Off</button>
             </div>
           </div>
           <div class="setting-row">
@@ -1984,10 +1878,6 @@
                 <input class="input" id="goalWeight" type="number" min="0" step="any" placeholder="Optional" value="${targetWeightValue}">
                 <select class="select" id="goalWeightUnit" aria-label="Target weight unit"><option value="lb" ${wt === "lb" ? "selected" : ""}>lb</option><option value="kg" ${wt === "kg" ? "selected" : ""}>kg</option></select>
               </div>
-            </div>
-            <div class="setting-row food-goal-toggle">
-              <div class="setting-label"><b>🥗 Don't eat junk food</b><span>Track each day you meet this habit. Unlogged dates stay unknown.</span></div>
-              <button type="button" class="seg-btn ${g.avoidJunkFood !== false ? "is-active" : ""}" data-action="toggle-food-goal" aria-pressed="${g.avoidJunkFood !== false}" aria-label="Don't eat junk food daily goal ${g.avoidJunkFood !== false ? "on" : "off"}">${g.avoidJunkFood !== false ? "On" : "Off"}</button>
             </div>
             <div class="goal-actions">
               <button class="btn btn-primary" data-action="save-goals">${ICONS.check} Save goals</button>
@@ -2138,75 +2028,6 @@
    * the Navy circumference measurements exist) computed from the user's latest
    * recorded measurements — never entered twice.
    */
-  function renderLegacyCompCard() {
-    const el = document.getElementById("progressCompCard");
-    if (!el) return;
-    const ms = Store().measurements;
-    const sex = Store().settings.sex || "male";
-    const sH = Store().settings;
-    const hRec = St().latestOfType(ms, "Height");
-    const wRec = St().latestOfType(ms, "Weight");
-    // Height from the Settings profile wins (it rarely changes); a recorded
-    // Height measurement is the fallback.
-    const hCm = sH.height != null ? St().toCm(sH.height, sH.heightUnit || "cm") : (hRec ? St().toCm(hRec.value, hRec.unit) : null);
-    const wKg = wRec ? St().toKg(wRec.value, wRec.unit) : null;
-    const bmi = St().calcBMI(hCm, wKg);
-    // Neck comes from the Settings profile first (it rarely changes); a historic
-    // Neck measurement is the fallback so old records keep working.
-    const nCm = sH.neck != null ? St().toCm(sH.neck, sH.neckUnit || "cm") : (() => { const r = St().latestOfType(ms, "Neck"); return r ? St().toCm(r.value, r.unit) : null; })();
-    const wstCm = (() => { const r = St().latestOfType(ms, "Waist"); return r ? St().toCm(r.value, r.unit) : null; })();
-    const hipCm = (() => { const r = St().latestOfType(ms, "Hips"); return r ? St().toCm(r.value, r.unit) : null; })();
-    const have = { Neck: nCm != null, Waist: wstCm != null, Hips: hipCm != null };
-    const missing = St().navyNeeds(sex).filter((t) => !have[t]);
-    const bf = bmi != null && missing.length === 0 ? St().calcNavyBodyFat(sex, hCm, nCm, wstCm, hipCm) : null;
-
-    if (bmi == null) {
-      el.innerHTML = `
-        <div class="card data-card comp-card">
-          <div class="card-title"><h3>Body composition</h3><span class="sub">Current BMI & body-fat estimate</span></div>
-          <div class="comp-empty">
-            <div class="es-icon">${ICONS.scale}</div>
-            <p>${sH.height != null
-              ? "Record a <b>Weight</b> measurement — your height is saved in Settings — to see your current BMI"
-              : "Set your <b>Height</b> in Settings and record a <b>Weight</b> measurement to see your current BMI"}${sex === "female" ? " — add your neck in Settings › Profile plus Waist + Hips records for an estimated body fat %." : " — add your neck in Settings › Profile plus a Waist record for an estimated body fat %."}</p>
-          </div>
-        </div>`;
-      return;
-    }
-
-    const bCat = St().bmiCategory(bmi);
-    const wTxt = wRec ? St().fmtNum(wRec.value, 1) + " " + esc(wRec.unit) : null;
-    let bfHTML;
-    if (bf != null) {
-      const cls = St().bodyCompClass(sex, bmi, bf);
-      bfHTML = `
-        <div class="comp-tile">
-          <div class="comp-val"><b>${Number(bf.toFixed(1))}%</b><span>Est. body fat <button type="button" class="info-btn" data-comp-info="bf" aria-label="About body-fat ranges">${ICONS.info}</button></span></div>
-          <div class="bmi-cat ${cls.cls}">${esc(cls.label)}</div>
-          <p class="comp-note">${esc(cls.note)}</p>
-        </div>`;
-    } else {
-      bfHTML = `
-        <div class="comp-tile comp-missing">
-          <div class="comp-val"><span>Est. body fat</span></div>
-          <p>Add <b>${missing.join("</b> + <b>")}</b> to estimate body fat %.</p>
-        </div>`;
-    }
-    el.innerHTML = `
-      <div class="card data-card comp-card">
-        <div class="card-title"><h3>Body composition</h3><span class="sub">from your latest measurements</span></div>
-        <div class="comp-grid">
-          <div class="comp-tile">
-            <div class="comp-val"><b>${Number(bmi.toFixed(1))}</b><span>Current BMI <button type="button" class="info-btn" data-comp-info="bmi" aria-label="About BMI ranges">${ICONS.info}</button></span></div>
-            <div class="bmi-cat ${bCat.cls}">${esc(bCat.label)}</div>
-            <p class="comp-note">${wTxt ? "Latest weight: " + wTxt : "Based on your latest Height & Weight records."}</p>
-          </div>
-          ${bfHTML}
-        </div>
-      </div>`;
-    bindCompInfoButtons(el, () => ({ sex, bmi }));
-  }
-
   function renderProgress() {
     const all = Store().measurements;
     const profile = Store().settings;
@@ -2254,64 +2075,254 @@
     }
 
     const unit = analysis.unit || "";
+    const typeName = state.progType;
+    const typeLower = state.progType.toLowerCase();
     const fmt = (v, dp = 1) => v == null ? "—" : `${St().fmtNum(v, dp)}${unit ? " " + esc(unit) : ""}`;
-    const changeVerb = analysis.change < 0 ? "loss" : analysis.change > 0 ? "gain" : "no net change";
-    const headline = analysis.count > 1
-      ? `You started at <b>${fmt(analysis.first.value)}</b> on ${esc(St().prettyDate(analysis.first.date))} and are now <b>${fmt(analysis.latest.value)}</b>. That’s a ${changeVerb} of <b>${fmt(Math.abs(analysis.change))}</b>${analysis.pctChange == null ? "" : ` (${St().fmtNum(Math.abs(analysis.pctChange), 1)}%)`} over ${analysis.spanMonths >= 1 ? `${St().fmtNum(analysis.spanMonths, 1)} months` : `${St().fmtNum(analysis.spanDays, 0)} days`}.`
-      : `Your first ${esc(state.progType.toLowerCase())} reading is <b>${fmt(analysis.first.value)}</b> from ${esc(St().prettyDate(analysis.first.date))}.`;
-    const trendLabel = analysis.trend === "stable" ? "holding steady" : analysis.trend === "down" ? "moving down" : "moving up";
-    const past = analysis.insights.past.map((x) => `<li>${esc(x)}</li>`).join("");
-    const present = analysis.insights.present.map((x) => `<li>${esc(x)}</li>`).join("");
-    const future = analysis.insights.future.map((x) => `<li>${esc(x)}</li>`).join("");
-    const previousValue = analysis.lastChange == null ? "No previous reading" : `${analysis.lastChange > 0 ? "+" : ""}${fmt(analysis.lastChange)} since ${esc(St().prettyDate(analysis.lastChangeDate))}`;
-    const projectionValue = analysis.projections.threeMonths == null ? "More readings needed" : `${fmt(analysis.projections.threeMonths)} in 3 months`;
-    const milestoneValue = analysis.projections.endOfYear == null ? null
-      : `${fmt(analysis.projections.endOfYear)} by Dec 31 · ${fmt(analysis.projections.endOfNextJanuary)} by Jan 31`;
-    const targetValue = state.progType === "Weight" && analysis.goalETA && profile.goals && profile.goals.weight != null
+    const signed = (v, dp = 1) => `${v > 0 ? "+" : ""}${fmt(v, dp)}`;
+    const pctTxt = analysis.pctChange == null ? "" : ` (${analysis.pctChange > 0 ? "+" : ""}${St().fmtNum(analysis.pctChange, 1)}%)`;
+    const hasHistory = analysis.count > 1;
+
+    // One concise sentence: start → current → total change. No metric repetition.
+    const headline = hasHistory
+      ? (analysis.change === 0
+        ? `You started at <b>${fmt(analysis.first.value)}</b> and are currently at <b>${fmt(analysis.latest.value)}</b> — no net change so far.`
+        : `You started at <b>${fmt(analysis.first.value)}</b> and are currently at <b>${fmt(analysis.latest.value)}</b> — a total change of <b>${signed(analysis.change)}${pctTxt}</b>.`)
+      : `Your first ${esc(typeLower)} reading is <b>${fmt(analysis.first.value)}</b> from ${esc(St().prettyDate(analysis.first.date))}.`;
+
+    // Structured insights: built ONLY from engine outputs (no duplicate math).
+    // Each card = { key, title, main (safe HTML with <b>/hl), details groups }.
+    // Selection is adaptive: trend first, then recent pattern, monthly, outlook.
+    const targetGoal = typeName === "Weight" && analysis.goalETA && profile.goals && profile.goals.weight != null
       ? St().convertTo(profile.goals.weight, profile.goals.goalWeightUnit || profile.weightUnit || "lb", unit) : null;
-    const targetDate = targetValue == null ? null : `${fmt(targetValue)} by ${esc(analysis.goalETA.label)}`;
+    const insights = buildProgressInsights(analysis, { typeName, typeLower, unit, fmt, signed, hasHistory, targetGoal });
+
+    // Secondary statistics live behind a quiet toggle — never competing with
+    // the primary Current / Lowest / Highest / Total change hierarchy.
+    const detailRows = [];
+    if (hasHistory) {
+      detailRows.push(["Average", fmt(analysis.average)]);
+      if (analysis.lastChange != null) detailRows.push(["Last change", `${signed(analysis.lastChange)} · ${esc(St().shortDate(analysis.lastChangeDate))}`]);
+      if (analysis.r2 != null) detailRows.push(["Trend fit", `${St().fmtNum(analysis.r2 * 100, 0)}%`]);
+      if (analysis.recordsPerMonth != null) detailRows.push(["Logging pace", `≈${St().fmtNum(analysis.recordsPerMonth, 1)} readings/month`]);
+      if (analysis.projections.endOfYear != null) detailRows.push(["Year end", `${fmt(analysis.projections.endOfYear)} · Jan 31 ${fmt(analysis.projections.endOfNextJanuary)}`]);
+    }
+
+    const rangeHTML = hasHistory ? `
+        <div class="jh-side">
+          <div class="jh-row"><span>Lowest</span><b>${fmt(analysis.lowest.value)}</b><em>${esc(St().shortDate(analysis.lowest.date))}</em></div>
+          <div class="jh-row"><span>Highest</span><b>${fmt(analysis.highest.value)}</b><em>${esc(St().shortDate(analysis.highest.date))}</em></div>
+          <div class="jh-row"><span>Total change</span><b>${signed(analysis.change)}${pctTxt}</b></div>
+        </div>` : `
+        <div class="jh-side"><div class="jh-note">Range and change appear with a second reading.</div></div>`;
 
     statsCard.innerHTML = `
       <div class="progress-story">
       <div class="card progress-journey">
-        <div class="card-title"><h3>Your ${esc(state.progType)} Journey</h3><span class="sub">${analysis.count} reading${analysis.count === 1 ? "" : "s"} · ${esc(St().prettyDate(analysis.first.date))} → ${esc(St().prettyDate(analysis.latest.date))}</span></div>
-        <p class="progress-narrative">${headline}${targetDate ? `<span class="journey-target">Goal forecast: ${targetDate}</span>` : ""}</p>
-        <div class="progress-key-stats">
-          <div class="stat-mini"><div class="l">Average</div><div class="v">${fmt(analysis.average)}</div></div>
-          <div class="stat-mini"><div class="l">Last</div><div class="v">${fmt(analysis.latest.value)} <small>${esc(St().shortDate(analysis.latest.date))}</small></div></div>
-          <div class="stat-mini"><div class="l">Lowest</div><div class="v">${fmt(analysis.lowest.value)} <small>${esc(St().shortDate(analysis.lowest.date))}</small></div></div>
-          <div class="stat-mini"><div class="l">Highest</div><div class="v">${fmt(analysis.highest.value)} <small>${esc(St().shortDate(analysis.highest.date))}</small></div></div>
-          <div class="stat-mini"><div class="l">Total change</div><div class="v">${analysis.change > 0 ? "+" : ""}${fmt(analysis.change)}${analysis.pctChange == null ? "" : ` <small>${analysis.pctChange > 0 ? "+" : ""}${St().fmtNum(analysis.pctChange, 1)}%</small>`}</div></div>
+        <div class="card-title"><h3>Your ${esc(typeName)} Journey</h3><span class="sub">${analysis.count} reading${analysis.count === 1 ? "" : "s"} · ${esc(St().prettyDate(analysis.first.date))} → ${esc(St().prettyDate(analysis.latest.date))}</span></div>
+        <p class="progress-narrative">${headline}</p>
+        <div class="journey-hero">
+          <div class="jh-current"><span>Current</span><b>${St().fmtNum(analysis.latest.value, 1)}${unit ? ` <small>${esc(unit)}</small>` : ""}</b><em>${esc(St().prettyDate(analysis.latest.date))}</em></div>
+          ${rangeHTML}
         </div>
-        <div class="journey-sections">
-          <section class="journey-section" aria-label="Trend">
-            <h5 class="journey-section-title">Trend</h5>
-            <div class="journey-trend ${analysis.trend === "stable" ? "neutral" : analysis.trend === "down" ? "good-down" : "bad-up"}">
-              <div><b>${trendLabel}</b><span>${analysis.ratePerMonth == null ? "Rate available with more history" : `${analysis.ratePerMonth > 0 ? "+" : ""}${St().fmtNum(analysis.ratePerMonth, 2)} ${esc(unit)}/month · fit ${analysis.r2 == null ? "—" : St().fmtNum(analysis.r2 * 100, 0) + "%"}`}</span></div>
-              <div><b>${esc(previousValue)}</b><span>last change</span></div>
-            </div>
-          </section>
-          <section class="journey-section" aria-label="Projection">
-            <h5 class="journey-section-title">Projection</h5>
-            <div class="journey-forecast">
-              <div><b>${esc(projectionValue)}</b><span>linear trend estimate</span></div>
-              ${milestoneValue ? `<div><b>${esc(milestoneValue)}</b><span>year-end + Jan projection</span></div>` : ""}
-            </div>
-          </section>
-        </div>
-        ${analysis.recommendation ? `<p class="progress-recommendation">${esc(analysis.recommendation)}</p>` : ""}
+        ${detailRows.length ? `<details class="progress-more"><summary>Details</summary><dl>${detailRows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join("")}</dl></details>` : ""}
       </div>
       <div class="card progress-insights">
-        <div class="card-title"><h3>Insights</h3><span class="sub">A reading of your trend — not a diagnosis</span></div>
-        <div class="insight-groups">
-          <section><h4>How you did</h4><ul>${past}</ul></section>
-          <section><h4>How you’re doing</h4><ul>${present || "<li>More readings will reveal your current pace.</li>"}</ul></section>
-          <section><h4>How you’ll do</h4><ul>${future}</ul></section>
+        <div class="card-title"><h3>Insights</h3><span class="sub">${insights.length} finding${insights.length === 1 ? "" : "s"} · from your readings</span></div>
+        <div class="ins-cards">
+          ${insights.map(insightCardHTML).join("")}
         </div>
       </div>
       </div>`;
 
     renderProgressTable(analysis);
+  }
+
+  /* ---------------- progress insights (structured, engine-backed) ---------------- */
+
+  /**
+   * Build 1–4 insight cards from a ProgressEngine analysis object.
+   * Reads engine outputs only — never refits a regression. Returns cards in
+   * priority order: trend → recent pattern → monthly comparison → outlook.
+   * Each card: { key, title, main (safe HTML), details: [{ heading, rows }] }.
+   * Neutral language throughout: direction alone never implies good or bad.
+   */
+  function buildProgressInsights(a, ctx) {
+    const { typeName, typeLower, unit, fmt, signed, hasHistory, targetGoal } = ctx;
+    const u = unit ? esc(unit) : "";
+    const cards = [];
+    const hl = (txt) => `<span class="ins-hl">${txt}</span>`;
+    const b = (txt) => `<b>${txt}</b>`;
+    const num = (v, dp = 1) => esc(St().fmtNum(v, dp));
+
+    // Reliability of the fitted trend, from engine fit quality + data density.
+    // "limited" = sparse/irregular history or weak fit → hedge the wording.
+    const fitN = a.rateBasis || a.recentCount || a.count;
+    const r2 = a.r2;
+    const limited = a.count < 3 || fitN < 3 || (r2 != null && r2 < 0.3);
+    const fitNote = limited
+      ? "Based on a short or scattered history — treat the direction as tentative until more readings fill in the pattern."
+      : r2 != null && r2 < 0.6
+        ? "Readings fluctuate around the trend line, so the pace may shift as you log more."
+        : "Readings follow the trend line fairly closely.";
+
+    const trendCls = a.trend === "down" ? "is-down" : a.trend === "up" ? "is-up" : "is-steady";
+    const spanTxt = a.spanMonths != null && a.spanMonths >= 1
+      ? `over ${num(a.spanMonths, a.spanMonths < 2 ? 1 : 0)} months` : null;
+
+    // 1) Trend — always present. Answers: direction, pace, evidence.
+    if (!hasHistory) {
+      cards.push({
+        key: "baseline", title: "Baseline",
+        main: `Your first ${esc(typeLower)} reading is ${b(fmt(a.first.value))} — log one more to reveal a trend.`,
+        details: [{
+          heading: "What this means",
+          rows: [
+            ["Recorded", `${b(fmt(a.first.value))} · ${esc(St().prettyDate(a.first.date))}`],
+            ["Next step", "Add a second reading; pace and projections unlock then."]
+          ]
+        }]
+      });
+    } else if (a.trend === "stable" || a.ratePerMonth == null) {
+      cards.push({
+        key: "trend", title: "Trend",
+        main: `${esc(typeName)} is holding ${hl("steady")}${a.count >= 2 ? ` across ${b(esc(String(a.count)))} readings` : ""}.`,
+        details: [{
+          heading: "Supporting evidence",
+          rows: [
+            ["Readings analysed", `${b(esc(String(fitN)))}${a.recentWindowStart ? ` · since ${esc(St().shortDate(a.recentWindowStart))}` : ""}`],
+            ["Recent average", b(fmt(a.recentAverage))],
+            ["All-time average", b(fmt(a.average))],
+            ...(a.consistency && a.consistency.standardDeviation != null ? [["Typical variation", `±${num(a.consistency.standardDeviation)} ${u}`]] : []),
+            ["Reliability", esc(fitNote)]
+          ]
+        }]
+      });
+    } else {
+      const dir = a.trend === "down" ? "downward" : "upward";
+      const pace = `${num(Math.abs(a.ratePerMonth), 2)} ${u}/month`;
+      cards.push({
+        key: "trend", title: "Trend",
+        main: `${esc(typeName)} is trending ${hl(`<span class="ins-trend ${trendCls}">${dir}</span>`)} at ${b(esc(pace))} ${spanTxt ? `<span class="ins-muted">· ${fitN} readings ${esc(spanTxt)}</span>` : ""}.`,
+        details: [{
+          heading: "Supporting evidence",
+          rows: [
+            ["Analysis window", `${b(esc(String(fitN)))} readings${a.recentWindowStart ? ` since ${esc(St().shortDate(a.recentWindowStart))}` : ""}`],
+            ["Estimated pace", b(esc(pace))],
+            ["Recent average", b(fmt(a.recentAverage))],
+            ["All-time average", b(fmt(a.average))],
+            ...(r2 != null ? [["Trend fit", `${b(num(r2 * 100, 0) + "%")} <span class="ins-muted">— how closely the trend follows your readings; lower means more fluctuation.</span>`]] : []),
+            ...(a.consistency && a.consistency.standardDeviation != null ? [["Typical variation", `±${num(a.consistency.standardDeviation)} ${u}`]] : []),
+            ["Reliability", esc(fitNote)],
+            ...(a.rateBasis != null && a.rateBasis < a.count ? [["Note", "Older readings set the context; the pace comes from your most recent window."]] : [])
+          ]
+        }]
+      });
+    }
+
+    if (!hasHistory) return cards;
+
+    // 2) Recent pattern — only when it adds something beyond the trend:
+    // recent-vs-all-time divergence, notable stability, or streaks.
+    if (a.count >= 3 && a.recentAverage != null && a.average != null) {
+      const diff = a.recentAverage - a.average;
+      const denom = Math.abs(a.average) || 1;
+      const diffPct = diff / denom * 100;
+      const cv = a.consistency && a.consistency.coefficientOfVariation;
+      const stableReadings = cv != null && cv < 2;
+      const divergent = Math.abs(diffPct) >= 1;
+      const streak = a.streaks && a.streaks.current >= 2 ? a.streaks.current : 0;
+      // Overall direction from first→latest vs recent fitted direction.
+      const overallDir = a.change === 0 ? "stable" : a.change < 0 ? "down" : "up";
+      const disagrees = overallDir !== "stable" && a.trend !== "stable" && overallDir !== a.trend;
+      if (divergent || disagrees || stableReadings || streak) {
+        let main;
+        if (disagrees) {
+          main = `Lately ${hl("steady or turning")} while the longer history points ${overallDir === "down" ? "down" : "up"} — recent readings average ${b(fmt(a.recentAverage))} vs ${b(fmt(a.average))} all-time.`;
+        } else if (stableReadings && a.trend === "stable") {
+          main = `Recent readings look ${hl("stable")} around ${b(fmt(a.recentAverage))}${cv != null ? ` <span class="ins-muted">· varies ≈${num(cv, 1)}%</span>` : ""}.`;
+        } else if (divergent) {
+          main = `Recent readings average ${b(fmt(a.recentAverage))} — ${b((diff > 0 ? "+" : "") + num(diff) + (u ? " " + esc(unit) : ""))} ${diff > 0 ? "above" : "below"} your all-time average of ${b(fmt(a.average))}.`;
+        } else {
+          main = `${b(esc(String(streak)))} consecutive readings moving ${a.trend === "down" ? "down" : "up"} — latest change ${b(ctx.signed(a.lastChange))}.`;
+        }
+        const rows = [
+          ["Recent average", b(fmt(a.recentAverage))],
+          ["All-time average", b(fmt(a.average))],
+          ["Difference", `${b((diff > 0 ? "+" : "") + num(diff) + (u ? " " + esc(unit) : ""))} (${b((diffPct > 0 ? "+" : "") + num(diffPct, 1) + "%")})`],
+        ];
+        if (a.lastChange != null) rows.push(["Latest change", `${b(ctx.signed(a.lastChange))} · ${esc(St().shortDate(a.lastChangeDate))}`]);
+        if (a.consistency && a.consistency.standardDeviation != null) rows.push(["Typical variation", `±${num(a.consistency.standardDeviation)} ${u}${cv != null ? ` · ≈${num(cv, 1)}% of average` : ""}`]);
+        if (a.recordsPerMonth != null) rows.push(["Logging pace", `≈${num(a.recordsPerMonth, 1)} readings/month`]);
+        if (streak) rows.push(["Streak", `${b(esc(String(streak)))} in a row ${a.trend === "down" ? "down" : a.trend === "up" ? "up" : "same direction"}`]);
+        cards.push({ key: "recent", title: "Recent", main, details: [{ heading: "Recent vs history", rows }] });
+      }
+    }
+
+    // 3) Monthly comparison — only for distinct calendar months with both values.
+    const mc = a.monthComparison;
+    if (mc && mc.change != null && mc.currentMonth !== mc.previousMonth && mc.change !== 0 && mc.current != null && mc.previous != null) {
+      const dirWord = mc.change < 0 ? "lower" : "higher";
+      cards.push({
+        key: "monthly", title: "This month",
+        main: `${esc(insMonthLabel(mc.currentMonth))} sits ${b(Math.abs(mc.change) != null ? num(Math.abs(mc.change)) + (u ? " " + esc(unit) : "") : "—")} ${hl(dirWord)} than last month.`,
+        details: [{
+          heading: "Month over month",
+          rows: [
+            [esc(insMonthLabel(mc.currentMonth)), b(fmt(mc.current))],
+            [esc(insMonthLabel(mc.previousMonth)), b(fmt(mc.previous))],
+            ["Change", b(ctx.signed(mc.change))]
+          ]
+        }]
+      });
+    }
+
+    // 4) Outlook — most useful forecast only in main; milestones live in details.
+    const p = a.projections || {};
+    if (targetGoal != null && a.goalETA) {
+      const rows = [
+        ["Goal", b(fmt(targetGoal))],
+        ["Estimated arrival", b(esc(a.goalETA.label))],
+        ["Pace behind it", a.ratePerMonth != null ? `${b((a.ratePerMonth > 0 ? "+" : "") + num(a.ratePerMonth, 2) + (u ? " " + esc(unit) : "") + "/mo")}` : "—"],
+      ];
+      if (p.threeMonths != null) rows.push(["At 3 months", fmt(p.threeMonths)]);
+      if (p.endOfYear != null) rows.push(["Year end", fmt(p.endOfYear)]);
+      rows.push(["Note", "Estimated from your current pace — it moves as new readings arrive."]);
+      cards.push({
+        key: "outlook", title: "Outlook",
+        main: `At this pace, around ${b(fmt(targetGoal))} by ${b(esc(a.goalETA.label))}.`,
+        details: [{ heading: "Forecast detail", rows }]
+      });
+    } else if (p.threeMonths != null) {
+      const rows = [
+        ["In 1 month", p.oneMonth != null ? `≈${b(fmt(p.oneMonth))}` : "—"],
+        ["In 3 months", `≈${b(fmt(p.threeMonths))}`],
+        ["In 6 months", p.sixMonths != null ? `≈${b(fmt(p.sixMonths))}` : "—"],
+      ];
+      if (p.endOfYear != null) rows.push(["Year end", fmt(p.endOfYear)]);
+      rows.push(["Note", "Projection, not a promise — based on the current pattern."]);
+      cards.push({
+        key: "outlook", title: "Outlook",
+        main: `Estimated ${b("≈" + fmt(p.threeMonths))} in 3 months at the current pace.`,
+        details: [{ heading: "Forecast detail", rows }]
+      });
+    }
+
+    return cards;
+  }
+
+  function insMonthLabel(ym) {
+    const d = new Date(ym + "-01T12:00:00");
+    return Number.isNaN(d.getTime()) ? ym : d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  }
+
+  function insightCardHTML(card) {
+    const rowsHTML = (rows) => rows.map(([k, v]) => `<div class="ins-row"><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+    const groupsHTML = card.details.map((g) => `<div class="ins-group"><p class="ins-group-h">${esc(g.heading)}</p><dl class="ins-dl">${rowsHTML(g.rows)}</dl></div>`).join("");
+    return `<article class="ins-card" data-insight="${esc(card.key)}">
+      <div class="ins-head"><h4>${esc(card.title)}</h4></div>
+      <p class="ins-main">${card.main}</p>
+      <details class="ins-details"><summary>View details</summary><div class="ins-detail-body">${groupsHTML}</div></details>
+    </article>`;
   }
 
   function renderProgressChart(analysis) {
@@ -2323,7 +2334,7 @@
       date: new Date(year + Math.floor(index / 12), index % 12, 1, 12)
     }));
     const monthLabel = (point) => point.date.toLocaleDateString(undefined, { month: "short" });
-    card.innerHTML = `<div class="card"><div class="card-title"><h3>${title}</h3><span class="sub">${analysis.count} readings${analysis.count > 1 ? " · recent-weighted trend + projection through Jan" : ""}</span></div><div class="chart-wrap" id="progChart"></div><div class="progress-chart-legend"><span><i class="actual"></i>Reading</span>${analysis.count > 1 ? '<span><i class="fit"></i>Trend</span><span><i class="forecast"></i>Projection</span>' : ""}</div></div>`;
+    card.innerHTML = `<div class="card"><div class="card-title"><h3>${title}</h3><span class="sub">${analysis.count} readings${analysis.count > 1 ? " · trend + projection" : ""}</span></div><div class="chart-wrap" id="progChart"></div><div class="progress-chart-legend"><span><i class="actual"></i>Reading</span>${analysis.count > 1 ? '<span><i class="fit"></i>Trend</span><span><i class="forecast"></i>Projection</span>' : ""}</div></div>`;
     const plot = document.getElementById("progChart");
     if (!analysis.count) { plot.innerHTML = `<div class="chart-empty">Add a ${esc(analysis.type.toLowerCase())} reading to start your trend.</div>`; return; }
     const rangeStart = `${year}-01-01`;
@@ -2348,10 +2359,10 @@
     const hasTrend = analysis.count > 1;
     const chartLabels = points.map((point) => St().prettyDate(point.date));
     const series = [
-      { name: "Reading", values: points.map((point) => point.actual), color: "var(--accent)" },
+      { name: "Reading", values: points.map((point) => point.actual), color: "var(--accent)", points: true },
       ...(hasTrend ? [
-        { name: "Trend", values: points.map((point) => point.trend), color: "var(--success)" },
-        { name: "Projection", values: points.map((point) => point.projection), color: "var(--warn)" }
+        { name: "Trend", values: points.map((point) => point.trend), color: "var(--success)", opacity: 0.5 },
+        { name: "Projection", values: points.map((point) => point.projection), color: "var(--warn)", opacity: 0.3 }
       ] : [])
     ];
     const currentISO = St().todayISO();
@@ -2390,403 +2401,6 @@
 
   function profileSex() { return Store().settings.sex === "female" ? "female" : "male"; }
 
-  function challengeFormHTML(challenge = {}) {
-    const now = new Date();
-    const kind = Store().challengeKindOf(challenge);
-    const special = kind === "special";
-    const year = challenge.year || now.getFullYear();
-    const month = challenge.month || now.getMonth() + 1;
-    return `<h2>${challenge.id ? "Edit" : "Add"} challenge</h2>
-      <p class="modal-sub">Track a challenge from Apple Watch or set your own target — monthly goals or a one-off special edition.</p>
-      <form id="challengeForm">
-        <div class="field"><label for="challengeKind">Challenge type</label><select class="select" id="challengeKind">
-          <option value="monthly" ${special ? "" : "selected"}>Monthly challenge</option>
-          <option value="special" ${special ? "selected" : ""}>Special edition (limited)</option>
-        </select><small class="field-hint" id="challengeKindHint">${special ? "A named one-off challenge — badges show a ★ and the month it ran in." : "One goal per month, labelled with the month (January, February, …)."}</small></div>
-        <div class="field" id="challengeNameField" ${special ? "" : "hidden"}><label for="challengeName">Challenge name *</label><input class="input" id="challengeName" type="text" maxlength="120" value="${esc(challenge.name || "")}" placeholder="e.g. World Mental Health Day" ${special ? "required" : ""}><small class="field-hint">e.g. World Mental Health Day, New Year Kick-off</small></div>
-        <div class="form-grid">
-          <div class="field"><label for="challengeMonth">Month</label><select class="select" id="challengeMonth">${St().MONTHS_LONG.map((name, index) => `<option value="${index + 1}" ${month === index + 1 ? "selected" : ""}>${name}</option>`).join("")}</select></div>
-          <div class="field"><label for="challengeYear">Year</label><input class="input" id="challengeYear" type="number" min="1900" max="9999" step="1" value="${year}" required></div>
-        </div>
-        <div class="field"><label for="challengeDescription">Challenge description *</label><textarea class="textarea" id="challengeDescription" maxlength="500" rows="3" required placeholder="e.g. Close all rings 30 times">${esc(challenge.description || "")}</textarea></div>
-        <label class="challenge-complete-toggle" for="challengeCompleted">
-          <input id="challengeCompleted" class="challenge-checkbox" type="checkbox" ${challenge.completed ? "checked" : ""} aria-controls="challengeCompletionField">
-          <span class="challenge-checkbox-mark" aria-hidden="true">${ICONS.check}</span>
-          <span class="challenge-toggle-copy"><b>Mark as complete</b><small>Record when you earned this challenge.</small></span>
-        </label>
-        <div class="field challenge-completion-field" id="challengeCompletionField" ${challenge.completed ? "" : "hidden"}>
-          <label for="challengeCompletionDate">Completion date</label>
-          <input class="input" id="challengeCompletionDate" type="date" value="${esc(challenge.completionDate || St().suggestedCompletionDate(month, year, St().todayISO()))}" ${challenge.completed ? "required" : ""}>
-          <small class="field-hint" id="challengeDateHint">Defaults into the challenge’s own month — pick the exact day you earned it.</small>
-        </div>
-        <p class="form-error" id="challengeError" hidden></p>
-        <div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button type="submit" class="btn btn-primary">${challenge.id ? "Save challenge" : "Add challenge"}</button></div>
-      </form>`;
-  }
-
-  function openChallengeForm(challenge = {}) {
-    openModal(challengeFormHTML(challenge), {
-      onOpen: (modal) => {
-        const checkbox = modal.querySelector("#challengeCompleted");
-        const field = modal.querySelector("#challengeCompletionField");
-        const date = modal.querySelector("#challengeCompletionDate");
-        // The completion date defaults into the challenge's own month and year, so
-        // logging an old (or long-running) challenge doesn't start at today. A date
-        // the user typed — or one that was already stored — is never overwritten.
-        const monthSelect = modal.querySelector("#challengeMonth");
-        const yearInput = modal.querySelector("#challengeYear");
-        const dateHint = modal.querySelector("#challengeDateHint");
-        let autoDate = !challenge.completionDate;
-        const suggestedDate = () => St().suggestedCompletionDate(Number(monthSelect.value), Number(yearInput.value), St().todayISO());
-        const applySuggestedDate = () => {
-          const month = Number(monthSelect.value), year = Number(yearInput.value);
-          dateHint.textContent = Number.isInteger(month) && month >= 1 && month <= 12
-            ? `Defaults into ${St().MONTHS_LONG[month - 1]} ${yearInput.value} — pick the exact day you earned it.`
-            : "Pick the exact day you earned this challenge.";
-          if (autoDate) date.value = suggestedDate();
-        };
-        const syncCompletionField = () => {
-          field.hidden = !checkbox.checked;
-          date.required = checkbox.checked;
-          if (checkbox.checked) syncChallengeCompletion();
-        };
-        const syncChallengeCompletion = () => {
-          autoDate = true;
-          applySuggestedDate();
-        };
-        const reapplySuggestedDate = () => {
-          const month = Number(monthSelect.value), year = Number(yearInput.value);
-          dateHint.textContent = Number.isInteger(month) && month >= 1 && month <= 12
-            ? `Defaults into ${St().MONTHS_LONG[month - 1]} ${yearInput.value} — pick the exact day you earned it.`
-            : "Pick the exact day you earned this challenge.";
-          if (autoDate) date.value = suggestedDate();
-        };
-        date.addEventListener("input", () => { autoDate = false; });
-        monthSelect.addEventListener("change", reapplySuggestedDate);
-        yearInput.addEventListener("input", reapplySuggestedDate);
-        checkbox.addEventListener("change", syncCompletionField);
-        syncCompletionField();
-
-        // Selecting "special edition" reveals the name field (and its caret/jump
-        // target stays stable because the month/year row never moves).
-        const kindSelect = modal.querySelector("#challengeKind");
-        const nameField = modal.querySelector("#challengeNameField");
-        const nameInput = modal.querySelector("#challengeName");
-        const kindHint = modal.querySelector("#challengeKindHint");
-        const syncKindField = () => {
-          const special = kindSelect.value === "special";
-          nameField.hidden = !special;
-          nameInput.required = special;
-          kindHint.textContent = special
-            ? "A named one-off challenge — badges show a ★ and the month it ran in."
-            : "One goal per month, labelled with the month (January, February, …).";
-        };
-        kindSelect.addEventListener("change", syncKindField);
-        syncKindField();
-      },
-      onSubmit: async (form, { close }) => {
-        const kind = form.querySelector("#challengeKind").value === "special" ? "special" : "monthly";
-        const name = form.querySelector("#challengeName").value.trim();
-        const description = form.querySelector("#challengeDescription").value.trim();
-        const month = Number(form.querySelector("#challengeMonth").value);
-        const year = Number(form.querySelector("#challengeYear").value);
-        const completed = form.querySelector("#challengeCompleted").checked;
-        const completionDateInput = form.querySelector("#challengeCompletionDate");
-        const fail = (message) => {
-          const error = form.querySelector("#challengeError");
-          error.textContent = message;
-          error.hidden = false;
-        };
-        if (kind === "special" && (!name || name.length > 120)) {
-          fail("Give the special challenge a name (1–120 characters).");
-          return;
-        }
-        if (!description || description.length > 500) {
-          fail("Enter a challenge description of 1–500 characters.");
-          return;
-        }
-        if (!Number.isInteger(month) || month < 1 || month > 12) {
-          fail("Choose a month from January to December.");
-          return;
-        }
-        if (!Number.isInteger(year) || year < 1900 || year > 9999) {
-          fail("Enter a year from 1900 to 9999.");
-          return;
-        }
-        if (completed && (!completionDateInput || !St().validISODate(completionDateInput.value))) {
-          fail("Choose a valid completion date.");
-          return;
-        }
-        try {
-          const payload = { kind, name, month, year, description, completed, completionDate: completed ? (completionDateInput && completionDateInput.value || St().todayISO()) : null };
-          if (challenge.id) await Store().updateChallenge(challenge.id, payload);
-          else await Store().addChallenge(payload);
-          close();
-          if (Focus.App.currentView === "challenges") renderChallenges();
-          else if (Focus.App.currentView === "dashboard") renderDashboard();
-          else if (Focus.App.currentView === "food") renderFood();
-          else if (Focus.App.currentView === "calendar") renderCalendar();
-          else if (Focus.App.currentView === "analytics") renderAnalytics();
-          else if (Focus.App.currentView === "settings") renderSettings();
-          toast(challenge.id ? "Challenge updated" : kind === "special" ? "Special challenge added ★" : "Challenge added 🏆");
-        } catch (error) {
-          fail(error.message);
-        }
-      }
-    });
-  }
-
-  /**
-   * Mark a challenge complete (or back to in progress). Completing stamps the same
-   * default the form offers — a day inside the challenge's own month, so ticking off
-   * an old goal from the list doesn't record today as the completion date.
-   */
-  function toggleChallengeComplete(challenge) {
-    // updateChallenge() mutates the same record, so read the current state first —
-    // otherwise the toast reports the direction backwards.
-    const wasCompleted = challenge.completed === true;
-    const completedOn = wasCompleted
-      ? null
-      : St().suggestedCompletionDate(challenge.month, challenge.year, St().todayISO());
-    return Store().updateChallenge(challenge.id, { completed: !wasCompleted, completionDate: completedOn })
-      .then(() => { toast(wasCompleted ? "Challenge marked in progress" : "Challenge complete! Badge earned 🏆"); });
-  }
-
-  /* =====================================================================
-   * FOOD — dedicated first-class section (single source: Focus.Food)
-   * ---------------------------------------------------------------------
-   * Overview answers: how am I doing overall / recently / streak / changed.
-   * Today's status is one tap, reversible, keyboard accessible. History is a
-   * year calendar with three visually distinct states. Insights come only
-   * from real data (data-sufficiency aware, never invented).
-   * =================================================================== */
-  function foodStatusMeta(status) {
-    return status === "none"
-      ? { label: "No junk food", cls: "is-avoided", dot: "var(--success)", emoji: "🥗" }
-      : status === "some"
-        ? { label: "Some junk food", cls: "is-partial", dot: "var(--warn)", emoji: "⚠️" }
-        : status === "full"
-          ? { label: "Junk-food day", cls: "is-junk", dot: "var(--danger)", emoji: "🍔" }
-          : { label: "Not logged", cls: "is-unlogged", dot: "var(--text-faint)", emoji: "○" };
-  }
-
-  function renderFood() {
-    const body = document.getElementById("foodBody");
-    if (!body) return;
-    const year = Focus.App.year();
-    const today = St().todayISO();
-    const log = Store().settings.noJunkFoodLog || {};
-    const goals = Store().settings.goals || {};
-    if (goals.avoidJunkFood === false) {
-      body.innerHTML = `<div class="card data-card"><div class="empty-state"><div class="es-icon">🥗</div><h3>Food tracking is off</h3><p>The “Don't eat junk food” goal is switched off in Settings. Nothing was deleted — turn it back on to keep tracking.</p><button type="button" class="btn btn-primary" data-action="toggle-food-goal">Turn food tracking on</button></div></div>`;
-      return;
-    }
-    let ov = null, wk = null, mo = null, yr = null, ins = [];
-    try {
-      ov = F().overview(log, today);
-      wk = F().weekStats(log, today);
-      mo = F().monthStats(log, Number(today.slice(0, 4)), Number(today.slice(5, 7)), today);
-      yr = F().yearStats(log, year, today);
-      ins = F().insights(log, today, year);
-    } catch (e) { ov = null; }
-    if (!ov) { body.innerHTML = `<div class="card"><p>Food data unavailable.</p></div>`; return; }
-    const todayMeta = foodStatusMeta(ov.todayStatus);
-    const hero = ov.todayStatus === "none"
-      ? { emoji: "🥗", title: "Didn't eat junk food", sub: "Clean day — your streak grows." }
-      : ov.todayStatus === "some"
-        ? { emoji: "🍜", title: "Ate some junk food", sub: "A little slipped in — tomorrow is fresh." }
-        : ov.todayStatus === "full"
-          ? { emoji: "🍔", title: "Ate junk food", sub: "Junk-food day logged — tomorrow is fresh." }
-          : { emoji: "○", title: "Not logged yet", sub: "Pick one below — it takes a second." };
-    const segBtn = (status, main, sub, emoji) => {
-      const active = ov.todayStatus === status;
-      const legacy = status === "none" ? "true" : status === "some" ? "some" : "false";
-      return `<button type="button" class="seg-btn food-seg-btn${active ? " is-active" : ""}" data-action="food-log" data-date="${today}" data-status="${legacy}" aria-pressed="${active}" aria-label="${main} — ${sub}"><span class="food-seg-emoji" aria-hidden="true">${emoji}</span><span class="food-seg-main">${main}</span><span class="food-seg-sub">${sub}</span></button>`;
-    };
-    const monthRate = mo.avoidanceRate == null ? "—" : Math.round(mo.avoidanceRate * 100) + "%";
-    const weekLabel = `${wk.noneDays} / ${wk.elapsedDays} junk-free days`;
-    const monthLabel = `${mo.noneDays} / ${mo.elapsedDays} junk-free days`;
-    const yearLabel = `${yr.noneDays} / ${yr.elapsedDays} junk-free days`;
-    const insightHTML = ins.length
-      ? `<ul class="insights-list" aria-label="Food insights">${ins.map((i) => `<li><span class="insight-tone tone-${i.tone}" aria-hidden="true">●</span> ${i.text}</li>`).join("")}</ul>`
-      : (ov.hasData
-        ? `<p class="food-habit-note">Keep tracking to unlock trends and comparisons.</p>`
-        : `<p class="food-habit-note">Your patterns will appear here once you log a few days.</p>`);
-    // Recent 14-day strip (display only; logging stays in the hero + calendar).
-    const wdLetters = ["M", "T", "W", "T", "F", "S", "S"];
-    let strip = "";
-    for (let i = 13; i >= 0; i--) {
-      const iso = St().addDays(today, -i);
-      const st = F().getStatus(log, iso);
-      const meta = foodStatusMeta(st);
-      const glyph = st === "none" ? "●" : st === "some" ? "◐" : st === "full" ? "●" : "○";
-      const cls = st === "none" ? "fh-none" : st === "some" ? "fh-some" : st === "full" ? "fh-full" : "fh-unknown";
-      const wd = wdLetters[(St().weekdayOf(iso) + 6) % 7];
-      const isToday = iso === today;
-      strip += `<div class="food-strip-day ${cls}${isToday ? " is-today" : ""}" title="${iso}: ${meta.label}" aria-label="${iso}: ${meta.label}${isToday ? " (today)" : ""}"><span class="food-strip-wd" aria-hidden="true">${wd}</span><span class="food-strip-num" aria-hidden="true">${Number(iso.slice(8, 10))}</span><span class="food-strip-dot" aria-hidden="true">${glyph}</span></div>`;
-    }
-    // History: compact year calendar (three states, shape + color, not color alone).
-    const histMonths = yr.months.map((m) => {
-      const cells = F().monthCells(log, year, m.month);
-      const dots = cells.map((c) => {
-        const meta = foodStatusMeta(c.status);
-        const glyph = c.status === "none" ? "●" : c.status === "some" ? "◐" : c.status === "full" ? "●" : "○";
-        const cls = c.status === "none" ? "fh-none" : c.status === "some" ? "fh-some" : c.status === "full" ? "fh-full" : "fh-unknown";
-        return `<span class="fh-dot ${cls}" title="${c.iso}: ${meta.label}" aria-label="${c.iso}: ${meta.label}" role="img">${glyph}</span>`;
-      }).join("");
-      return `<div class="food-hist-month"><b>${m.label}</b><div class="food-hist-dots">${dots}</div><small>${m.loggedDays ? `${m.noneDays}✓ · ${m.someDays}◐ · ${m.fullDays}✗` : "no logs"}</small></div>`;
-    }).join("");
-    const trendPill = ov.direction === "improving" ? "up" : ov.direction === "worsening" ? "down" : "flat";
-    const emptyIntro = !ov.hasData ? `
-      <div class="card food-intro"><div class="empty-state"><div class="es-icon">🍜</div><h3>Start tracking your food habits</h3><p>Log whether you ate no, some, or a lot of junk food each day. Streaks, trends and insights unlock as you go — unlogged days always stay unknown.</p></div></div>` : "";
-    body.innerHTML = `<div class="food-page">
-      <p class="food-eyebrow">Junk-food tracking · none, some, or full days — unlogged stays unknown</p>
-      <section class="card food-hero ${todayMeta.cls}" aria-labelledby="foodTodayTitle">
-        <div class="food-hero-top">
-          <div><p class="food-kicker">Today · ${St().prettyDate(today)}</p>
-          <h3 id="foodTodayTitle" class="food-hero-status"><span aria-hidden="true">${hero.emoji}</span> ${hero.title}</h3>
-          <p class="desc">${hero.sub}</p></div>
-          <span class="delta ${trendPill}" title="Recent vs yearly average">${ov.trend}</span>
-        </div>
-        <div class="seg food-seg" role="group" aria-label="Did you eat junk food today?">
-          ${segBtn("none", "Didn't", "clean day", "🥗")}
-          ${segBtn("some", "Some", "just a little", "🍜")}
-          ${segBtn("full", "Yes", "full day", "🍔")}
-        </div>
-        ${ov.todayStatus !== null ? `<button type="button" class="btn btn-sm btn-ghost food-clear" data-action="food-log" data-date="${today}" data-status="clear">Clear today's log</button>` : ""}
-      </section>
-      ${emptyIntro}
-      <section aria-label="Your progress">
-        <div class="dash-stats food-overview-grid">
-          <div class="card stat"><div class="stat-top"><span class="stat-label">🔥 Current streak</span></div><div class="food-big">${ov.currentStreak} day${ov.currentStreak === 1 ? "" : "s"}</div><small>without junk food</small></div>
-          <div class="card stat"><div class="stat-top"><span class="stat-label">🏆 Longest streak</span></div><div class="food-big">${ov.longestStreak} day${ov.longestStreak === 1 ? "" : "s"}</div><small>best run${ov.currentJunkRun ? ` · junk run now: ${ov.currentJunkRun}d` : ""}</small></div>
-          <div class="card stat"><div class="stat-top"><span class="stat-label">This month</span></div><div class="food-big">${monthRate}</div><small>junk-free (${mo.noneDays}/${mo.loggedDays || 0} logged)</small></div>
-          <div class="card stat"><div class="stat-top"><span class="stat-label">Last 30 days</span></div><div class="food-big">${ov.last30.noneDays}/${ov.last30.elapsedDays}</div><small>junk-free days (${ov.last30.loggedDays} logged)</small></div>
-        </div>
-      </section>
-      ${ov.hasData ? `
-      <section class="card" aria-labelledby="foodRecentTitle">
-        <div class="card-title"><div><h3 id="foodRecentTitle">Recent history</h3><p class="desc">Last 14 days — shapes differ, not just colors.</p></div></div>
-        <div class="food-strip" role="list">${strip}</div>
-      </section>
-      <div class="grid-2">
-        <section class="card" aria-labelledby="foodTrendsTitle">
-          <div class="card-title"><div><h3 id="foodTrendsTitle">Trends</h3><p class="desc">Recent vs long-term — from logged days only.</p></div></div>
-          <div class="type-bar-row"><div class="tbr-head"><span>📅 This week</span><span class="tbr-meta"><b>${weekLabel}</b></span></div></div>
-          <div class="type-bar-row"><div class="tbr-head"><span>🗓️ This month</span><span class="tbr-meta"><b>${monthLabel}</b></span></div></div>
-          <div class="type-bar-row"><div class="tbr-head"><span>📊 ${year}</span><span class="tbr-meta"><b>${yearLabel}</b></span></div></div>
-          <p class="food-habit-note">Best month: <b>${ov.bestMonth ? ov.bestMonth.label + " (" + Math.round(ov.bestMonth.avoidanceRate * 100) + "%)" : "—"}</b>${ov.worstMonth && ov.bestMonth && ov.worstMonth.month !== ov.bestMonth.month ? ` · Toughest: <b>${ov.worstMonth.label} (${Math.round(ov.worstMonth.avoidanceRate * 100)}%)</b>` : ""}.${ov.enoughForTrends ? "" : " Keep tracking to unlock more comparisons."}</p>
-        </section>
-        <section class="card" aria-labelledby="foodInsightsTitle">
-          <div class="card-title"><div><h3 id="foodInsightsTitle">Insights</h3><p class="desc">Generated from real data — never invented.</p></div></div>${insightHTML}
-        </section>
-      </div>
-      <section class="card" style="margin-top:16px" aria-labelledby="foodHistoryTitle">
-        <div class="card-title"><div><h3 id="foodHistoryTitle">History · ${year}</h3><p class="desc">● none · ◐ some · ● junk · ○ unlogged</p></div></div>
-        <div class="food-hist-grid">${histMonths}</div>
-      </section>` : `
-      <section class="card" aria-labelledby="foodUnlockTitle">
-        <div class="card-title"><div><h3 id="foodUnlockTitle">What you'll unlock</h3><p class="desc">Streaks, trends, insights and history appear here.</p></div></div>
-        <p class="food-habit-note">Log a few days to see your current streak, recent history, and first patterns. One day is enough to start — trends arrive after a week or so.</p>
-      </section>`}
-    </div>`;
-  }
-
-  function renderChallenges() {
-    const body = document.getElementById("challengesBody");
-    if (body) body.innerHTML = challengesOn() ? renderChallengesSettings() : challengesOffHTML();
-  }
-
-  /** Shown on the Challenges view while the feature is switched off in Settings. */
-  function challengesOffHTML() {
-    return `<div class="card data-card challenge-management">
-      <div class="empty-state">
-        <div class="es-icon">🏆</div>
-        <h3>Challenges are off</h3>
-        <p>Monthly and special challenges, and their badges, stay out of your dashboard, calendar and analytics. Nothing was deleted — everything you logged is still here.</p>
-        <button type="button" class="btn btn-primary" data-action="set-challenges" data-set-challenges="on">Turn challenges back on</button>
-      </div>
-    </div>`;
-  }
-
-  /** One challenge row (month dot, label, meta, actions). */
-  function challengeItemHTML(challenge) {
-    const special = isSpecialChallenge(challenge);
-    const monthName = St().MONTHS_LONG[challenge.month - 1];
-    const status = challenge.completed
-      ? `Completed${challenge.completionDate ? " " + esc(St().prettyDate(challenge.completionDate)) : ""}`
-      : "In progress";
-    const headline = special ? esc(challenge.name) : esc(challenge.description);
-    // A special edition leads with its name and keeps the description as detail;
-    // monthly challenges already lead with the description.
-    const meta = special
-      ? `${monthName} ${challenge.year} · ${esc(challenge.description)} · ${status}`
-      : `${monthName} ${challenge.year} · ${status}`;
-    return `<article class="challenge-item${special ? " is-special" : ""}">
-      <div class="challenge-item-main"><span class="challenge-month-dot" style="--badge-color:${challengeColor(challenge.month)}" aria-hidden="true">${special ? "★" : challenge.month}</span><div><b>${headline}</b>${special ? '<em class="challenge-kind-tag">Special edition</em>' : ""}<small>${meta}</small></div></div>
-      <div class="challenge-item-actions">
-        <button type="button" class="btn btn-sm ${challenge.completed ? "challenge-complete is-complete" : "btn-ghost"}" data-action="toggle-challenge-complete" data-id="${esc(challenge.id)}" aria-pressed="${challenge.completed}">${challenge.completed ? "✓ Completed" : "Mark complete"}</button>
-        <button type="button" class="btn btn-sm btn-ghost" data-action="edit-challenge" data-id="${esc(challenge.id)}">Edit</button>
-        <button type="button" class="btn btn-sm btn-danger" data-action="delete-challenge" data-id="${esc(challenge.id)}">Remove</button>
-      </div>
-    </article>`;
-  }
-
-  /** A year group is open by default only for the selected year; a hand toggle
-   *  in state.challengeYearOpen wins over the default so re-renders keep it. */
-  function isChallengeYearOpen(year) {
-    const key = String(year);
-    if (key in state.challengeYearOpen) return !!state.challengeYearOpen[key];
-    return Number(key) === Focus.App.year();
-  }
-
-  /** Flip one year group open/closed and repaint the Challenges view. */
-  function toggleChallengeYear(year) {
-    const key = String(year);
-    state.challengeYearOpen[key] = !isChallengeYearOpen(key);
-    renderChallenges();
-  }
-
-  /** Year sub-groups inside one kind section (newest year first). Only the
-   *  selected year's group starts expanded; the rest collapse to a header
-   *  with a completion count until opened. `prefix` keeps element ids unique
-   *  when monthly and special sections share a year. */
-  function challengeYearGroupsHTML(challenges, prefix) {
-    const groups = new Map();
-    challenges.forEach((challenge) => {
-      const key = String(challenge.year);
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(challenge);
-    });
-    return [...groups.entries()].sort((a, b) => Number(b[0]) - Number(a[0])).map(([year, list]) => {
-      const open = isChallengeYearOpen(year);
-      const done = list.filter((challenge) => challenge.completed).length;
-      const gid = `challenge-year-${prefix || "y"}-${esc(year)}`;
-      return `
-      <section class="challenge-year-group${open ? " is-open" : ""}">
-        <button type="button" class="challenge-year-head" data-action="toggle-challenge-year" data-year="${esc(year)}" aria-expanded="${open}" aria-controls="${gid}">
-          <span class="challenge-year-title">${year}</span>
-          <span class="challenge-year-meta">${done}/${list.length} complete</span>
-          <span class="challenge-chevron" aria-hidden="true">⌄</span>
-        </button>
-        <div class="challenge-list" id="${gid}"${open ? "" : " hidden"}>${list.map(challengeItemHTML).join("")}</div>
-      </section>`;
-    }).join("");
-  }
-
-  function renderChallengesSettings() {
-    const all = Store().challenges;
-    const monthly = all.filter((challenge) => !isSpecialChallenge(challenge));
-    const special = all.filter(isSpecialChallenge);
-    // Grouped by kind: the monthly goals section is always there (it is the
-    // default type), while special editions only appear once one exists.
-    const monthlySection = `<section class="challenge-kind-group" data-challenge-kind="monthly"><div class="challenge-kind-head"><h3>Monthly challenges</h3><span>One goal per month — badges show the month and year.</span></div>${monthly.length ? challengeYearGroupsHTML(monthly, "m") : '<p class="challenge-kind-empty">No monthly challenges yet. Every month you complete earns a badge.</p>'}</section>`;
-    const specialSection = special.length
-      ? `<section class="challenge-kind-group is-special" data-challenge-kind="special"><div class="challenge-kind-head"><h3><span aria-hidden="true">★</span> Special editions</h3><span>Limited-edition challenges you name yourself — badges show a ★ and the month they ran in.</span></div>${challengeYearGroupsHTML(special, "s")}</section>`
-      : "";
-    return `<div class="card data-card challenge-management"><div class="card-title"><div><h3>Challenges</h3><p class="desc">Manage monthly goals and special editions, and celebrate each completed challenge.</p></div><button type="button" class="btn btn-primary" data-action="add-challenge">${ICONS.plus} Add challenge</button></div>
-      ${all.length ? `${monthlySection}${specialSection}` : '<div class="empty-state"><div class="es-icon">🏆</div><h3>No challenges yet</h3><p>Add a monthly challenge to start collecting badges — or a special edition for a one-off day like World Mental Health Day.</p></div>'}</div>`;
-  }
 
   function renderProgressTable(analysis) {
     const allRecs = analysis.records.slice().reverse();
@@ -2795,143 +2409,6 @@
     document.getElementById("progressTable").innerHTML = `<div class="card"><div class="card-title"><h3>${esc(analysis.type)} records</h3><button class="btn btn-sm btn-ghost" data-action="view-all-measurements" data-type="${esc(analysis.type)}">${ICONS.eye} View all (${allRecs.length})</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Value</th><th>Notes</th><th style="width:110px"></th></tr></thead><tbody>${recent.map(rowHTML).join("")}</tbody></table></div>${allRecs.length > 2 ? `<p class="progress-table-note">Showing 2 of ${allRecs.length} readings. “View all” opens the full history.</p>` : ""}</div>`;
   }
 
-  function renderLegacyProgress() {
-    const all = Store().measurements;
-    const types = existingMeasTypes();
-    renderCompCard();
-    if (!state.progType || !types.includes(state.progType)) state.progType = types[0] || null;
-
-    document.getElementById("progressHead").innerHTML = `
-      <div class="chip-row">
-        ${types.map((t) => `<button class="chip ${state.progType === t ? "is-active" : ""}" data-action="prog-type" data-type="${esc(t)}">${esc(t)}</button>`).join("")}
-        ${types.length === 0 ? '<span style="color:var(--text-faint);font-size:13px">No measurements yet</span>' : ""}
-      </div>
-      <button class="btn btn-primary" data-action="add-measurement">${ICONS.plus} Add measurement</button>`;
-
-    if (!state.progType) {
-      document.getElementById("progressChartCard").innerHTML = "";
-      document.getElementById("progressStatsCard").innerHTML = "";
-      document.getElementById("progressTable").innerHTML = `
-        <div class="empty-state card">
-          <div class="es-icon">${ICONS.scale}</div>
-          <h3>Track your body measurements</h3>
-          <p>Weight, body fat, waist, chest… Record them whenever you like — daily, weekly, monthly. The app computes the trends.</p>
-          <button class="btn btn-primary" data-action="add-measurement">${ICONS.plus} Add first measurement</button>
-        </div>`;
-      return;
-    }
-
-    const stats = St().measurementStats(all).find((s) => s.type === state.progType);
-    const series = St().measurementSeries(all, state.progType);
-
-    // chart
-    const chartCard = document.getElementById("progressChartCard");
-    const unit = stats ? stats.unit : "";
-    chartCard.innerHTML = `
-      <div class="card">
-        <div class="card-title"><h3>${esc(state.progType)} over time</h3><span class="sub">${series.length} records</span></div>
-        <div class="chart-wrap" id="progChart"></div>
-      </div>`;
-    if (series.length >= 2) {
-      const labels = series.map((s) => St().shortDate(s.date));
-      C().lineChart(document.getElementById("progChart"), labels, [{
-        name: state.progType, values: series.map((s) => s.value), color: "var(--accent)"
-      }], { height: 250, area: true, valueFmt: (v) => St().fmtNum(v, 1) + (unit ? " " + unit : "") });
-    } else {
-      document.getElementById("progChart").innerHTML = `<div class="chart-empty">Add at least two measurements of ${esc(state.progType)} to see a trend.</div>`;
-    }
-
-    // stats
-    const card = document.getElementById("progressStatsCard");
-    if (!stats || stats.count < 1) {
-      card.innerHTML = `<div class="card"><div class="chart-empty">Not enough data.</div></div>`;
-      return;
-    }
-    const trendGood = (stats.trend === "down" && (state.progType === "Weight" || state.progType === "Body Fat %" || state.progType === "Waist" || state.progType === "Hips")) || (stats.trend === "up" && !["Weight", "Body Fat %", "Waist", "Hips"].includes(state.progType));
-    const trendCls = trendGood ? "down-good" : stats.trend === "up" ? "up-bad" : "neutral";
-    const arrow = stats.trend === "down" ? "▼" : stats.trend === "up" ? "▲" : "◆";
-    // Headline highlight — one colored line that sums up the selected type.
-    const headEmoji = stats.trend === "down" ? "📉" : stats.trend === "up" ? "📈" : "⚖️";
-    const headText = stats.trend === "flat"
-      ? "Stable — no real change overall"
-      : trendGood
-        ? `Great trend — ${St().fmtNum(Math.abs(stats.change), 1)} ${esc(stats.unit)} ${stats.trend} overall`
-        : `Watch this — ${St().fmtNum(Math.abs(stats.change), 1)} ${esc(stats.unit)} ${stats.trend} overall`;
-    const headCls = stats.trend === "flat" ? "neutral" : trendGood ? "ok" : "warn";
-    const changeCls = stats.trend === "flat" ? "" : trendGood ? "down-good" : "up-bad";
-
-    // deeper analysis from the records (only when enough data exists)
-    const recs = stats.records;
-    let lastChange = null, changePerMonth = null, recsPerMonth = null, spanDays = null, monthsSpan = null;
-    if (recs.length >= 2) {
-      lastChange = recs[recs.length - 1].value - recs[recs.length - 2].value;
-      const ms = St().parse(recs[recs.length - 1].date) - St().parse(recs[0].date);
-      spanDays = Math.max(0, Math.round(ms / 86400000));
-      monthsSpan = spanDays / 30.4375;
-      // rates are only meaningful over a real time span (>= 1 week); otherwise
-      // a couple of same-day entries would inflate "per month" absurdly
-      if (spanDays >= 7) {
-        changePerMonth = stats.change / monthsSpan;
-        recsPerMonth = (recs.length - 1) / monthsSpan;
-      }
-    }
-    const sign = (v) => (v > 0.0001 ? "+" : v < -0.0001 ? "−" : "");
-    const lastCls = lastChange == null ? "neutral"
-      : (lastChange < -0.0001 && trendGood) || (lastChange > 0.0001 && !trendGood) ? "down-good"
-      : (lastChange > 0.0001 && trendGood) || (lastChange < -0.0001 && !trendGood) ? "up-bad" : "neutral";
-
-    card.innerHTML = `
-      <div class="card">
-        <div class="card-title"><h3>${esc(state.progType)} — summary</h3><span class="sub">${stats.count} record${stats.count > 1 ? "s" : ""} · ${St().MONTHS_LONG[St().monthOf(stats.first.date) - 1]} ${St().yearOf(stats.first.date)} → now</span></div>
-        <div class="sum-headline ${headCls}">${headEmoji} ${headText}</div>
-        <div class="stat-mini-grid">
-          <div class="stat-mini"><div class="l">First</div><div class="v">${St().fmtNum(stats.first.value, 1)} <small>${esc(stats.unit)}</small></div></div>
-          <div class="stat-mini"><div class="l">Latest</div><div class="v">${St().fmtNum(stats.latest.value, 1)} <small>${esc(stats.unit)}</small></div></div>
-          <div class="stat-mini"><div class="l">Change</div><div class="v ${changeCls}">${St().fmtNum(stats.change, 1)} <small>${esc(stats.unit)}</small></div></div>
-          <div class="stat-mini"><div class="l">% Change</div><div class="v ${changeCls}">${St().fmtNum(stats.pctChange, 1)}%</div></div>
-          <div class="stat-mini"><div class="l">Average</div><div class="v">${St().fmtNum(stats.avg, 1)} <small>${esc(stats.unit)}</small></div></div>
-          <div class="stat-mini"><div class="l">Lowest</div><div class="v">${St().fmtNum(stats.min, 1)} <small>${esc(stats.unit)}</small></div></div>
-          <div class="stat-mini"><div class="l">Highest</div><div class="v">${St().fmtNum(stats.max, 1)} <small>${esc(stats.unit)}</small></div></div>
-          <div class="stat-mini"><div class="l">Trend</div><div class="v trend ${trendCls}">${arrow} ${stats.trend === "flat" ? "stable" : stats.trend}</div></div>
-        </div>
-        <div class="analysis-title">Analysis</div>
-        <div class="stat-mini-grid">
-          <div class="stat-mini"><div class="l">Last change</div><div class="v trend ${lastCls}">${lastChange == null ? "—" : sign(lastChange) + St().fmtNum(Math.abs(lastChange), 1) + " " + esc(stats.unit)}</div></div>
-          <div class="stat-mini"><div class="l">Change / month</div><div class="v">${changePerMonth == null ? "—" : sign(changePerMonth) + St().fmtNum(Math.abs(changePerMonth), 2) + " <small>" + esc(stats.unit) + "/mo</small>"}</div></div>
-          <div class="stat-mini"><div class="l">Records / month</div><div class="v">${recsPerMonth == null ? "—" : St().fmtNum(recsPerMonth, 1)} <small>avg</small></div></div>
-          <div class="stat-mini"><div class="l">Time span</div><div class="v">${monthsSpan == null ? "—" : monthsSpan >= 1 ? St().fmtNum(monthsSpan, 1) + " <small>months</small>" : spanDays + " <small>days</small>"}</div></div>
-        </div>
-      </div>`;
-
-    // table — the 5 most recent records, full history behind "View all"
-    const allRecs = stats.records.slice().reverse();
-    const recent = allRecs.slice(0, 5);
-    const rowHTML = (r) => `
-      <tr>
-        <td><b>${St().prettyDate(r.date)}</b></td>
-        <td><b>${St().fmtNum(r.value, 1)}</b> ${esc(r.unit)}</td>
-        <td style="color:var(--text-dim)">${r.notes ? esc(r.notes) : "—"}</td>
-        <td><div class="wk-actions">
-          <button class="mini-btn" data-action="edit-measurement" data-id="${r.id}">${ICONS.pencil}</button>
-          <button class="mini-btn danger" data-action="delete-measurement" data-id="${r.id}">${ICONS.trash}</button>
-        </div></td>
-      </tr>`;
-    document.getElementById("progressTable").innerHTML = `
-      <div class="card">
-        <div class="card-title"><h3>${esc(state.progType)} records</h3>
-          <button class="btn btn-sm btn-ghost" data-action="view-all-measurements" data-type="${esc(state.progType)}">${ICONS.eye} View all (${allRecs.length})</button>
-        </div>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead><tr><th>Date</th><th>Value</th><th>Notes</th><th style="width:110px"></th></tr></thead>
-            <tbody>${recent.map(rowHTML).join("")}</tbody>
-          </table>
-        </div>
-        ${allRecs.length > 5 ? `<p style="font-size:12px;color:var(--text-faint);margin:10px 2px 0">Showing the 5 most recent of ${allRecs.length} — “View all” opens the full history in a window.</p>` : ""}
-      </div>`;
-  }
-
-  /** Full record list for a measurement type, in a scrollable modal. */
   function openMeasurementList(type) {
     const recs = Store().measurements.filter((m) => m.type === type).sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
     openModal(`
@@ -2959,7 +2436,9 @@
 
   /* =====================================================================
    * ANALYTICS
-   * =================================================================== */  function renderAnalytics() {
+   * =================================================================== */
+
+  function renderAnalytics() {
     const all = Store().workouts;
     const curYear = new Date().getFullYear();
     // The comparison only offers years with actual workout data (never future or
@@ -3006,18 +2485,8 @@
     const tbWorkouts = all.filter((w) => St().yearOf(w.date) === year).length;
 
     // Daily-goal hit rate — calorie and time goals counted independently, as
-    // a share of the year's workout days; food goal uses explicitly logged days.
+    // a share of the year's workout days.
     const gA = Store().settings.goals || {};
-    const foodLog = Store().settings.noJunkFoodLog || {};
-    // Analytics consumes the centralized Food engine for its high-level
-    // junk-food chart only; detailed streaks/trends/insights live in Food.
-    let foodStats = St().foodHabitStats(foodLog, year, St().todayISO());
-    try {
-      if (F() && F().yearStats) {
-        const fy = F().yearStats(foodLog, year, St().todayISO());
-        foodStats = { ...fy, avoidedDays: fy.noneDays, partialJunkFoodDays: fy.someDays, junkFoodDays: fy.fullDays, months: fy.months.map((m) => ({ ...m, avoidedDays: m.noneDays, partialJunkFoodDays: m.someDays, junkFoodDays: m.fullDays })) };
-      }
-    } catch (e) { /* fall back to Stats */ }
     const gsA = St().dailyGoalStatus(all, gA);
     const yearDays = new Set(all.filter((w) => St().yearOf(w.date) === year).map((w) => w.date));
     let calHitsY = 0, durHitsY = 0;
@@ -3038,31 +2507,14 @@
     const goalRows = [];
     if (gA.calPerDay != null) goalRows.push(hitRow("🔥", "Calorie goal", calHitsY, "var(--warn)"));
     if (gA.durPerDay != null) goalRows.push(hitRow("⏱️", "Duration goal", durHitsY, "var(--info)"));
-    if (gA.avoidJunkFood !== false) goalRows.push(hitRow("🥗", "No junk-food goal", foodStats.avoidedDays, "var(--success)", foodStats.loggedDays));
     const goalCardHTML = goalRows.length
       ? `<div class="card">
-          <div class="card-title"><h3>Daily goals · hit rate</h3><span class="sub">food goal uses logged days; other goals use ${yearDays.size} workout day${yearDays.size === 1 ? "" : "s"}</span></div>
+          <div class="card-title"><h3>Daily goals · hit rate</h3><span class="sub">${yearDays.size} workout day${yearDays.size === 1 ? "" : "s"}</span></div>
           <div class="goal-hits">${goalRows.join("")}</div>
         </div>`
       : "";
-    const yearChallenges = Store().challenges.filter((challenge) => challenge.year === year).slice().sort((a, b) => a.month - b.month);
-    const completedChallenges = yearChallenges.filter((challenge) => challenge.completed);
-    // The month we are living through is not a failed one — it is still running,
-    // so it reads as "in progress" instead of sitting next to the finished months.
-    const curMonthNum = Number(St().todayISO().slice(5, 7));
-    const isCurrentMonth = (challenge) => year === curYear && !challenge.completed && challenge.month === curMonthNum;
-    const inProgressChallenges = yearChallenges.filter(isCurrentMonth);
-    const challengeStatus = (challenge) => `${challengeTip(challenge)} · ${challenge.completed ? "completed" + (challenge.completionDate ? " " + St().prettyDate(challenge.completionDate) : "") : isCurrentMonth(challenge) ? "in progress" : "not completed"}`;
-    // Special editions are not months, so their chip is a ★ instead of a month abbreviation.
-    const challengeChipLabel = (challenge) => (isSpecialChallenge(challenge) ? "★" : St().MONTHS_SHORT[challenge.month - 1]);
-    const challengePct = yearChallenges.length ? Math.round(completedChallenges.length / yearChallenges.length * 100) : 0;
-    const challengeSummaryHTML = !challengesOn() ? "" : `<section class="card analytics-challenges" aria-labelledby="analyticsChallengesTitle">
-      <div class="analytics-challenges-head"><div><h3 id="analyticsChallengesTitle">Challenges · ${year}</h3><p class="desc">Your progress on this year’s monthly goals and special editions.</p></div><button type="button" class="btn btn-sm btn-ghost" data-action="goto-challenges">Manage</button></div>
-      ${yearChallenges.length ? `<div class="analytics-challenge-progress"><b>${completedChallenges.length}<span> / ${yearChallenges.length} complete</span></b>${inProgressChallenges.length ? `<span class="analytics-challenge-note">${inProgressChallenges.length} in progress</span>` : ""}<span class="analytics-challenge-rate">${challengePct}%</span></div><div class="analytics-challenge-track" role="meter" aria-label="Challenges completed" aria-valuemin="0" aria-valuemax="${yearChallenges.length}" aria-valuenow="${completedChallenges.length}"><span style="width:${challengePct}%"></span></div><div class="analytics-challenge-months">${yearChallenges.map((challenge) => `<span class="analytics-challenge-month ${challenge.completed ? "is-complete" : isCurrentMonth(challenge) ? "is-progress" : "is-pending"}${isSpecialChallenge(challenge) ? " is-special" : ""}" style="--badge-color:${challengeColor(challenge.month)}" role="img" title="${esc(challengeStatus(challenge))}" aria-label="${esc(challengeStatus(challenge))}"><i aria-hidden="true">${challenge.completed ? ICONS.check : ""}</i>${esc(challengeChipLabel(challenge))}${isCurrentMonth(challenge) ? "<em>in progress</em>" : ""}</span>`).join("")}</div>` : `<p class="analytics-challenge-empty">No challenges tracked for ${year} yet.</p>`}
-    </section>`;
 
     wrap.innerHTML = `
-      ${challengeSummaryHTML}
       <div class="grid-2">
         <div class="card">
           <div class="card-title"><h3>Workouts per month · ${year}</h3><span class="sub">frequency</span></div>
@@ -3098,13 +2550,6 @@
         ${goalCardHTML}
       </div>
 
-      <div class="card" style="margin-top:16px;grid-column:1 / -1">
-        <div class="card-title"><div><h3>Junk-food days · ${year}</h3><p class="desc">High-level overview — detailed streaks, trends and insights live in <button type="button" class="link-btn" data-action="goto" data-view="food">Food</button>.</p></div><button type="button" class="btn btn-sm btn-ghost" data-action="goto" data-view="food">Open Food</button></div>
-        <div class="food-chart-legend" aria-label="Food log chart legend"><span><i style="--legend-color:var(--danger)"></i>Full junk-food day</span><span><i style="--legend-color:var(--warn)"></i>Some junk food</span><span><i style="--legend-color:var(--success)"></i>No junk food</span></div>
-        <div class="chart-wrap" id="acJunkFood"></div>
-        <p class="food-habit-counts" aria-live="polite">Full: <b>${foodStats.junkFoodDays}</b> · Some: <b>${foodStats.partialJunkFoodDays}</b> · None: <b>${foodStats.avoidedDays}</b></p>
-        <p class="food-habit-note">Months with no logged dates are omitted. Each logged day falls into exactly one of the three states.</p>
-      </div>
 
       ${hasCmp ? `
       <div class="grid-2" style="margin-top:16px">
@@ -3120,11 +2565,6 @@
     `;
 
     const labels = ms.map((m) => m.label);
-    C().barChart(document.getElementById("acJunkFood"), labels, [
-      { name: "Full junk-food days", values: foodStats.months.map((m) => m.loggedDays ? m.junkFoodDays : null), color: "var(--danger)" },
-      { name: "Some junk food", values: foodStats.months.map((m) => m.loggedDays ? m.partialJunkFoodDays : null), color: "var(--warn)" },
-      { name: "No junk food", values: foodStats.months.map((m) => m.loggedDays ? m.avoidedDays : null), color: "var(--success)" }
-    ], { height: 180, valueFmt: (v) => v + " logged days", highlight: hl });
     C().barChart(document.getElementById("acMonthly"), labels, [{ name: "Workouts", values: ms.map((m) => m.workouts) }], { height: 180, valueFmt: (v) => v + " workouts", highlight: hl });
     C().barChart(document.getElementById("acCalories"), labels, [{ name: "kcal", values: ms.map((m) => m.calories), color: "var(--success)" }], { height: 180, valueFmt: (v) => St().fmtNum(v) + " kcal", highlight: hl });
     C().barChart(document.getElementById("acDuration"), labels, [{ name: "min", values: ms.map((m) => m.duration), color: "var(--info)" }], { height: 180, valueFmt: (v) => St().fmtDuration(v) });
@@ -3345,10 +2785,7 @@
     const N = Focus.Store;
     const plan = N.planImport(workoutRows, measurementRows);
     const t = plan.totals;
-    const backupFoodDates = extra.source === "json" && extra.backupData && extra.backupData.settings && extra.backupData.settings.noJunkFoodLog
-      ? Object.keys(extra.backupData.settings.noJunkFoodLog).filter((iso) => St().validISODate(iso) && (typeof extra.backupData.settings.noJunkFoodLog[iso] === "boolean" || extra.backupData.settings.noJunkFoodLog[iso] === "some")).length
-      : 0;
-    if (!t.added && !t.updated && !t.invalid && !backupFoodDates) { toast("Nothing to import — all records already exist unchanged.", "warn"); return; }
+    if (!t.added && !t.updated && !t.invalid) { toast("Nothing to import — all records already exist unchanged.", "warn"); return; }
 
     const pW = plan.workouts, pM = plan.measurements;
     const srcLabel = extra.source === "appdata"
@@ -3368,7 +2805,6 @@
       <h2>Import preview</h2>
       <p class="modal-sub">${esc(srcLabel)}</p>
       <p class="modal-sub" style="color:var(--text-faint);margin-top:2px">Nothing is changed until you confirm.</p>
-      ${backupFoodDates ? `<p class="modal-sub">🥗 ${backupFoodDates} daily food outcome${backupFoodDates === 1 ? "" : "s"} will be restored (local entries win on date conflicts).</p>` : ""}
       <div class="imp-kind">
         <div class="ik"><span>Workouts</span><b class="add">+${pW.added.length}</b><b class="upd">↻${pW.updated.length}</b><b class="same">=${pW.skipped}</b><b class="bad">⚠${pW.invalid}</b></div>
         <div class="ik"><span>Measurements</span><b class="add">+${pM.added.length}</b><b class="upd">↻${pM.updated.length}</b><b class="same">=${pM.skipped}</b><b class="bad">⚠${pM.invalid}</b></div>
@@ -3395,7 +2831,7 @@
         </div>` : `<p class="modal-sub">(Nothing to preview)</p>`}
       <div class="modal-actions">
         <button class="btn btn-ghost" data-close>Cancel</button>
-        <button class="btn btn-primary" id="confirmImport">Import ${t.added + t.updated} record${t.added + t.updated === 1 ? "" : "s"}${backupFoodDates ? " + food log" : ""}</button>
+        <button class="btn btn-primary" id="confirmImport">Import ${t.added + t.updated} record${t.added + t.updated === 1 ? "" : "s"}</button>
       </div>`, {
       onOpen: (m) => {
         m.querySelector("#confirmImport").addEventListener("click", async () => {
@@ -3410,7 +2846,6 @@
             if (res.added) bits.push(res.added + " added");
             if (res.updated) bits.push(res.updated + " updated");
             if (res.invalid) bits.push(res.invalid + " invalid");
-            if (backupFoodDates) bits.push(backupFoodDates + " food outcome" + (backupFoodDates === 1 ? "" : "s") + " restored where local dates were empty");
             toast("Import complete — " + (bits.join(", ") || "nothing to do") + ". Your dashboard has been updated.", "success", 5500);
           } catch (e) {
             toast("Import failed: " + e.message, "error", 5000);
@@ -3497,8 +2932,8 @@
     esc, el, icon, ICONS,
     openModal, closeModal, toast, confirmDialog, closeInfoPopover,
     markDashEnter, showBackupBanner, hideBackupBanner,
-    openWorkoutForm, openMeasurementForm, openMeasurementList, openChallengeForm, toggleChallengeComplete, toggleChallengeYear, unitDefault,
-    renderDashboard, renderCalendar, renderChallenges, renderFood, renderTools, renderProgress, renderAnalytics, renderData, renderSettings,
+    openWorkoutForm, openMeasurementForm, openMeasurementList, unitDefault,
+    renderDashboard, renderCalendar, renderTools, renderProgress, renderAnalytics, renderData, renderSettings,
     yearHeatGrid, renderMonthView, dayPanelHTML, showImportPreview, showPdfModal, wireDrop, cssColor
   };
 })();

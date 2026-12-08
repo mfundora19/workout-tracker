@@ -166,6 +166,9 @@
   /**
    * opts: { height, area: bool, unit, valueFmt, colors[], fillId, yFmt,
    *         xLabels[], xValues[], projectionFrom, dashedSeries[] }
+   * Per-series display hints (both optional, both default to full prominence):
+   *   s.opacity (0-1) — stroke + dot opacity for that series only.
+   *   s.points (bool)  — draw a filled dot at every non-null value.
    */
   function lineChart(container, labels, series, opts = {}) {
     if (!labels.length) { emptyChart(container); return; }
@@ -236,13 +239,14 @@
     series.forEach((s, si) => {
       // Split the series at null values so missing data shows a gap,
       // not a NaN path or a misleading dip to zero.
+      const seriesOpacity = Number.isFinite(s.opacity) ? Math.max(0, Math.min(1, s.opacity)) : 1;
       let seg = [];
       const flush = () => {
         if (!seg.length) return;
         if (seg.length === 1) {
-          svg.appendChild(el("circle", { cx: seg[0][0], cy: seg[0][1], r: 4, fill: colors[si] }));
+          svg.appendChild(el("circle", { cx: seg[0][0], cy: seg[0][1], r: 4, fill: colors[si], opacity: seriesOpacity }));
         } else {
-          svg.appendChild(el("path", { d: smoothPath(seg), fill: "none", stroke: colors[si], "stroke-width": dashedSeries.has(si) ? 2 : 2.5, "stroke-dasharray": dashedSeries.has(si) ? "7 5" : null, "stroke-linecap": "round", "stroke-linejoin": "round", class: "ln" + (dashedSeries.has(si) ? " ln-projection" : ""), pathLength: 1000 }));
+          svg.appendChild(el("path", { d: smoothPath(seg), fill: "none", stroke: colors[si], opacity: seriesOpacity, "stroke-width": dashedSeries.has(si) ? 2 : 2.5, "stroke-dasharray": dashedSeries.has(si) ? "7 5" : null, "stroke-linecap": "round", "stroke-linejoin": "round", class: "ln" + (dashedSeries.has(si) ? " ln-projection" : ""), pathLength: 1000 }));
         }
         seg = [];
       };
@@ -251,6 +255,15 @@
         seg.push([xOf(i), yOf(v)]);
       });
       flush();
+
+      // Dots mark real readings; secondary series normally omit them so the
+      // primary series stays visually dominant.
+      if (s.points) {
+        s.values.forEach((v, i) => {
+          if (v == null) return;
+          svg.appendChild(el("circle", { cx: xOf(i), cy: yOf(v), r: 3, fill: colors[si], opacity: seriesOpacity, class: "pt" }));
+        });
+      }
 
       // hover nodes (only where a value exists)
       s.values.forEach((v, i) => {
