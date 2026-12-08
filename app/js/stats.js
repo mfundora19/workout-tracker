@@ -31,6 +31,11 @@
     return toISO(d);
   }
   function todayISO() { return toISO(new Date()); }
+
+  /** "YYYY-MM-DD" from numeric parts, zero-padding month and day. */
+  function isoDate(year, month, day) {
+    return String(year) + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+  }
   function yearOf(iso) { return Number(iso.slice(0, 4)); }
   function monthOf(iso) { return Number(iso.slice(5, 7)); }
   function dayOf(iso) { return Number(iso.slice(8, 10)); }
@@ -1218,7 +1223,7 @@
   window.Focus = window.Focus || {};
   window.Focus.Stats = {
     MONTHS_SHORT, MONTHS_LONG,
-    parse, toISO, addDays, todayISO, yearOf, monthOf, dayOf, dayOfYear, daysInMonth, weekdayOf,
+    parse, toISO, isoDate, addDays, todayISO, yearOf, monthOf, dayOf, dayOfYear, daysInMonth, weekdayOf,
     dayAggregates, workoutDays, streaks, weeklyStats, monthlyStats, yearlyStats, compareYears,
     validISODate,
     periodRecoveryStats, trainingRecoveryStats, trainingRecoveryMonthStats, allTimeRecoveryStats, workoutHistoryStats, bestTrainingDay, monthRange,

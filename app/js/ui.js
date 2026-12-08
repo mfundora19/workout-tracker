@@ -125,6 +125,11 @@
 
   /* ---------------- modal & toast ---------------- */
 
+  /** Close handler of the open modal (registered by openModal). Every close
+   *  path — Escape, backdrop, data-close, closeModal() — runs the same cleanup
+   *  and onClose callback, so no caller has to re-implement hiding the modal. */
+  let activeModalClose = null;
+
   function openModal(html, opts = {}) {
     const backdrop = document.getElementById("modalBackdrop");
     const modal = document.getElementById("modal");
@@ -132,13 +137,18 @@
     if (opts.wide) modal.classList.add("wide"); else modal.classList.remove("wide");
     backdrop.hidden = false;
     document.body.style.overflow = "hidden";
+    let closed = false;
     const close = () => {
+      if (closed) return;
+      closed = true;
+      activeModalClose = null;
       backdrop.hidden = true;
       document.body.style.overflow = "";
       modal.classList.remove("wide");
       modal.innerHTML = "";
       if (opts.onClose) opts.onClose();
     };
+    activeModalClose = close;
     backdrop.onclick = (e) => { if (e.target === backdrop && !opts.sticky) close(); };
     modal.querySelectorAll("[data-close]").forEach((b) => (b.onclick = close));
     const f = modal.querySelector("form");
@@ -155,10 +165,10 @@
   }
 
   function closeModal() {
-    const b = document.getElementById("modalBackdrop");
-    b.hidden = true;
+    if (activeModalClose) { activeModalClose(); return; }
+    // Nothing tracked (already closed): just make sure it can't linger visible.
+    document.getElementById("modalBackdrop").hidden = true;
     document.body.style.overflow = "";
-    document.getElementById("modal").classList.remove("wide");
   }
 
   function toast(msg, type = "success", ms = 3200) {
@@ -327,20 +337,29 @@
       </form>`;
   }
 
+  /** Read + validate the workout form fields. Returns { data } or { error },
+   *  so the modal, "Save & add another" and the dashboard quick add all share
+   *  one set of rules and messages. */
+  function readWorkoutForm(f) {
+    const date = f.date.value;
+    const type = f.type.value;
+    const duration = f.duration.value === "" ? null : Number(f.duration.value);
+    const calories = f.calories.value === "" ? null : Number(f.calories.value);
+    if (!date) return { error: "Please pick a date." };
+    if (!type) return { error: "Pick at least one workout type." };
+    if (duration != null && (!isFinite(duration) || duration < 0)) return { error: "Duration must be a positive number." };
+    if (calories != null && (!isFinite(calories) || calories < 0)) return { error: "Calories must be a positive number." };
+    return { data: { date, type, duration, calories, notes: f.notes ? f.notes.value.trim() : "" } };
+  }
+
   function openWorkoutForm(values = {}) {
     openModal(workoutFormHTML(values), {
       onSubmit: (f, { close }) => {
         const err = f.querySelector("#wfError");
-        const date = f.date.value;
-        const type = f.type.value;
-        const duration = f.duration.value === "" ? null : Number(f.duration.value);
-        const calories = f.calories.value === "" ? null : Number(f.calories.value);
-        if (!date) { err.textContent = "Please pick a date."; err.hidden = false; return; }
-        if (!type) { err.textContent = "Pick at least one workout type."; err.hidden = false; return; }
-        if (duration != null && (!isFinite(duration) || duration < 0)) { err.textContent = "Duration must be a positive number."; err.hidden = false; return; }
-        if (calories != null && (!isFinite(calories) || calories < 0)) { err.textContent = "Calories must be a positive number."; err.hidden = false; return; }
+        const read = readWorkoutForm(f);
+        if (read.error) { err.textContent = read.error; err.hidden = false; return; }
         err.hidden = true;
-        const data = { date, type, duration, calories, notes: f.notes.value.trim() };
+        const data = read.data;
         if (values.id) {
           Store().updateWorkout(values.id, data).then(() => toast("Workout updated"));
           close();
@@ -353,15 +372,9 @@
         m.querySelector("#saveAnother")?.addEventListener("click", () => {
           const f = m.querySelector("#workoutForm");
           f.querySelector("#wfError").hidden = true;
-          const date = f.date.value, type = f.type.value;
-          const duration = f.duration.value === "" ? null : Number(f.duration.value);
-          const calories = f.calories.value === "" ? null : Number(f.calories.value);
-          if (!date || !type) { toast("Date and type are required", "warn"); return; }
-          if ((duration != null && (!isFinite(duration) || duration < 0)) || (calories != null && (!isFinite(calories) || calories < 0))) {
-            toast("Numbers must be positive", "warn");
-            return;
-          }
-          Store().addWorkout({ date, type, duration, calories, notes: f.notes.value.trim() }).then(() => {
+          const read = readWorkoutForm(f);
+          if (read.error) { toast(read.error, "warn"); return; }
+          Store().addWorkout(read.data).then(() => {
             toast("Workout added — keep going 🔥");
             f.duration.value = ""; f.calories.value = ""; f.notes.value = "";
             f.calories.focus();
@@ -590,7 +603,10 @@
     const all = Store().workouts;
     const yStats = St().yearlyStats(all, year);
     const month = Number(today.slice(5, 7));
-    const mStats = St().monthlyStats(all, year)[month - 1];
+    // One monthly pass per render is shared by the month card, "This month" and
+    // both dashboard charts.
+    const months = St().monthlyStats(all, year);
+    const mStats = months[month - 1];
     const { current: streak, longest } = St().streaks(all);
 
     const curYear = Number(today.slice(0, 4));
@@ -681,9 +697,7 @@
       prev: bestDayOf(yearWk.filter((w) => w.date >= St().addDays(wk.start, -7) && w.date <= St().addDays(wk.end, -7)))
     };
     // Previous calendar month (December of the previous year when in January).
-    const prevMonth = month > 1
-      ? St().monthlyStats(all, year)[month - 2]
-      : St().monthlyStats(all, year - 1)[11];
+    const prevMonth = month > 1 ? months[month - 2] : St().monthlyStats(all, year - 1)[11];
     const curDaysInPeriod = St().daysInMonth(year, month);
     const prevDaysInPeriod = month > 1 ? St().daysInMonth(year, month - 1) : St().daysInMonth(year - 1, 12);
     const prevMonthYear = month > 1 ? year : year - 1;
@@ -769,14 +783,27 @@
       bindPrevTipHover(grid);
     }
 
-    // charts
-    const ms = St().monthlyStats(all, year);
-    C().barChart(document.getElementById("dashChartMonthly"), ms.map((m) => m.label), [{
-      name: "Workouts", values: ms.map((m) => m.workouts), color: "var(--accent)"
-    }], { height: 190, valueFmt: (v) => v + " workouts", highlight: ms.map((m, i) => i).filter((i) => i < highlightLimit) });
-    C().lineChart(document.getElementById("dashChartCumulative"), ms.map((m) => m.label), [{
-      name: "kcal", values: ms.map((m, i) => ms.slice(0, i + 1).reduce((s, x) => s + x.calories, 0)), color: "var(--success)"
+    // charts (reusing the monthly pass computed at the top of the render)
+    C().barChart(document.getElementById("dashChartMonthly"), months.map((m) => m.label), [{
+      name: "Workouts", values: months.map((m) => m.workouts), color: "var(--accent)"
+    }], { height: 190, valueFmt: (v) => v + " workouts", highlight: months.map((m, i) => i).filter((i) => i < highlightLimit) });
+    C().lineChart(document.getElementById("dashChartCumulative"), months.map((m) => m.label), [{
+      name: "kcal", values: months.map((m, i) => months.slice(0, i + 1).reduce((s, x) => s + x.calories, 0)), color: "var(--success)"
     }], { height: 190, valueFmt: (v) => St().fmtNum(v) + " kcal", area: true });
+  }
+
+  /** Label of the nth quick-add measurement row: "Measurement", "Measurement 2", … */
+  function qaMeasRowLabel(index) {
+    return index === 0 ? "Measurement" : "Measurement " + (index + 1);
+  }
+
+  /** Keep the submit button plural in sync with the number of measurement rows. */
+  function updateQaMeasSubmit(rowsEl) {
+    const submit = document.querySelector('#quickMeasForm button[type="submit"]');
+    const count = rowsEl ? rowsEl.children.length : 1;
+    if (submit && submit.lastChild && submit.lastChild.nodeType === 3) {
+      submit.lastChild.textContent = " Add measurement" + (count > 1 ? "s" : "");
+    }
   }
 
   /** One row of the quick-add measurement form: type + value + unit.
@@ -787,7 +814,7 @@
     const id = "qm" + (index === 0 ? "" : index + 1);
     return `<div class="qa-meas-row" data-qa-row="${index}">
       <div class="field">
-        <label for="${id}Type">Measurement${index === 0 ? "" : " " + (index + 1)}</label>
+        <label for="${id}Type">${qaMeasRowLabel(index)}</label>
         <select class="select qm-type" id="${id}Type">${opts}
           <option value="__custom__">➕ Custom…</option>
         </select>
@@ -865,9 +892,9 @@
           ${icon(iconName, "stat-icon " + cls)}
         </div>
         ${rows.map((r) => `
-          <div style="display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;border-bottom:1px dashed var(--border)">
-            <span style="font-size:12.5px;color:var(--text-dim)">${r.emoji || ""} ${esc(r.label)}</span>
-            <span style="font-weight:700;font-variant-numeric:tabular-nums;font-size:13.5px">${esc(r.value)} ${r.delta != null ? deltaPill(r.delta) : ""}</span>
+          <div class="stat-row">
+            <span class="l">${r.emoji || ""} ${esc(r.label)}</span>
+            <span class="v">${esc(r.value)} ${r.delta != null ? deltaPill(r.delta) : ""}</span>
           </div>`).join("")}
       </div>`;
   }
@@ -993,22 +1020,10 @@
   let prevTipBound = false;
   let prevTipTimer = null;
 
-  /** Show the previous-period value tooltip near the cursor (edge-flip like chart tips). */
+  /** Show the previous-period value tooltip near the cursor. Positioning lives
+   *  in Charts.showTipHTML so every tooltip edge-flips the same way. */
   function showPrevTip(pill, e) {
-    const t = document.getElementById("chartTooltip");
-    if (!t) return;
-    t.innerHTML = `<b>${esc(pill.getAttribute("data-prev-label") || "")}</b> ${esc(pill.getAttribute("data-prev") || "")}`;
-    t.hidden = false;
-    t.style.left = "0px";
-    t.style.top = "0px";
-    const r = t.getBoundingClientRect();
-    const pad = 12;
-    let tx = e.clientX + pad;
-    let ty = e.clientY - r.height - 10;
-    if (tx + r.width > window.innerWidth - 8) tx = e.clientX - r.width - pad;
-    if (ty < 8) ty = e.clientY + pad;
-    t.style.left = tx + "px";
-    t.style.top = ty + "px";
+    C().showTipHTML(`<b>${esc(pill.getAttribute("data-prev-label") || "")}</b> ${esc(pill.getAttribute("data-prev") || "")}`, e.clientX, e.clientY);
   }
 
   /** Event delegation on the dashboard grid: hover a pill 0.3s → show the previous value. */
@@ -1121,6 +1136,11 @@
     const g = Store().settings.goals || {};
     // Independent per-day goal statuses (🔥 calories and ⏱️ time evaluated separately).
     const gs = St().dailyGoalStatus(all, g);
+    // Hoisted out of the 365-cell loop: today never changes mid-render.
+    const todayISO = St().todayISO();
+    const curYear = St().yearOf(todayISO);
+    const curMonth = St().monthOf(todayISO);
+    const curDay = St().dayOf(todayISO);
     // Index of the year's most consistent month (most workout days) for the 🔥 badge.
     const bestIdx = ms.reduce((bi, m, i2) => (m.days > ms[bi].days ? i2 : bi), 0);
     // The single most intense day of the year (most calories) gets a subtle dot.
@@ -1129,7 +1149,7 @@
       St().monthDayMap(all, year, mo).forEach((info, d) => {
         if (info.calories > bestCal) {
           bestCal = info.calories;
-          bestDayISO = year + "-" + String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+          bestDayISO = St().isoDate(year, mo, d);
         }
       });
     }
@@ -1137,22 +1157,22 @@
       const map = St().monthDayMap(all, year, i + 1);
       let calCnt = 0, durCnt = 0;
       const cells = [];
-      const monthStart = year + "-" + String(i + 1).padStart(2, "0") + "-01";
+      const monthStart = St().isoDate(year, i + 1, 1);
       for (let pad = 0; pad < St().weekStartOffset(monthStart, Store().settings.weekStartsOn); pad++) {
         cells.push('<div class="day empty" aria-hidden="true"></div>');
       }
       for (let d = 1; d <= St().daysInMonth(year, i + 1); d++) {
         const info = map.get(d);
-        const iso = year + "-" + String(i + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+        const iso = St().isoDate(year, i + 1, d);
         const lvl = info ? info.level : 0;
         const hits = gs.get(iso);
         if (hits) { if (hits.calHit) calCnt++; if (hits.timeHit) durCnt++; }
-        const today = year === St().yearOf(St().todayISO()) && d === St().dayOf(St().todayISO()) && i + 1 === St().monthOf(St().todayISO());
-        cells.push(`<div class="day ${lvl ? "has-workout lvl-" + lvl : ""} ${today ? "today" : ""} ${info && interactive && iso === bestDayISO ? "best-day" : ""}" ${info ? `data-day="${iso}" data-calinfo="1"` : ""} title="${info ? `${d} · ${St().fmtNum(info.calories)} kcal · ${info.count} workout${info.count > 1 ? "s" : ""}` : ""}">${d}</div>`);
+        const isTodayCell = year === curYear && i + 1 === curMonth && d === curDay;
+        cells.push(`<div class="day ${lvl ? "has-workout lvl-" + lvl : ""} ${isTodayCell ? "today" : ""} ${info && interactive && iso === bestDayISO ? "best-day" : ""}" ${info ? `data-day="${iso}" data-calinfo="1"` : ""} title="${info ? `${d} · ${St().fmtNum(info.calories)} kcal · ${info.count} workout${info.count > 1 ? "s" : ""}` : ""}">${d}</div>`);
       }
       // Interactive grids (the real calendar) highlight the current month with
       // a colored border only; the analytics heatmap reuses this renderer.
-      const isCur = interactive && year === St().yearOf(St().todayISO()) && i + 1 === St().monthOf(St().todayISO());
+      const isCur = interactive && year === curYear && i + 1 === curMonth;
       // The 🏆 Best badge marks the year's most consistent month and shows in
       // both the calendar and the analytics heatmap. The two goal chips
       // (calories 🔥 / time ⏱️) count days that hit each goal separately.
@@ -1189,7 +1209,7 @@
     const map = St().monthDayMap(all, year, month);
     const mStats = St().monthlyStats(all, year)[month - 1];
     const weekStartsOn = Store().settings.weekStartsOn;
-    const firstWeekday = St().weekStartOffset(year + "-" + String(month).padStart(2, "0") + "-01", weekStartsOn);
+    const firstWeekday = St().weekStartOffset(St().isoDate(year, month, 1), weekStartsOn);
     const dim = St().daysInMonth(year, month);
     const today = St().todayISO();
     const sel = state.calDay;
@@ -1205,7 +1225,7 @@
     let cells = "";
     for (let i = 0; i < firstWeekday; i++) cells += `<div class="day-cell empty" aria-hidden="true"></div>`;
     for (let d = 1; d <= dim; d++) {
-      const iso = year + "-" + String(month).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+      const iso = St().isoDate(year, month, d);
       const info = map.get(d);
       const isToday = iso === today;
       const isSel = iso === sel;
@@ -1477,8 +1497,7 @@
     const hCm = sH.height != null ? St().toCm(sH.height, sH.heightUnit || "cm") : latestCm("Height");
     // Neck is profile data (Settings › Profile); a historic Neck measurement is
     // the fallback so old records keep prefilling the calculator.
-    const sNeck = Store().settings;
-    const nCm = sNeck.neck != null ? St().toCm(sNeck.neck, sNeck.neckUnit || "cm") : latestCm("Neck");
+    const nCm = sH.neck != null ? St().toCm(sH.neck, sH.neckUnit || "cm") : latestCm("Neck");
     const wstCm = latestCm("Waist");
     const hipCm = latestCm("Hips");
     const r1 = (x) => x == null ? null : Math.round(x * 10) / 10;
@@ -1742,6 +1761,20 @@
       <li>📦 Move data with the export/import tools in the <b>Data</b> view.</li>
     </ul>`;
 
+  /** Keep a length input physically the same when its unit toggles
+   *  (175 cm -> 68.9 in), instead of turning 175 cm into 175 inches. */
+  function bindLengthUnitConversion(inputId, unitId) {
+    const input = document.getElementById(inputId);
+    const unit = document.getElementById(unitId);
+    if (!input || !unit) return;
+    unit.addEventListener("change", () => {
+      const v = parseFloat(input.value);
+      if (isFinite(v) && v > 0) {
+        input.value = unit.value === "in" ? Math.round(v / 2.54 * 10) / 10 : Math.round(v * 2.54 * 10) / 10;
+      }
+    });
+  }
+
   function renderSettings() {
     const s = Store().settings;
     const themePref = s.theme === "light" || s.theme === "dark" ? s.theme : "system";
@@ -1963,29 +1996,10 @@
           </ul>
         </div>` : ""}
       </div>`;
-    // Switching the height unit converts the typed value so the height stays
+    // Switching a length unit converts the typed value so the measurement stays
     // physically the same (175 cm -> 68.9 in), not 175 inches.
-    const hInp = document.getElementById("setHeight");
-    const hSel = document.getElementById("setHeightUnit");
-    if (hInp && hSel) {
-      hSel.addEventListener("change", () => {
-        const v = parseFloat(hInp.value);
-        if (isFinite(v) && v > 0) {
-          hInp.value = hSel.value === "in" ? Math.round(v / 2.54 * 10) / 10 : Math.round(v * 2.54 * 10) / 10;
-        }
-      });
-    }
-    // Same physical-value conversion for the neck input (38 cm -> 15 in).
-    const nInp = document.getElementById("setNeck");
-    const nSel = document.getElementById("setNeckUnit");
-    if (nInp && nSel) {
-      nSel.addEventListener("change", () => {
-        const v = parseFloat(nInp.value);
-        if (isFinite(v) && v > 0) {
-          nInp.value = nSel.value === "in" ? Math.round(v / 2.54 * 10) / 10 : Math.round(v * 2.54 * 10) / 10;
-        }
-      });
-    }
+    bindLengthUnitConversion("setHeight", "setHeightUnit");
+    bindLengthUnitConversion("setNeck", "setNeckUnit");
     // Privacy details live behind the ⓘ button to keep the card compact.
     const privacyBtn = document.getElementById("privacyInfoBtn");
     if (privacyBtn) {
@@ -2415,10 +2429,18 @@
   function profileSex() { return Store().settings.sex === "female" ? "female" : "male"; }
 
 
+  /** One record row, shared by the Progress table and the "all records" modal.
+   *  `type` adds the edit/delete aria-labels used in the in-page table. */
+  function measurementRowHTML(r, type) {
+    const editLabel = type ? ` aria-label="Edit ${esc(type)} from ${esc(r.date)}"` : "";
+    const delLabel = type ? ` aria-label="Delete ${esc(type)} from ${esc(r.date)}"` : "";
+    return `<tr><td><b>${St().prettyDate(r.date)}</b></td><td><b>${St().fmtNum(r.value, 1)}</b> ${esc(r.unit)}</td><td class="meas-note">${r.notes ? esc(r.notes) : "—"}</td><td><div class="wk-actions"><button class="mini-btn" data-action="edit-measurement" data-id="${esc(r.id)}"${editLabel}>${ICONS.pencil}</button><button class="mini-btn danger" data-action="delete-measurement" data-id="${esc(r.id)}"${delLabel}>${ICONS.trash}</button></div></td></tr>`;
+  }
+
   function renderProgressTable(analysis) {
     const allRecs = analysis.records.slice().reverse();
     const recent = allRecs.slice(0, 4);
-    const rowHTML = (r) => `<tr><td><b>${St().prettyDate(r.date)}</b></td><td><b>${St().fmtNum(r.value, 1)}</b> ${esc(r.unit)}</td><td style="color:var(--text-dim)">${r.notes ? esc(r.notes) : "—"}</td><td><div class="wk-actions"><button class="mini-btn" data-action="edit-measurement" data-id="${esc(r.id)}" aria-label="Edit ${esc(analysis.type)} from ${esc(r.date)}">${ICONS.pencil}</button><button class="mini-btn danger" data-action="delete-measurement" data-id="${esc(r.id)}" aria-label="Delete ${esc(analysis.type)} from ${esc(r.date)}">${ICONS.trash}</button></div></td></tr>`;
+    const rowHTML = (r) => measurementRowHTML(r, analysis.type);
     document.getElementById("progressTable").innerHTML = `<div class="card"><div class="card-title"><h3>${esc(analysis.type)} records</h3><button class="btn btn-sm btn-ghost" data-action="view-all-measurements" data-type="${esc(analysis.type)}">${ICONS.eye} View all (${allRecs.length})</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Value</th><th>Notes</th><th style="width:110px"></th></tr></thead><tbody>${recent.map(rowHTML).join("")}</tbody></table></div>${allRecs.length > 4 ? `<p class="progress-table-note">Showing 4 of ${allRecs.length} readings. “View all” opens the full history.</p>` : ""}</div>`;
   }
 
@@ -2431,16 +2453,7 @@
         <table class="data-table">
           <thead><tr><th>Date</th><th>Value</th><th>Notes</th><th style="width:110px"></th></tr></thead>
           <tbody>
-            ${recs.map((r) => `
-              <tr>
-                <td><b>${St().prettyDate(r.date)}</b></td>
-                <td><b>${St().fmtNum(r.value, 1)}</b> ${esc(r.unit)}</td>
-                <td style="color:var(--text-dim)">${r.notes ? esc(r.notes) : "—"}</td>
-                <td><div class="wk-actions">
-                  <button class="mini-btn" data-action="edit-measurement" data-id="${r.id}">${ICONS.pencil}</button>
-                  <button class="mini-btn danger" data-action="delete-measurement" data-id="${r.id}">${ICONS.trash}</button>
-                </div></td>
-              </tr>`).join("")}
+            ${recs.map((r) => measurementRowHTML(r)).join("")}
           </tbody>
         </table>
       </div>
@@ -2945,8 +2958,8 @@
     esc, el, icon, ICONS,
     openModal, closeModal, toast, confirmDialog, closeInfoPopover,
     markDashEnter, showBackupBanner, hideBackupBanner,
-    openWorkoutForm, openMeasurementForm, openMeasurementList, unitDefault,
-    measurementTypes, quickMeasRowHTML,
+    openWorkoutForm, readWorkoutForm, openMeasurementForm, openMeasurementList, unitDefault,
+    measurementTypes, quickMeasRowHTML, qaMeasRowLabel, updateQaMeasSubmit,
     renderDashboard, renderCalendar, renderTools, renderProgress, renderAnalytics, renderData, renderSettings,
     yearHeatGrid, renderMonthView, dayPanelHTML, showImportPreview, showPdfModal, wireDrop, cssColor
   };
