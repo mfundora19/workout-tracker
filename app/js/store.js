@@ -15,7 +15,6 @@
   const state = {
     workouts: [],
     measurements: [],
-    challenges: [],
     settings: {},          // plain object persisted under key 'app'
     ready: false
   };
@@ -67,52 +66,6 @@
     };
   }
 
-  function localTodayISO() {
-    const d = new Date();
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  }
-
-  /* Challenge kinds: "monthly" is the classic one-per-month goal (its label is
-   * the month), "special" is a limited-edition challenge the user names
-   * themselves (e.g. World Mental Health Day). Both keep the same month/year
-   * slot and completion date — only the label differs. Rows stored before kinds
-   * existed carry no `kind` and read back as "monthly". */
-  const CHALLENGE_KINDS = ["monthly", "special"];
-  function challengeKind(data) {
-    const raw = data && data.kind != null ? String(data.kind).trim() : "";
-    const kind = raw || "monthly";
-    if (CHALLENGE_KINDS.indexOf(kind) === -1) throw new Error("Choose a challenge type: monthly or special edition.");
-    return kind;
-  }
-  /** Normalise a stored/supplied row to its kind — legacy rows are monthly. */
-  function kindOf(challenge) { return challenge && challenge.kind === "special" ? "special" : "monthly"; }
-
-  function makeChallenge(data) {
-    const kind = challengeKind(data);
-    const month = Number(data.month);
-    const year = Number(data.year);
-    const description = String(data.description == null ? "" : data.description).trim();
-    // Monthly challenges always take their label from the month, so a stray name is dropped.
-    const name = kind === "special" ? String(data.name == null ? "" : data.name).trim() : "";
-    if (!Number.isInteger(month) || month < 1 || month > 12) throw new Error("Choose a month from January to December.");
-    if (!Number.isInteger(year) || year < 1900 || year > 9999) throw new Error("Enter a year from 1900 to 9999.");
-    if (!description || description.length > 500) throw new Error("Challenge description is required (up to 500 characters).");
-    if (kind === "special" && (!name || name.length > 120)) throw new Error("Give the special challenge a name (1–120 characters).");
-    const completed = data.completed === true;
-    const completionDate = completed ? (data.completionDate || localTodayISO()) : null;
-    if (completed && !isISODate(completionDate)) throw new Error("Choose a valid completion date.");
-    const t = nowIso();
-    return {
-      id: data.id || uid(), kind, name, month, year, description, completed, completionDate,
-      createdAt: data.createdAt || t,
-      updatedAt: data.updatedAt || t
-    };
-  }
-
-  function byChallengeMonth(a, b) {
-    return b.year - a.year || b.month - a.month || a.description.localeCompare(b.description) || a.id.localeCompare(b.id);
-  }
-
   /* ---------------- IndexedDB plumbing ---------------- */
 
   function openDB() {
@@ -132,11 +85,6 @@
         }
         if (!d.objectStoreNames.contains("settings")) {
           d.createObjectStore("settings", { keyPath: "k" });
-        }
-        if (!d.objectStoreNames.contains("challenges")) {
-          const s = d.createObjectStore("challenges", { keyPath: "id" });
-          s.createIndex("year", "year");
-          s.createIndex("yearMonth", ["year", "month"]);
         }
       };
       req.onsuccess = () => { db = req.result; resolve(db); };
@@ -211,28 +159,19 @@
 
     get workouts() { return state.workouts; },
     get measurements() { return state.measurements; },
-    get challenges() { return state.challenges; },
-    /** "monthly" or "special" for any stored challenge (legacy rows are monthly). */
-    challengeKindOf(challenge) { return kindOf(challenge); },
-    CHALLENGE_KINDS: CHALLENGE_KINDS.slice(),
     get settings() { return state.settings; },
     get ready() { return state.ready; },
 
     /** Boot: open DB, load everything into memory. */
     async init() {
       await openDB();
-      const [w, m, s, c] = await Promise.all([getAll("workouts"), getAll("measurements"), loadSettings(), getAll("challenges")]);
+      const [w, m, s] = await Promise.all([getAll("workouts"), getAll("measurements"), loadSettings()]);
       state.workouts = w.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.measurements = m.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
-      state.challenges = c.map((row) => {
-        try { return makeChallenge(row); } catch (e) { console.warn("[Focus] invalid monthly challenge ignored:", row && row.id, e.message); return null; }
-      }).filter(Boolean).sort(byChallengeMonth);
-      const defaults = { theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null, seedVersion: 0, weightUnit: "lb", sex: "male", height: null, heightUnit: "cm", age: null, neck: null, neckUnit: "cm", accent: "violet", animations: true, backupReminder: true, backupReminderDays: 10, workoutReminder: false, workoutReminderTime: "18:00", weekStartsOn: "monday", customTypes: [], removedTypes: [], goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null, avoidJunkFood: true }, noJunkFoodLog: {} };
+      const defaults = { theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null, seedVersion: 0, weightUnit: "lb", sex: "male", height: null, heightUnit: "cm", age: null, neck: null, neckUnit: "cm", accent: "violet", animations: true, backupReminder: true, backupReminderDays: 10, workoutReminder: false, workoutReminderTime: "18:00", weekStartsOn: "monday", customTypes: [], removedTypes: [], goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } };
       state.settings = Object.assign({}, defaults, s);
       if (state.settings.weekStartsOn !== "sunday" && state.settings.weekStartsOn !== "monday") state.settings.weekStartsOn = "monday";
       state.settings.goals = Object.assign({}, defaults.goals, s.goals || {});
-      state.settings.noJunkFoodLog = normalizeFoodLog(s.noJunkFoodLog);
-      if (s.goals && Object.prototype.hasOwnProperty.call(s.goals, "avoidJunkFood")) state.settings.goals.avoidJunkFood = s.goals.avoidJunkFood !== false;
 
       // ----- one-time integrity pass over stored data -----
       // IDs are structurally unique in IndexedDB (keyPath "id"), but this
@@ -372,54 +311,6 @@
       this.notify();
     },
 
-    /* ----- monthly challenges ----- */
-    async addChallenge(data) {
-      const challenge = makeChallenge(data || {});
-      if (state.challenges.some((x) => x.id === challenge.id)) throw new Error("That challenge already exists.");
-      await put("challenges", challenge);
-      state.challenges.push(challenge);
-      state.challenges.sort(byChallengeMonth);
-      this.notify();
-      return challenge;
-    },
-    async updateChallenge(id, patch) {
-      const existing = state.challenges.find((x) => x.id === id);
-      if (!existing) return null;
-      const previousUpdatedAt = Date.parse(existing.updatedAt || "");
-      const updatedAt = new Date(Math.max(Date.now(), Number.isFinite(previousUpdatedAt) ? previousUpdatedAt + 1 : 0)).toISOString();
-      const updated = makeChallenge(Object.assign({}, existing, patch || {}, { id, createdAt: existing.createdAt, updatedAt }));
-      await put("challenges", updated);
-      Object.assign(existing, updated);
-      state.challenges.sort(byChallengeMonth);
-      this.notify();
-      return existing;
-    },
-    async deleteChallenge(id) {
-      if (!state.challenges.some((challenge) => challenge.id === id)) return false;
-      await del("challenges", id);
-      const index = state.challenges.findIndex((x) => x.id === id);
-      if (index >= 0) state.challenges.splice(index, 1);
-      this.notify();
-      return true;
-    },
-    async importChallenges(rows) {
-      const existingIds = new Set(state.challenges.map((x) => x.id));
-      const added = [];
-      (Array.isArray(rows) ? rows : []).forEach((row) => {
-        try {
-          const challenge = makeChallenge(row || {});
-          if (!existingIds.has(challenge.id)) { existingIds.add(challenge.id); added.push(challenge); }
-        } catch (e) { /* invalid imported challenge is skipped, never damages stored data */ }
-      });
-      if (added.length) {
-        await bulkPut("challenges", added);
-        state.challenges.push(...added);
-      state.challenges.sort(byChallengeMonth);
-        this.notify();
-      }
-      return { added: added.length, skipped: (Array.isArray(rows) ? rows.length : 0) - added.length };
-    },
-
     /* ----- settings ----- */
     async setSetting(key, value) {
       state.settings[key] = value;
@@ -429,18 +320,6 @@
       Object.assign(state.settings, obj);
       await saveSettings();
     },
-    /** Save an explicit daily food outcome; true = avoided, "some" = partial, false = full junk-food day, null = clear. */
-    async setNoJunkFoodDay(iso, status) {
-      if (!isISODate(iso)) throw new Error("Choose a valid calendar date.");
-      if (status !== true && status !== false && status !== "some" && status !== null) throw new Error("Choose a valid food outcome or clear the log.");
-      const log = state.settings.noJunkFoodLog || (state.settings.noJunkFoodLog = {});
-      if (status === null) delete log[iso];
-      else log[iso] = status;
-      await saveSettings();
-      this.notify();
-      return status;
-    },
-
     /* ----- seed ----- */
     /** Load built-in historical data once (idempotent, dedup-safe). */
     async seedIfNeeded() {
@@ -594,13 +473,11 @@
         exportedAt: nowIso(),
         settings: Object.assign({}, state.settings, {
           goals: Object.assign({}, state.settings.goals),
-          noJunkFoodLog: Object.assign({}, state.settings.noJunkFoodLog),
           customTypes: (state.settings.customTypes || []).slice(),
           removedTypes: (state.settings.removedTypes || []).slice()
         }),
         workouts: state.workouts.map((workout) => Object.assign({}, workout)),
-        measurements: state.measurements.map((measurement) => Object.assign({}, measurement)),
-        monthlyChallenges: state.challenges.map((challenge) => Object.assign({}, challenge))
+        measurements: state.measurements.map((measurement) => Object.assign({}, measurement))
       };
     },
 
@@ -610,48 +487,19 @@
         throw new Error("This file is not a valid Focus backup.");
       }
       const result = await this.importRecords(obj.workouts, obj.measurements);
-      result.challengesAdded = (await this.importChallenges(obj.monthlyChallenges)).added;
-      // Old backups have no food log or challenge list. Restore valid entries without allowing an
-      // imported snapshot to erase or overwrite locally recorded daily outcomes.
-      const importedLog = normalizeFoodLog(obj.settings && obj.settings.noJunkFoodLog);
-      const localLog = state.settings.noJunkFoodLog || (state.settings.noJunkFoodLog = {});
-      let merged = false;
-      Object.keys(importedLog).forEach((iso) => {
-        if (!Object.prototype.hasOwnProperty.call(localLog, iso)) {
-          localLog[iso] = importedLog[iso];
-          merged = true;
-        }
-      });
-      if (merged) { await saveSettings(); this.notify(); }
       return result;
     },
 
     /* ----- reset ----- */
     async resetAll() {
-      await Promise.all([clearStore("workouts"), clearStore("measurements"), clearStore("challenges")]);
+      await Promise.all([clearStore("workouts"), clearStore("measurements")]);
       state.workouts = [];
       state.measurements = [];
-      state.challenges = [];
       this.notify();
     }
   };
 
   /* ---------------- helpers ---------------- */
-
-  function isISODate(iso) {
-    if (typeof iso !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
-    const d = new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
-    return d.getFullYear() === Number(iso.slice(0, 4)) && d.getMonth() + 1 === Number(iso.slice(5, 7)) && d.getDate() === Number(iso.slice(8, 10));
-  }
-
-  function normalizeFoodLog(log) {
-    const clean = {};
-    if (!log || typeof log !== "object" || Array.isArray(log)) return clean;
-    Object.keys(log).forEach((iso) => {
-      if (isISODate(iso) && (log[iso] === true || log[iso] === false || log[iso] === "some")) clean[iso] = log[iso];
-    });
-    return clean;
-  }
 
   function byDateThenId(a, b) {
     if (a.date !== b.date) return a.date < b.date ? -1 : 1;

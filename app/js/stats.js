@@ -92,74 +92,6 @@
     return toISO(parse(iso)) === iso;
   }
 
-  /**
-   * Default completion date for a challenge: a day inside the challenge's own
-   * month and year, so logging an old goal lands in that month instead of today.
-   * A month already behind us lands on its last day (you finished it by then);
-   * the current month and any future month land on today. Passing todayIso keeps
-   * it deterministic; an unusable month/year falls back to today.
-   */
-  function suggestedCompletionDate(month, year, todayIso) {
-    const today = validISODate(todayIso) ? todayIso : todayISO();
-    const m = Number(month), y = Number(year);
-    if (!Number.isInteger(m) || m < 1 || m > 12 || !Number.isInteger(y)) return today;
-    const ty = yearOf(today), tm = monthOf(today);
-    if (y > ty || (y === ty && m >= tm)) return today;
-    return y + "-" + String(m).padStart(2, "0") + "-" + String(daysInMonth(y, m)).padStart(2, "0");
-  }
-
-  /**
-   * Food-habit totals for a calendar year. Only explicit true, "some", or
-   * false outcomes count as logged; missing dates are unknown, never successes.
-   * refDateISO makes partial years/months deterministic and excludes future
-   * dates. avoidanceRate is null until at least one date was logged.
-   */
-  function foodHabitStats(log, year, refDateISO) {
-    const ref = validISODate(refDateISO) ? refDateISO : todayISO();
-    const dateLimit = year > yearOf(ref) ? null : year < yearOf(ref) ? String(year) + "-12-31" : ref;
-    const months = [];
-    let elapsedDays = 0, loggedDays = 0, avoidedDays = 0, partialJunkFoodDays = 0, junkFoodDays = 0, partialFractionalDays = 0;
-    for (let month = 1; month <= 12; month++) {
-      const start = String(year).padStart(4, "0") + "-" + String(month).padStart(2, "0") + "-01";
-      const last = start.slice(0, 8) + String(daysInMonth(year, month)).padStart(2, "0");
-      const stats = dateLimit ? foodHabitRangeStats(log, start, last, ref) : foodHabitRangeStats(log, start, last, String(year - 1).padStart(4, "0") + "-12-31");
-      elapsedDays += stats.elapsedDays;
-      loggedDays += stats.loggedDays;
-      avoidedDays += stats.avoidedDays;
-      partialJunkFoodDays += stats.partialJunkFoodDays;
-      junkFoodDays += stats.junkFoodDays;
-      partialFractionalDays += stats.partialFractionalDays;
-      months.push({ month, label: MONTHS_SHORT[month - 1], ...stats });
-    }
-    return {
-      year, elapsedDays, loggedDays, avoidedDays, partialJunkFoodDays, junkFoodDays,
-      unloggedDays: elapsedDays - loggedDays,
-      partialFractionalDays,
-      avoidanceRate: loggedDays ? avoidedDays / loggedDays : null,
-      months
-    };
-  }
-
-  /** Count logged outcomes for a date range; today and future are not elapsed yet. */
-  function foodHabitRangeStats(log, startISO, endISO, refDateISO) {
-    if (!validISODate(startISO) || !validISODate(endISO) || endISO < startISO) {
-      return { elapsedDays: 0, loggedDays: 0, avoidedDays: 0, partialJunkFoodDays: 0, junkFoodDays: 0, unloggedDays: 0, avoidanceRate: null };
-    }
-    const ref = validISODate(refDateISO) ? refDateISO : todayISO();
-    const end = endISO < ref ? endISO : ref;
-    let elapsedDays = 0, loggedDays = 0, avoidedDays = 0, partialJunkFoodDays = 0, junkFoodDays = 0, partialFractionalDays = 0;
-    if (end >= startISO) {
-      for (let day = startISO; day <= end; day = addDays(day, 1)) {
-        elapsedDays++;
-        if (!log || !Object.prototype.hasOwnProperty.call(log, day) || (log[day] !== true && log[day] !== "some" && log[day] !== false)) continue;
-        loggedDays++;
-        if (log[day] === true) avoidedDays++;
-        else if (log[day] === "some") { partialJunkFoodDays++; partialFractionalDays += 0.5; }
-        else junkFoodDays++;
-      }
-    }
-    return { elapsedDays, loggedDays, avoidedDays, partialJunkFoodDays, junkFoodDays, partialFractionalDays, unloggedDays: elapsedDays - loggedDays, avoidanceRate: loggedDays ? avoidedDays / loggedDays : null };
-  }
 
   /**
    * Workout/recovery totals for [startISO, endISO], capped at yesterday so an
@@ -227,12 +159,6 @@
     return { ...stats, startDate: dates[0], endDate: end };
   }
 
-  /** Month-specific food totals for the selected Calendar month. */
-  function foodHabitMonthStats(log, year, month, refDateISO) {
-    const yearly = foodHabitStats(log, year, refDateISO);
-    return yearly.months[month - 1] || null;
-  }
-
   /** First and last ISO date for a month; exposed for view calculations. */
   function monthRange(year, month) {
     const start = String(year).padStart(4, "0") + "-" + String(month).padStart(2, "0") + "-01";
@@ -289,84 +215,6 @@
     totals.worstMonth = withData.length ? withData.reduce((a, b) => (a.days <= b.days ? a : b)) : null;
     totals.longestStreak = longestStreakInSet(days);
     return totals;
-  }
-
-  /** Daily food habit by month with explicit log rate and full/partial junk counts. */
-  function foodHabitMonthSummary(log, year, month, refDateISO) {
-    const item = foodHabitMonthStats(log, year, month, refDateISO);
-    if (!item) return null;
-    return {
-      ...item,
-      avoidancePct: item.avoidanceRate == null ? null : Math.round(item.avoidanceRate * 100)
-    };
-  }
-
-  /** Daily food habit summary label data, kept separate from the UI. */
-  function foodHabitStatus(log, iso) {
-    return log && Object.prototype.hasOwnProperty.call(log, iso) && (log[iso] === true || log[iso] === false || log[iso] === "some")
-      ? log[iso] : null;
-  }
-
-  /**
-   * Year-level food-habit insights for the Food Habits & Recovery section.
-   * Weighted junk load counts a full junk-food day as 1 and a partial day
-   * ("some") as 0.5. Streaks only run through explicitly logged days — an
-   * unlogged date breaks a streak instead of extending it. All rates use
-   * elapsed dates (today and future excluded via refDateISO).
-   */
-  function foodHabitInsights(log, year, refDateISO) {
-    const ref = validISODate(refDateISO) ? refDateISO : todayISO();
-    const dateLimit = year > yearOf(ref) ? null : year < yearOf(ref) ? String(year) + "-12-31" : ref;
-    const days = [];
-    if (dateLimit) {
-      for (let day = String(year) + "-01-01"; day <= dateLimit; day = addDays(day, 1)) {
-        days.push({ iso: day, status: foodHabitStatus(log, day), weekend: weekdayOf(day) === 0 || weekdayOf(day) === 6 });
-      }
-    }
-    const logged = days.filter((d) => d.status !== null);
-    const load = (d) => (d.status === false ? 1 : d.status === "some" ? 0.5 : 0);
-    const junkLoad = logged.reduce((s, d) => s + load(d), 0);
-    // Longest + current runs of explicitly logged no-junk-food days.
-    let longestAvoid = 0, run = 0;
-    for (const d of days) {
-      if (d.status === true) { run++; longestAvoid = Math.max(longestAvoid, run); }
-      else run = 0;
-    }
-    // Current run: a still-open today (unlogged ref day) doesn't break it.
-    let currentAvoid = 0;
-    for (let i = days.length - 1; i >= 0; i--) {
-      if (days[i].status === true) currentAvoid++;
-      else if (days[i].status === null && i === days.length - 1) continue;
-      else break;
-    }
-    // Longest run of consecutive junk-load days (full or partial).
-    let longestJunkRun = 0;
-    run = 0;
-    for (const d of days) {
-      if (d.status === false || d.status === "some") { run++; longestJunkRun = Math.max(longestJunkRun, run); }
-      else run = 0;
-    }
-    const elapsedWeeks = days.length ? days.length / 7 : 0;
-    const weekendLoad = logged.filter((d) => d.weekend).reduce((s, d) => s + load(d), 0);
-    // Per-weekday weighted load, Monday-first, to spot weekly patterns.
-    const weekdayLoad = [0, 0, 0, 0, 0, 0, 0];
-    for (const d of logged) weekdayLoad[(weekdayOf(d.iso) + 6) % 7] += load(d);
-    let peakWeekday = 0;
-    weekdayLoad.forEach((v, i) => { if (v > weekdayLoad[peakWeekday]) peakWeekday = i; });
-    return {
-      year,
-      elapsedDays: days.length,
-      loggedDays: logged.length,
-      junkLoad: Math.round(junkLoad * 10) / 10,
-      longestAvoidStreak: longestAvoid,
-      currentAvoidStreak: currentAvoid,
-      longestJunkRun,
-      // Averages need explicitly logged days — unlogged dates are unknown, not clean.
-      avgJunkPerWeek: logged.length && elapsedWeeks ? Math.round((junkLoad / elapsedWeeks) * 10) / 10 : null,
-      weekendShare: junkLoad ? weekendLoad / junkLoad : null,
-      weekdayLoad,
-      peakWeekday: junkLoad ? peakWeekday : null
-    };
   }
 
 
@@ -1372,7 +1220,7 @@
     MONTHS_SHORT, MONTHS_LONG,
     parse, toISO, addDays, todayISO, yearOf, monthOf, dayOf, dayOfYear, daysInMonth, weekdayOf,
     dayAggregates, workoutDays, streaks, weeklyStats, monthlyStats, yearlyStats, compareYears,
-    validISODate, foodHabitStats, foodHabitMonthStats, foodHabitRangeStats, foodHabitMonthSummary, foodHabitStatus, foodHabitInsights,
+    validISODate,
     periodRecoveryStats, trainingRecoveryStats, trainingRecoveryMonthStats, allTimeRecoveryStats, workoutHistoryStats, bestTrainingDay, monthRange,
     typeBreakdown, measurementStats, measurementSeries, intensityForCalories,
     toCm, toKg, convertTo, latestOfType, calcBMI, bmiCategory, navyNeeds,
@@ -1380,7 +1228,6 @@
     pctChange, pctVsPrev, monthlyAnalysis, plural, volumeInsights, monthlyInsights, comparisonInsights,
     measurementInsights, consistencyInsights, chartCaptions, execSummary, keyTakeaways, yearActivityGrid,
     monthDayMap, availableYears, workoutYears, longestStreakInSet, longestRestStreak, restStreakEnd, backupReminderDue, REMINDER_UNIT_DAYS, dailyGoalStatus,
-    suggestedCompletionDate,
     weekStartIndex, weekStartOffset, weekdayLabels,
     fmtNum, fmtDuration, fmtCal, fmtDelta, prettyDate, shortDate, weekdayName
   };
