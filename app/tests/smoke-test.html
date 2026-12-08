@@ -12,12 +12,12 @@
 <script src="../js/seed-data.js"></script>
 <script src="../js/version.js"></script>
 <script src="../js/store.js?v=12"></script>
-<script src="../js/stats.js?v=11"></script>
+<script src="../js/stats.js?v=12"></script>
 <script src="../js/progressEngine.js?v=3"></script>
-<script src="../js/charts.js?v=12"></script>
+<script src="../js/charts.js?v=13"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
-<script src="../js/ui.js?v=23"></script>
+<script src="../js/ui.js?v=26"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
 const out = document.getElementById("out");
@@ -1124,7 +1124,7 @@ function dump() {
 
     // --- progress view: 2-row table, narrative insights, fit and forecast ---
     Focus.UI.renderProgress();
-    ok("progress table shows 2 most recent rows", document.querySelectorAll("#progressTable tbody tr").length === 2, "rows=" + document.querySelectorAll("#progressTable tbody tr").length);
+    ok("progress table shows 4 most recent rows", document.querySelectorAll("#progressTable tbody tr").length === 4, "rows=" + document.querySelectorAll("#progressTable tbody tr").length);
     ok("progress view-all button retains full record count", !!document.querySelector("#progressTable [data-action='view-all-measurements']") && document.querySelector("#progressTable [data-action='view-all-measurements']").textContent.includes("29"));
     ok("Progress insights are compact cards with dropdown details", (() => { const cards = [...document.querySelectorAll("#progressStatsCard .ins-card")]; return cards.length >= 1 && cards.length <= 4 && cards.every((c) => c.querySelector("h4") && c.querySelector(".ins-main") && c.querySelector("details.ins-details > summary")); })(), (document.querySelector("#progressStatsCard .progress-insights") || { textContent: "missing" }).textContent.slice(0, 160));
     ok("Progress insight main highlights key values", !!document.querySelector("#progressStatsCard .ins-main b") && !!document.querySelector("#progressStatsCard .ins-main .ins-hl"));

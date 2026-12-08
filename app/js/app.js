@@ -242,7 +242,7 @@
         const input = row.querySelector(selector);
         if (input) input.id = id + suffix;
         if (labels[li]) {
-          labels[li].textContent = li === 0 && i > 0 ? 'Measurement ' + (i + 1) : text;
+          labels[li].textContent = li === 0 ? Focus.UI.qaMeasRowLabel(i) : text;
           labels[li].setAttribute('for', id + suffix);
         }
       });
@@ -256,16 +256,10 @@
       if (e.target.id !== "quickAddForm") return;
       e.preventDefault();
       const f = e.target;
-      const date = f.date.value || S().todayISO();
-      const type = f.type.value;
-      const duration = f.duration.value === "" ? null : Number(f.duration.value);
-      const calories = f.calories.value === "" ? null : Number(f.calories.value);
-      if (!type) { Focus.UI.toast("Choose at least one workout type", "warn"); return; }
-      if ((duration != null && (!isFinite(duration) || duration < 0)) || (calories != null && (!isFinite(calories) || calories < 0))) {
-        Focus.UI.toast("Numbers must be positive", "warn");
-        return;
-      }
-      Focus.Store.addWorkout({ date, type, duration, calories, notes: "" }).then(() => {
+      if (!f.date.value) f.date.value = S().todayISO();
+      const read = Focus.UI.readWorkoutForm(f);
+      if (read.error) { Focus.UI.toast(read.error, "warn"); return; }
+      Focus.Store.addWorkout(read.data).then(() => {
         Focus.UI.toast("Workout added 💪");
         f.duration.value = "";
         f.calories.value = "";
@@ -312,8 +306,7 @@
       types.push(next);
       Focus.UI.state.qaMeasTypes = types;
       rows.insertAdjacentHTML("beforeend", Focus.UI.quickMeasRowHTML(types.length - 1, next));
-      const submit = document.querySelector('#quickMeasForm button[type="submit"]');
-      if (submit && submit.lastChild && submit.lastChild.nodeType === 3) submit.lastChild.textContent = " Add measurements";
+      Focus.UI.updateQaMeasSubmit(rows);
       const added = rows.lastElementChild && rows.lastElementChild.querySelector(".qm-value");
       if (added) added.focus();
     });
@@ -333,10 +326,7 @@
       types.splice(index, 1);
       Focus.UI.state.qaMeasTypes = types.length ? types : ["Weight"];
       reindexQaMeasRows(rowsEl);
-      const submit = document.querySelector('#quickMeasForm button[type="submit"]');
-      if (submit && submit.lastChild && submit.lastChild.nodeType === 3) {
-        submit.lastChild.textContent = rowsEl.children.length > 1 ? " Add measurements" : " Add measurement";
-      }
+      Focus.UI.updateQaMeasSubmit(rowsEl);
     });
 
     // quick add: measurement form submit — every filled row saves in one go

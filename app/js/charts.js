@@ -361,5 +361,7 @@
   }
 
   window.Focus = window.Focus || {};
-  window.Focus.Charts = { barChart, lineChart, compareBars, hideTip, compact };
+  // showTipHTML is the public entry point for non-chart hover tips (e.g. the
+  // dashboard delta pills), so tooltip positioning lives in exactly one place.
+  window.Focus.Charts = { barChart, lineChart, compareBars, showTipHTML: showTip, hideTip, compact };
 })();
