@@ -240,13 +240,15 @@
       // Split the series at null values so missing data shows a gap,
       // not a NaN path or a misleading dip to zero.
       const seriesOpacity = Number.isFinite(s.opacity) ? Math.max(0, Math.min(1, s.opacity)) : 1;
+      const seriesWidth = Number.isFinite(s.width) ? s.width : (dashedSeries.has(si) ? 2 : 2.5);
+      const pointR = Number.isFinite(s.pointR) ? s.pointR : 3;
       let seg = [];
       const flush = () => {
         if (!seg.length) return;
         if (seg.length === 1) {
-          svg.appendChild(el("circle", { cx: seg[0][0], cy: seg[0][1], r: 4, fill: colors[si], opacity: seriesOpacity }));
+          svg.appendChild(el("circle", { cx: seg[0][0], cy: seg[0][1], r: pointR + 1, fill: colors[si], opacity: seriesOpacity }));
         } else {
-          svg.appendChild(el("path", { d: smoothPath(seg), fill: "none", stroke: colors[si], opacity: seriesOpacity, "stroke-width": dashedSeries.has(si) ? 2 : 2.5, "stroke-dasharray": dashedSeries.has(si) ? "7 5" : null, "stroke-linecap": "round", "stroke-linejoin": "round", class: "ln" + (dashedSeries.has(si) ? " ln-projection" : ""), pathLength: 1000 }));
+          svg.appendChild(el("path", { d: smoothPath(seg), fill: "none", stroke: colors[si], opacity: seriesOpacity, "stroke-width": seriesWidth, "stroke-dasharray": dashedSeries.has(si) ? "7 5" : null, "stroke-linecap": "round", "stroke-linejoin": "round", class: "ln" + (dashedSeries.has(si) ? " ln-projection" : ""), pathLength: 1000 }));
         }
         seg = [];
       };
@@ -261,7 +263,7 @@
       if (s.points) {
         s.values.forEach((v, i) => {
           if (v == null) return;
-          svg.appendChild(el("circle", { cx: xOf(i), cy: yOf(v), r: 3, fill: colors[si], opacity: seriesOpacity, class: "pt" }));
+          svg.appendChild(el("circle", { cx: xOf(i), cy: yOf(v), r: pointR, fill: colors[si], opacity: seriesOpacity, class: "pt" }));
         });
       }
 

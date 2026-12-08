@@ -24,6 +24,7 @@
     anaB: null,
     importPending: null,
     qaMode: "workout",
+    qaMeasTypes: ["Weight"],
     accentOpen: false,
     dashEnter: false
   };
@@ -778,10 +779,35 @@
     }], { height: 190, valueFmt: (v) => St().fmtNum(v) + " kcal", area: true });
   }
 
+  /** One row of the quick-add measurement form: type + value + unit.
+   *  The date is shared above the rows, so every row defaults to it. */
+  function quickMeasRowHTML(index, selectedType) {
+    const types = measurementTypes();
+    const opts = types.map((t) => `<option value="${esc(t)}" ${t === selectedType ? "selected" : ""}>${t}</option>`).join("");
+    const id = "qm" + (index === 0 ? "" : index + 1);
+    return `<div class="qa-meas-row" data-qa-row="${index}">
+      <div class="field">
+        <label for="${id}Type">Measurement${index === 0 ? "" : " " + (index + 1)}</label>
+        <select class="select qm-type" id="${id}Type">${opts}
+          <option value="__custom__">➕ Custom…</option>
+        </select>
+        <input class="input qm-custom" id="${id}CustomType" type="text" placeholder="Custom type" style="margin-top:8px;display:none">
+      </div>
+      <div class="field">
+        <label for="${id}Value">Value</label>
+        <input class="input qm-value" id="${id}Value" type="number" step="any" min="0" placeholder="e.g. 149.2">
+      </div>
+      <div class="field">
+        <label for="${id}Unit">Unit</label>
+        <select class="select qm-unit" id="${id}Unit">${unitOptsHTML(unitDefault(selectedType))}</select>
+      </div>
+      <button type="button" class="mini-btn danger qa-meas-remove" data-action="remove-meas-row" aria-label="Remove this measurement" title="Remove this measurement">✕</button>
+    </div>`;
+  }
+
   function quickAddCardHTML() {
-    const mOpts = measurementTypes().map((t) => `<option value="${esc(t)}" ${t === "Weight" ? "selected" : ""}>${t}</option>`).join("");
-    const mUnitOpts = unitOptsHTML(unitDefault("Weight"));
     const mode = state.qaMode;
+    const measTypes = state.qaMeasTypes && state.qaMeasTypes.length ? state.qaMeasTypes : ["Weight"];
     return `
       <div class="card quick-add big-card">
         <div class="card-title">
@@ -816,29 +842,16 @@
           </div>
         </form>
         <form id="quickMeasForm" ${mode === "measurement" ? "" : "hidden"}>
-          <div class="form-grid">
-            <div class="field">
-              <label for="qmDate">Date</label>
-              <input class="input" id="qmDate" name="date" type="date" value="${St().todayISO()}">
-            </div>
-            <div class="field">
-              <label for="qmType">Measurement</label>
-              <select class="select" id="qmType" name="type">${mOpts}
-                <option value="__custom__">➕ Custom…</option>
-              </select>
-              <input class="input" id="qmCustomType" name="customType" type="text" placeholder="Custom type" style="margin-top:8px;display:none">
-            </div>
-            <div class="field">
-              <label for="qmValue">Value</label>
-              <input class="input" id="qmValue" name="value" type="number" step="any" min="0" placeholder="e.g. 149.2">
-            </div>
-            <div class="field">
-              <label for="qmUnit">Unit</label>
-              <select class="select" id="qmUnit" name="unit">${mUnitOpts}</select>
-            </div>
+          <div class="field">
+            <label for="qmDate">Date</label>
+            <input class="input" id="qmDate" name="date" type="date" value="${St().todayISO()}">
+          </div>
+          <div class="qa-meas-rows" id="qaMeasRows">
+            ${measTypes.map((t, i) => quickMeasRowHTML(i, t)).join("")}
           </div>
           <div class="quick-actions">
-            <button type="submit" class="btn btn-primary">${ICONS.plus} Add measurement</button>
+            <button type="button" class="btn btn-ghost" data-action="add-meas-row">${ICONS.plus} Add another</button>
+            <button type="submit" class="btn btn-primary">${ICONS.plus} Add measurement${measTypes.length > 1 ? "s" : ""}</button>
           </div>
         </form>
       </div>`;
@@ -2359,9 +2372,9 @@
     const hasTrend = analysis.count > 1;
     const chartLabels = points.map((point) => St().prettyDate(point.date));
     const series = [
-      { name: "Reading", values: points.map((point) => point.actual), color: "var(--accent)", points: true },
+      { name: "Reading", values: points.map((point) => point.actual), color: "var(--accent)", points: true, width: 3.5, pointR: 4 },
       ...(hasTrend ? [
-        { name: "Trend", values: points.map((point) => point.trend), color: "var(--success)", opacity: 0.5 },
+        { name: "Trend", values: points.map((point) => point.trend), color: "var(--success)", opacity: 0.35 },
         { name: "Projection", values: points.map((point) => point.projection), color: "var(--warn)", opacity: 0.3 }
       ] : [])
     ];
@@ -2404,9 +2417,9 @@
 
   function renderProgressTable(analysis) {
     const allRecs = analysis.records.slice().reverse();
-    const recent = allRecs.slice(0, 2);
+    const recent = allRecs.slice(0, 4);
     const rowHTML = (r) => `<tr><td><b>${St().prettyDate(r.date)}</b></td><td><b>${St().fmtNum(r.value, 1)}</b> ${esc(r.unit)}</td><td style="color:var(--text-dim)">${r.notes ? esc(r.notes) : "—"}</td><td><div class="wk-actions"><button class="mini-btn" data-action="edit-measurement" data-id="${esc(r.id)}" aria-label="Edit ${esc(analysis.type)} from ${esc(r.date)}">${ICONS.pencil}</button><button class="mini-btn danger" data-action="delete-measurement" data-id="${esc(r.id)}" aria-label="Delete ${esc(analysis.type)} from ${esc(r.date)}">${ICONS.trash}</button></div></td></tr>`;
-    document.getElementById("progressTable").innerHTML = `<div class="card"><div class="card-title"><h3>${esc(analysis.type)} records</h3><button class="btn btn-sm btn-ghost" data-action="view-all-measurements" data-type="${esc(analysis.type)}">${ICONS.eye} View all (${allRecs.length})</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Value</th><th>Notes</th><th style="width:110px"></th></tr></thead><tbody>${recent.map(rowHTML).join("")}</tbody></table></div>${allRecs.length > 2 ? `<p class="progress-table-note">Showing 2 of ${allRecs.length} readings. “View all” opens the full history.</p>` : ""}</div>`;
+    document.getElementById("progressTable").innerHTML = `<div class="card"><div class="card-title"><h3>${esc(analysis.type)} records</h3><button class="btn btn-sm btn-ghost" data-action="view-all-measurements" data-type="${esc(analysis.type)}">${ICONS.eye} View all (${allRecs.length})</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Value</th><th>Notes</th><th style="width:110px"></th></tr></thead><tbody>${recent.map(rowHTML).join("")}</tbody></table></div>${allRecs.length > 4 ? `<p class="progress-table-note">Showing 4 of ${allRecs.length} readings. “View all” opens the full history.</p>` : ""}</div>`;
   }
 
   function openMeasurementList(type) {
@@ -2933,6 +2946,7 @@
     openModal, closeModal, toast, confirmDialog, closeInfoPopover,
     markDashEnter, showBackupBanner, hideBackupBanner,
     openWorkoutForm, openMeasurementForm, openMeasurementList, unitDefault,
+    measurementTypes, quickMeasRowHTML,
     renderDashboard, renderCalendar, renderTools, renderProgress, renderAnalytics, renderData, renderSettings,
     yearHeatGrid, renderMonthView, dayPanelHTML, showImportPreview, showPdfModal, wireDrop, cssColor
   };
