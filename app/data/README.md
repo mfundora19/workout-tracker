@@ -1,4 +1,4 @@
-# data/ — your export & import files
+# app/data/ — your export & import files
 
 Keep your Excel exports, CSV exports and JSON backups in this folder.
 

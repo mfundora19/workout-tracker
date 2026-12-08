@@ -53,7 +53,7 @@ You are working in **Focus — Workout & Fitness Tracker**, a private, offline-f
 1. First inspect the actual app structure and current worktree; document findings before edits.
 2. Save this prompt and a task-by-task implementation plan in the repository's documentation area.
 3. Implement the change in small, reviewable, independently testable increments. Add or extend the existing browser smoke tests for pure calculations, persistence/backup compatibility, UI rendering, date logging/edit/clear behavior, analytics, and empty/partial-period cases.
-4. Do not weaken existing assertions or tests. Keep versioning consistent with the project's `tools/bump-version.py` workflow without committing incidental state files.
+4. Do not weaken existing assertions or tests. Keep versioning consistent with the project's `app/tools/bump-version.py` workflow without committing incidental state files.
 5. Run the complete smoke test through its real browser interface (the app's documented test page), inspect failures, and verify the actual Dashboard, Settings, Analytics, Calendar month summary, and Data views in both a normal/light or dark presentation as practical.
 6. Review the diff before each requested granular commit. Commit only files/hunks created for this task; preserve and leave pre-existing unrelated or ambiguous user edits and data backups untouched. Use concise Conventional Commit messages with the repository's required Codebuff footer.
 

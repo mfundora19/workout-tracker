@@ -183,7 +183,7 @@ calories by overwriting a day cell in a yearly grid, so the import assumed:
 A repeatable automated smoke test lives at `app/tests/smoke-test.html` — open
 it in a browser and it prints pass/fail for dozens of checks against the core
 logic, including the exact Excel round-trip. Exports and imports live in the
-**`data/`** folder — see `data/README.md`.
+**`app/data/`** folder — see `app/data/README.md`.
 
 ### Project layout
 
@@ -191,7 +191,8 @@ logic, including the exact Excel round-trip. Exports and imports live in the
 WorkoutTracker/
 ├── Focus-Workout-Tracker.html  ← open this
 ├── README.md
-├── app/                    ← everything the app needs, in one folder
+├── LICENSE
+├── app/                    ← everything else lives here
 │   ├── css/                ← design system, light + dark themes, accents, motion
 │   │   └── app.css
 │   ├── js/                 ← application source
@@ -204,7 +205,7 @@ WorkoutTracker/
 │   │   ├── stats.js        ← streaks, monthly/yearly, comparisons, insights
 │   │   ├── store.js        ← IndexedDB persistence + dedup + multi-type normalize
 │   │   ├── ui.js           ← all views & dialogs
-│   │   └── version.js      ← app version (auto-managed by tools/bump-version.py)
+│   │   └── version.js      ← app version (auto-managed by app/tools/bump-version.py)
 │   ├── lib/                ← bundled locally, no CDN
 │   │   ├── jspdf.umd.min.js ← PDF library
 │   │   ├── xlsx.full.min.js ← SheetJS
@@ -213,9 +214,10 @@ WorkoutTracker/
 │   ├── screenshots/        ← images used in this README
 │   └── tests/              ← optional automated checks
 │       └── smoke-test.html
-├── tools/                  ← development tools
-│   └── bump-version.py     ← auto-bumps the app version after changes
-└── data/                   ← keep your Excel/JSON exports & imports here
+│   ├── tools/              ← development tools
+│   │   └── bump-version.py ← auto-bumps the app version after changes
+│   ├── data/               ← keep your Excel/JSON exports & imports here
+│   └── docs/               ← section guides & planning notes
 ```
 
 </details>
@@ -226,7 +228,7 @@ Settings → About shows the app version (`app/js/version.js`). After you change
 the program, bump it with:
 
 ```
-python tools/bump-version.py
+python app/tools/bump-version.py
 ```
 
 The script fingerprints the source files, compares them with the last run and

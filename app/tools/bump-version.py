@@ -3,7 +3,7 @@
 
 Run after making changes to the program (from the project root):
 
-    python tools/bump-version.py
+    python app/tools/bump-version.py
 
 It fingerprints every source file, compares with the last run, classifies the
 combined change as major / minor / patch, bumps the version shown in
@@ -27,10 +27,10 @@ import os
 import re
 import sys
 
-# The script lives in tools/, so the project root is its parent directory.
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The script lives in app/tools/, so the project root is two levels up.
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 VERSION_FILE = os.path.join(ROOT, "app", "js", "version.js")
-STATE_FILE = os.path.join(ROOT, "tools", ".version-state.json")
+STATE_FILE = os.path.join(ROOT, "app", "tools", ".version-state.json")
 
 # --- classification thresholds -----------------------------------------
 # "Churn" = sum over changed files of |new bytes - old bytes|, plus a small
