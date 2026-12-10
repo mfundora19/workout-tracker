@@ -1807,10 +1807,17 @@
     const g = s.goals || {};
     const goalWeightUnit = g.goalWeightUnit || wt;
     const targetWeightValue = g.weight == null ? "" : (St().convertTo(g.weight, goalWeightUnit, wt) ?? "");
-    const hCm = s.height != null ? St().toCm(s.height, s.heightUnit || "cm") : null;
-    const hVal = hCm != null ? Math.round(hCm * 10) / 10 : "";
-    const nCm = s.neck != null ? St().toCm(s.neck, s.neckUnit || "cm") : null;
-    const nVal = nCm != null ? Math.round(nCm * 10) / 10 : "";
+    // Profile lengths are always shown in their own stored unit (cm or in) —
+    // never silently rewritten into another unit — and a stored number with
+    // an unknown unit still shows raw, so a saved value is never invisible.
+    const lenForDisplay = (value, unit) => {
+      const displayUnit = unit === "in" ? "in" : "cm";
+      const converted = value != null ? St().convertTo(value, unit || "cm", displayUnit) : null;
+      const shown = converted != null ? converted : (value != null && isFinite(Number(value)) ? Number(value) : null);
+      return { text: shown != null ? String(Math.round(shown * 10) / 10) : "", unit: displayUnit };
+    };
+    const hDisp = lenForDisplay(s.height, s.heightUnit);
+    const nDisp = lenForDisplay(s.neck, s.neckUnit);
     if (!state.settingsTab) state.settingsTab = "profile";
     const tab = SETTINGS_TABS.some(([id]) => id === state.settingsTab) ? state.settingsTab : "profile";
     const w = Store().workouts.length, m = Store().measurements.length;
@@ -1890,10 +1897,10 @@
           <div class="setting-row">
             <div class="setting-label"><b>Height</b><span>Your height barely changes — set it here and every estimate uses it.</span></div>
             <div class="input-with-unit" style="width:200px">
-              <input class="input" id="setHeight" type="number" step="any" min="0" placeholder="175" value="${hVal}" aria-label="Height">
+              <input class="input" id="setHeight" type="number" step="any" min="0" placeholder="175" value="${hDisp.text}" aria-label="Height">
               <select class="select" id="setHeightUnit" aria-label="Height unit">
-                <option value="cm" ${s.heightUnit !== "in" ? "selected" : ""}>cm</option>
-                <option value="in" ${s.heightUnit === "in" ? "selected" : ""}>in</option>
+                <option value="cm" ${hDisp.unit !== "in" ? "selected" : ""}>cm</option>
+                <option value="in" ${hDisp.unit === "in" ? "selected" : ""}>in</option>
               </select>
             </div>
           </div>
@@ -1904,10 +1911,10 @@
           <div class="setting-row">
             <div class="setting-label"><b>Neck</b><span>Used for the body-fat estimate (U.S. Navy method). Past Neck records still work as a fallback.</span></div>
             <div class="input-with-unit" style="width:200px">
-              <input class="input" id="setNeck" type="number" step="any" min="0" placeholder="38" value="${nVal}" aria-label="Neck">
+              <input class="input" id="setNeck" type="number" step="any" min="0" placeholder="38" value="${nDisp.text}" aria-label="Neck">
               <select class="select" id="setNeckUnit" aria-label="Neck unit">
-                <option value="cm" ${s.neckUnit !== "in" ? "selected" : ""}>cm</option>
-                <option value="in" ${s.neckUnit === "in" ? "selected" : ""}>in</option>
+                <option value="cm" ${nDisp.unit !== "in" ? "selected" : ""}>cm</option>
+                <option value="in" ${nDisp.unit === "in" ? "selected" : ""}>in</option>
               </select>
             </div>
           </div>
