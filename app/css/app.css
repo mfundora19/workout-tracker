@@ -498,7 +498,7 @@ html:not(.no-anim) .type-picker-body:not([hidden]) { animation: picker-in .18s e
 .dash-month .day-cell { min-height: 54px; padding: 5px; gap: 2px; cursor: default; }
 .dash-month .day-cell:hover { transform: none; }
 .dash-month .day-cell .kcal, .dash-month .day-cell .mini-bar { display: none; }
-.dash-month-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
+/* The Open button moved into the card title; the old footer row is gone. */
 /* Days that hit every configured daily goal get a gold ring (both goals when
    both are set, the single one otherwise); each goal still gets its own badge
    (🔥 calories, ⏱️ time) that is filled when met and muted when not — the two
@@ -802,8 +802,8 @@ table.data-table { width: 100%; border-collapse: collapse; background: var(--sur
 /* ---------- Tools & Settings ---------- */
 .nav-spacer { flex: 1; }
 .tools-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; align-items: start; }
-.input-with-unit { display: flex; gap: 8px; }
-.input-with-unit .input { flex: 1; }
+.input-with-unit { display: flex; gap: 8px; min-width: 0; }
+.input-with-unit .input { flex: 1; min-width: 0; }
 .input-with-unit .select { width: 86px; flex: 0 0 auto; }
 .bmi-result { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-top: 6px; background: var(--surface-2); border-radius: 12px; padding: 14px 18px; }
 .bmi-value b { font-size: 34px; font-weight: 800; letter-spacing: -.5px; font-variant-numeric: tabular-nums; line-height: 1; }
@@ -979,7 +979,9 @@ table.data-table { width: 100%; border-collapse: collapse; background: var(--sur
 .remind-picker .select { width: auto; min-width: 76px; }
 .info-pop .info-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; color: var(--text-dim); line-height: 1.45; }
 .info-pop .info-list b { color: var(--text); }
-.setting-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 13px 0 2px; }
+.setting-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 13px 0 2px; flex-wrap: wrap; }
+.setting-row .setting-label { flex: 1 1 240px; min-width: 0; }
+.setting-row .input-with-unit { flex: 1 1 200px; max-width: 280px; min-width: 170px; }
 .setting-label b { display: block; font-size: 14px; }
 .setting-label span { font-size: 12.5px; color: var(--text-dim); }
 .about-list { margin: 0; padding-left: 2px; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; color: var(--text-dim); }
@@ -1002,7 +1004,8 @@ table.data-table { width: 100%; border-collapse: collapse; background: var(--sur
 .dash-stats .stat { padding: 16px; }
 .dash-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .dash-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.dash-charts .chart-wrap { margin-top: 2px; }
+.dash-charts .card { display: flex; flex-direction: column; min-width: 0; }
+.dash-charts .chart-wrap { margin-top: 2px; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; }
 
 /* Large comparison KPI cards (This week / This month) */
 .period-card { display: flex; flex-direction: column; min-width: 0; container-type: inline-size; }

@@ -17,7 +17,7 @@
 <script src="../js/charts.js?v=13"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
-<script src="../js/ui.js?v=29"></script>
+<script src="../js/ui.js?v=30"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
 const out = document.getElementById("out");
@@ -784,6 +784,12 @@ function dump() {
     ok("dashboard grid marks today and workout days like the calendar", !!document.querySelector("#dashMonthGrid .day-cell.today") && document.querySelectorAll("#dashMonthGrid .day-cell.has-wk").length === 4, "wk=" + document.querySelectorAll("#dashMonthGrid .day-cell.has-wk").length);
     ok("dashboard month cells are inert (no day-picker hooks)", !document.querySelector("#dashMonthGrid [data-calday]"));
     ok("dashboard Active-days chart renders bars", !!document.querySelector("#dashChartActive svg"), "svg=" + !!document.querySelector("#dashChartActive svg"));
+    // --- dashboard header + Active-days layout ---
+    const dashMonthCard = document.getElementById("dashMonthGrid").closest(".card");
+    ok("month card title carries the Open button, not a caption", !!dashMonthCard.querySelector(".card-title [data-action=\"openmonth\"]") && !dashMonthCard.textContent.includes("same view as Calendar"));
+    ok("month card footer row is gone", !dashMonthCard.querySelector(".dash-month-foot"));
+    const activeSvg = document.querySelector("#dashChartActive svg");
+    ok("Active-days chart height fills its card", !!activeSvg && activeSvg.viewBox.baseVal.height >= 190, "h=" + (activeSvg && activeSvg.viewBox.baseVal.height));
 
     // --- week-start setting defaults to Monday and renders both choices ---
     Focus.Store.settings.weekStartsOn = "monday";
@@ -1177,6 +1183,12 @@ function dump() {
     Focus.Store.settings.height = 170; Focus.Store.settings.heightUnit = "cm";
     Focus.Store.settings.neck = 38; Focus.Store.settings.neckUnit = "cm";
     Focus.UI.renderSettings();
+    // --- profile rows survive narrow windows: they wrap and the height/neck
+    // inputs flex instead of a fixed 200px that squeezes them out ---
+    const hRow = document.getElementById("setHeight").closest(".setting-row");
+    const appCss = await (await fetch("../css/app.css", { cache: "no-store" })).text();
+    ok("profile rows wrap instead of pushing inputs out", !!hRow && /\.setting-row\s*\{[^}]*flex-wrap:\s*wrap/.test(appCss));
+    ok("height/neck inputs flex instead of a fixed width", !document.getElementById("setHeight").closest(".input-with-unit").style.width && !document.getElementById("setNeck").closest(".input-with-unit").style.width);
     Focus.UI.renderTools();
     ok("tools prefills height from settings profile", document.getElementById("bmiHeight").value === "170", document.getElementById("bmiHeight").value);
     ok("tools prefills neck from settings profile", document.getElementById("bmiNeck").value === "38", document.getElementById("bmiNeck").value);
