@@ -745,10 +745,9 @@
     parts.push(`
       <div class="dash-charts">
         <div class="card dash-month">
-          <div class="card-title"><h3>${St().MONTHS_LONG[month - 1]} ${year}</h3><span class="sub">same view as Calendar</span></div>
+          <div class="card-title"><h3>${St().MONTHS_LONG[month - 1]} ${year}</h3><button class="btn btn-ghost btn-sm" data-action="openmonth" data-month="${month}">Open in Calendar</button></div>
           <div class="weekdays">${St().weekdayLabels(weekStartsOn).map((d) => `<span>${d}</span>`).join("")}</div>
           <div class="days-grid" id="dashMonthGrid">${monthCellsHTML(year, month)}</div>
-          <div class="dash-month-foot"><button class="btn btn-ghost btn-sm" data-action="openmonth" data-month="${month}">Open in Calendar</button></div>
         </div>
         <div class="card">
           <div class="card-title"><h3>Active days · ${year}</h3><span class="sub">workout days per month</span></div>
@@ -787,10 +786,27 @@
       bindPrevTipHover(grid);
     }
 
-    // Active-days chart (reusing the monthly pass computed at the top of the render)
-    C().barChart(document.getElementById("dashChartActive"), months.map((m) => m.label), [{
+    // Active-days chart (reusing the monthly pass computed at the top of the render).
+    // Its height fills the card so the x-axis always sits at the bottom: beside
+    // the month grid it matches that card's height; stacked (narrow) it scales
+    // with the card width instead of staying a flat 190px strip.
+    const activeWrap = document.getElementById("dashChartActive");
+    let activeH = 190;
+    if (activeWrap) {
+      const wrapW = Math.max(1, activeWrap.getBoundingClientRect().width);
+      if (window.matchMedia("(min-width: 1201px)").matches) {
+        const monthCard = activeWrap.closest(".dash-charts").querySelector(".dash-month");
+        const chrome = activeWrap.closest(".card").getBoundingClientRect().height - activeWrap.getBoundingClientRect().height;
+        const target = monthCard.getBoundingClientRect().height - chrome;
+        if (target > 0) activeH = (target * 640) / wrapW;
+      } else {
+        activeH = (Math.min(340, Math.max(190, wrapW * 0.45)) * 640) / wrapW;
+      }
+      activeH = Math.min(900, Math.max(190, Math.round(activeH)));
+    }
+    C().barChart(activeWrap, months.map((m) => m.label), [{
       name: "Active days", values: months.map((m) => m.days), color: "var(--accent)"
-    }], { height: 190, valueFmt: (v) => v + (v === 1 ? " day" : " days"), highlight: months.map((m, i) => i).filter((i) => i < highlightLimit) });
+    }], { height: activeH, valueFmt: (v) => v + (v === 1 ? " day" : " days"), highlight: months.map((m, i) => i).filter((i) => i < highlightLimit) });
   }
 
   /** Label of the nth quick-add measurement row: "Measurement", "Measurement 2", … */
@@ -1896,7 +1912,7 @@
           </div>
           <div class="setting-row">
             <div class="setting-label"><b>Height</b><span>Your height barely changes — set it here and every estimate uses it.</span></div>
-            <div class="input-with-unit" style="width:200px">
+            <div class="input-with-unit">
               <input class="input" id="setHeight" type="number" step="any" min="0" placeholder="175" value="${hDisp.text}" aria-label="Height">
               <select class="select" id="setHeightUnit" aria-label="Height unit">
                 <option value="cm" ${hDisp.unit !== "in" ? "selected" : ""}>cm</option>
@@ -1910,7 +1926,7 @@
           </div>
           <div class="setting-row">
             <div class="setting-label"><b>Neck</b><span>Used for the body-fat estimate (U.S. Navy method). Past Neck records still work as a fallback.</span></div>
-            <div class="input-with-unit" style="width:200px">
+            <div class="input-with-unit">
               <input class="input" id="setNeck" type="number" step="any" min="0" placeholder="38" value="${nDisp.text}" aria-label="Neck">
               <select class="select" id="setNeckUnit" aria-label="Neck unit">
                 <option value="cm" ${nDisp.unit !== "in" ? "selected" : ""}>cm</option>
