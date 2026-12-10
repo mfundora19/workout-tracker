@@ -2594,8 +2594,8 @@
           <div class="chart-wrap" id="acCumWk"></div>
         </div>
         <div class="card">
-          <div class="card-title"><h3>Cumulative calories · ${year}</h3><span class="sub">YTD kcal</span></div>
-          <div class="chart-wrap" id="acCumCal"></div>
+          <div class="card-title"><h3>Active days · ${year}</h3><span class="sub">workout days per month</span></div>
+          <div class="chart-wrap" id="acActiveDays"></div>
         </div>
       </div>
 
@@ -2615,8 +2615,8 @@
           <div class="chart-wrap" id="acCompareWk"></div>
         </div>
         <div class="card">
-          <div class="card-title"><h3>${a} vs ${b} · cumulative calories</h3><span class="sub">${St().fmtNum(cmp.totals.calories.a)} vs ${St().fmtNum(cmp.totals.calories.b)} (${St().fmtDelta(cmp.totals.calories.diff)})</span></div>
-          <div class="chart-wrap" id="acCompareCal"></div>
+          <div class="card-title"><h3>${a} vs ${b} · cumulative workouts</h3><span class="sub">${St().fmtNum(cmp.totals.workouts.a)} vs ${St().fmtNum(cmp.totals.workouts.b)} (${St().fmtDelta(cmp.totals.workouts.diff)})</span></div>
+          <div class="chart-wrap" id="acCompareCum"></div>
         </div>
       </div>` : ""}
     `;
@@ -2638,11 +2638,11 @@
       }).join("")
       : `<div class="chart-empty">No workouts in ${year}.</div>`;
 
-    // cumulative
+    // cumulative workouts (pace) + active days (consistency — the missing
+    // dimension next to volume, energy, time and intensity)
     const cumWk = ms.map((m, i) => ms.slice(0, i + 1).reduce((s, x) => s + x.workouts, 0));
-    const cumCal = ms.map((m, i) => ms.slice(0, i + 1).reduce((s, x) => s + x.calories, 0));
     C().lineChart(document.getElementById("acCumWk"), labels, [{ name: "Workouts", values: cumWk, color: "var(--accent)" }], { height: 180, area: true, valueFmt: (v) => v + " workouts" });
-    C().lineChart(document.getElementById("acCumCal"), labels, [{ name: "kcal", values: cumCal, color: "var(--success)" }], { height: 180, area: true, valueFmt: (v) => St().fmtNum(v) + " kcal" });
+    C().barChart(document.getElementById("acActiveDays"), labels, [{ name: "Active days", values: ms.map((m) => m.days), color: "var(--accent)" }], { height: 180, valueFmt: (v) => v + (v === 1 ? " day" : " days"), highlight: hl });
 
     // comparison (only rendered when both years actually have workouts)
     if (hasCmp) {
@@ -2650,10 +2650,10 @@
         { name: String(a), values: cmp.months.map((m) => m.a.workouts) },
         { name: String(b), values: cmp.months.map((m) => m.b.workouts), color: colorB }
       ], { height: 200, valueFmt: (v) => v + " workouts" });
-      C().lineChart(document.getElementById("acCompareCal"), cmp.months.map((m) => m.label), [
-        { name: String(a) + " kcal", values: cmp.months.map((m) => m.cumA.calories) },
-        { name: String(b) + " kcal", values: cmp.months.map((m) => m.cumB.calories), color: colorB }
-      ], { height: 200, area: false, valueFmt: (v) => St().fmtNum(v) + " kcal" });
+      C().lineChart(document.getElementById("acCompareCum"), cmp.months.map((m) => m.label), [
+        { name: String(a) + " workouts", values: cmp.months.map((m) => m.cumA.workouts) },
+        { name: String(b) + " workouts", values: cmp.months.map((m) => m.cumB.workouts), color: colorB }
+      ], { height: 200, area: false, valueFmt: (v) => v + " workouts" });
     }
   }
 

@@ -21,10 +21,10 @@ history of 92 workouts across Jan–Aug 2026).*
 
 ## Features
 
-- 📊 **Dashboard** — year totals, streaks, year-vs-year and goals KPI cards, then **This Week / This Month** cards that benchmark **9 metrics** against the previous period (hover any ▲/▼ pill to reveal the previous period's value), then the Workouts-per-month and cumulative-calories charts and recent activity
+- 📊 **Dashboard** — year totals, streaks, year-vs-year and goals KPI cards, then **This Week / This Month** cards that benchmark **9 metrics** against the previous period (hover any ▲/▼ pill to reveal the previous period's value), then the current-month calendar, the Active-days-per-month chart and recent activity
 - 📅 **Calendar** — GitHub-style heatmap with intensity levels, a month view with a day panel (tap a day to drill in, tap elsewhere to return to the month summary), and subtle marking of your best day and the current month
 - 📏 **Progress** — weight, waist, neck, height… any measurement, any frequency. Trend charts (actual readings dominant; trend and projection lines faded), a **Body composition** card (current BMI + estimated body fat %, computed from your records — no re-entry) and a quiet Journey summary (current, lowest/highest, total change) with 1–4 insight cards (key finding + expandable evidence)
-- 📈 **Analytics** — monthly workouts / calories / duration, cumulative lines, workout-type distribution, daily goal hit rates, and a year-over-year comparison (current vs previous year by default); the calendar is the sole home for the consistency heatmap
+- 📈 **Analytics** — monthly workouts / calories / duration, active days, cumulative workouts and intensity trends, workout-type distribution, daily goal hit rates, and a year-over-year comparison (current vs previous year by default); the calendar is the sole home for the consistency heatmap
 - 💾 **Data & Backup** — a full-fidelity **JSON backup** front and center (the one that restores everything), plus a friendly **Excel workbook**, a local **PDF annual report** and CSV exports, with a safe import preview that adds & updates but never deletes — plus an **automatic backup reminder** so your JSON backups never go stale
 - 🧰 **Tools** — **BMI + body-fat calculator** (U.S. Navy method, male/female formulas) with a combined interpretation and a ⓘ explainer, plus a weight converter
 - 🎯 **Goals** — daily **calorie (🔥)** and **duration (⏱️)** goals complete independently, plus a weekly workout target.
@@ -110,7 +110,7 @@ bundled Unicode font keeps symbols legible.
 ## Yearly comparisons
 
 - The year picker (‹ 2026 ›) switches any view to any year — past or future, with or without data. **Settings → Week starts on** controls Monday/Sunday alignment for weekly summaries and calendar layouts; new and existing installs default to Monday.
-- **Dashboard** shows your year vs the previous year; **Analytics** lets you compare **any two years** (per-month bars, cumulative lines, totals with differences) — the comparison only appears when both years actually have data.
+- **Dashboard** shows your year vs the previous year; **Analytics** lets you compare **any two years** (per-month bars, cumulative workout lines, totals with differences) — the comparison only appears when both years actually have data.
 
 ## Privacy
 

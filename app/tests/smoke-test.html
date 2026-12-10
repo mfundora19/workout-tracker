@@ -17,7 +17,7 @@
 <script src="../js/charts.js?v=13"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
-<script src="../js/ui.js?v=26"></script>
+<script src="../js/ui.js?v=29"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
 const out = document.getElementById("out");
@@ -682,7 +682,7 @@ function dump() {
     ok("comparison appears once a second data year exists", anaOpts.length === 2 && anaOpts[0] === "2026,2025" && anaOpts[1] === "2026,2025", JSON.stringify(anaOpts));
     ok("comparison defaults to current vs previous data year", Focus.UI.state.anaA === 2026 && Focus.UI.state.anaB === 2025, Focus.UI.state.anaA + " vs " + Focus.UI.state.anaB);
     ok("future years are not offered for comparison", anaOpts.every((s) => !s.includes("2028")), JSON.stringify(anaOpts));
-    ok("comparison charts render for two data years", !!document.querySelector("#acCompareWk svg") && !!document.querySelector("#acCompareCal svg"), "wk=" + !!document.querySelector("#acCompareWk svg"));
+    ok("comparison charts render for two data years", !!document.querySelector("#acCompareWk svg") && !!document.querySelector("#acCompareCum svg"), "wk=" + !!document.querySelector("#acCompareWk svg"));
     await Focus.Store.deleteWorkout(cmpA.id);
     await Focus.Store.deleteWorkout(cmpB.id);
     await Focus.Store.deleteWorkout(futureW.id);
@@ -691,7 +691,7 @@ function dump() {
     const gridA = document.querySelectorAll("#analyticsCharts .grid-2")[0];
     ok("analytics grid A has 6 cards", gridA && gridA.querySelectorAll(".card").length === 6, "cards=" + (gridA ? gridA.querySelectorAll(".card").length : 0));
     ok("workout types render as horizontal bars", document.querySelectorAll("#acTypeBars .type-bar-row").length > 0, "rows=" + document.querySelectorAll("#acTypeBars .type-bar-row").length);
-    ok("cumulative calories is in grid A", gridA && gridA.textContent.includes("Cumulative calories"), "moved next to duration");
+    ok("active days replaces cumulative calories in grid A", gridA && gridA.textContent.includes("Active days") && !gridA.textContent.includes("Cumulative calories"), gridA && gridA.textContent.slice(0, 120));
 
     // --- goals: settings card, dashboard card, calendar badges ---
     Focus.UI.state.settingsTab = "goals";
@@ -778,6 +778,13 @@ function dump() {
     await Focus.Store.deleteWorkout(restW.id);
     Focus.UI.renderDashboard();
 
+    // --- dashboard month grid: the Calendar's own cells, kept inert ---
+    const dashCells = [...document.querySelectorAll("#dashMonthGrid .day-cell")];
+    ok("dashboard month grid shows August 2026 (5 blanks + 31 days)", document.querySelector(".dash-month h3").textContent === "August 2026" && dashCells.length === 36 && document.querySelectorAll("#dashMonthGrid .day-cell.empty").length === 5, "cells=" + dashCells.length);
+    ok("dashboard grid marks today and workout days like the calendar", !!document.querySelector("#dashMonthGrid .day-cell.today") && document.querySelectorAll("#dashMonthGrid .day-cell.has-wk").length === 4, "wk=" + document.querySelectorAll("#dashMonthGrid .day-cell.has-wk").length);
+    ok("dashboard month cells are inert (no day-picker hooks)", !document.querySelector("#dashMonthGrid [data-calday]"));
+    ok("dashboard Active-days chart renders bars", !!document.querySelector("#dashChartActive svg"), "svg=" + !!document.querySelector("#dashChartActive svg"));
+
     // --- week-start setting defaults to Monday and renders both choices ---
     Focus.Store.settings.weekStartsOn = "monday";
     Focus.UI.state.settingsTab = "preferences";
@@ -854,7 +861,7 @@ function dump() {
     Focus.UI.renderSettings();
     ok("reminder restored to days/10", document.getElementById("setBackupUnit").value === "days" && document.getElementById("setBackupDays").value === "10", document.getElementById("setBackupUnit").value + "/" + document.getElementById("setBackupDays").value);
     Focus.UI.renderDashboard();
-    ok("dashboard charts carry draw-in animation classes", !!document.querySelector("#dashChartMonthly svg.anim-bars") && !!document.querySelector("#dashChartCumulative svg.anim-line"), "bars=" + !!document.querySelector("#dashChartMonthly svg.anim-bars") + " line=" + !!document.querySelector("#dashChartCumulative svg.anim-line"));
+    ok("dashboard charts carry draw-in animation classes", !!document.querySelector("#dashChartActive svg.anim-bars") && !!document.querySelector("#dashMonthGrid .day-cell"), "bars=" + !!document.querySelector("#dashChartActive svg.anim-bars"));
     Focus.UI.markDashEnter();
     Focus.UI.renderDashboard();
     ok("dashboard entrance plays on view entry", document.getElementById("dashGrid").classList.contains("dash-enter"), "class=" + document.getElementById("dashGrid").className);
@@ -885,7 +892,7 @@ function dump() {
     ok("calendar month view shows time goal badges", document.querySelectorAll(".day-cell .goal-badge.time").length > 0, "time=" + document.querySelectorAll(".day-cell .goal-badge.time").length);
     ok("no single combined goal check remains", document.querySelectorAll(".day-cell .goal-check").length === 0, "checks=" + document.querySelectorAll(".day-cell .goal-check").length);
     ok("empty days get no goal badges", !document.querySelector('.day-cell[data-day="2026-08-01"] .goal-badge'), "badge=" + (document.querySelector('.day-cell[data-day="2026-08-01"] .goal-badge') || "none"));
-    ok("month view marks the best day subtly", document.querySelectorAll(".day-cell.best-day").length === 1, "best=" + document.querySelectorAll(".day-cell.best-day").length);
+    ok("month view marks the best day subtly", document.querySelectorAll("#calendarBody .day-cell.best-day").length === 1, "best=" + document.querySelectorAll("#calendarBody .day-cell.best-day").length);
     Focus.UI.state.calDay = "2026-08-07";
     Focus.UI.renderCalendar();
     ok("day panel shows calorie goal progress", document.getElementById("dayPanel").textContent.includes("/ 400 kcal"), document.getElementById("dayPanel").textContent.slice(0, 80));
@@ -1158,6 +1165,18 @@ function dump() {
     Focus.Store.settings.neck = 38; Focus.Store.settings.neckUnit = "cm";
     Focus.UI.renderSettings();
     ok("settings prefills saved height + age + neck", document.getElementById("setHeight").value === "170" && document.getElementById("setAge").value === "34" && document.getElementById("setHeightUnit").value === "cm" && document.getElementById("setNeck").value === "38" && document.getElementById("setNeckUnit").value === "cm", document.getElementById("setHeight").value + " / " + document.getElementById("setAge").value + " / " + document.getElementById("setNeck").value);
+    // imperial profile: values show in their own unit, never silently rewritten to cm
+    Focus.Store.settings.height = 68.9; Focus.Store.settings.heightUnit = "in";
+    Focus.Store.settings.neck = 14.5; Focus.Store.settings.neckUnit = "in";
+    Focus.UI.renderSettings();
+    ok("settings shows stored inches as inches", document.getElementById("setHeight").value === "68.9" && document.getElementById("setHeightUnit").value === "in" && document.getElementById("setNeck").value === "14.5" && document.getElementById("setNeckUnit").value === "in", document.getElementById("setHeight").value + " / " + document.getElementById("setNeck").value);
+    const huSel = document.getElementById("setHeightUnit");
+    huSel.value = "cm";
+    huSel.dispatchEvent(new Event("change", { bubbles: true }));
+    ok("unit switch converts the displayed value (68.9 in -> 175 cm)", document.getElementById("setHeight").value === "175", "got " + document.getElementById("setHeight").value);
+    Focus.Store.settings.height = 170; Focus.Store.settings.heightUnit = "cm";
+    Focus.Store.settings.neck = 38; Focus.Store.settings.neckUnit = "cm";
+    Focus.UI.renderSettings();
     Focus.UI.renderTools();
     ok("tools prefills height from settings profile", document.getElementById("bmiHeight").value === "170", document.getElementById("bmiHeight").value);
     ok("tools prefills neck from settings profile", document.getElementById("bmiNeck").value === "38", document.getElementById("bmiNeck").value);
