@@ -734,8 +734,11 @@ html[data-theme="light"] #themeToggle .icon-moon { display: none; }
   transition: border-color .15s, box-shadow .15s;
 }
 .input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-/* Quick add Duration/Calories light up on hover like the Type picker. */
-#qaDuration:hover, #qaCalories:hover { border-color: var(--accent); }
+/* Quick add Date/Duration/Calories light up on hover like the Type picker. */
+#qaDate:hover, #qmDate:hover, #qaDuration:hover, #qaCalories:hover { border-color: var(--accent); }
+/* Native date-picker popup follows the app theme instead of staying white. */
+.input[type="date"] { color-scheme: light; }
+html[data-theme="dark"] .input[type="date"] { color-scheme: dark; }
 .input::placeholder, .textarea::placeholder { color: var(--text-faint); }
 .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .select { cursor: pointer; }
