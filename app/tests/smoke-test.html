@@ -17,7 +17,7 @@
 <script src="../js/charts.js?v=17"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
-<script src="../js/ui.js?v=38"></script>
+<script src="../js/ui.js?v=40"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
 const out = document.getElementById("out");
@@ -746,8 +746,8 @@ function dump() {
     Focus.UI.renderAnalytics();
     ok("avg-duration renders once durations exist (missing excluded)", !!document.querySelector("#acAvgDur svg") && !document.querySelector("#acAvgDur .chart-empty"), document.querySelector("#acAvgDur").textContent.slice(0, 60));
     ok("avg-duration draws one lollipop dot for March only", document.querySelectorAll("#acAvgDur svg circle.pop").length === 1, "dots=" + document.querySelectorAll("#acAvgDur svg circle.pop").length);
-    const dowLegend = [...document.querySelectorAll("#acDayOfWeek .stack-legend .stk")].map((s) => s.textContent.trim());
-    ok("day-of-week stacks types with a legend", dowLegend.length === 2 && dowLegend.some((t) => t.includes("Cardio")) && dowLegend.some((t) => t.includes("Other")), dowLegend.join(" | "));
+    ok("day-of-week has no legend, only a tooltip hint to Workout types", !document.querySelector("#acDayOfWeek .stack-legend") && !!document.querySelector("#analyticsCharts .type-hint[title*=\"Workout types\"]"));
+    ok("type colors swapped: Walk green, Abs orange, Legs dark blue", Focus.UI.typeStyle("Walk").color === "#84cc16" && Focus.UI.typeStyle("Abs").color === "#f97316" && Focus.UI.typeStyle("Legs").color === "#1e40af", JSON.stringify([Focus.UI.typeStyle("Walk").color, Focus.UI.typeStyle("Abs").color, Focus.UI.typeStyle("Legs").color]));
     const cardioSegs = document.querySelectorAll('#acDayOfWeekChart svg path[fill="#f43f5e"], #acDayOfWeekChart svg rect[fill="#f43f5e"]');
     ok("day-of-week shows Cardio segments in type color", cardioSegs.length === 3, "cardio segs=" + cardioSegs.length);
     await Focus.Store.deleteWorkout(durA.id);
