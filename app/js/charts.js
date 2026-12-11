@@ -376,7 +376,10 @@
       const html = typeof opts.tipFmt === "function"
         ? opts.tipFmt(i, labels[i], v, fmt)
         : `<div class="row"><span class="sw" style="background:${color}"></span>${s.name}: <strong>${fmt(v)}</strong></div>`;
-      const hit = el("circle", { cx: x, cy: y, r: 13, fill: "transparent" });
+      // Full-slot invisible hit area: hovering anywhere in the month column
+      // (stem, dot or the empty space around them) shows the same tip, so the
+      // info never depends on hitting the small dot.
+      const hit = el("rect", { x: pad.l + i * slotW, y: pad.t, width: slotW, height: plotH, fill: "transparent" });
       bindTip(hit, `<b>${labels[i]}</b>${html}`);
       svg.appendChild(hit);
     });
