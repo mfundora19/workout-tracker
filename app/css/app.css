@@ -720,6 +720,8 @@ table.data-table { width: 100%; border-collapse: collapse; background: var(--sur
 .stack-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 10px; }
 .stack-legend .stk { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-dim); }
 .stack-legend .sw { width: 9px; height: 9px; border-radius: 3px; flex: 0 0 auto; }
+/* Hint pill pointing to Workout types (replaces the old ⓘ icon). */
+.type-hint { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 99px; padding: 1px 8px; white-space: nowrap; cursor: help; }
 /* Analytics: workout-type rows (horizontal bars). */
 .type-bar-row { margin-bottom: 11px; }
 .type-bar-row:last-child { margin-bottom: 2px; }

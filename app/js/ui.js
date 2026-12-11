@@ -38,19 +38,19 @@
   const TYPE_STYLES = {
     Back: { color: "#8b5cf6", emoji: "🧗" },
     Chest: { color: "#6366f1", emoji: "🏋️" },
-    Legs: { color: "#f97316", emoji: "🦵" },
+    Legs: { color: "#1e40af", emoji: "🦵" },
     Biceps: { color: "#ec4899", emoji: "💪" },
     Triceps: { color: "#0ea5e9", emoji: "🦾" },
     Forearms: { color: "#06b6d4", emoji: "🤜" },
-    Abs: { color: "#84cc16", emoji: "🧘" },
-    Walk: { color: "#14b8a6", emoji: "🚶" },
+    Abs: { color: "#f97316", emoji: "🧘" },
+    Walk: { color: "#84cc16", emoji: "🚶" },
     Bike: { color: "#06b6d4", emoji: "🚴" },
     Cardio: { color: "#f43f5e", emoji: "❤️" },
     // Legacy types — still styled so historical records keep their colors.
     Strength: { color: "#a855f7", emoji: "🏋️‍♂️" },
     Arms: { color: "#0ea5e9", emoji: "🦾" },
     Running: { color: "#eab308", emoji: "🏃" },
-    Walking: { color: "#14b8a6", emoji: "🚶" },
+    Walking: { color: "#84cc16", emoji: "🚶" },
     Cycling: { color: "#06b6d4", emoji: "🚴" },
     Swimming: { color: "#38bdf8", emoji: "🏊" },
     Sports: { color: "#84cc16", emoji: "🏀" },
@@ -2635,7 +2635,7 @@
           <div class="chart-wrap" id="acAvgCal"></div>
         </div>
         <div class="card">
-          <div class="card-title"><h3>Workouts by day of week · ${year}</h3><span class="sub">sessions per weekday</span></div>
+          <div class="card-title"><h3>Workouts by day of week · ${year}</h3><span class="sub">sessions per weekday <span class="type-hint" title="Bar colors match the Workout types card below">🎨 see Workout types</span></span></div>
           <div class="chart-wrap" id="acDayOfWeek"></div>
         </div>
         <div class="card">
@@ -2694,11 +2694,10 @@
       dowEl.innerHTML = `<div class="chart-empty">No workouts in ${year}.</div>`;
     } else {
       const stackSeries = dws.series.map((s) => ({ ...s, style: typeStyle(s.type) }));
-      const legend = stackSeries.map((s) => `<span class="stk"><span class="sw" style="background:${s.style.color}"></span>${s.style.emoji} ${esc(s.type)}</span>`).join("");
-      dowEl.innerHTML = `<div class="stack-legend">${legend}</div><div id="acDayOfWeekChart"></div>`;
+      dowEl.innerHTML = `<div id="acDayOfWeekChart"></div>`;
       C().barChart(document.getElementById("acDayOfWeekChart"), dws.days, stackSeries.map((s) => ({
         name: s.type, values: s.counts, color: s.style.color
-      })), { height: 210, stacked: true, stackTotals: true, valueFmt: (v) => v + (v === 1 ? " workout" : " workouts") });
+      })), { height: 250, stacked: true, stackTotals: true, valueFmt: (v) => v + (v === 1 ? " workout" : " workouts") });
     }
 
     // average session duration (valid recorded durations only — months without
