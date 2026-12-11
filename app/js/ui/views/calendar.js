@@ -1,0 +1,303 @@
+/* =========================================================================
+ * Focus.UI — calendar view
+ * -------------------------------------------------------------------------
+ * Year heatmap, month view and day panel. monthCellsHTML is shared
+ * with the dashboard embed through Focus.UI.
+ * ========================================================================= */
+(function (Focus) {
+  "use strict";
+  if (!Focus.UI) throw new Error("Focus.UI core must load before ui/views/calendar.js.");
+  const Store = () => Focus.Store;
+  const St = () => Focus.Stats;
+  const state = Focus.UI.state;
+  const esc = Focus.UI.esc;
+  const ICONS = Focus.UI.ICONS;
+  const typeBadgesHTML = Focus.UI.typeBadgesHTML;
+
+  /* =====================================================================
+   * CALENDAR
+   * =================================================================== */
+
+  function renderCalendar() {
+    const year = Focus.App.year();
+    const all = Store().workouts;
+    const seg = document.querySelectorAll("#calModeSeg .seg-btn");
+    seg.forEach((b) => b.classList.toggle("is-active", b.dataset.calMode === state.calMode));
+    document.getElementById("calLegend").innerHTML = `
+      <span>No workout</span>
+      ${[1, 2, 3, 4].map((l) => `<span class="lvl lvl-${l}"></span>`).join("")}
+      <span>More intense →</span>`;
+
+    const body = document.getElementById("calendarBody");
+    if (state.calMode === "year") {
+      body.innerHTML = yearHeatGrid(all, year, true);
+    } else {
+      renderMonthView();
+    }
+  }
+
+  function yearHeatGrid(all, year, interactive) {
+    const ms = St().monthlyStats(all, year);
+    const g = Store().settings.goals || {};
+    // Independent per-day goal statuses (🔥 calories and ⏱️ time evaluated separately).
+    const gs = St().dailyGoalStatus(all, g);
+    // Hoisted out of the 365-cell loop: today never changes mid-render.
+    const todayISO = St().todayISO();
+    const curYear = St().yearOf(todayISO);
+    const curMonth = St().monthOf(todayISO);
+    const curDay = St().dayOf(todayISO);
+    // Index of the year's most consistent month (most workout days) for the 🔥 badge.
+    const bestIdx = ms.reduce((bi, m, i2) => (m.days > ms[bi].days ? i2 : bi), 0);
+    // The single most intense day of the year (most calories) gets a subtle dot.
+    let bestDayISO = null, bestCal = -1;
+    for (let mo = 1; mo <= 12; mo++) {
+      St().monthDayMap(all, year, mo).forEach((info, d) => {
+        if (info.calories > bestCal) {
+          bestCal = info.calories;
+          bestDayISO = St().isoDate(year, mo, d);
+        }
+      });
+    }
+    const cards = ms.map((m, i) => {
+      const map = St().monthDayMap(all, year, i + 1);
+      let calCnt = 0, durCnt = 0;
+      const cells = [];
+      const monthStart = St().isoDate(year, i + 1, 1);
+      for (let pad = 0; pad < St().weekStartOffset(monthStart, Store().settings.weekStartsOn); pad++) {
+        cells.push('<div class="day empty" aria-hidden="true"></div>');
+      }
+      for (let d = 1; d <= St().daysInMonth(year, i + 1); d++) {
+        const info = map.get(d);
+        const iso = St().isoDate(year, i + 1, d);
+        const lvl = info ? info.level : 0;
+        const hits = gs.get(iso);
+        if (hits) { if (hits.calHit) calCnt++; if (hits.timeHit) durCnt++; }
+        const isTodayCell = year === curYear && i + 1 === curMonth && d === curDay;
+        cells.push(`<div class="day ${lvl ? "has-workout lvl-" + lvl : ""} ${isTodayCell ? "today" : ""} ${info && interactive && iso === bestDayISO ? "best-day" : ""}" ${info ? `data-day="${iso}" data-calinfo="1"` : ""} title="${info ? `${d} · ${St().fmtNum(info.calories)} kcal · ${info.count} workout${info.count > 1 ? "s" : ""}` : ""}">${d}</div>`);
+      }
+      // Interactive grids (the real calendar) highlight the current month with
+      // a colored border only; the analytics heatmap reuses this renderer.
+      const isCur = interactive && year === curYear && i + 1 === curMonth;
+      // The 🏆 Best badge marks the year's most consistent month and shows in
+      // both the calendar and the analytics heatmap. The two goal chips
+      // (calories 🔥 / time ⏱️) count days that hit each goal separately.
+      const isBest = m.days > 0 && i === bestIdx;
+      const foot = [
+        isBest ? `<span class="best-chip" title="Most consistent month">🏆 Best</span>` : "",
+        g.calPerDay != null && calCnt ? `<span class="goal-chip cal" title="Days that hit your calorie goal">🔥 ${calCnt}</span>` : "",
+        g.durPerDay != null && durCnt ? `<span class="goal-chip time" title="Days that hit your duration goal">⏱️ ${durCnt}</span>` : ""
+      ].filter(Boolean).join("");
+      return `
+        <div class="card month-card ${isCur ? "is-current" : ""}" data-action="openmonth" data-month="${i + 1}">
+          <div class="month-head"><strong>${m.label}</strong><span class="${m.days ? "" : "rest"}">${m.days ? m.days + "d · " + St().fmtNum(m.calories) + " kcal" : "rest"}</span></div>
+          <div class="heat">${cells.join("")}</div>
+          <div class="month-foot">${foot}</div>
+        </div>`;
+    });
+    const total = ms.reduce((s, m) => s + m.days, 0);
+    const kcal = ms.reduce((s, m) => s + m.calories, 0);
+    return `
+      ${total === 0 ? `<div class="empty-state card big-card">
+        <div class="es-icon">${ICONS.calendar}</div>
+        <h3>No workouts in ${year}</h3>
+        <p>Your calendar is empty for this year. Add a workout and it will light up here.</p>
+        <button class="btn btn-primary" data-action="quick-add">${ICONS.plus} Add your first workout</button>
+      </div>` : ""}
+      <div class="month-grid">${cards.join("")}</div>`;
+  }
+
+  /** Day cells for one month — the same heat levels, goal badges, kcal lines
+   *  and best-day ring the Calendar month view shows. `selectable` adds the
+   *  day-picker hooks (data-calday, selected state) the Calendar needs;
+   *  `linkDays` instead tags every day with the day-jump hooks (data-calinfo)
+   *  so the Dashboard embed opens that day in the Calendar's day panel —
+   *  including empty days, so a workout can be added there too. */
+  function monthCellsHTML(year, month, { selected = null, selectable = false, linkDays = false } = {}) {
+    const all = Store().workouts;
+    const map = St().monthDayMap(all, year, month);
+    const weekStartsOn = Store().settings.weekStartsOn;
+    const firstWeekday = St().weekStartOffset(St().isoDate(year, month, 1), weekStartsOn);
+    const dim = St().daysInMonth(year, month);
+    const today = St().todayISO();
+    const g = Store().settings.goals || {};
+    // Independent per-day goal statuses (🔥 calories and ⏱️ time evaluated separately).
+    const gs = St().dailyGoalStatus(all, g);
+
+    // The month's most intense day (most calories) gets a subtle accent ring.
+    let bestD = -1, bestCal = -1;
+    map.forEach((info, d) => { if (info.calories > bestCal) { bestCal = info.calories; bestD = d; } });
+
+    let cells = "";
+    for (let i = 0; i < firstWeekday; i++) cells += `<div class="day-cell empty" aria-hidden="true"></div>`;
+    for (let d = 1; d <= dim; d++) {
+      const iso = St().isoDate(year, month, d);
+      const info = map.get(d);
+      const isToday = iso === today;
+      const isSel = selectable && iso === selected;
+      const hits = gs.get(iso);
+      const calHit = !!(hits && hits.calHit);
+      const durHit = !!(hits && hits.timeHit);
+      const goalHit = !!hits && (g.calPerDay == null || calHit) && (g.durPerDay == null || durHit); // gold ring only when every configured goal is met
+      // Badges only appear on workout days (the status map only holds those);
+      // an empty day has nothing to evaluate against its goals.
+      const badges = [];
+      if (hits) {
+        if (g.calPerDay != null) badges.push(`<span class="goal-badge cal ${calHit ? "met" : ""}" title="${calHit ? "Calorie goal met" : "Calorie goal not met"}">🔥</span>`);
+        if (g.durPerDay != null) badges.push(`<span class="goal-badge time ${durHit ? "met" : ""}" title="${durHit ? "Duration goal met" : "Duration goal not met"}">⏱️</span>`);
+      }
+      const badgesHTML = badges.length ? `<span class="goal-badges">${badges.join("")}</span>` : "";
+      const hooks = selectable
+        ? ` data-day="${iso}" data-calday="1" role="button" tabindex="0" aria-label="${iso}${info ? ", " + info.count + " workouts" : ""}"`
+        : linkDays
+          ? ` data-day="${iso}" data-calinfo="1" role="button" tabindex="0" aria-label="Open ${iso}${info ? ", " + info.count + " workouts" : ""}" title="Open ${iso}"`
+          : "";
+      cells += `
+        <div class="day-cell ${info ? "has-wk lvl-" + info.level : ""} ${isToday ? "today" : ""} ${isSel ? "selected" : ""} ${goalHit ? "goal-hit" : ""} ${d === bestD ? "best-day" : ""}"${hooks}>
+          <span class="dnum">${d}</span>
+          ${badgesHTML}
+          ${info ? `<span class="kcal">${St().fmtNum(info.calories)} kcal</span><span class="mini-bar" style="background:var(--heat-${info.level});width:${20 + info.level * 20}%"></span>` : ""}
+        </div>`;
+    }
+    return cells;
+  }
+
+  function renderMonthView() {
+    const year = Focus.App.year();
+    const month = state.calMonth;
+    const all = Store().workouts;
+    const body = document.getElementById("calendarBody");
+    const mStats = St().monthlyStats(all, year)[month - 1];
+    const weekStartsOn = Store().settings.weekStartsOn;
+    const today = St().todayISO();
+    const sel = state.calDay;
+    const g = Store().settings.goals || {};
+    // Independent per-day goal statuses (🔥 calories and ⏱️ time evaluated separately).
+    const gs = St().dailyGoalStatus(all, g);
+
+    // Month-scoped goal-day counts for the summary line (the shared cell
+    // renderer above only returns markup).
+    let calHits = 0, durHits = 0;
+    gs.forEach((s, iso) => {
+      if (St().yearOf(iso) === year && St().monthOf(iso) === month) {
+        if (s.calHit) calHits++;
+        if (s.timeHit) durHits++;
+      }
+    });
+    const cells = monthCellsHTML(year, month, { selected: sel, selectable: true });
+
+    const prevM = month === 1 ? 12 : month - 1;
+    const nextM = month === 12 ? 1 : month + 1;
+    const prevY = month === 1 ? year - 1 : year;
+    const nextY = month === 12 ? year + 1 : year;
+
+    const gParts = [];
+    if (g.calPerDay != null) gParts.push(`<b class="goal-hit-count cal">🔥 ${calHits} day${calHits === 1 ? "" : "s"} hit your calorie goal</b>`);
+    if (g.durPerDay != null) gParts.push(`<b class="goal-hit-count time">⏱️ ${durHits} day${durHits === 1 ? "" : "s"} hit your duration goal</b>`);
+    const gLine = gParts.length
+      ? `<div class="goal-summary">${gParts.join(`<span class="goal-summary-sep">·</span>`)}</div>`
+      : "";
+    const dayPanel = sel ? dayPanelHTML(sel) : `
+      <div class="card month-summary">
+        <h3 style="margin-top:0">${St().MONTHS_LONG[month - 1]} ${year}</h3>
+        <div class="day-total" style="margin:12px 0">
+          <div class="t"><b>${St().fmtNum(mStats.workouts)}</b><span>workouts</span></div>
+          <div class="t"><b>${St().fmtNum(mStats.days)}</b><span>workout days</span></div>
+          <div class="t"><b>${(() => { const r = St().trainingRecoveryMonthStats(all, year, month, today); return r.elapsedDays ? St().fmtNum(r.restDays) : "—"; })()}</b><span>rest days · elapsed</span></div>
+        </div>
+        <div class="day-total">
+          <div class="t"><b>${St().fmtNum(mStats.calories)}</b><span>kcal</span></div>
+          <div class="t"><b>${mStats.duration ? St().fmtDuration(mStats.duration) : "—"}</b><span>duration</span></div>
+          <div class="t"><b>${mStats.bestStreak ? mStats.bestStreak + "d" : "—"}</b><span>best workout streak</span></div>
+        </div>
+        ${gLine}        ${(() => { const range = St().monthRange(year, month); const top = St().bestTrainingDay(all, range.start, range.end); return `<div class="month-training-highlight"><div><b>🏅 Best training day</b><span>${top ? St().prettyDate(top.date) + " · " + top.workouts + " workouts · " + St().fmtNum(top.calories) + " kcal" : "No workout recorded this month."}</span></div></div>`; })()}
+        <div style="font-size:13px;color:var(--text-dim)">Click a day to see its workouts.</div>
+        <div class="day-actions">
+          <button class="btn btn-primary" data-action="quick-add">${ICONS.plus} Add workout</button>
+          <button class="btn btn-ghost" data-action="add-measurement">${ICONS.scale} Add measurement</button>
+        </div>
+      </div>`;
+
+    body.innerHTML = `
+      <div class="cal-toolbar" style="justify-content:space-between;margin-top:0">
+        <div class="year-picker" style="padding:3px">
+          <button class="icon-btn" id="calMonthPrev">${ICONS.back}</button>
+          <span class="cal-month-label" style="font-weight:700;min-width:130px;text-align:center">${St().MONTHS_LONG[month - 1]} ${year}</span>
+          <button class="icon-btn" id="calMonthNext">${ICONS.back.replace('M15 18l-6-6 6-6', 'M9 6l6 6-6 6')}</button>
+        </div>
+        <button class="btn btn-ghost btn-sm" data-action="cal-year">Back to year view</button>
+      </div>
+      <div class="month-detail">
+        <div>
+          <div class="weekdays">${St().weekdayLabels(weekStartsOn).map((d) => `<span>${d}</span>`).join("")}</div>
+          <div class="days-grid">${cells}</div>
+        </div>
+        <div id="dayPanel">${dayPanel}</div>
+      </div>`;
+
+    body.querySelector("#calMonthPrev").onclick = () => { state.calMonth = prevM; if (month === 1) Focus.App.setYear(prevY); state.calDay = null; renderCalendar(); };
+    body.querySelector("#calMonthNext").onclick = () => { state.calMonth = nextM; if (month === 12) Focus.App.setYear(nextY); state.calDay = null; renderCalendar(); };
+  }
+
+
+  /** Progress vs daily goals for a single day ('' when no goals are set).
+   *  `hits` comes from Stats.dailyGoalStatus so calorie/time completion uses
+   *  the same independent logic everywhere. */
+  function dayGoalsHTML(calories, duration, hits) {
+    const g = Store().settings.goals || {};
+    const rows = [];
+    if (g.calPerDay != null) {
+      const met = !!(hits && hits.calHit);
+      rows.push(`<div class="goal-row ${met ? "ok" : ""}"><span>🔥 Calories</span><b>${St().fmtNum(calories)} / ${St().fmtNum(g.calPerDay)} kcal ${met ? "✅" : "⏳"}</b></div>`);
+    }
+    if (g.durPerDay != null) {
+      const met = !!(hits && hits.timeHit);
+      rows.push(`<div class="goal-row ${met ? "ok" : ""}"><span>⏱️ Duration</span><b>${St().fmtNum(duration)} / ${St().fmtNum(g.durPerDay)} min ${met ? "✅" : "⏳"}</b></div>`);
+    }
+    return rows.length ? `<div class="goal-block">${rows.join("")}</div>` : "";
+  }
+
+  function dayPanelHTML(iso) {
+    const all = Store().workouts.filter((w) => w.date === iso);
+    const cal = all.reduce((s, w) => ({ calories: s.calories + (w.calories || 0), duration: s.duration + (w.duration || 0) }), { calories: 0, duration: 0 });
+    const hits = St().dailyGoalStatus(Store().workouts, Store().settings.goals || {}).get(iso);
+    return `
+      <div class="card day-panel">
+        <div>
+          <h3>${St().weekdayName(iso)}</h3>
+          <span style="font-size:13px;color:var(--text-dim)">${St().prettyDate(iso)}</span>
+        </div>
+        <div class="day-total">
+          <div class="t"><b>${all.length}</b><span>workouts</span></div>
+          <div class="t"><b>${cal.calories ? St().fmtNum(cal.calories) : "—"}</b><span>kcal</span></div>
+          <div class="t"><b>${cal.duration ? St().fmtDuration(cal.duration) : "—"}</b><span>time</span></div>
+        </div>
+        ${dayGoalsHTML(cal.calories, cal.duration, hits)}
+        <div class="day-wk-list">
+          ${all.map((w) => {
+            return `
+            <div class="wk-item">
+              <span class="type-badges">${typeBadgesHTML(w.type)}</span>
+              <div class="grow"><b>${w.calories != null ? St().fmtNum(w.calories) + " kcal" : ""}${w.duration != null ? " · " + w.duration + " min" : ""}</b>
+                <p>${w.notes ? esc(w.notes) : "—"}</p></div>
+              <div class="wk-actions">
+                <button class="mini-btn" data-action="edit-workout" data-id="${w.id}" title="Edit">${ICONS.pencil}</button>
+                <button class="mini-btn danger" data-action="delete-workout" data-id="${w.id}" title="Delete">${ICONS.trash}</button>
+              </div>
+            </div>`;
+          }).join("") || `<div class="chart-empty">No workouts on this day.</div>`}
+        </div>
+        <div class="day-actions">
+          <button class="btn btn-primary" data-action="quick-add" data-date="${iso}">${ICONS.plus} Add workout</button>
+          <button class="btn btn-ghost" data-action="add-measurement" data-date="${iso}">${ICONS.scale} Add measurement</button>
+        </div>
+      </div>`;
+  }
+
+
+  /* ---------------- public ---------------- */
+
+  Object.assign(Focus.UI, {
+    renderCalendar, yearHeatGrid, monthCellsHTML,
+    renderMonthView, dayPanelHTML
+  });
+})(window.Focus);
