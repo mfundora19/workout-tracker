@@ -21,10 +21,10 @@ history of 92 workouts across Jan–Aug 2026).*
 
 ## Features
 
-- 📊 **Dashboard** — year totals, streaks, year-vs-year and goals KPI cards, then **This Week / This Month** cards that benchmark **9 metrics** against the previous period (hover any ▲/▼ pill to reveal the previous period's value), then the current-month calendar, the Active-days-per-month chart and recent activity
+- 📊 **Dashboard** — year totals, streaks, year-vs-year and goals KPI cards, then **This Week / This Month** cards that benchmark **9 metrics** against the previous period (hover any ▲/▼ pill to reveal the previous period's value), then the current-month calendar, the Body Measurements card (latest Weight and Waist readings: current vs previous month with neutral change display) and recent activity
 - 📅 **Calendar** — GitHub-style heatmap with intensity levels, a month view with a day panel (tap a day to drill in, tap elsewhere to return to the month summary), and subtle marking of your best day and the current month
-- 📏 **Progress** — weight, waist, neck, height… any measurement, any frequency. Trend charts (actual readings dominant; trend and projection lines faded), a **Body composition** card (current BMI + estimated body fat %, computed from your records — no re-entry) and a quiet Journey summary (current, lowest/highest, total change) with 1–4 insight cards (key finding + expandable evidence)
-- 📈 **Analytics** — monthly workouts / calories / duration, active days, cumulative workouts and intensity trends, workout-type distribution, daily goal hit rates, and a year-over-year comparison (current vs previous year by default); the calendar is the sole home for the consistency heatmap
+- 📏 **Body Progress** — weight, waist, neck, height… any measurement, any frequency. Trend charts (actual readings dominant; trend and projection lines faded), a **Body composition** card (current BMI + estimated body fat %, computed from your records — no re-entry) and a quiet Journey summary (current, lowest/highest, total change) with 1–4 insight cards (key finding + expandable evidence)
+- 📈 **Analytics** — monthly workouts / calories / duration, average calories per workout, average duration per session, workouts by day of week, workout-type distribution, daily goal hit rates, and a year-over-year comparison (current vs previous year by default); the calendar is the sole home for the consistency heatmap
 - 💾 **Data & Backup** — a full-fidelity **JSON backup** front and center (the one that restores everything), plus a friendly **Excel workbook**, a local **PDF annual report** and CSV exports, with a safe import preview that adds & updates but never deletes — plus an **automatic backup reminder** so your JSON backups never go stale
 - 🧰 **Tools** — **BMI + body-fat calculator** (U.S. Navy method, male/female formulas) with a combined interpretation and a ⓘ explainer, plus a weight converter
 - 🎯 **Goals** — daily **calorie (🔥)** and **duration (⏱️)** goals complete independently, plus a weekly workout target.
@@ -105,7 +105,7 @@ bundled Unicode font keeps symbols legible.
 - **BMI** = weight (kg) ÷ height (m)², categorized with the WHO bands. It needs only height and weight. **Height lives in Settings** (it barely changes) — a recorded Height measurement is only a fallback.
 - **Estimated body fat** uses the **U.S. Navy / Hodgdon circumference method** (men: waist & neck; women: waist, hips & neck — all vs height). It appears only when every required measurement is present; until then the UI tells you exactly which one to add. It's an estimate (±3–4%), never a diagnosis.
 - The two are read together: body fat is the primary signal and BMI modulates the wording, so a high BMI with low body fat reads **"Very Athletic / Muscular"** rather than overweight.
-- The **Tools** calculator prefills from your latest records, and the **Progress** view's *Body composition* card computes the same numbers from stored data — you never enter the same value twice.
+- The **Tools** calculator prefills from your latest records, and the **Body Progress** view's *Body composition* card computes the same numbers from stored data — you never enter the same value twice.
 
 ## Yearly comparisons
 

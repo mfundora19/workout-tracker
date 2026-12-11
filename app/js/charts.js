@@ -165,7 +165,8 @@
 
   /**
    * opts: { height, area: bool, unit, valueFmt, colors[], fillId, yFmt,
-   *         xLabels[], xValues[], projectionFrom, dashedSeries[] }
+   *         xLabels[], xValues[], projectionFrom, dashedSeries[],
+   *         tipFmt(i, label, series, colors, fmt) — custom hover rows }
    * Per-series display hints (both optional, both default to full prominence):
    *   s.opacity (0-1) — stroke + dot opacity for that series only.
    *   s.points (bool)  — draw a filled dot at every non-null value.
@@ -271,10 +272,14 @@
       s.values.forEach((v, i) => {
         if (v == null) return;
         const hit = el("circle", { cx: xOf(i), cy: yOf(v), r: 11, fill: "transparent" });
-        const html = series.map((ss, ssI) => {
-          const vv = ss.values[i];
-          return `<div class="row"><span class="sw" style="background:${colors[ssI]}"></span>${ss.name}: <strong>${(opts.valueFmt || ((x) => x))(vv)}</strong></div>`;
-        }).join("");
+        // tipFmt(i, label, series, colors, fmt) lets a caller add per-point
+        // context (e.g. a sample count) to the shared tooltip style.
+        const html = typeof opts.tipFmt === "function"
+          ? opts.tipFmt(i, labels[i], series, colors, opts.valueFmt || ((x) => x))
+          : series.map((ss, ssI) => {
+            const vv = ss.values[i];
+            return `<div class="row"><span class="sw" style="background:${colors[ssI]}"></span>${ss.name}: <strong>${(opts.valueFmt || ((x) => x))(vv)}</strong></div>`;
+          }).join("");
         bindTip(hit, `<b>${labels[i]}</b>${html}`);
         svg.appendChild(hit);
       });
@@ -322,6 +327,70 @@
     return d;
   }
 
+  /* ---------------- paired-dot comparison (dumbbell) ---------------- */
+
+  /**
+   * One row per metric: the previous value (muted dot) joined to the current
+   * value (accent dot) by a subtle line. Each row scales independently, so
+   * metrics with different units never share an axis. The numeric change is
+   * carried by `delta` text — the graphic only shows direction, so small
+   * variations are padded rather than stretched edge to edge.
+   * rows: [{ label, icon, prev: { value, note } | null, cur: { value, note } | null,
+   *          delta: string | null, empty: string }]
+   * opts: { height (svg row height, default 44) }
+   */
+  function dumbbellChart(container, rows, opts = {}) {
+    if (!container) return;
+    const H = opts.height || 44;
+    const W = 640;
+    const pad = { l: 16, r: 16 };
+    const plotW = W - pad.l - pad.r;
+    const muted = cssVar("--text-faint", "#9499ab");
+    const track = cssVar("--chart-grid", "#e8eaf3");
+    const accent = cssVar("--accent", "#6366f1");
+    const wrap = document.createElement("div");
+    wrap.className = "dumbbell";
+    (rows || []).forEach((row) => {
+      const box = document.createElement("div");
+      box.className = "db-row";
+      const head = document.createElement("div");
+      head.className = "db-head";
+      head.innerHTML = `<span class="db-label">${row.icon || ""} ${row.label}</span>` +
+        (row.delta != null ? `<span class="delta flat">${row.delta}</span>` : "");
+      box.appendChild(head);
+      if (row.prev && row.cur) {
+        const lo = Math.min(row.prev.value, row.cur.value);
+        const hi = Math.max(row.prev.value, row.cur.value);
+        const mid = (hi + lo) / 2;
+        let half = (hi - lo) * 0.8;
+        if (half < Math.abs(mid) * 0.01) half = Math.abs(mid) * 0.01;
+        if (!(half > 0)) half = 1;
+        const x = (v) => pad.l + ((v - (mid - half)) / (2 * half)) * plotW;
+        const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": row.label });
+        svg.appendChild(el("line", { x1: x(row.prev.value), y1: H / 2, x2: x(row.cur.value), y2: H / 2, stroke: track, "stroke-width": 4, "stroke-linecap": "round" }));
+        svg.appendChild(el("circle", { cx: x(row.prev.value), cy: H / 2, r: 7, fill: muted }));
+        svg.appendChild(el("circle", { cx: x(row.cur.value), cy: H / 2, r: 8, fill: accent }));
+        box.appendChild(svg);
+      } else if (row.prev || row.cur) {
+        // Only one side has a reading: a single centered dot, no line, so no
+        // fake distance is implied.
+        const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": row.label });
+        svg.appendChild(el("circle", { cx: W / 2, cy: H / 2, r: 8, fill: row.cur ? accent : muted }));
+        box.appendChild(svg);
+      }
+      const meta = document.createElement("div");
+      meta.className = "db-meta";
+      const side = (r, cls, fallback) => `<span class="${cls}">${r ? r.note : fallback}</span>`;
+      meta.innerHTML = row.prev || row.cur
+        ? side(row.prev, "db-prev", row.empty) + side(row.cur, "db-cur", row.empty)
+        : `<span class="db-empty">${row.empty}</span>`;
+      box.appendChild(meta);
+      wrap.appendChild(box);
+    });
+    container.innerHTML = "";
+    container.appendChild(wrap);
+  }
+
   /* ---------------- HTML comparison bars (year A vs B per month) ---------------- */
 
   /**
@@ -363,5 +432,5 @@
   window.Focus = window.Focus || {};
   // showTipHTML is the public entry point for non-chart hover tips (e.g. the
   // dashboard delta pills), so tooltip positioning lives in exactly one place.
-  window.Focus.Charts = { barChart, lineChart, compareBars, showTipHTML: showTip, hideTip, compact };
+  window.Focus.Charts = { barChart, lineChart, dumbbellChart, compareBars, showTipHTML: showTip, hideTip, compact };
 })();
