@@ -739,8 +739,13 @@ html[data-theme="light"] #themeToggle .icon-moon { display: none; }
 /* Quick add Date/Duration/Calories light up on hover like the Type picker. */
 #qaDate:hover, #qmDate:hover, #qaDuration:hover, #qaCalories:hover { border-color: var(--accent); }
 /* Native date-picker popup follows the app theme instead of staying white. */
-.input[type="date"] { color-scheme: light; }
-html[data-theme="dark"] .input[type="date"] { color-scheme: dark; }
+.input[type="date"], .input[type="time"] { color-scheme: light; }
+html[data-theme="dark"] .input[type="date"], html[data-theme="dark"] .input[type="time"] { color-scheme: dark; }
+/* Native dropdown popups follow the app theme (closed control keeps its own
+   surface; the opened menu must never flash plain white in dark themes). */
+.select, .year-select, .prog-horizon select { color-scheme: light; }
+html[data-theme="dark"] .select, html[data-theme="dark"] .year-select, html[data-theme="dark"] .prog-horizon select { color-scheme: dark; }
+.select option, .year-select option, .prog-horizon select option { background: var(--surface); color: var(--text); }
 .input::placeholder, .textarea::placeholder { color: var(--text-faint); }
 .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .select { cursor: pointer; }
@@ -1394,6 +1399,17 @@ table.data-table { width: 100%; border-collapse: collapse; background: var(--sur
 .progress-chart-legend i { display: inline-block; width: 16px; height: 2px; background: var(--accent); }
 .progress-chart-legend i.fit { background: var(--success); opacity: .35; }
 .progress-chart-legend i.forecast { height: 0; border-top: 2px dashed var(--warn); background: transparent; opacity: .6; }
+/* View selector + legend share one control row below the chart plotting area. */
+.prog-chart-wrap { position: relative; }
+.prog-bottom-row { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; margin-top: 8px; flex-wrap: wrap; }
+.prog-horizon { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 5px 8px; margin-left: auto; }
+.prog-horizon select { font: inherit; font-weight: 600; color: var(--text); background: var(--surface-2); border: 0; outline: none; cursor: pointer; border-radius: 6px; color-scheme: light; max-width: 140px; }
+html[data-theme="dark"] .prog-horizon select { color-scheme: dark; }
+.prog-horizon select option { background: var(--surface); color: var(--text); }
+.prog-horizon:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+@media (max-width: 560px) { .prog-bottom-row { align-items: flex-start; } .prog-horizon { font-size: 13px; padding: 7px 10px; min-height: 44px; } .prog-horizon select { min-height: 32px; } }
+.prog-window-note { margin: 6px 0 0; font-size: 11px; color: var(--text-faint); }
+@media (max-width: 640px) { .prog-horizon { bottom: 30px; right: 4px; font-size: 12px; } }
 .composition-meter { height: 5px; overflow: hidden; margin-top: 10px; border-radius: 99px; background: var(--border); }
 .composition-meter span { display: block; height: 100%; border-radius: inherit; }
 .composition-extras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 9px; }
@@ -1455,8 +1471,9 @@ table.data-table { width: 100%; border-collapse: collapse; background: var(--sur
 .goal-form .goal-field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-dim); margin-bottom: 6px; }
 .goal-actions { display: flex; align-items: flex-end; }
 .suffix { align-self: stretch; display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; color: var(--text-faint); background: var(--surface-3); border-radius: 10px; padding: 0 12px; }
-.remind-picker { display: flex; align-items: stretch; gap: 8px; }
+.remind-picker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .remind-picker .input { width: 88px; }
+.remind-picker input[type="time"] { width: 132px; min-width: 132px; font-variant-numeric: tabular-nums; }
 .remind-picker .select { width: auto; min-width: 76px; }
 .info-pop .info-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; color: var(--text-dim); line-height: 1.45; }
 .info-pop .info-list b { color: var(--text); }

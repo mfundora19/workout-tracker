@@ -212,7 +212,7 @@
       C().lineChart(document.getElementById("acCompareCum"), cmp.months.map((m) => m.label), [
         { name: String(a) + " workouts", values: cmp.months.map((m) => m.cumA.workouts) },
         { name: String(b) + " workouts", values: cmp.months.map((m) => m.cumB.workouts), color: colorB }
-      ], { height: 200, area: false, valueFmt: (v) => v + " workouts" });
+      ], { height: 200, area: false, valueFmt: (v) => v + " workouts", hoverSlot: true });
     }
   }
 

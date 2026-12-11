@@ -249,7 +249,8 @@
     const dataMax = finiteValues.length ? Math.max(...finiteValues) : 1;
     const dataMin = finiteValues.length ? Math.min(...finiteValues) : 0;
     const domainMin = Number.isFinite(Number(opts.yMin)) ? Math.min(Number(opts.yMin), dataMin) : Math.min(0, dataMin);
-    const domainMax = Math.max(domainMin + 1, dataMax);
+    const rawMax = Number.isFinite(Number(opts.yMax)) ? Math.max(Number(opts.yMax), dataMax) : dataMax;
+    const domainMax = Math.max(domainMin + 1, rawMax);
     const nice = niceMax(domainMax - domainMin);
     const n = labels.length;
     const step = plotW / Math.max(1, n - 1);
@@ -376,7 +377,22 @@
     if (animsOn()) svg.setAttribute("class", "anim-line");
 
     // Fixed x ticks support calendar axes; otherwise thin dense point labels to ~7.
+    // xMinorTicks (optional): faint vertical grid lines without labels for
+    // weekly divisions between labeled months. xTickGrid (optional): draw
+    // faint vertical grid lines behind labeled major ticks too.
+    if (Array.isArray(opts.xMinorTicks)) {
+      opts.xMinorTicks.forEach((value) => {
+        if (!Number.isFinite(value) || value < xMin || value > xMax) return;
+        svg.insertBefore(el("line", { x1: xAt(value), y1: pad.t, x2: xAt(value), y2: pad.t + plotH, stroke: grid, "stroke-width": 1, opacity: 0.45, class: "grid-x-minor" }), svg.firstChild);
+      });
+    }
     if (Array.isArray(opts.xTicks)) {
+      if (opts.xTickGrid) {
+        opts.xTicks.forEach((tick) => {
+          if (!tick || !Number.isFinite(tick.value) || tick.value < xMin || tick.value > xMax) return;
+          svg.insertBefore(el("line", { x1: xAt(tick.value), y1: pad.t, x2: xAt(tick.value), y2: pad.t + plotH, stroke: grid, "stroke-width": 1, opacity: 0.8, class: "grid-x-major" }), svg.firstChild);
+        });
+      }
       opts.xTicks.forEach((tick) => {
         if (!tick || !Number.isFinite(tick.value) || tick.value < xMin || tick.value > xMax) return;
         const t = el("text", { x: xAt(tick.value), y: H - 8, "text-anchor": "middle", "font-size": 10, fill: textFaint });

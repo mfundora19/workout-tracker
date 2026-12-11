@@ -31,15 +31,18 @@
     const all = Store().measurements;
     const profile = Store().settings;
     const types = existingMeasTypes();
+    const horizon = (state.progHorizon || "3M").toUpperCase();
     // Reactive: re-runs from the single source of truth (Store.measurements)
     // on every render, which Store.onChange triggers after each add/update/
-    // delete. `now` is injected so midnight rollover refreshes the recent
-    // window and the Jan-31 projection horizon on next render.
+    // delete. `now` is injected so midnight rollover refreshes the view
+    // window; `view` selects the historical Trend range (Projection stays
+    // view-independent).
     const engine = Focus.ProgressEngine.analyze(all, profile, {
       weightUnit: profile.weightUnit || "lb",
       goalWeight: profile.goals && profile.goals.weight != null ? profile.goals.weight : null,
       goalWeightUnit: profile.goals && profile.goals.goalWeightUnit || profile.weightUnit || "lb",
-      now: St().todayISO()
+      now: St().todayISO(),
+      view: horizon
     });
     if (!state.progType || !types.includes(state.progType)) state.progType = types.includes("Weight") ? "Weight" : types[0] || null;
 
@@ -64,7 +67,7 @@
       return;
     }
 
-    const analysis = state.progType === "Weight" ? engine.weight : state.progType === "Waist" ? engine.waist : Focus.ProgressEngine.analyzeMetric(all, state.progType);
+    const analysis = state.progType === "Weight" ? engine.weight : state.progType === "Waist" ? engine.waist : Focus.ProgressEngine.analyzeMetric(all, state.progType, { view: horizon, now: St().todayISO() });
     const statsCard = document.getElementById("progressStatsCard");
     renderProgressChart(analysis);
     if (!analysis.count) {
@@ -97,13 +100,18 @@
 
     // Secondary statistics live behind a quiet toggle — never competing with
     // the primary Current / Lowest / Highest / Total change hierarchy.
+    // Reliability shown is the view Trend reliability; the Projection has its
+    // own reliability (reported separately when it differs).
     const detailRows = [];
     if (hasHistory) {
       detailRows.push(["Average", fmt(analysis.average)]);
-      if (analysis.lastChange != null) detailRows.push(["Last change", `${signed(analysis.lastChange)} · ${esc(St().shortDate(analysis.lastChangeDate))}`]);
-      if (analysis.r2 != null) detailRows.push(["Trend fit", `${St().fmtNum(analysis.r2 * 100, 0)}%`]);
+      if (analysis.lastChange != null) detailRows.push(["Last change", `${signed(analysis.lastChange)} · ${esc(St().shortDate(analysis.lastChangeDate))} · previous reading`]);
+      if (analysis.reliability) detailRows.push(["Trend reliability (" + esc(analysis.view || horizon) + ")", `${esc(analysis.reliability.level)} (${St().fmtNum((analysis.reliability.score ?? 0) * 100, 0)}%)`]);
+      if (analysis.projectionReliability && analysis.projectionReliability.level !== (analysis.reliability && analysis.reliability.level)) detailRows.push(["Projection reliability", `${esc(analysis.projectionReliability.level)} (${St().fmtNum((analysis.projectionReliability.score ?? 0) * 100, 0)}%)`]);
+      if (analysis.r2 != null) detailRows.push(["Trend fit", `${St().fmtNum(Math.max(0, analysis.r2) * 100, 0)}% of view variation explained`]);
       if (analysis.recordsPerMonth != null) detailRows.push(["Logging pace", `≈${St().fmtNum(analysis.recordsPerMonth, 1)} readings/month`]);
-      if (analysis.projections.endOfYear != null) detailRows.push(["Year end", `${fmt(analysis.projections.endOfYear)} · Jan 31 ${fmt(analysis.projections.endOfNextJanuary)}`]);
+      if (analysis.projection && analysis.projection.nextMonth) detailRows.push(["Next-month estimate", `≈${fmt(analysis.projection.nextMonth.value)} by ${esc(St().prettyDate(analysis.projection.nextMonth.date))} · estimate`]);
+      else if (analysis.projections.endOfYear != null) detailRows.push(["Year end", `${fmt(analysis.projections.endOfYear)} · Jan 31 ${fmt(analysis.projections.endOfNextJanuary)}`]);
     }
 
     const rangeHTML = hasHistory ? `
@@ -153,22 +161,29 @@
     const b = (txt) => `<b>${txt}</b>`;
     const num = (v, dp = 1) => esc(St().fmtNum(v, dp));
 
-    // Reliability of the fitted trend, from engine fit quality + data density.
-    // "limited" = sparse/irregular history or weak fit → hedge the wording.
+    // Reliability of the fitted trend, from the engine (count + coverage +
+    // distribution + fit). Labels are interpretation confidence, never a
+    // probability. Language adapts: tentative when data is thin.
+    const rel = a.reliability || { level: "limited", score: 0, limitations: [] };
     const fitN = a.rateBasis || a.recentCount || a.count;
     const r2 = a.r2;
-    const limited = a.count < 3 || fitN < 3 || (r2 != null && r2 < 0.3);
-    const fitNote = limited
-      ? "Based on a short or scattered history — treat the direction as tentative until more readings fill in the pattern."
-      : r2 != null && r2 < 0.6
-        ? "Readings fluctuate around the trend line, so the pace may shift as you log more."
-        : "Readings follow the trend line fairly closely.";
+    const relLabel = { insufficient: "Insufficient", limited: "Limited", moderate: "Moderate", good: "Good", strong: "Strong" }[rel.level] || rel.level;
+    const relDetail = (rel.limitations && rel.limitations.length ? rel.limitations[0] + " " : "") +
+      (rel.factors ? `${rel.factors.totalReadings} readings · ${rel.factors.distinctDays} days · ${rel.factors.coverageDays} days covered` : "");
+    const fitNote = rel.level === "insufficient"
+      ? `Not enough information yet — ${relDetail} Add more readings spread over time to establish a trend.`
+      : rel.level === "limited"
+        ? `Preliminary direction only — ${relDetail} Treat the pace as tentative until more readings fill in the pattern.`
+        : rel.level === "moderate"
+          ? `A useful pattern is emerging — ${relDetail}.` + (r2 != null && r2 < 0.6 ? " Readings fluctuate around the trend line, so the pace may shift as you log more." : "")
+          : `Readings follow the trend line ${rel.level === "strong" ? "closely" : "fairly closely"} — ${relDetail}.`;
 
     const trendCls = a.trend === "down" ? "is-down" : a.trend === "up" ? "is-up" : "is-steady";
     const spanTxt = a.spanMonths != null && a.spanMonths >= 1
       ? `over ${num(a.spanMonths, a.spanMonths < 2 ? 1 : 0)} months` : null;
 
-    // 1) Trend — always present. Answers: direction, pace, evidence.
+    // 1) Trend — view-dependent. Answers: direction + pace inside this View.
+    // Reliability shown is the Trend (view) reliability, not the Projection.
     if (!hasHistory) {
       cards.push({
         key: "baseline", title: "Baseline",
@@ -181,10 +196,11 @@
           ]
         }]
       });
-    } else if (a.trend === "stable" || a.ratePerMonth == null) {
+    } else if (a.trend === "stable" || a.ratePerMonth == null || !a.trendAvailable) {
+      const why = a.trendAvailable ? "" : (a.trendReason === "no-data-in-view" ? ` No ${esc(a.view || "")} readings in this period — widen the view.` : " Not enough spread readings in this view yet.");
       cards.push({
-        key: "trend", title: "Trend",
-        main: `${esc(typeName)} is holding ${hl("steady")}${a.count >= 2 ? ` across ${b(esc(String(a.count)))} readings` : ""}.`,
+        key: "trend", title: "Trend (" + esc(a.view || "view") + ")",
+        main: `${esc(typeName)} is holding ${hl("steady")} in this view.${why}`,
         details: [{
           heading: "Supporting evidence",
           rows: [
@@ -192,16 +208,16 @@
             ["Recent average", b(fmt(a.recentAverage))],
             ["All-time average", b(fmt(a.average))],
             ...(a.consistency && a.consistency.standardDeviation != null ? [["Typical variation", `±${num(a.consistency.standardDeviation)} ${u}`]] : []),
-            ["Reliability", esc(fitNote)]
+            ["Reliability", `<b>${esc(relLabel)}</b> · ${esc(fitNote)}`]
           ]
         }]
       });
     } else {
       const dir = a.trend === "down" ? "downward" : "upward";
-      const pace = `${num(Math.abs(a.ratePerMonth), 2)} ${u}/month`;
+      const pace = `${a.ratePerMonth > 0 ? "+" : ""}${num(a.ratePerMonth, 2)} ${u}/month`;
       cards.push({
-        key: "trend", title: "Trend",
-        main: `${esc(typeName)} is trending ${hl(`<span class="ins-trend ${trendCls}">${dir}</span>`)} at ${b(esc(pace))} ${spanTxt ? `<span class="ins-muted">· ${fitN} readings ${esc(spanTxt)}</span>` : ""}.`,
+        key: "trend", title: "Trend (" + esc(a.view || "view") + ")",
+        main: `${esc(typeName)} is trending ${hl(`<span class="ins-trend ${trendCls}">${dir}</span>`)} at ${b(esc(pace))} in this view.` ,
         details: [{
           heading: "Supporting evidence",
           rows: [
@@ -209,9 +225,9 @@
             ["Estimated pace", b(esc(pace))],
             ["Recent average", b(fmt(a.recentAverage))],
             ["All-time average", b(fmt(a.average))],
-            ...(r2 != null ? [["Trend fit", `${b(num(r2 * 100, 0) + "%")} <span class="ins-muted">— how closely the trend follows your readings; lower means more fluctuation.</span>`]] : []),
+            ...(r2 != null ? [["Trend fit", `${b(num(Math.max(0, r2) * 100, 0) + "%")} <span class="ins-muted">— how closely the trend follows your readings; lower means more fluctuation.</span>`]] : []),
             ...(a.consistency && a.consistency.standardDeviation != null ? [["Typical variation", `±${num(a.consistency.standardDeviation)} ${u}`]] : []),
-            ["Reliability", esc(fitNote)],
+            ["Reliability", `<b>${esc(relLabel)}</b> · ${esc(fitNote)}`],
             ...(a.rateBasis != null && a.rateBasis < a.count ? [["Note", "Older readings set the context; the pace comes from your most recent window."]] : [])
           ]
         }]
@@ -275,13 +291,15 @@
       });
     }
 
-    // 4) Outlook — most useful forecast only in main; milestones live in details.
+    // 4) Outlook — always from the independent recent Projection rate.
+    // Changing the View never changes these numbers, only the chart horizon.
     const p = a.projections || {};
+    const projRate = a.projectionRate != null ? a.projectionRate : a.ratePerMonth;
     if (targetGoal != null && a.goalETA) {
       const rows = [
         ["Goal", b(fmt(targetGoal))],
         ["Estimated arrival", b(esc(a.goalETA.label))],
-        ["Pace behind it", a.ratePerMonth != null ? `${b((a.ratePerMonth > 0 ? "+" : "") + num(a.ratePerMonth, 2) + (u ? " " + esc(unit) : "") + "/mo")}` : "—"],
+        ["Pace behind it", projRate != null ? `${b((projRate > 0 ? "+" : "") + num(projRate, 2) + (u ? " " + esc(unit) : "") + "/mo")}` : "—"],
       ];
       if (p.threeMonths != null) rows.push(["At 3 months", fmt(p.threeMonths)]);
       if (p.endOfYear != null) rows.push(["Year end", fmt(p.endOfYear)]);
@@ -326,59 +344,188 @@
 
   function renderProgressChart(analysis) {
     const card = document.getElementById("progressChartCard");
+    const horizon = (Focus.UI.state.progHorizon || "3M").toUpperCase();
+    const nowISO = St().todayISO();
+    const PE = Focus.ProgressEngine;
+    const latestISO = analysis.latest ? analysis.latest.date : nowISO;
+    // Centralized view range: history + view-specific future (14d for 1M,
+    // one extra calendar month otherwise). Trend math is untouched: this
+    // only clips how far the forecast is DISPLAYED.
+    let win = PE.chartWindow
+      ? PE.chartWindow(nowISO, latestISO, horizon)
+      : { startISO: nowISO.slice(0, 8) + "01", histEndISO: nowISO, projEndISO: nowISO, endISO: nowISO, horizon };
     const title = `${esc(analysis.type)} over time`;
-    const year = Focus.App.year();
-    const months = Array.from({ length: 13 }, (_, index) => ({
-      year: year + Math.floor(index / 12), month: index % 12 + 1,
-      date: new Date(year + Math.floor(index / 12), index % 12, 1, 12)
-    }));
-    const monthLabel = (point) => point.date.toLocaleDateString(undefined, { month: "short" });
-    card.innerHTML = `<div class="card"><div class="card-title"><h3>${title}</h3><span class="sub">${analysis.count} readings${analysis.count > 1 ? " · trend + projection" : ""}</span></div><div class="chart-wrap" id="progChart"></div><div class="progress-chart-legend"><span><i class="actual"></i>Reading</span>${analysis.count > 1 ? '<span><i class="fit"></i>Trend</span><span><i class="forecast"></i>Projection</span>' : ""}</div></div>`;
+    const horizonOpts = [["1M", "Month"], ["3M", "3 Months"], ["6M", "6 Months"], ["1Y", "1 Year"]];
+    card.innerHTML = `<div class="card"><div class="card-title"><h3>${title}</h3><span class="sub">${analysis.count} readings${analysis.count > 1 ? " · trend + projection" : ""}</span></div><div class="chart-wrap prog-chart-wrap"><div id="progChart"></div></div><div class="prog-bottom-row"><div class="progress-chart-legend" aria-label="Chart legend"><span><i class="actual"></i>Reading</span>${analysis.count > 1 ? '<span><i class="fit"></i>Trend</span><span><i class="forecast"></i>Projection</span>' : ""}</div><label class="prog-horizon">View <select id="progHorizon" aria-label="Chart history and projection horizon">${horizonOpts.map(([v, l]) => `<option value="${v}"${horizon === v ? " selected" : ""}>${l}</option>`).join("")}</select></label></div><p class="prog-window-note" id="progWindowNote"></p></div>`;
+    const sel = document.getElementById("progHorizon");
+    if (sel) sel.addEventListener("change", () => { Focus.UI.state.progHorizon = sel.value; renderProgress(); });
     const plot = document.getElementById("progChart");
+    const note = document.getElementById("progWindowNote");
     if (!analysis.count) { plot.innerHTML = `<div class="chart-empty">Add a ${esc(analysis.type.toLowerCase())} reading to start your trend.</div>`; return; }
-    const rangeStart = `${year}-01-01`;
-    const rangeEnd = `${year + 1}-02-01`;
-    const inRange = (iso) => iso >= rangeStart && iso < rangeEnd;
-    const records = analysis.records.filter((r) => inRange(r.date));
-    const futureProjections = (analysis.projectionLine || []).filter((p) => inRange(p.date) && p.date > analysis.latest.date);
+    const firstOf = (iso) => iso.slice(0, 8) + "01";
+    const dim = (iso) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), 0).getDate();
+    const addMonths = (iso, n) => {
+      const d = new Date(iso + "T12:00:00");
+      d.setDate(1); d.setMonth(d.getMonth() + n);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+    };
+    const addDaysLocal = (iso, n) => {
+      const d = new Date(iso + "T12:00:00");
+      d.setDate(d.getDate() + n);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    const monthIdx = (iso) => {
+      const d = new Date(iso + "T12:00:00");
+      const s = new Date(win.startISO + "T12:00:00");
+      return (d.getFullYear() - s.getFullYear()) * 12 + (d.getMonth() - s.getMonth()) + (d.getDate() - 1) / dim(iso);
+    };
+    let records = analysis.records.filter((r) => r.date >= win.startISO && r.date <= win.histEndISO);
+    // Month view: include the previous month when the current one has no
+    // readings yet, so the chart never renders an empty frame.
+    if (horizon === "1M" && !records.some((r) => r.date >= firstOf(nowISO)) && analysis.records.length) {
+      const prevStart = addMonths(firstOf(nowISO), -1);
+      if (prevStart < win.startISO) win = { ...win, startISO: prevStart };
+      records = analysis.records.filter((r) => r.date >= win.startISO && r.date <= win.histEndISO);
+    }
+    // View-specific future: 14 days past latest (1M) or next-month end.
+    // Daily samples from the engine slope — smooth and correctly scaled —
+    // never fake readings, never stored.
+    const projEnd = win.projEndISO;
+    let futureProjections = [];
+    if (PE.projectionDaily && analysis.projection && analysis.projection.available && projEnd > analysis.latest.date) {
+      futureProjections = PE.projectionDaily(analysis, projEnd).filter((p) => p.date >= win.startISO && p.date <= win.endISO);
+    } else {
+      futureProjections = (analysis.projectionLine || []).filter((p) => p.date >= win.startISO && p.date <= win.endISO && p.date > analysis.latest.date && p.date <= projEnd);
+    }
     const trendByDate = new Map((analysis.trendLine || []).map((point) => [point.date, point.trend]));
     const points = [
-      ...records.map((record) => ({ date: record.date, actual: record.value, trend: trendByDate.get(record.date) ?? null, projection: null })),
-      ...futureProjections.map((point) => ({ date: point.date, actual: null, trend: null, projection: point.value }))
+      ...records.map((record) => ({ date: record.date, actual: record.value, trend: trendByDate.get(record.date) ?? null, projection: null, lower: null, upper: null })),
+      ...futureProjections.map((point) => ({ date: point.date, actual: null, trend: null, projection: point.value, lower: point.lower ?? null, upper: point.upper ?? null }))
     ].sort((a, b) => a.date.localeCompare(b.date) || (a.actual == null ? 1 : -1));
-    const chartPosition = (iso) => {
-      const d = new Date(iso + "T12:00:00");
-      const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-      return (d.getFullYear() - year) * 12 + d.getMonth() + (d.getDate() - 1) / daysInMonth;
-    };
     if (!points.some((point) => point.actual != null)) {
-      plot.innerHTML = `<div class="chart-empty">No ${esc(analysis.type.toLowerCase())} readings in ${year} or January ${year + 1}.</div>`;
+      plot.innerHTML = `<div class="chart-empty">No ${esc(analysis.type.toLowerCase())} readings in this period. Add a measurement or choose a wider view.</div>`;
+      if (note) note.textContent = "";
       return;
     }
-    const hasTrend = analysis.count > 1;
+    const totalMonths = Math.max(1, Math.round(((new Date(win.endISO + "T12:00:00") - new Date(win.startISO + "T12:00:00")) / 86400000) / 30.4375) + 1);
+    const hasTrend = analysis.count > 1 && analysis.trendLine && analysis.trendLine.some((p) => p.trend != null);
+    const projAvailable = analysis.projection && analysis.projection.available && futureProjections.length > 0;
     const chartLabels = points.map((point) => St().prettyDate(point.date));
     const series = [
       { name: "Reading", values: points.map((point) => point.actual), color: "var(--accent)", points: true, width: 3.5, pointR: 4 },
       ...(hasTrend ? [
         { name: "Trend", values: points.map((point) => point.trend), color: "var(--success)", opacity: 0.35 },
-        { name: "Projection", values: points.map((point) => point.projection), color: "var(--warn)", opacity: 0.3 }
+        ...(projAvailable ? [{ name: "Projection", values: points.map((point) => point.projection), color: "var(--warn)", opacity: 0.3 }] : [])
       ] : [])
     ];
-    const currentISO = St().todayISO();
-    const currentDate = new Date(currentISO + "T12:00:00");
-    const currentX = (currentDate.getFullYear() - year) * 12 + currentDate.getMonth() + (currentDate.getDate() - 1) / new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate();
-    const xTicks = months.map((month, index) => ({
-      value: index,
-      label: index === 0 || index === 12 ? `${monthLabel(month)} ’${String(month.year).slice(-2)}` : monthLabel(month)
-    }));
-    const plottedValues = points.flatMap((point) => [point.actual, point.trend, point.projection]).filter(Number.isFinite);
+    // X axis: real calendar positions (fractional months). Month view gets
+    // weekly labeled divisions; 3M gets monthly labels + weekly minor grid;
+    // 6M/1Y keep readable monthly labels with subtle minor divisions.
+    const monthName = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(undefined, { month: "short" });
+    const xTicks = [];
+    const xMinor = [];
+    const histMonths = [];
+    for (let k = 0; ; k++) {
+      const mISO = addMonths(win.startISO, k);
+      if (mISO > win.endISO) break;
+      histMonths.push(mISO);
+      if (histMonths.length > 20) break;
+    }
+    if (horizon === "1M") {
+      // Weekly divisions across the selected month (+14d spill if any).
+      let cursor = win.startISO;
+      const seen = new Set();
+      let guard = 0;
+      while (cursor <= win.endISO && guard < 40) {
+        const d = new Date(cursor + "T12:00:00");
+        const label = `${monthName(cursor)} ${d.getDate()}`;
+        const mi = monthIdx(cursor);
+        if (!seen.has(label)) { xTicks.push({ value: mi, label }); seen.add(label); }
+        if (cursor === win.endISO) break;
+        const next = addDaysLocal(cursor, 7);
+        cursor = next > win.endISO ? win.endISO : next;
+        guard++;
+      }
+    } else {
+      histMonths.forEach((mISO, k) => {
+        const d = new Date(mISO + "T12:00:00");
+        const jan = d.getMonth() === 0;
+        xTicks.push({ value: monthIdx(mISO), label: jan || k === 0 ? `${monthName(mISO)} ’${String(d.getFullYear()).slice(-2)}` : monthName(mISO) });
+      });
+      // Weekly minor grid between month starts for 3M; mid-month for longer.
+      if (horizon === "3M") {
+        histMonths.forEach((mISO) => {
+          for (let w = 1; w <= 4; w++) {
+            const wk = addDaysLocal(mISO, w * 7);
+            if (wk > win.endISO) break;
+            // Keep minor ticks off labeled month starts.
+            if (wk.slice(0, 8) === "01" && w === 0) continue;
+            if (wk.slice(8) === "01") continue;
+            xMinor.push(monthIdx(wk));
+          }
+        });
+      } else {
+        histMonths.forEach((mISO) => {
+          const mid = addDaysLocal(mISO, 14);
+          if (mid <= win.endISO && mid.slice(8) !== "01") xMinor.push(monthIdx(mid));
+        });
+      }
+    }
+    const xMax = Math.max(monthIdx(win.endISO), ...(xTicks.map((t) => t.value)), 0.01);
+    // Y scale: fit readings + trend + projection + band, with breathing room.
+    const bandVals = points.flatMap((p) => [p.lower, p.upper]).filter((v) => Number.isFinite(v));
+    const plottedValues = points.flatMap((point) => [point.actual, point.trend, point.projection]).filter(Number.isFinite).concat(bandVals);
+    let yMin, yMax;
+    if (plottedValues.length) {
+      const lo = Math.min(...plottedValues), hi = Math.max(...plottedValues);
+      let span = hi - lo;
+      if (!Number.isFinite(span) || span <= 0) span = Math.abs(hi) * 0.05 || 1;
+      yMin = lo - span * 0.2;
+      yMax = hi + span * 0.3;
+    }
+    const currentX = monthIdx(nowISO);
     C().lineChart(plot, chartLabels, series, {
       height: 235, area: false, fillId: "progress-" + analysis.type.replace(/\W/g, ""),
-      xValues: points.map((point) => chartPosition(point.date)), xDomain: [0, 12], xTicks,
-      valueFmt: (v) => St().fmtNum(v, 1) + (analysis.unit ? " " + esc(analysis.unit) : ""),
-      dashedSeries: hasTrend ? [2] : [], currentX: currentX >= 0 && currentX <= 12 ? currentX : null,
-      yMin: plottedValues.length ? Math.min(...plottedValues) * 0.98 : undefined
+      xValues: points.map((point) => monthIdx(point.date)), xDomain: [0, xMax], xTicks, xMinorTicks: xMinor, xTickGrid: horizon !== "1M",
+      valueFmt: (v) => v == null ? "—" : St().fmtNum(v, 1) + (analysis.unit ? " " + esc(analysis.unit) : ""),
+      tipFmt: (i, label, sers, cols, fmt) => sers.map((ss, ssI) => {
+        const vv = ss.values[i];
+        if (vv == null) return "";
+        const tag = ss.name === "Projection" ? " (estimate)" : "";
+        return `<div class="row"><span class="sw" style="background:${cols[ssI]}"></span>${ss.name}${tag}: <strong>${fmt(vv)}</strong></div>`;
+      }).join(""),
+      hoverSlot: true,
+      dashedSeries: hasTrend && projAvailable ? [2] : [], currentX: currentX >= 0 && currentX <= xMax ? currentX : null,
+      yMin, yMax
     });
+    // Projection boundary: shade the future region past the latest reading.
+    try {
+      const svg = plot.querySelector("svg");
+      if (svg && projAvailable) {
+        const NS = "http://www.w3.org/2000/svg";
+        const W = 640, pl = 44, pr = 10;
+        const xAt = (xv) => pl + ((xv - 0) / Math.max(1e-9, xMax - 0)) * (W - pl - pr);
+        const lx = xAt(Math.min(Math.max(monthIdx(analysis.latest.date), 0), xMax));
+        const rx = xAt(xMax);
+        const mk = (t, at) => { const e = document.createElementNS(NS, t); for (const k in at) e.setAttribute(k, at[k]); return e; };
+        svg.insertBefore(mk("rect", { x: lx, y: 14, width: Math.max(0, rx - lx), height: 195, fill: "var(--warn)", opacity: 0.04, class: "prog-future-shade" }), svg.firstChild);
+        svg.appendChild(mk("line", { x1: lx, y1: 14, x2: lx, y2: 209, stroke: "var(--warn)", "stroke-width": 1.2, "stroke-dasharray": "4 3", opacity: 0.8, class: "prog-divider" }));
+        const label = mk("text", { x: Math.min(lx + 5, rx - 52), y: 26, "font-size": 10, fill: "var(--warn)", class: "prog-divider-label" });
+        label.textContent = "Projection";
+        svg.appendChild(label);
+      }
+    } catch (e) { /* decoration only */ }
+    if (note) {
+      const fmtD = (iso) => St().shortDate(iso);
+      const rel = analysis.reliability;
+      const relTxt = rel ? ` · ${rel.level} reliability` : "";
+      const futTxt = horizon === "1M"
+        ? `projection 14 days to ${fmtD(projEnd)}`
+        : `extra month shows projection to ${fmtD(projEnd)}`;
+      note.textContent = `${fmtD(win.startISO)} → ${fmtD(win.histEndISO)} · ${futTxt}${relTxt}. Values after ${fmtD(analysis.latest.date)} are estimates, not readings.`;
+      if (analysis.count === 1) note.textContent = `One reading so far — no trend or projection yet. ${fmtD(win.startISO)} → ${fmtD(win.histEndISO)}.`;
+      else if (analysis.count === 2 || !analysis.projection.available) note.textContent = `Two readings show a numerical difference only — no projection yet. ${fmtD(win.startISO)} → ${fmtD(win.histEndISO)}.`;
+    }
   }
 
   function renderProgressComposition(composition) {
