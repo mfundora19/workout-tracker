@@ -26,12 +26,14 @@
     { id: "extremely-active", label: "Extremely Active", multiplier: 1.9, freq: "Daily intense work", desc: "Very intense training or physically demanding work." }
   ];
 
-  /** Fixed daily adjustments (kcal) behind the gradual/moderate paces. */
+  /** Fixed daily adjustments (kcal) behind the named paces. */
   const GOAL_ADJUSTMENTS = {
     loseGradual: -250,
     loseModerate: -500,
+    loseAggressive: -1000,
     gainGradual: 250,
-    gainModerate: 500
+    gainModerate: 500,
+    gainAggressive: 1000
   };
 
   /**
@@ -53,7 +55,7 @@
   const STALE_WEIGHT_DAYS = 60;
 
   const GOALS = ["maintain", "lose", "gain"];
-  const PACES = ["gradual", "moderate", "custom"];
+  const PACES = ["gradual", "moderate", "aggressive", "custom"];
 
   /* ---------------- small helpers ---------------- */
 
@@ -189,7 +191,7 @@
       activity: null,
       tdee: null,
       maintenance: null,
-      targets: { maintain: null, loseGradual: null, loseModerate: null, gainGradual: null, gainModerate: null },
+      targets: { maintain: null, loseGradual: null, loseModerate: null, loseAggressive: null, gainGradual: null, gainModerate: null, gainAggressive: null },
       goal: n.goal,
       pace: n.pace,
       customAdjustment: n.customAdjustment,
@@ -241,8 +243,10 @@
     t.maintain = tdee;
     t.loseGradual = Math.round(bmrExact * activity.multiplier + GOAL_ADJUSTMENTS.loseGradual);
     t.loseModerate = Math.round(bmrExact * activity.multiplier + GOAL_ADJUSTMENTS.loseModerate);
+    t.loseAggressive = Math.round(bmrExact * activity.multiplier + GOAL_ADJUSTMENTS.loseAggressive);
     t.gainGradual = Math.round(bmrExact * activity.multiplier + GOAL_ADJUSTMENTS.gainGradual);
     t.gainModerate = Math.round(bmrExact * activity.multiplier + GOAL_ADJUSTMENTS.gainModerate);
+    t.gainAggressive = Math.round(bmrExact * activity.multiplier + GOAL_ADJUSTMENTS.gainAggressive);
 
     // Selected goal → the one highlighted target.
     let primary = tdee, label = "Maintenance · " + fmtKcal(tdee) + " kcal/day";
@@ -253,6 +257,9 @@
       } else if (n.pace === "moderate") {
         primary = t.loseModerate;
         label = "Weight loss · moderate deficit (−500 kcal)";
+      } else if (n.pace === "aggressive") {
+        primary = t.loseAggressive;
+        label = "Weight loss · aggressive deficit (−1,000 kcal)";
       } else {
         primary = t.loseGradual;
         label = "Weight loss · gradual deficit (−250 kcal)";
@@ -264,6 +271,9 @@
       } else if (n.pace === "moderate") {
         primary = t.gainModerate;
         label = "Weight gain · moderate surplus (+500 kcal)";
+      } else if (n.pace === "aggressive") {
+        primary = t.gainAggressive;
+        label = "Weight gain · aggressive surplus (+1,000 kcal)";
       } else {
         primary = t.gainGradual;
         label = "Weight gain · gradual surplus (+250 kcal)";

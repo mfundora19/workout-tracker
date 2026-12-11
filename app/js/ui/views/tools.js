@@ -619,6 +619,7 @@
           <div class="seg" role="group" aria-label="Pace">
             <button type="button" class="seg-btn ${d.pace === "gradual" ? "is-active" : ""}" data-tdee-pace="gradual">Gradual ±250</button>
             <button type="button" class="seg-btn ${d.pace === "moderate" ? "is-active" : ""}" data-tdee-pace="moderate">Moderate ±500</button>
+            <button type="button" class="seg-btn ${d.pace === "aggressive" ? "is-active" : ""}" data-tdee-pace="aggressive">Aggressive ±1000</button>
             <button type="button" class="seg-btn ${d.pace === "custom" ? "is-active" : ""}" data-tdee-pace="custom">Custom…</button>
           </div>
         </div>
@@ -759,25 +760,22 @@
     });
     if (res.ageNote) html += `<p class="bmi-note">${esc(res.ageNote)}</p>`;
     // The three scenarios for the selected pace — Maintain is the
-    // reference row and stays highlighted; Lose/Reward follow the pace.
-    const rows = res.pace === "moderate"
-      ? [["Maintain", res.targets.maintain, true],
-         ["Lose · Moderate (−500)", res.targets.loseModerate, false],
-         ["Gain · Moderate (+500)", res.targets.gainModerate, false]]
-      : res.pace === "custom"
-      ? [["Maintain", res.targets.maintain, true],
-         [`Lose · Custom (−${g(res.customAdjustment)})`, res.tdee - res.customAdjustment, false],
-         [`Gain · Custom (+${g(res.customAdjustment)})`, res.tdee + res.customAdjustment, false]]
-      : [["Maintain", res.targets.maintain, true],
-         ["Lose · Gradual (−250)", res.targets.loseGradual, false],
-         ["Gain · Gradual (+250)", res.targets.gainGradual, false]];
-    // A custom deficit bigger than the whole TDEE is not a target — say so
-    // instead of printing a zero or negative number.
-    if (res.pace === "custom" && rows[1][1] <= 0) {
-      html += `<div class="sum-headline warn" style="margin-top:10px">⚠️ That custom deficit is larger than your TDEE — pick a smaller one.</div>`;
+    // reference row and stays highlighted; Lose/Gain follow the pace.
+    const paceName = res.pace === "moderate" ? "Moderate" : res.pace === "aggressive" ? "Aggressive" : res.pace === "custom" ? "Custom" : "Gradual";
+    const mag = res.pace === "moderate" ? 500 : res.pace === "aggressive" ? 1000 : res.pace === "custom" ? res.customAdjustment : 250;
+    const rows = [
+      ["Maintain", res.targets.maintain, true],
+      [`Lose · ${paceName} (−${g(mag)})`, res.tdee - mag, false],
+      [`Gain · ${paceName} (+${g(mag)})`, res.tdee + mag, false]
+    ];
+    // A deficit bigger than the whole TDEE is not a target — say so
+    // instead of printing a zero or negative number. A target below
+    // resting needs keeps its number but gets an explicit warning.
+    if (rows[1][1] <= 0) {
+      html += `<div class="sum-headline warn" style="margin-top:10px">⚠️ That ${paceName.toLowerCase()} deficit is larger than your TDEE — pick a smaller one.</div>`;
       rows[1] = [rows[1][0], null, false];
-    } else if (res.pace === "custom" && rows[1][1] < res.bmr) {
-      html += `<div class="sum-headline warn" style="margin-top:10px">⚠️ That custom target is below your estimated resting needs (${g(res.bmr)} kcal). Very low intakes can be risky — consider professional guidance.</div>`;
+    } else if ((res.pace === "custom" || res.pace === "aggressive") && rows[1][1] < res.bmr) {
+      html += `<div class="sum-headline warn" style="margin-top:10px">⚠️ That ${paceName.toLowerCase()} target is below your estimated resting needs (${g(res.bmr)} kcal). Very low intakes can be risky — consider professional guidance.</div>`;
     }
     html += `<div class="conv-results" style="margin-top:10px">${rows.map(([name, v, isSel]) =>
       `<div class="conv-row${isSel ? " source" : ""}"><span>${esc(name)}</span><b>${v == null ? "—" : g(v) + " kcal"}</b></div>`).join("")}</div>`;
