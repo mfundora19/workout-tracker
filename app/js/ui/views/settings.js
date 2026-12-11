@@ -133,8 +133,9 @@
           <div class="theme-grid" role="radiogroup" aria-label="Color theme">
             ${COLOR_THEMES.map((t) => themeCardHTML(t, ctheme)).join("")}
           </div>` : `
-          <div class="theme-grid theme-single" aria-label="Color theme, collapsed — activate to see all themes">
+          <div class="theme-grid theme-single" aria-label="Color theme, collapsed">
             ${themeCardHTML(cthemeMeta, ctheme, "toggle-ctheme")}
+            <button type="button" class="btn btn-sm" data-action="toggle-ctheme" aria-label="Change color theme">Change</button>
           </div>`}
           <div class="setting-row">
             <div class="setting-label"><b>Animations</b><span>Ambient background glows, card highlights, chart draw-ins and entrance animations. Respects your system's reduced-motion preference.</span></div>
