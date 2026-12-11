@@ -327,6 +327,73 @@
     return d;
   }
 
+  /* ---------------- lollipop (stem-and-dot) chart ---------------- */
+
+  /**
+   * One stem + dot per non-null value; months without data render nothing —
+   * an honest gap, never a zero. Suits per-month averages, where a bar would
+   * imply volume and a line would imply a continuous trend. Values are
+   * expected to be >= 0 (baseline is 0, like the bar chart).
+   * opts: { height, valueFmt, tipFmt(i, label, value, fmt) — per-point rows }
+   * series: [{ name, values[], color }] (a single series is expected).
+   */
+  function lollipopChart(container, labels, series, opts = {}) {
+    if (!labels.length) { emptyChart(container); return; }
+    const s = (series && series[0]) || { name: "", values: [] };
+    const H = opts.height || 240;
+    const W = 640;
+    const pad = { t: 14, r: 8, b: 26, l: 44 };
+    const plotW = W - pad.l - pad.r;
+    const plotH = H - pad.t - pad.b;
+    const finite = s.values.filter((v) => v != null && Number.isFinite(v));
+    const nice = niceMax(Math.max(1, finite.length ? Math.max(...finite) : 1));
+    const n = labels.length;
+    const slotW = plotW / n;
+    const xOf = (i) => pad.l + (i + 0.5) * slotW;
+    const base = pad.t + plotH;
+    const yOf = (v) => base - (Math.max(0, v) / nice) * plotH;
+
+    const color = s.color || cssVar("--accent", "#6366f1");
+    const grid = cssVar("--chart-grid", "#e8eaf3");
+    const textFaint = cssVar("--text-faint", "#9499ab");
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": s.name });
+
+    for (let i = 0; i <= 4; i++) {
+      const y = pad.t + plotH - (plotH * i) / 4;
+      svg.appendChild(el("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: grid, "stroke-width": 1 }));
+      const t = el("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", "font-size": 10.5, fill: textFaint });
+      t.textContent = compact((nice * i) / 4);
+      svg.appendChild(t);
+    }
+
+    const fmt = opts.valueFmt || ((x) => x);
+    s.values.forEach((v, i) => {
+      if (v == null || !Number.isFinite(v)) return;
+      const x = xOf(i), y = yOf(v);
+      const delay = `--bd:${Math.min(i * 35, 420)}ms`;
+      svg.appendChild(el("line", { x1: x, y1: base, x2: x, y2: y, stroke: color, "stroke-width": 2.5, "stroke-linecap": "round", class: "stem", style: delay }));
+      svg.appendChild(el("circle", { cx: x, cy: y, r: 5.5, fill: color, class: "pop", style: delay }));
+      const html = typeof opts.tipFmt === "function"
+        ? opts.tipFmt(i, labels[i], v, fmt)
+        : `<div class="row"><span class="sw" style="background:${color}"></span>${s.name}: <strong>${fmt(v)}</strong></div>`;
+      const hit = el("circle", { cx: x, cy: y, r: 13, fill: "transparent" });
+      bindTip(hit, `<b>${labels[i]}</b>${html}`);
+      svg.appendChild(hit);
+    });
+
+    const every = n > 24 ? 3 : n > 12 ? 2 : 1;
+    labels.forEach((lb, i) => {
+      if (i % every !== 0 && i !== n - 1) return;
+      const t = el("text", { x: xOf(i), y: H - 8, "text-anchor": "middle", "font-size": 10.5, fill: textFaint });
+      t.textContent = String(lb);
+      svg.appendChild(t);
+    });
+
+    if (animsOn()) svg.setAttribute("class", "anim-pops");
+    container.innerHTML = "";
+    container.appendChild(svg);
+  }
+
   /* ---------------- paired-dot comparison (dumbbell) ---------------- */
 
   /**
@@ -432,5 +499,5 @@
   window.Focus = window.Focus || {};
   // showTipHTML is the public entry point for non-chart hover tips (e.g. the
   // dashboard delta pills), so tooltip positioning lives in exactly one place.
-  window.Focus.Charts = { barChart, lineChart, dumbbellChart, compareBars, showTipHTML: showTip, hideTip, compact };
+  window.Focus.Charts = { barChart, lineChart, lollipopChart, dumbbellChart, compareBars, showTipHTML: showTip, hideTip, compact };
 })();

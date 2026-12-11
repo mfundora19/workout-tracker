@@ -131,9 +131,7 @@ Rejilla de tarjetas mensuales del año seleccionado:
 5. **Workouts by day of week** (barras lun–dom o dom–sáb según ajuste de
    inicio de semana; cuenta registros de entreno como las estadísticas
    existentes).
-6. **Average workout duration per session** (línea mensual: promedio de
-   duraciones válidas; los meses sin duraciones válidas quedan como hueco,
-   no como cero; tooltip con número de sesiones incluidas).
+6. **Average workout duration per session** (gráfico de paleta: un punto con tallo por mes con el promedio de duraciones válidas; los meses sin duraciones válidas quedan vacíos, no como cero; tooltip con número de sesiones incluidas).
 7. **Workout types** (distribución por tipo, contando menciones).
 8. **Goal hit rates** (cumplimiento diario de metas).
 
