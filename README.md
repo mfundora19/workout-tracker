@@ -21,14 +21,14 @@ history of 92 workouts across Jan–Aug 2026).*
 
 ## Features
 
-- 📊 **Dashboard** — year totals, streaks, year-vs-year and goals KPI cards, then **This Week / This Month** cards that benchmark **9 metrics** against the previous period (hover any ▲/▼ pill to reveal the previous period's value), then the current-month calendar, the Body Measurements card (latest Weight and Waist readings: current vs previous month with neutral change display) and recent activity
+- 📊 **Dashboard** — year totals, streaks, year-vs-year and goals KPI cards, then **This Week / This Month** cards that benchmark **9 metrics** against the previous period (hover any ▲/▼ pill to reveal the previous period's value), then the current-month calendar, the Body Measurements card (Weight and Waist: last 3 readings each as dots, with neutral change display) and recent activity — tapping any month day or recent row opens that day in the Calendar, where every log of the day can be added, edited or deleted
 - 📅 **Calendar** — GitHub-style heatmap with intensity levels, a month view with a day panel (tap a day to drill in, tap elsewhere to return to the month summary), and subtle marking of your best day and the current month
 - 📏 **Body Progress** — weight, waist, neck, height… any measurement, any frequency. Trend charts (actual readings dominant; trend and projection lines faded), a **Body composition** card (current BMI + estimated body fat %, computed from your records — no re-entry) and a quiet Journey summary (current, lowest/highest, total change) with 1–4 insight cards (key finding + expandable evidence)
 - 📈 **Analytics** — monthly workouts / calories / duration, average calories per workout, average duration per session, workouts by day of week, workout-type distribution, daily goal hit rates, and a year-over-year comparison (current vs previous year by default); the calendar is the sole home for the consistency heatmap
 - 💾 **Data & Backup** — a full-fidelity **JSON backup** front and center (the one that restores everything), plus a friendly **Excel workbook**, a local **PDF annual report** and CSV exports, with a safe import preview that adds & updates but never deletes — plus an **automatic backup reminder** so your JSON backups never go stale
 - 🧰 **Tools** — **BMI + body-fat calculator** (U.S. Navy method, male/female formulas) with a combined interpretation and a ⓘ explainer, plus a weight converter
 - 🎯 **Goals** — daily **calorie (🔥)** and **duration (⏱️)** goals complete independently, plus a weekly workout target.
-- ⚙️ **Settings** — six tabs (Profile, Preferences, Goals, Notifications, Data & Privacy, About): theme (dark / light / follow system), **accent color** (violet, orange, green, red, blue), an **animations** toggle (ambient background glows, card highlights, chart draw-ins; on by default and respects your system's reduced-motion preference), configurable **week start** (Monday by default, or Sunday), weight unit (kg/lb), body profile (sex, **height**, age — set once), all goals including target weight, workout + **backup reminders** (JSON backup countdown, default every 10 days, configurable in days/weeks/years), data management and the app version
+- ⚙️ **Settings** — six tabs (Profile, Preferences, Goals, Notifications, Data & Privacy, About): appearance mode (dark / light / follow system) plus a **color theme** (Focus Classic, Dracula, Monokai, Ember, Nord, Forest — each with its own surfaces, charts and calendar heat, in dark and light variants), an **animations** toggle (ambient background glows, card highlights, chart draw-ins; on by default and respects your system's reduced-motion preference), configurable **week start** (Monday by default, or Sunday), weight unit (kg/lb), body profile (sex, **height**, age — set once), all goals including target weight, workout + **backup reminders** (JSON backup countdown, default every 10 days, configurable in days/weeks/years), data management and the app version
 
 ## Getting started
 
@@ -88,7 +88,7 @@ bundled Unicode font keeps symbols legible.
 ## How workouts work
 
 - **Multiple workouts per day** are allowed — a day with 2 workouts shows both as compact cards, and daily totals are summed automatically.
-- **A workout can have several types** — pick as many as you want (e.g. **Back + Biceps**); each gets its own colored badge and Analytics counts them separately. Preset types: **Back, Chest, Legs, Biceps, Triceps, Forearms, Abs, Cardio** plus **➕ custom** types. Old "Other"/"Strength" records keep their styling.
+- **A workout can have several types** — pick as many as you want (e.g. **Back + Biceps**); each gets its own colored badge and Analytics counts them separately. Preset types: **Back, Chest, Legs, Biceps, Triceps, Forearms, Abs, Cardio, HIIT** plus **➕ custom** types. Old "Other"/"Strength" records keep their styling.
 - A **workout day** = a calendar day with at least one workout; for streaks, 2 workouts on the same day still count as **one** day.
 - **Current streak**: consecutive workout days ending today — or yesterday if today has none yet (the streak stays alive until today ends).
 - Entry requires only **date + type**; duration, calories and notes are optional. Negative values and invalid dates are rejected.
@@ -176,7 +176,7 @@ calories by overwriting a day cell in a yearly grid, so the import assumed:
 - [x] Export PDF report for a year with data
 - [x] Export JSON backup, reset, import backup → everything restored
 - [x] Backup reminder: banner on the Dashboard every N days since the last JSON backup (default 10); "Back up now" exports and restarts the countdown, ✕ dismisses for the day; interval + toggle in Settings → Notifications
-- [x] Dark / light mode, accent color and animations toggle (remembered between sessions); ambient glows, card highlights and chart draw-ins turn off with the toggle or reduced motion
+- [x] Dark / light / system mode plus six color themes (remembered between sessions); ambient glows, card highlights and chart draw-ins turn off with the toggle or reduced motion
 - [x] Close the browser, reopen `Focus-Workout-Tracker.html` → data is still there
 - [x] Works with the network cable unplugged
 
@@ -193,7 +193,7 @@ WorkoutTracker/
 ├── README.md
 ├── LICENSE
 ├── app/                    ← everything else lives here
-│   ├── css/                ← design system, light + dark themes, accents, motion
+│   ├── css/                ← theme-token design system, six color themes × dark/light, motion
 │   │   └── app.css
 │   ├── js/                 ← application source
 │   │   ├── app.js          ← bootstrap & wiring

@@ -369,6 +369,34 @@
   }
 
   /**
+   * Most recent valid readings of one type, newest first (up to n).
+   * Same validity as latestMeasurementInMonth: a real ISO date, a finite
+   * value above zero, convertible to displayUnit when one is given. Values
+   * already in the display unit are kept exactly. Ties on the same date
+   * break by record id. Returns [{ value, date, unit, id }] in displayUnit
+   * (or the stored unit when no displayUnit is given).
+   */
+  function latestNOfType(records, type, displayUnit, n) {
+    const out = [];
+    for (const r of records || []) {
+      if (!r || r.type !== type || typeof r.date !== "string" || !validISODate(r.date)) continue;
+      const v = Number(r.value);
+      if (!isFinite(v) || v <= 0) continue;
+      let value = v, unit = r.unit || "";
+      if (displayUnit && r.unit !== displayUnit) {
+        const c = convertTo(v, r.unit, displayUnit);
+        if (c == null) continue;
+        value = c; unit = displayUnit;
+      } else if (displayUnit) {
+        unit = displayUnit;
+      }
+      out.push({ value, date: r.date, unit, id: r.id });
+    }
+    out.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : String(a.id) < String(b.id) ? 1 : -1);
+    return out.slice(0, Math.max(0, n == null ? 3 : n));
+  }
+
+  /**
    * Per-weekday breakdown of workout mentions by type, in the configured
    * week order. The topN types of the year (same mention-counting as
    * typeBreakdown — a "Back, Biceps" record counts once for each type) get
@@ -1328,7 +1356,7 @@
     dayAggregates, workoutDays, streaks, weeklyStats, monthlyStats, yearlyStats, compareYears,
     validISODate,
     periodRecoveryStats, trainingRecoveryStats, trainingRecoveryMonthStats, allTimeRecoveryStats, workoutHistoryStats, bestTrainingDay, monthRange,
-    typeBreakdown, measurementStats, measurementSeries, latestMeasurementInMonth,
+    typeBreakdown, measurementStats, measurementSeries, latestMeasurementInMonth, latestNOfType,
     weekdayTypeStacks, monthlyAvgDuration, intensityForCalories,
     toCm, toKg, convertTo, latestOfType, calcBMI, bmiCategory, navyNeeds,
     calcNavyBodyFat, bodyCompClass, bfInfoRanges,

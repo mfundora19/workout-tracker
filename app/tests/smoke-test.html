@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<link rel="stylesheet" href="../css/app.css?v=27">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -11,13 +12,13 @@
 <script src="../lib/fonts/fonts.js"></script>
 <script src="../js/seed-data.js"></script>
 <script src="../js/version.js"></script>
-<script src="../js/store.js?v=12"></script>
-<script src="../js/stats.js?v=15"></script>
+<script src="../js/store.js?v=13"></script>
+<script src="../js/stats.js?v=16"></script>
 <script src="../js/progressEngine.js?v=3"></script>
-<script src="../js/charts.js?v=17"></script>
+<script src="../js/charts.js?v=19"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
-<script src="../js/ui.js?v=40"></script>
+<script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
 const out = document.getElementById("out");
@@ -566,9 +567,11 @@ function dump() {
       const h1 = document.createElement("div"); document.body.appendChild(h1);
       Focus.Charts.barChart(h1, ms.map((m) => m.label), [{ name: "w", values: ms.map((m) => m.workouts) }], { height: 100 });
       ok("barChart renders svg", h1.querySelectorAll("svg").length === 1);
+      ok("barChart has a fainter minor grid (12 minor + 5 major lines)", h1.querySelectorAll("line.grid-minor").length === 12 && h1.querySelectorAll("line.grid-major").length === 5 && Array.from(h1.querySelectorAll("line.grid-minor")).every((l) => l.getAttribute("opacity") === "0.35"));
       const h2 = document.createElement("div"); document.body.appendChild(h2);
       Focus.Charts.lineChart(h2, ms.map((m) => m.label), [{ name: "c", values: ms.map((m) => m.calories) }], { height: 100 });
       ok("lineChart renders svg", h2.querySelectorAll("svg").length === 1);
+      ok("lineChart has a fainter minor grid (12 minor + 5 major lines)", h2.querySelectorAll("line.grid-minor").length === 12 && h2.querySelectorAll("line.grid-major").length === 5);
       const h4 = document.createElement("div"); document.body.appendChild(h4);
       Focus.Charts.compareBars(h4, cmp.months.map((m) => ({ label: m.label, a: m.a.workouts, b: m.b.workouts })), { a: "2026", b: "2025", colorA: "#6366f1", colorB: "#10b981", valueFmt: (v) => v + " workouts" });
       ok("compareBars renders rows", h4.querySelectorAll(".bars-compare .bars-row").length === 12);
@@ -634,12 +637,12 @@ function dump() {
 
     // --- workout type picker: default order, collapsed by default, add/remove ---
     const pt = Focus.UI.pickerTypes();
-    ok("picker types default order Back..Other", pt.slice(0, 11).join("|") === "Back|Triceps|Chest|Biceps|Legs|Forearms|Abs|Walk|Bike|Cardio|Other", pt.join("|"));
+    ok("picker types default order Back..Other", pt.slice(0, 12).join("|") === "Back|Triceps|Chest|Biceps|Legs|Forearms|Abs|Walk|Bike|Cardio|HIIT|Other", pt.join("|"));
     Focus.UI.openWorkoutForm({ date: "2026-09-01" });
     const pickerBody = document.getElementById("wfPicker");
     ok("type picker collapsed by default", pickerBody && pickerBody.hidden === true, pickerBody ? "hidden=" + pickerBody.hidden : "no body");
     const chipOrder = Array.from(document.querySelectorAll("#wfPicker .type-chip")).map((c) => c.dataset.type);
-    ok("chips render in default order first", chipOrder.slice(0, 11).join("|") === "Back|Triceps|Chest|Biceps|Legs|Forearms|Abs|Walk|Bike|Cardio|Other", chipOrder.join("|"));
+    ok("chips render in default order first", chipOrder.slice(0, 12).join("|") === "Back|Triceps|Chest|Biceps|Legs|Forearms|Abs|Walk|Bike|Cardio|HIIT|Other", chipOrder.join("|"));
     ok("no remove ✕ on default chips", document.querySelectorAll("#wfPicker .type-chip-x").length === 0, "x=" + document.querySelectorAll("#wfPicker .type-chip-x").length);
     ok("collapsed summary shows placeholder", document.getElementById("wfPickerValue").textContent.includes("Select types"), document.getElementById("wfPickerValue").textContent);
     Focus.UI.closeModal();
@@ -746,7 +749,18 @@ function dump() {
     Focus.UI.renderAnalytics();
     ok("avg-duration renders once durations exist (missing excluded)", !!document.querySelector("#acAvgDur svg") && !document.querySelector("#acAvgDur .chart-empty"), document.querySelector("#acAvgDur").textContent.slice(0, 60));
     ok("avg-duration draws one lollipop dot for March only", document.querySelectorAll("#acAvgDur svg circle.pop").length === 1, "dots=" + document.querySelectorAll("#acAvgDur svg circle.pop").length);
-    ok("day-of-week has no legend, only a tooltip hint to Workout types", !document.querySelector("#acDayOfWeek .stack-legend") && !!document.querySelector("#analyticsCharts .type-hint[title*=\"Workout types\"]"));
+    ok("type-breakdown share never shows 0% for a trained type", Focus.UI.fmtTypePct(0.33, 1) === "0.3%" && Focus.UI.fmtTypePct(0.01, 1) === "<0.1%" && Focus.UI.fmtTypePct(0, 0) === "0%" && Focus.UI.fmtTypePct(50, 46) === "50%");
+    ok("day-of-week has no legend, only an info icon hint", !document.querySelector("#acDayOfWeek .stack-legend") && !!document.querySelector("#analyticsCharts .type-hint[title*=\"Workout types\"]") && document.querySelector("#analyticsCharts .type-hint").textContent.trim() === "ℹ️" && !document.getElementById("analyticsCharts").textContent.includes("sessions per weekday"));
+    // --- color theme system ---
+    ok("six curated color themes, classic default", Focus.UI.COLOR_THEMES.length === 6 && Focus.UI.currentCtheme() === "focus-classic" && Focus.Store.settings.ctheme === "focus-classic", Focus.UI.COLOR_THEMES.map((t) => t.id).join(","));
+    ok("theme tokens resolve from CSS", ["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5", "--accent-contrast", "--overlay"].every((v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() !== ""));
+    document.documentElement.setAttribute("data-ctheme", "dracula");
+    const draculaAccent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().toLowerCase();
+    document.documentElement.setAttribute("data-ctheme", "focus-classic");
+    const classicAccent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().toLowerCase();
+    ok("switching ctheme changes the live palette", draculaAccent === "#7c3aed" && classicAccent === "#6366f1", draculaAccent + " vs " + classicAccent);
+    ok("charts default to the theme chart palette", (() => { const d = document.createElement("div"); document.body.appendChild(d); Focus.Charts.barChart(d, ["Jan", "Feb"], [{ name: "w", values: [3, 5] }], { height: 60 }); const bar = d.querySelector("path"); const want = getComputedStyle(document.documentElement).getPropertyValue("--chart-1").trim(); return bar && bar.getAttribute("fill") === want; })());
+    ok("backup carries ctheme and restore leaves the live theme untouched", Focus.Store.exportBackup().settings.ctheme === "focus-classic" && await Focus.Store.importBackup(Focus.Store.exportBackup()).then((r) => r.added === 0 && Focus.Store.settings.ctheme === "focus-classic"));
     ok("type colors swapped: Walk green, Abs orange, Legs dark blue", Focus.UI.typeStyle("Walk").color === "#84cc16" && Focus.UI.typeStyle("Abs").color === "#f97316" && Focus.UI.typeStyle("Legs").color === "#1e40af", JSON.stringify([Focus.UI.typeStyle("Walk").color, Focus.UI.typeStyle("Abs").color, Focus.UI.typeStyle("Legs").color]));
     const cardioSegs = document.querySelectorAll('#acDayOfWeekChart svg path[fill="#f43f5e"], #acDayOfWeekChart svg rect[fill="#f43f5e"]');
     ok("day-of-week shows Cardio segments in type color", cardioSegs.length === 3, "cardio segs=" + cardioSegs.length);
@@ -845,7 +859,7 @@ function dump() {
     const dashCells = [...document.querySelectorAll("#dashMonthGrid .day-cell")];
     ok("dashboard month grid shows August 2026 (5 blanks + 31 days)", document.querySelector(".dash-month h3").textContent === "August 2026" && dashCells.length === 36 && document.querySelectorAll("#dashMonthGrid .day-cell.empty").length === 5, "cells=" + dashCells.length);
     ok("dashboard grid marks today and workout days like the calendar", !!document.querySelector("#dashMonthGrid .day-cell.today") && document.querySelectorAll("#dashMonthGrid .day-cell.has-wk").length === 4, "wk=" + document.querySelectorAll("#dashMonthGrid .day-cell.has-wk").length);
-    ok("dashboard month cells are inert (no day-picker hooks)", !document.querySelector("#dashMonthGrid [data-calday]"));
+    ok("dashboard month cells carry no day-picker selection hooks", !document.querySelector("#dashMonthGrid [data-calday]"));
     ok("dashboard shows a Body Measurements card instead of Active days", !!document.querySelector("#dashBodyMeas .dumbbell") && !document.querySelector("#dashChartActive") && !document.getElementById("dashGrid").textContent.includes("Active days"), "meas=" + !!document.querySelector("#dashBodyMeas .dumbbell"));
     // --- dashboard header + Active-days layout ---
     const dashMonthCard = document.getElementById("dashMonthGrid").closest(".card");
@@ -853,20 +867,37 @@ function dump() {
     ok("month card footer row is gone", !dashMonthCard.querySelector(".dash-month-foot"));
     const dbCard = document.getElementById("dashBodyMeas").closest(".card");
     const dbSub = dbCard.querySelector(".card-title .sub").textContent;
-    ok("body measurements compares the current month vs the previous one", dbSub === "Aug vs Jul 2026", dbSub);
+    ok("body measurements shows the last 3 readings per metric", dbSub === "last 3 readings", dbSub);
     const dbRows = [...document.querySelectorAll("#dashBodyMeas .db-row")];
-    ok("weight row shows Jul 22 vs Aug 1 with a -0.6 lb change", dbRows.length === 2 && dbRows[0].textContent.includes("Weight") && dbRows[0].textContent.includes("Jul 22") && dbRows[0].textContent.includes("149.8 lb") && dbRows[0].textContent.includes("Aug 1") && dbRows[0].textContent.includes("149.2 lb") && dbRows[0].textContent.includes("-0.6 lb"), dbRows[0] && dbRows[0].textContent.replace(/\s+/g, " "));
-    ok("waist row shows Jul 22 vs Aug 1 with a -0.2 cm change", dbRows[1].textContent.includes("Waist") && dbRows[1].textContent.includes("91.2 cm") && dbRows[1].textContent.includes("91 cm") && dbRows[1].textContent.includes("-0.2 cm"), dbRows[1] && dbRows[1].textContent.replace(/\s+/g, " "));
-    ok("each comparison draws a prev dot and a current dot", document.querySelectorAll("#dashBodyMeas svg circle").length === 4, "dots=" + document.querySelectorAll("#dashBodyMeas svg circle").length);
+    ok("weight row draws 3 dots ending at 149.2 lb with a -0.6 lb change", dbRows.length === 2 && dbRows[0].querySelectorAll("svg circle").length === 3 && dbRows[0].textContent.includes("Weight") && dbRows[0].textContent.includes("149.2 lb") && dbRows[0].textContent.includes("-0.6 lb"), dbRows[0] && dbRows[0].textContent.replace(/\s+/g, " "));
+    ok("waist row shows 91 cm with a -0.2 cm change", dbRows[1].textContent.includes("Waist") && dbRows[1].textContent.includes("91 cm") && dbRows[1].textContent.includes("-0.2 cm"), dbRows[1] && dbRows[1].textContent.replace(/\s+/g, " "));
+    ok("each metric draws one dot per reading (3 + 3)", document.querySelectorAll("#dashBodyMeas svg circle").length === 6, "dots=" + document.querySelectorAll("#dashBodyMeas svg circle").length);
     // missing-data honesty, via the pure row builder (no store mutation):
-    const bothMissing = Focus.UI.bodyMeasCompare(2026, 8, []);
-    ok("both months missing -> compact per-row empty states", bothMissing.rows[0].cur === null && bothMissing.rows[0].prev === null && bothMissing.rows[0].empty === "No weight readings in Jul or Aug." && bothMissing.rows[1].empty === "No waist readings in Jul or Aug.", JSON.stringify(bothMissing.rows.map((r) => r.empty)));
-    const curOnly = Focus.UI.bodyMeasCompare(2026, 8, [{ id: "x1", date: "2026-08-02", type: "Weight", value: 150, unit: "lb" }]);
-    ok("current only -> value shown, previous honestly missing", curOnly.rows[0].cur && curOnly.rows[0].cur.value === 150 && curOnly.rows[0].prev === null && curOnly.rows[0].delta === null && curOnly.rows[0].empty === "No Jul reading to compare against.", JSON.stringify(curOnly.rows[0]));
-    const prevOnly = Focus.UI.bodyMeasCompare(2026, 8, [{ id: "y1", date: "2026-07-02", type: "Weight", value: 152, unit: "lb" }]);
-    ok("previous only -> no fake current month value", prevOnly.rows[0].cur === null && prevOnly.rows[0].prev && prevOnly.rows[0].prev.value === 152 && prevOnly.rows[0].empty === "No measurement recorded this month.", JSON.stringify(prevOnly.rows[0]));
-    const janEdge = Focus.UI.bodyMeasCompare(2026, 1, [{ id: "d1", date: "2025-12-15", type: "Weight", value: 155, unit: "lb" }]);
-    ok("January compares against last December", janEdge.sub === "Jan 2026 vs Dec 2025" && janEdge.rows[0].prev.note === "Dec 15 \u00B7 155 lb" && janEdge.rows[0].cur === null, janEdge.sub + " | " + JSON.stringify(janEdge.rows[0]));
+    const noMeas = Focus.UI.bodyMeasCompare(2026, 8, []);
+    ok("no measurements -> honest per-row empty states", noMeas.rows[0].points.length === 0 && noMeas.rows[0].delta === null && noMeas.rows[0].empty === "No weight readings yet." && noMeas.rows[1].empty === "No waist readings yet.", JSON.stringify(noMeas.rows.map((r) => r.empty)));
+    const oneMeas = Focus.UI.bodyMeasCompare(2026, 8, [{ id: "x1", date: "2026-08-02", type: "Weight", value: 150, unit: "lb" }]);
+    ok("single reading -> one dot, no delta", oneMeas.rows[0].points.length === 1 && oneMeas.rows[0].points[0].value === 150 && oneMeas.rows[0].delta === null, JSON.stringify(oneMeas.rows[0]));
+    const twoMeas = Focus.UI.bodyMeasCompare(2026, 8, [{ id: "x1", date: "2026-07-02", type: "Weight", value: 152, unit: "lb" }, { id: "x2", date: "2026-08-02", type: "Weight", value: 150, unit: "lb" }]);
+    ok("two readings -> delta of latest vs previous", twoMeas.rows[0].points.length === 2 && twoMeas.rows[0].delta === "-2 lb" && twoMeas.rows[0].points[1].note.includes("Aug 2"), JSON.stringify(twoMeas.rows[0]));
+    const n3 = S.latestNOfType([
+      { id: "m1", date: "2025-12-05", type: "Weight", value: 152, unit: "lb" },
+      { id: "m2", date: "2025-12-20", type: "Weight", value: 151, unit: "lb" },
+      { id: "m3", date: "2025-12-20", type: "Weight", value: 150.5, unit: "lb" },
+      { id: "m4", date: "2026-01-10", type: "Weight", value: 150, unit: "lb" },
+      { id: "m5", date: "2026-01-10", type: "Weight", value: 0, unit: "lb" },
+      { id: "m6", date: "2026-01-12", type: "Weight", value: "oops", unit: "lb" }
+    ], "Weight", "lb", 3);
+    ok("latest 3 spans months, newest-first, ties break by id, invalid skipped", n3.length === 3 && n3[0].id === "m4" && n3[1].id === "m3" && n3[2].id === "m2", JSON.stringify(n3.map((r) => r.id)));
+    const n3kg = S.latestNOfType([{ id: "k1", date: "2026-02-01", type: "Weight", value: 68, unit: "kg" }], "Weight", "lb", 3);
+    ok("latest 3 converts to the display unit", n3kg.length === 1 && n3kg[0].unit === "lb" && Math.abs(n3kg[0].value - 149.914) < 0.01, JSON.stringify(n3kg));
+    ok("unconvertible unit is not a valid reading", S.latestNOfType([{ id: "u1", date: "2026-02-01", type: "Weight", value: 68, unit: "" }], "Weight", "lb", 3).length === 0);
+    // dashboard day jumps: month days + recent rows open the Calendar day panel.
+    const dashDays = [...document.querySelectorAll("#dashMonthGrid .day-cell[data-day][data-calinfo]")];
+    ok("every dashboard month day links to its day (empty days included)", dashDays.length === 31 && dashDays.some((c) => c.dataset.day === "2026-08-07") && dashDays.some((c) => c.dataset.day === "2026-08-15" && !c.classList.contains("has-wk")), "linked=" + dashDays.length);
+    const dashRecentRows = [...document.querySelectorAll("#dashRecent .wk-row[data-day][data-calinfo]")];
+    ok("recent rows link to their day", dashRecentRows.length === 3 && dashRecentRows[0].dataset.day === "2026-08-07", dashRecentRows.map((r) => r.dataset.day).join(","));
+    const dayPanel = Focus.UI.dayPanelHTML("2026-08-07");
+    ok("day panel edits that day's logs and adds new ones", dayPanel.includes('data-action="edit-workout"') && dayPanel.includes('data-action="quick-add" data-date="2026-08-07"') && dayPanel.includes('data-action="add-measurement" data-date="2026-08-07"'), dayPanel.slice(0, 120));
 
     // --- week-start setting defaults to Monday and renders both choices ---
     Focus.Store.settings.weekStartsOn = "monday";

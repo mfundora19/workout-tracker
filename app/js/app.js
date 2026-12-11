@@ -106,7 +106,17 @@
     });
   }
 
-  /* ---------------- theme ---------------- */
+  /* Curated color-theme ids (mirrors Focus.UI.COLOR_THEMES). */
+  const COLOR_THEME_IDS = ["focus-classic", "dracula", "monokai", "ember", "nord", "forest"];
+
+  function currentCthemeId() {
+    const id = Focus.Store.settings.ctheme;
+    return COLOR_THEME_IDS.includes(id) ? id : "focus-classic";
+  }
+
+  function applyCtheme(id) {
+    document.documentElement.setAttribute("data-ctheme", id);
+  }
 
   function applyMotionPref() {
     document.documentElement.classList.toggle("no-anim", Focus.Store.settings.animations === false);
@@ -146,7 +156,10 @@
       Focus.Store.setSetting("theme", "system");
     }
     document.documentElement.setAttribute("data-theme", saved === "system" ? sysPref() : saved);
-    document.documentElement.setAttribute("data-accent", Focus.Store.settings.accent || "violet");
+    // Color theme: unknown ids (typos, future removals) fall back to Focus Classic.
+    const ctheme = currentCthemeId();
+    if (Focus.Store.settings.ctheme !== ctheme) Focus.Store.setSetting("ctheme", ctheme);
+    applyCtheme(ctheme);
     applyMotionPref();
     // Follow OS theme changes live while in System mode.
     if (window.matchMedia) {
@@ -602,20 +615,18 @@
           } catch (e) { Focus.UI.toast("Notifications aren't available here", "warn"); }
           break;
         }
-        case "set-accent": {
-          const next = target.dataset.accent;
-          if (next) {
-            document.documentElement.setAttribute("data-accent", next);
-            Focus.Store.setSetting("accent", next);
-            Focus.UI.state.accentOpen = false;
+        case "set-ctheme": {
+          const next = target.dataset.ctheme;
+          if (next && COLOR_THEME_IDS.includes(next)) {
+            applyCtheme(next);
+            Focus.Store.setSetting("ctheme", next).then(() => {
+              const meta = Focus.UI.COLOR_THEMES.find((t) => t.id === next);
+              Focus.UI.toast("Theme: " + (meta ? meta.name : next));
+            });
             renderCurrent();
           }
           break;
         }
-        case "toggle-accent":
-          Focus.UI.state.accentOpen = !Focus.UI.state.accentOpen;
-          renderCurrent();
-          break;
         case "set-animations": {
           const on = target.dataset.setAnimations === "on";
           Focus.Store.setSetting("animations", on);
@@ -825,17 +836,28 @@
         Focus.UI.renderCalendar();
       }
     });
+    // day jump -> that day selected in the Calendar month view, with its day
+    // panel (add / edit / delete every log of that day). Shared by heatmap
+    // cells, the dashboard month grid and the dashboard recent-activity rows.
+    function openDayISO(iso) {
+      Focus.UI.state.calMode = "month";
+      Focus.UI.state.calMonth = Number(iso.slice(5, 7));
+      Focus.UI.state.calDay = iso;
+      if (App.currentView === "calendar") renderCurrent();
+      else showView("calendar");
+    }
     // heat cell click -> jump to that day in month view (from Analytics it
     // also switches to the Calendar view, like the month cards do).
     document.addEventListener("click", (e) => {
       const cell = e.target.closest("[data-calinfo]");
-      if (cell) {
-        const iso = cell.dataset.day;
-        Focus.UI.state.calMode = "month";
-        Focus.UI.state.calMonth = Number(iso.slice(5, 7));
-        Focus.UI.state.calDay = iso;
-        if (App.currentView === "calendar") renderCurrent();
-        else showView("calendar");
+      if (cell) openDayISO(cell.dataset.day);
+    });
+    // keyboard: Enter/Space on a linked day (dashboard grid + rows, heat cells).
+    document.addEventListener("keydown", (e) => {
+      const cell = e.target.closest && e.target.closest("[data-calinfo]");
+      if (cell && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        openDayISO(cell.dataset.day);
       }
     });
   }

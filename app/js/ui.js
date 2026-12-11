@@ -25,7 +25,6 @@
     importPending: null,
     qaMode: "workout",
     qaMeasTypes: ["Weight"],
-    accentOpen: false,
     dashEnter: false
   };
 
@@ -46,6 +45,7 @@
     Walk: { color: "#84cc16", emoji: "🚶" },
     Bike: { color: "#06b6d4", emoji: "🚴" },
     Cardio: { color: "#f43f5e", emoji: "❤️" },
+    HIIT: { color: "#d946ef", emoji: "⚡" },
     // Legacy types — still styled so historical records keep their colors.
     Strength: { color: "#a855f7", emoji: "🏋️‍♂️" },
     Arms: { color: "#0ea5e9", emoji: "🦾" },
@@ -54,7 +54,6 @@
     Cycling: { color: "#06b6d4", emoji: "🚴" },
     Swimming: { color: "#38bdf8", emoji: "🏊" },
     Sports: { color: "#84cc16", emoji: "🏀" },
-    HIIT: { color: "#d946ef", emoji: "⚡" },
     Other: { color: "#64748b", emoji: "✳️" }
   };
   const PALETTE = ["#6366f1", "#10b981", "#f59e0b", "#0ea5e9", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316", "#64748b", "#84cc16", "#f43f5e", "#06b6d4"];
@@ -64,6 +63,15 @@
     let h = 0;
     for (let i = 0; i < type.length; i++) h = (h * 31 + type.charCodeAt(i)) >>> 0;
     return { color: PALETTE[h % PALETTE.length], emoji: "🔹" };
+  }
+
+  /** Share label for the Workout types card: whole % normally, but a type
+   *  with at least one workout never reads "0%" — tiny shares show one
+   *  decimal (or "<0.1%" when even that would round to zero). */
+  function fmtTypePct(pct, count) {
+    const rounded = Math.round(pct);
+    if (rounded === 0 && count > 0) return pct < 0.05 ? "<0.1%" : pct.toFixed(1) + "%";
+    return rounded + "%";
   }
 
   /** Split a stored type string ("Back, Biceps") into individual types. */
@@ -239,7 +247,7 @@
   /* ---------------- workout form ---------------- */
 
   /** Preferred default order — defaults always come first in the picker. */
-  const TYPE_OPTIONS = ["Back", "Triceps", "Chest", "Biceps", "Legs", "Forearms", "Abs", "Walk", "Bike", "Cardio", "Other"];
+  const TYPE_OPTIONS = ["Back", "Triceps", "Chest", "Biceps", "Legs", "Forearms", "Abs", "Walk", "Bike", "Cardio", "HIIT", "Other"];
 
   /** Ordered picker list: defaults, then user-added custom types (persisted in
    *  settings.customTypes), then any types still found in the data. Types the
@@ -598,51 +606,38 @@
    * =================================================================== */
 
   /**
-   * Body Measurements comparison for the dashboard: Weight and Waist, latest
-   * valid reading of the current calendar month vs the previous one (the
-   * year boundary is handled, so January compares against last December).
-   * A quick visual overview only — the full analysis lives in Body Progress.
-   * Returns { sub, rows } where rows feed Charts.dumbbellChart.
+   * Body Measurements for the dashboard: Weight and Waist, last 3 valid
+   * readings of each as dots on their own scale (oldest left, latest right
+   * in accent). A quick visual overview only — the full analysis lives in
+   * Body Progress. Returns { sub, rows } where rows feed Charts.dumbbellChart.
    */
   function bodyMeasCompare(year, month, meas) {
-    const prevRef = month > 1 ? { year, month: month - 1 } : { year: year - 1, month: 12 };
-    const curLabel = St().MONTHS_SHORT[month - 1];
-    const prevLabel = St().MONTHS_SHORT[prevRef.month - 1];
-    const sub = prevRef.year === year
-      ? `${curLabel} vs ${prevLabel} ${year}`
-      : `${curLabel} ${year} vs ${prevLabel} ${prevRef.year}`;
     const settings = Store().settings;
     const all = meas || Store().measurements;
     const rows = [
-      measCompareRow("Weight", "\u2696\uFE0F", all, "Weight", year, month, prevRef, settings.weightUnit || "lb"),
-      measCompareRow("Waist", "\uD83D\uDC4F", all, "Waist", year, month, prevRef, "cm")
+      measTrendRow("Weight", "\u2696\uFE0F", all, "Weight", settings.weightUnit || "lb"),
+      measTrendRow("Waist", "\uD83D\uDC4F", all, "Waist", "cm")
     ];
-    return { sub, rows };
+    return { sub: "last 3 readings", rows };
   }
 
-  /** One dumbbell row: latest valid reading of this month vs last month.
-   *  Missing sides stay honest — never presented as the other month's value. */
-  function measCompareRow(label, icon, all, type, year, month, prevRef, displayUnit) {
-    const cur = St().latestMeasurementInMonth(all, type, year, month, displayUnit);
-    const prv = St().latestMeasurementInMonth(all, type, prevRef.year, prevRef.month, displayUnit);
-    const curLabel = St().MONTHS_SHORT[month - 1];
-    const prevLabel = St().MONTHS_SHORT[prevRef.month - 1];
+  /** One dumbbell row: last 3 valid readings of one type, oldest left and
+   *  latest right (accent). The change pill compares the latest vs the one
+   *  before it. An honest empty state when there is nothing to show. */
+  function measTrendRow(label, icon, all, type, displayUnit) {
+    const newest = St().latestNOfType(all, type, displayUnit, 3);
     const fmtV = (r) => `${St().fmtNum(r.value, 1)}${r.unit ? " " + r.unit : ""}`;
     const note = (r) => `${St().shortDate(r.date)} \u00B7 ${fmtV(r)}`;
-    if (!cur && !prv) {
-      return { label, icon, prev: null, cur: null, delta: null, empty: `No ${type.toLowerCase()} readings in ${prevLabel} or ${curLabel}.` };
+    if (!newest.length) {
+      return { label, icon, points: [], delta: null, empty: `No ${type.toLowerCase()} readings yet.` };
     }
+    const points = newest.slice().reverse().map((r) => ({ value: r.value, note: note(r) }));
     let delta = null;
-    if (cur && prv && cur.unit === prv.unit) {
-      const d = cur.value - prv.value;
-      delta = `${d > 0 ? "+" : ""}${St().fmtNum(d, 1)}${cur.unit ? " " + cur.unit : ""}`;
+    if (points.length >= 2) {
+      const d = newest[0].value - newest[1].value;
+      delta = `${d > 0 ? "+" : ""}${St().fmtNum(d, 1)}${newest[0].unit ? " " + newest[0].unit : ""}`;
     }
-    return {
-      label, icon, delta,
-      prev: prv ? { value: prv.value, note: note(prv) } : null,
-      cur: cur ? { value: cur.value, note: note(cur) } : null,
-      empty: cur ? `No ${prevLabel} reading to compare against.` : "No measurement recorded this month."
-    };
+    return { label, icon, points, delta, empty: null };
   }
 
   function renderDashboard() {
@@ -785,15 +780,16 @@
     </div>`);
 
     // --- This month calendar + Body Measurements (side by side) ---
-    // The month grid reuses the Calendar's own cell renderer, so heat levels,
-    // goal badges and the best-day ring always match the Calendar view.
+    // The month grid reuses the Calendar's own cell renderer (with day-jump
+    // hooks), so heat levels, goal badges and the best-day ring always
+    // match the Calendar view.
     const bodyMeas = bodyMeasCompare(year, month);
     parts.push(`
       <div class="dash-charts">
         <div class="card dash-month">
           <div class="card-title"><h3>${St().MONTHS_LONG[month - 1]} ${year}</h3><button class="btn btn-ghost btn-sm" data-action="openmonth" data-month="${month}">Open in Calendar</button></div>
           <div class="weekdays">${St().weekdayLabels(weekStartsOn).map((d) => `<span>${d}</span>`).join("")}</div>
-          <div class="days-grid" id="dashMonthGrid">${monthCellsHTML(year, month)}</div>
+          <div class="days-grid" id="dashMonthGrid">${monthCellsHTML(year, month, { linkDays: true })}</div>
         </div>
         <div class="card">
           <div class="card-title"><h3>Body Measurements</h3><span class="sub">${esc(bodyMeas.sub)}</span></div>
@@ -832,8 +828,7 @@
       bindPrevTipHover(grid);
     }
 
-    // Body Measurements comparison (latest valid reading of the current
-    // calendar month vs the previous one, per metric). Pure HTML content —
+    // Body Measurements (last 3 valid readings per metric). Pure HTML content —
     // the card sizes itself, so no height-matching is needed here.
     C().dumbbellChart(document.getElementById("dashBodyMeas"), bodyMeas.rows);
   }
@@ -1141,10 +1136,13 @@
     return sorted.filter((w) => seen.has(w.date));
   }
 
+  /** One row per workout for the dashboard's Recent-activity card. Tapping a
+   *  row jumps to that day in the Calendar's day panel, where every log of
+   *  the day can be added, edited or deleted. */
   function recentRows(list) {
     return list.map((w) => {
       return `
-        <div class="wk-row">
+        <div class="wk-row" data-day="${w.date}" data-calinfo="1" role="button" tabindex="0" title="Open ${w.date}">
           <span class="type-badges">${typeBadgesHTML(w.type)}</span>
           <div class="wk-date"><b>${St().shortDate(w.date)}</b><span>${St().weekdayName(w.date)}</span></div>
           <div class="wk-meta">
@@ -1249,9 +1247,11 @@
 
   /** Day cells for one month — the same heat levels, goal badges, kcal lines
    *  and best-day ring the Calendar month view shows. `selectable` adds the
-   *  day-picker hooks (data-calday, selected state) the Calendar needs; the
-   *  Dashboard embed stays inert so the global day-click handlers ignore it. */
-  function monthCellsHTML(year, month, { selected = null, selectable = false } = {}) {
+   *  day-picker hooks (data-calday, selected state) the Calendar needs;
+   *  `linkDays` instead tags every day with the day-jump hooks (data-calinfo)
+   *  so the Dashboard embed opens that day in the Calendar's day panel —
+   *  including empty days, so a workout can be added there too. */
+  function monthCellsHTML(year, month, { selected = null, selectable = false, linkDays = false } = {}) {
     const all = Store().workouts;
     const map = St().monthDayMap(all, year, month);
     const weekStartsOn = Store().settings.weekStartsOn;
@@ -1285,7 +1285,11 @@
         if (g.durPerDay != null) badges.push(`<span class="goal-badge time ${durHit ? "met" : ""}" title="${durHit ? "Duration goal met" : "Duration goal not met"}">⏱️</span>`);
       }
       const badgesHTML = badges.length ? `<span class="goal-badges">${badges.join("")}</span>` : "";
-      const hooks = selectable ? ` data-day="${iso}" data-calday="1" role="button" tabindex="0" aria-label="${iso}${info ? ", " + info.count + " workouts" : ""}"` : "";
+      const hooks = selectable
+        ? ` data-day="${iso}" data-calday="1" role="button" tabindex="0" aria-label="${iso}${info ? ", " + info.count + " workouts" : ""}"`
+        : linkDays
+          ? ` data-day="${iso}" data-calinfo="1" role="button" tabindex="0" aria-label="Open ${iso}${info ? ", " + info.count + " workouts" : ""}" title="Open ${iso}"`
+          : "";
       cells += `
         <div class="day-cell ${info ? "has-wk lvl-" + info.level : ""} ${isToday ? "today" : ""} ${isSel ? "selected" : ""} ${goalHit ? "goal-hit" : ""} ${d === bestD ? "best-day" : ""}"${hooks}>
           <span class="dnum">${d}</span>
@@ -1801,13 +1805,37 @@
    * SETTINGS
    * =================================================================== */
 
-  const ACCENTS = [
-    ["violet", "#818cf8"],
-    ["orange", "#fb923c"],
-    ["green", "#34d399"],
-    ["red", "#f87171"],
-    ["blue", "#38bdf8"]
+  /* Curated color themes (Settings > Appearance). `preview` colors paint the
+   *  mini mock inside each theme card, so users see the palette before
+   *  switching; the live palette itself comes from the CSS token blocks. */
+  const COLOR_THEMES = [
+    { id: "focus-classic", name: "Focus Classic", tag: "Balanced · Original", preview: { bg: "#0e1017", surface: "#171a24", text: "#e8eaf2", accent: "#818cf8", accent2: "#a78bfa" } },
+    { id: "dracula", name: "Dracula", tag: "Expressive · Purple", preview: { bg: "#282a36", surface: "#353949", text: "#f8f8f2", accent: "#bd93f9", accent2: "#ff79c6" } },
+    { id: "monokai", name: "Monokai", tag: "Warm · Energetic", preview: { bg: "#272822", surface: "#3b3c33", text: "#f8f8f2", accent: "#f92672", accent2: "#fd971f" } },
+    { id: "ember", name: "Ember", tag: "Bold · Orange", preview: { bg: "#14100c", surface: "#26201a", text: "#f7ede3", accent: "#ff8a32", accent2: "#ffbd66" } },
+    { id: "nord", name: "Nord", tag: "Calm · Arctic", preview: { bg: "#2e3440", surface: "#434c5e", text: "#eceff4", accent: "#88c0d0", accent2: "#81a1c1" } },
+    { id: "forest", name: "Forest", tag: "Natural · Green", preview: { bg: "#0f1712", surface: "#1c2a21", text: "#edf2e9", accent: "#34d399", accent2: "#a3b18a" } }
   ];
+
+  /** Stored theme id, falling back to Focus Classic for old installs. */
+  function currentCtheme() {
+    const id = Store().settings.ctheme;
+    return COLOR_THEMES.some((t) => t.id === id) ? id : "focus-classic";
+  }
+
+  /** One theme card: mini palette mock + name + selected state. */
+  function themeCardHTML(t, current) {
+    const p = t.preview;
+    const active = t.id === current;
+    return `<button type="button" class="theme-card${active ? " is-active" : ""}" data-action="set-ctheme" data-ctheme="${t.id}" role="radio" aria-checked="${active ? "true" : "false"}" aria-label="${esc(t.name)} theme">` +
+      `<span class="tc-check" aria-hidden="true">✓</span>` +
+      `<span class="theme-preview" aria-hidden="true" style="--pv-bg:${p.bg};--pv-surface:${p.surface};--pv-text:${p.text};--pv-accent:${p.accent};--pv-accent2:${p.accent2}">` +
+      `<span class="pv-nav"><span class="pv-dot"></span><span class="pv-line" style="width:55%"></span></span>` +
+      `<span class="pv-body"><span class="pv-bar" style="height:70%;background:${p.accent}"></span>` +
+      `<span class="pv-bar" style="height:45%;background:${p.accent2}"></span>` +
+      `<span class="pv-side"><span class="pv-line" style="width:100%"></span><span class="pv-line" style="width:70%"></span></span></span></span>` +
+      `<span class="tc-name">${esc(t.name)}</span><span class="tc-tag">${esc(t.tag)}</span></button>`;
+  }
 
   /* Per-unit maximum interval for the backup reminder. */
   const REMINDER_MAX = { days: 365, weeks: 52, years: 10 };
@@ -1866,7 +1894,7 @@
     if (!state.settingsTab) state.settingsTab = "profile";
     const tab = SETTINGS_TABS.some(([id]) => id === state.settingsTab) ? state.settingsTab : "profile";
     const w = Store().workouts.length, m = Store().measurements.length;
-    const accent = s.accent || "violet";
+    const ctheme = currentCtheme();
     const anim = s.animations !== false;
     const rem = s.backupReminder !== false;
     const remUnit = s.backupReminderUnit || "days";
@@ -1879,7 +1907,6 @@
     // at render time so a new build is picked up without a hard refresh.
     const ver = window.FOCUS_VERSION || { major: 1, minor: 0, patch: 0 };
     const versionStr = String(ver.major) + "." + String(ver.minor) + "." + String(ver.patch);
-    const curColor = (ACCENTS.find(([n]) => n === accent) || ACCENTS[0])[1];
     document.getElementById("settingsBody").innerHTML = `
       <div class="chip-row settings-tabs" role="tablist" aria-label="Settings sections">
         ${SETTINGS_TABS.map(([id, label]) => `<button type="button" class="chip ${tab === id ? "is-active" : ""}" role="tab" aria-selected="${tab === id}" data-action="settings-tab" data-tab="${id}">${label}</button>`).join("")}
@@ -1895,16 +1922,12 @@
               <button class="seg-btn ${themePref === "light" ? "is-active" : ""}" data-action="set-theme" data-set-theme="light">☀️ Light</button>
               <button class="seg-btn ${themePref === "system" ? "is-active" : ""}" data-action="set-theme" data-set-theme="system">🖥️ System</button>
             </div>
-          </div>            <div class="setting-row">
-            <div class="setting-label"><b>Accent color</b><span>Charts, buttons and the calendar heat follow this color.</span></div>
-            <div class="accent-picker ${state.accentOpen ? "open" : ""}">
-              ${state.accentOpen ? `
-                <div class="swatch-row" role="group" aria-label="Accent color">
-                  ${ACCENTS.map(([name, color]) => `<button class="swatch ${accent === name ? "is-active" : ""}" data-action="set-accent" data-accent="${name}" title="${name}" style="--sw:${color}"><span class="sw-dot"></span>${name}</button>`).join("")}
-                  <button class="swatch swatch-close" data-action="toggle-accent" title="Collapse" aria-label="Collapse">${ICONS.back.replace("M15 18l-6-6 6-6", "M6 9l6 6 6-6")}</button>
-                </div>` : `
-                <button class="swatch is-active accent-current" data-action="toggle-accent" title="Change accent color" style="--sw:${curColor}"><span class="sw-dot"></span>${accent}<span class="chev">${ICONS.back}</span></button>`}
-            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-label"><b>Color theme</b><span>Six designed palettes — surfaces, charts and heat follow the theme. Works with dark, light or system mode.</span></div>
+          </div>
+          <div class="theme-grid" role="radiogroup" aria-label="Color theme">
+            ${COLOR_THEMES.map((t) => themeCardHTML(t, ctheme)).join("")}
           </div>
           <div class="setting-row">
             <div class="setting-label"><b>Animations</b><span>Ambient background glows, card highlights, chart draw-ins and entrance animations. Respects your system's reduced-motion preference.</span></div>
@@ -2635,7 +2658,7 @@
           <div class="chart-wrap" id="acAvgCal"></div>
         </div>
         <div class="card">
-          <div class="card-title"><h3>Workouts by day of week · ${year}</h3><span class="sub">sessions per weekday <span class="type-hint" title="Bar colors match the Workout types card below">🎨 see Workout types</span></span></div>
+          <div class="card-title"><h3>Workouts by day of week · ${year}</h3><span class="sub"><span class="type-hint" title="Bar colors match the Workout types card below">ℹ️</span></span></div>
           <div class="chart-wrap" id="acDayOfWeek"></div>
         </div>
         <div class="card">
@@ -2676,8 +2699,9 @@
     document.getElementById("acTypeBars").innerHTML = tb.length
       ? tb.map((t) => {
         const st = typeStyle(t.type);
+        const pctLabel = fmtTypePct(t.pct, t.count);
         return `<div class="type-bar-row">
-          <div class="tbr-head"><span>${st.emoji} ${esc(t.type)}</span><span class="tbr-meta"><span class="cnt">${t.count} ·</span><b class="pct">${t.pct.toFixed(0)}%</b></span></div>
+          <div class="tbr-head"><span>${st.emoji} ${esc(t.type)}</span><span class="tbr-meta"><span class="cnt">${t.count} ·</span><b class="pct">${pctLabel}</b></span></div>
           <div class="tbr-track"><span style="width:${Math.max(t.pct, 2.5)}%;background:${st.color}"></span></div>
         </div>`;
       }).join("")
@@ -3062,7 +3086,7 @@
 
   window.Focus = window.Focus || {};
   window.Focus.UI = {
-    state, TYPE_STYLES, typeStyle, existingTypes, existingMeasTypes, pickerTypes, typeSummaryHTML,
+    state, TYPE_STYLES, typeStyle, fmtTypePct, COLOR_THEMES, currentCtheme, existingTypes, existingMeasTypes, pickerTypes, typeSummaryHTML,
     esc, el, icon, ICONS,
     openModal, closeModal, toast, confirmDialog, closeInfoPopover,
     markDashEnter, showBackupBanner, hideBackupBanner,
