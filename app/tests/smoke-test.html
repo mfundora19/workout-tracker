@@ -14,10 +14,10 @@
 <script src="../js/store.js?v=12"></script>
 <script src="../js/stats.js?v=13"></script>
 <script src="../js/progressEngine.js?v=3"></script>
-<script src="../js/charts.js?v=14"></script>
+<script src="../js/charts.js?v=15"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
-<script src="../js/ui.js?v=32"></script>
+<script src="../js/ui.js?v=33"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
 const out = document.getElementById("out");
@@ -740,6 +740,7 @@ function dump() {
     const durC = await Focus.Store.addWorkout({ date: "2026-03-07", type: "Cardio", calories: 200 });
     Focus.UI.renderAnalytics();
     ok("avg-duration renders once durations exist (missing excluded)", !!document.querySelector("#acAvgDur svg") && !document.querySelector("#acAvgDur .chart-empty"), document.querySelector("#acAvgDur").textContent.slice(0, 60));
+    ok("avg-duration draws one lollipop dot for March only", document.querySelectorAll("#acAvgDur svg circle.pop").length === 1, "dots=" + document.querySelectorAll("#acAvgDur svg circle.pop").length);
     await Focus.Store.deleteWorkout(durA.id);
     await Focus.Store.deleteWorkout(durB.id);
     await Focus.Store.deleteWorkout(durC.id);

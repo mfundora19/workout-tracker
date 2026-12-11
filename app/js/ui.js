@@ -2700,15 +2700,15 @@
     if (ad.every((m) => m.avg == null)) {
       avgDurEl.innerHTML = `<div class="chart-empty">${all.some((w) => St().yearOf(w.date) === year) ? `No recorded durations in ${year}.` : `No workouts in ${year}.`}</div>`;
     } else {
-      C().lineChart(avgDurEl, labels, [{
+      C().lollipopChart(avgDurEl, labels, [{
         name: "Avg minutes", values: ad.map((m) => m.avg), color: "var(--info)"
       }], {
         height: 180,
         valueFmt: (v) => Math.round(v) + " min",
-        tipFmt: (i, label, series, colors, fmt) => {
+        tipFmt: (i, label, v, fmt) => {
           const m = ad[i];
           const plural = m.count === 1 ? "duration" : "durations";
-          return `<div class="row"><span class="sw" style="background:${colors[0]}"></span>${series[0].name}: <strong>${fmt(series[0].values[i])}</strong></div>` +
+          return `<div class="row"><span class="sw" style="background:var(--info)"></span>Avg minutes: <strong>${fmt(v)}</strong></div>` +
             `<div class="row tip-sub">Based on ${m.count} recorded ${plural}</div>`;
         }
       });

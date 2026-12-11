@@ -1153,6 +1153,8 @@ html:not(.no-anim) .dash-enter > *:nth-child(4) { animation-delay: .18s; }
 html:not(.no-anim) .dash-enter > *:nth-child(5) { animation-delay: .24s; }
 @keyframes dashIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
+/* Lollipop dots + stems fade in with a stagger, like the bars grow. */
+html:not(.no-anim) svg.anim-pops circle.pop, html:not(.no-anim) svg.anim-pops line.stem { animation: fadeIn .5s ease both; animation-delay: var(--bd, 0ms); }
 /* Chart bars grow from the baseline; line charts draw themselves in. */
 html:not(.no-anim) svg.anim-bars path { transform-box: fill-box; transform-origin: bottom; animation: barGrow .6s cubic-bezier(.22, .61, .36, 1) both; animation-delay: var(--bd, 0ms); }
 @keyframes barGrow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
