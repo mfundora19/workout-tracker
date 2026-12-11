@@ -1,3 +1,3 @@
 /* App version — auto-managed by bump-version.py, do not edit by hand.
    Run `python bump-version.py` after making changes to the program. */
-window.FOCUS_VERSION = { major: 12, minor: 0, patch: 2 };
+window.FOCUS_VERSION = { major: 12, minor: 0, patch: 3 };
