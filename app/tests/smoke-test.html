@@ -17,7 +17,7 @@
 <script src="../js/charts.js?v=17"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
-<script src="../js/ui.js?v=37"></script>
+<script src="../js/ui.js?v=38"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
 const out = document.getElementById("out");
@@ -731,12 +731,13 @@ function dump() {
     ok("workout types render as horizontal bars", document.querySelectorAll("#acTypeBars .type-bar-row").length > 0, "rows=" + document.querySelectorAll("#acTypeBars .type-bar-row").length);
     ok("grid A has day-of-week + avg-duration, no Active days or Cumulative workouts", gridA && gridA.textContent.includes("Workouts by day of week") && gridA.textContent.includes("Average workout duration") && !gridA.textContent.includes("Active days") && !gridA.textContent.includes("Cumulative workouts"), gridA && gridA.textContent.slice(0, 160));
     // --- new analytics charts: rendering, empty states, week-start order ---
-    const dowXTicks = [...document.querySelectorAll("#acDayOfWeek svg text")].filter((t) => t.getAttribute("y") === "172").map((t) => t.textContent);
+    const DOW_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    const dowXTicks = [...document.querySelectorAll("#acDayOfWeek svg text")].map((t) => t.textContent).filter((t) => DOW_DAYS.includes(t));
     ok("day-of-week chart renders all seven weekdays in Monday order", !!document.querySelector("#acDayOfWeek svg") && dowXTicks.join(",") === "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday", dowXTicks.join(","));
     ok("avg-duration shows an empty state when no durations are recorded", !!document.querySelector("#acAvgDur .chart-empty") && document.querySelector("#acAvgDur").textContent.includes("No recorded durations in 2026."), document.querySelector("#acAvgDur").textContent);
     Focus.Store.settings.weekStartsOn = "sunday";
     Focus.UI.renderAnalytics();
-    const dowSunTicks = [...document.querySelectorAll("#acDayOfWeek svg text")].filter((t) => t.getAttribute("y") === "172").map((t) => t.textContent);
+    const dowSunTicks = [...document.querySelectorAll("#acDayOfWeek svg text")].map((t) => t.textContent).filter((t) => DOW_DAYS.includes(t));
     ok("day-of-week follows the Sunday week start", dowSunTicks[0] === "Sunday" && dowSunTicks[6] === "Saturday", dowSunTicks.join(","));
     Focus.Store.settings.weekStartsOn = "monday";
     const durA = await Focus.Store.addWorkout({ date: "2026-03-05", type: "Cardio", duration: 30, calories: 200 });

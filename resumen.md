@@ -129,7 +129,7 @@ Rejilla de tarjetas mensuales del año seleccionado:
 3. **Workout duration** (barras, minutos).
 4. **Average calories / workout** (barras, intensidad).
 5. **Workouts by day of week** (barras verticales apiladas por día, lun–dom o dom–sáb
-   según ajuste de inicio de semana; top 3 tipos del año con los colores de
+   según ajuste de inicio de semana; top 4 tipos del año con los colores de
    Workout types + resto en "Other", total encima de cada barra, tooltip por
    segmento; cuenta menciones como la tarjeta de tipos).
 6. **Average workout duration per session** (gráfico de paleta: un punto con tallo por mes con el promedio de duraciones válidas; los meses sin duraciones válidas quedan vacíos, no como cero; tooltip con número de sesiones incluidas).
