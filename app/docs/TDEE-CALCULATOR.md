@@ -82,6 +82,9 @@ Safety rules:
 - Activity: always starts unselected — the user must choose.
 - Edits live in a per-session draft; the profile, measurements and history
   are never modified. “Use profile values” reloads the defaults.
+- Drafts survive tab switches and re-renders, but are discarded when their
+  sources change (a Settings edit or new records), so panels never show
+  stale defaults.
 
 ## Units
 
