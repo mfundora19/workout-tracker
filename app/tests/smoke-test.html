@@ -15,6 +15,7 @@
 <script src="../js/store.js?v=13"></script>
 <script src="../js/stats.js?v=17"></script>
 <script src="../js/progressEngine.js?v=3"></script>
+<script src="../js/tdeeEngine.js?v=1"></script>
 <script src="../js/charts.js?v=20"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
@@ -24,7 +25,7 @@
 <script src="../js/ui/shared/forms.js?v=1"></script>
 <script src="../js/ui/views/dashboard.js?v=1"></script>
 <script src="../js/ui/views/calendar.js?v=1"></script>
-<script src="../js/ui/views/tools.js?v=1"></script>
+<script src="../js/ui/views/tools.js?v=2"></script>
 <script src="../js/ui/views/settings.js?v=1"></script>
 <script src="../js/ui/views/progress.js?v=1"></script>
 <script src="../js/ui/views/data.js?v=1"></script>
@@ -1240,6 +1241,60 @@ function dump() {
     document.getElementById("convUnit").value = "kg";
     fire("convValue");
     ok("100 kg -> 220.46 lb", document.getElementById("convResults").textContent.includes("220.46"), document.getElementById("convResults").textContent);
+
+    // --- TDEE engine (pure, UI-free) ---
+    const TE = Focus.TDEEEngine;
+    const tdeeA = TE.calculate({ sex: "male", age: 30, weightKg: 70, heightCm: 175, activityLevel: "moderately-active" });
+    ok("tdee fixture A: BMR 1649 / TDEE 2556", tdeeA.valid && tdeeA.bmr === 1649 && tdeeA.tdee === 2556, JSON.stringify({ b: tdeeA.bmr, t: tdeeA.tdee }));
+    const tdeeB = TE.calculate({ sex: "female", age: 35, weightKg: 62, heightCm: 165, activityLevel: "moderately-active" });
+    ok("tdee fixture B: BMR 1315 / TDEE 2039", tdeeB.valid && tdeeB.bmr === 1315 && tdeeB.tdee === 2039, JSON.stringify({ b: tdeeB.bmr, t: tdeeB.tdee }));
+    ok("tdee multipliers exact", TE.ACTIVITY_LEVELS.every((l) => { const r = TE.calculate({ sex: "male", age: 30, weightKg: 80, heightCm: 178, activityLevel: l.id }); return r.valid && r.tdee === Math.round(r.explain.bmrExact * l.multiplier); }));
+    ok("tdee multipliers fixed values", JSON.stringify(TE.ACTIVITY_LEVELS.map((l) => l.multiplier)) === JSON.stringify([1.2, 1.375, 1.55, 1.725, 1.9]));
+    ok("tdee lose-moderate = tdee-500", tdeeA.targets.loseModerate === tdeeA.tdee - 500 && tdeeA.targets.gainGradual === tdeeA.tdee + 250);
+    const tdeeCust = TE.calculate({ sex: "male", age: 30, weightKg: 80, heightCm: 178, activityLevel: "moderately-active", goal: "lose", pace: "custom", customAdjustment: 300 });
+    ok("tdee custom deficit subtracts", tdeeCust.valid && tdeeCust.primaryTarget === tdeeCust.tdee - 300, String(tdeeCust.primaryTarget));
+    ok("tdee invalid inputs rejected", [{}, { sex: "male" }, { sex: "male", age: 30, weightKg: 0, heightCm: 175, activityLevel: "moderately-active" }, { sex: "other", age: 30, weightKg: 70, heightCm: 175, activityLevel: "moderately-active" }, { sex: "male", age: 30, weightKg: 70, heightCm: 175, activityLevel: "nope" }, { sex: "male", age: 30.5, weightKg: 70, heightCm: 175, activityLevel: "moderately-active" }, { sex: "male", age: 30, weightKg: 70, heightCm: 175, activityLevel: "moderately-active", goal: "lose", pace: "custom", customAdjustment: -50 }].every((i) => TE.calculate(i).valid === false));
+    const tdeeU18 = TE.calculate({ sex: "female", age: 16, weightKg: 55, heightCm: 160, activityLevel: "lightly-active" });
+    ok("tdee under-18: burn shown, no targets", tdeeU18.valid && tdeeU18.under18 && tdeeU18.targets.loseGradual === null && tdeeU18.tdee > 0);
+    const tdeeLow = TE.calculate({ sex: "female", age: 40, weightKg: 55, heightCm: 155, activityLevel: "sedentary", goal: "lose", pace: "custom", customAdjustment: 800 });
+    ok("tdee below-BMR target warns (keeps number)", tdeeLow.valid && tdeeLow.warnings.some((x) => x.code === "below-bmr") && tdeeLow.primaryTarget < tdeeLow.bmr, JSON.stringify(tdeeLow.warnings));
+    const tdeeOld = TE.calculate({ sex: "male", age: 85, weightKg: 80, heightCm: 178, activityLevel: "lightly-active" });
+    ok("tdee outside study age notes limitation", tdeeOld.valid && !!tdeeOld.ageNote);
+    ok("tdee conversions kg/lb equivalent", (() => { const kg = TE.calculate({ sex: "male", age: 30, weightKg: 70, heightCm: 175, activityLevel: "moderately-active" }); const lb = TE.calculate({ sex: "male", age: 30, weightKg: 154.323583529 * 0.45359237, heightCm: 68.89763779527559 * 2.54, activityLevel: "moderately-active" }); return kg.valid && lb.valid && kg.tdee === lb.tdee; })());
+
+    // --- TDEE calculator UI: tabs, prefill, recalc, state ---
+    document.querySelector('[data-tools-tab="tdee"]').click();
+    ok("tdee tab shows only its panel", !document.getElementById("toolsPanel-tdee").hidden && document.getElementById("toolsPanel-bmi").hidden && document.getElementById("toolsPanel-conv").hidden && document.querySelector('[data-tools-tab="tdee"]').getAttribute("aria-selected") === "true");
+    ok("tdee prefills latest Weight 149.2 lb", document.getElementById("tdeeWeight").value === "149.2" && document.getElementById("tdeeWeightUnit").value === "lb" && document.getElementById("toolsPanel-tdee").textContent.includes("latest Weight"), document.getElementById("tdeeWeight").value + " " + document.getElementById("tdeeWeightUnit").value);
+    document.getElementById("tdeeAge").value = "30";
+    document.getElementById("tdeeHeight").value = "175";
+    document.getElementById("tdeeHeightUnit").value = "cm";
+    fire("tdeeHeight");
+    ok("tdee waits for activity choice", !document.getElementById("tdeeActivityErr").hidden && document.getElementById("tdeeActivityErr").textContent.includes("Choose your activity level"));
+    document.getElementById("tdeeActivity").value = "moderately-active";
+    fire("tdeeActivity");
+    ok("tdee 149.2lb/175cm male 30 moderate = 2,520", document.getElementById("tdeeResults").textContent.includes("2,520"), document.getElementById("tdeeResults").textContent.slice(0, 120));
+    document.querySelector('[data-tools-tab="conv"]').click();
+    document.querySelector('[data-tools-tab="tdee"]').click();
+    ok("tdee inputs survive tab switches", document.getElementById("tdeeAge").value === "30" && document.getElementById("tdeeActivity").value === "moderately-active" && document.getElementById("tdeeResults").textContent.includes("2,520"));
+    document.querySelector('[data-tdee-goal="lose"]').click();
+    ok("tdee lose gradual = 2,270", document.getElementById("tdeeResults").textContent.includes("2,270"), document.getElementById("tdeeResults").textContent.slice(0, 120));
+    document.querySelector('[data-tdee-pace="custom"]').click();
+    document.getElementById("tdeeCustom").value = "300";
+    fire("tdeeCustom");
+    ok("tdee custom deficit 300 = 2,220", document.getElementById("tdeeResults").textContent.includes("2,220"), document.getElementById("tdeeResults").textContent.slice(0, 120));
+    document.getElementById("tdeeAge").value = "16";
+    fire("tdeeAge");
+    ok("tdee under-18 shows guidance, no targets", document.getElementById("tdeeResults").textContent.includes("under 18") && !document.getElementById("tdeeResults").textContent.includes("Daily calorie target"));
+    ok("tdee edits never touch the saved profile", Focus.Store.settings.age == null && (Focus.Store.settings.sex === "male" || Focus.Store.settings.sex === "female"));
+    document.getElementById("tdeeAge").value = "30";
+    fire("tdeeAge");
+    document.querySelector('[data-tdee-goal="maintain"]').click();
+    document.querySelector('[data-tdee-pace="gradual"]').click();
+    document.querySelector("[data-tdee-reset]").click();
+    ok("tdee reset restores profile values", document.getElementById("tdeeWeight").value === "149.2" && document.getElementById("tdeeAge").value === "");
+    document.querySelector('[data-tools-tab="bmi"]').click();
+    ok("back on bmi tab: panel visible again", !document.getElementById("toolsPanel-bmi").hidden && document.getElementById("bmiWeight").value === "70");
 
     // --- number steppers: app-styled − / + buttons replace native spinners ---
     await new Promise((r) => setTimeout(r, 0)); // let the stepper MutationObserver decorate the freshly rendered inputs

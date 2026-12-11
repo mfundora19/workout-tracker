@@ -28,7 +28,7 @@ theme.*
 - 📏 **Body Progress** — weight, waist, neck, height… any measurement, any frequency. Trend charts (actual readings dominant; trend and projection lines faded), a **Body composition** card (current BMI + estimated body fat %, computed from your records — no re-entry) and a quiet Journey summary (current, lowest/highest, total change) with 1–4 insight cards (key finding + expandable evidence)
 - 📈 **Analytics** — monthly workouts / calories / duration, average calories per workout, average duration per session, workouts by day of week, workout-type distribution, daily goal hit rates, and a year-over-year comparison (current vs previous year by default); the calendar is the sole home for the consistency heatmap
 - 💾 **Data & Backup** — a full-fidelity **JSON backup** front and center (the one that restores everything), plus a friendly **Excel workbook**, a local **PDF annual report** and CSV exports, with a safe import preview that adds & updates but never deletes — plus an **automatic backup reminder** so your JSON backups never go stale
-- 🧰 **Tools** — **BMI + body-fat calculator** (U.S. Navy method, male/female formulas) with a combined interpretation and a ⓘ explainer, plus a weight converter
+- 🧰 **Tools** — one tool at a time behind tabs: **BMI + body-fat calculator** (U.S. Navy method, male/female formulas) with a combined interpretation and a ⓘ explainer, a **TDEE calculator** (Mifflin-St Jeor + activity factor + maintain/lose/gain targets, prefilled from your profile), plus a weight converter
 - 🎯 **Goals** — daily **calorie (🔥)** and **duration (⏱️)** goals complete independently, plus a weekly workout target.
 - ⚙️ **Settings** — six tabs (Profile, Preferences, Goals, Notifications, Data & Privacy, About): appearance mode (dark / light / follow system) plus a **color theme** (Ember by default, then Focus Classic, Dracula, Monokai, Nord and Forest — each with its own surfaces, charts and calendar heat, in dark and light variants; the row shows the active theme and a **Change** button that expands the six-theme grid), an **animations** toggle (ambient background glows, card highlights, chart draw-ins; on by default and respects your system's reduced-motion preference), configurable **week start** (Monday by default, or Sunday), weight unit (kg/lb), body profile (sex, **height**, age — set once), all goals including target weight, workout + **backup reminders** (JSON backup countdown, default every 10 days, configurable in days/weeks/years), data management and the app version
 
@@ -229,6 +229,7 @@ WorkoutTracker/
 │   │   ├── seed-data.js    ← your historical data, embedded
 │   │   ├── stats.js        ← streaks, monthly/yearly, comparisons, insights
 │   │   ├── store.js        ← IndexedDB persistence + dedup + multi-type normalize
+│   │   ├── tdeeEngine.js   ← pure TDEE / calorie-target math (Tools calculator)
 │   │   ├── ui.js           ← compatibility manifest (re-exports core UI API)
 │   │   ├── ui/             ← UI modules (classic scripts, load in this order)
 │   │   │   ├── core.js     ← Focus.UI bootstrap: state, helpers, icons, themes
