@@ -531,10 +531,16 @@ function dump() {
       const wArr = Focus.Store.workouts;
       const savedW = wArr.slice();
       wArr.splice(0);
+      // A truly empty year has no measurements either — the seed's 2026
+      // Weight records alone would (correctly) trigger the measurements path.
+      const mArrE = Focus.Store.measurements;
+      const savedME = mArrE.slice();
+      mArrE.splice(0);
       const empty = Focus.Pdf.exportPdf({ year: 2026, debug: true });
       ok("pdf empty year: compact 2 pages, no warnings", empty.debug && empty.debug.pages === 2 && empty.debug.warnings.length === 0,
         "pages=" + (empty.debug && empty.debug.pages) + " warn=" + (empty.debug && empty.debug.warnings.length));
       wArr.push(...savedW);
+      mArrE.push(...savedME);
       const mArr = Focus.Store.measurements;
       const savedM = mArr.slice();
       mArr.splice(0);
@@ -1418,9 +1424,10 @@ function dump() {
     Focus.UI.renderSettings();
     // --- profile rows survive narrow windows: they wrap and the height/neck
     // inputs flex instead of a fixed 200px that squeezes them out ---
+    // (Computed style, not fetch(): file:// pages cannot fetch() their own
+    // files, so the stylesheet text is unreadable here by design.)
     const hRow = document.getElementById("setHeight").closest(".setting-row");
-    const appCss = await (await fetch("../css/app.css", { cache: "no-store" })).text();
-    ok("profile rows wrap instead of pushing inputs out", !!hRow && /\.setting-row\s*\{[^}]*flex-wrap:\s*wrap/.test(appCss));
+    ok("profile rows wrap instead of pushing inputs out", !!hRow && getComputedStyle(hRow).flexWrap === "wrap", hRow && getComputedStyle(hRow).flexWrap);
     ok("height/neck inputs flex instead of a fixed width", !document.getElementById("setHeight").closest(".input-with-unit").style.width && !document.getElementById("setNeck").closest(".input-with-unit").style.width);
     Focus.UI.renderTools();
     ok("tools prefills height from settings profile", document.getElementById("bmiHeight").value === "170", document.getElementById("bmiHeight").value);

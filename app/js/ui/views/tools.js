@@ -42,6 +42,29 @@
     return TOOLS_TABS.some(([id]) => id === t) ? t : "bmi";
   }
 
+  /** Fingerprint of every external source the drafts derive from (profile
+   *  + latest measurements). When Settings or new records change it, the
+   *  stale drafts are dropped so the panels rebuild from fresh defaults —
+   *  but plain view switches keep everything the user typed. */
+  function draftSources() {
+    const s = Store().settings;
+    const ms = Store().measurements;
+    const latest = (t) => {
+      const r = St().latestOfType(ms, t);
+      return r ? [r.date, r.value, r.unit, r.id].join("|") : "-";
+    };
+    return JSON.stringify({
+      wt: s.weightUnit || "lb", sex: s.sex || "male",
+      h: s.height ?? null, hu: s.heightUnit || "cm",
+      n: s.neck ?? null, nu: s.neckUnit || "cm",
+      age: s.age ?? null,
+      W: latest("Weight"), H: latest("Height"), N: latest("Neck"),
+      Wst: latest("Waist"), Hip: latest("Hips")
+    });
+  }
+
+  let draftSrc = null;
+
   /** Read-only helper: value of an input/select, or null when missing. */
   function val(id) {
     const n = document.getElementById(id);
@@ -808,10 +831,18 @@
 
   function renderTools() {
     stashTools();
+    // External sources changed (Settings edit, new records) -> the drafts
+    // derived from the old sources are stale; rebuild from fresh defaults.
+    const src = draftSources();
+    if (draftSrc !== null && draftSrc !== src) {
+      drafts.bmi = null;
+      drafts.tdee = null;
+    }
+    draftSrc = src;
     state.toolsTab = curTab();
     const tab = state.toolsTab;
     document.getElementById("toolsBody").innerHTML = `
-      <div class="chip-row settings-tabs" role="tablist" aria-label="Tools sections">
+      <div class="chip-row tools-tabs" role="tablist" aria-label="Tools sections">
         ${TOOLS_TABS.map(([id, label]) => `<button type="button" class="chip ${tab === id ? "is-active" : ""}" role="tab" id="toolsTab-${id}" aria-selected="${tab === id}" aria-controls="toolsPanel-${id}" data-tools-tab="${id}">${label}</button>`).join("")}
       </div>
       <section id="toolsPanel-bmi" role="tabpanel" aria-labelledby="toolsTab-bmi" ${tab === "bmi" ? "" : "hidden"}>${bmiPanelHTML()}</section>
