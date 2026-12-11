@@ -19,11 +19,11 @@
 
   /** The five activity levels. Multipliers are fixed — never change them. */
   const ACTIVITY_LEVELS = [
-    { id: "sedentary", label: "Sedentary", multiplier: 1.2, desc: "Little or no exercise." },
-    { id: "lightly-active", label: "Lightly Active", multiplier: 1.375, desc: "Light exercise 1–3 days per week." },
-    { id: "moderately-active", label: "Moderately Active", multiplier: 1.55, desc: "Moderate exercise 3–5 days per week." },
-    { id: "very-active", label: "Very Active", multiplier: 1.725, desc: "Intense exercise 6–7 days per week." },
-    { id: "extremely-active", label: "Extremely Active", multiplier: 1.9, desc: "Very intense training or physically demanding work." }
+    { id: "sedentary", label: "Sedentary", multiplier: 1.2, freq: "Little or no exercise", desc: "Little or no exercise." },
+    { id: "lightly-active", label: "Lightly Active", multiplier: 1.375, freq: "1–3 days / week", desc: "Light exercise 1–3 days per week." },
+    { id: "moderately-active", label: "Moderately Active", multiplier: 1.55, freq: "3–5 days / week", desc: "Moderate exercise 3–5 days per week." },
+    { id: "very-active", label: "Very Active", multiplier: 1.725, freq: "6–7 days / week", desc: "Intense exercise 6–7 days per week." },
+    { id: "extremely-active", label: "Extremely Active", multiplier: 1.9, freq: "Daily intense work", desc: "Very intense training or physically demanding work." }
   ];
 
   /** Fixed daily adjustments (kcal) behind the gradual/moderate paces. */
