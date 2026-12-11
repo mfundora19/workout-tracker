@@ -50,7 +50,7 @@
     const fmtV = (r) => `${St().fmtNum(r.value, 1)}${r.unit ? " " + r.unit : ""}`;
     const note = (r) => `${St().shortDate(r.date)} \u00B7 ${fmtV(r)}`;
     if (!newest.length) {
-      return { label, icon, points: [], delta: null, empty: `No ${type.toLowerCase()} readings yet.` };
+      return { label, icon, points: [], delta: null, current: null, currentDate: null, empty: `No ${type.toLowerCase()} readings yet.` };
     }
     const points = newest.slice().reverse().map((r) => ({ value: r.value, note: note(r) }));
     let delta = null;
@@ -58,7 +58,7 @@
       const d = newest[0].value - newest[1].value;
       delta = `${d > 0 ? "+" : ""}${St().fmtNum(d, 1)}${newest[0].unit ? " " + newest[0].unit : ""}`;
     }
-    return { label, icon, points, delta, empty: null };
+    return { label, icon, points, delta, current: fmtV(newest[0]), currentDate: St().shortDate(newest[0].date), empty: null };
   }
 
   function renderDashboard() {
@@ -214,6 +214,13 @@
         </div>
         <div class="card">
           <div class="card-title"><h3>Body Measurements</h3><span class="sub">${esc(bodyMeas.sub)}</span></div>
+          <div class="meas-summary">
+            ${bodyMeas.rows.map((r) => `<div class="meas-sum">
+              <span class="ms-label">${r.icon} ${esc(r.label)}</span>
+              <span class="ms-value">${r.current ? esc(r.current) : "—"}</span>
+              <span class="ms-foot">${r.delta != null ? `<span class="delta flat">${esc(r.delta)}</span>` : ""}<span class="ms-date">${r.currentDate ? esc(r.currentDate) : "no readings"}</span></span>
+            </div>`).join("")}
+          </div>
           <div class="chart-wrap" id="dashBodyMeas"></div>
         </div>
       </div>`);

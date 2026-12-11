@@ -898,6 +898,8 @@ function dump() {
     ok("weight row draws 3 dots ending at 149.2 lb with a -0.6 lb change", dbRows.length === 2 && dbRows[0].querySelectorAll("svg circle").length === 3 && dbRows[0].textContent.includes("Weight") && dbRows[0].textContent.includes("149.2 lb") && dbRows[0].textContent.includes("-0.6 lb"), dbRows[0] && dbRows[0].textContent.replace(/\s+/g, " "));
     ok("waist row shows 91 cm with a -0.2 cm change", dbRows[1].textContent.includes("Waist") && dbRows[1].textContent.includes("91 cm") && dbRows[1].textContent.includes("-0.2 cm"), dbRows[1] && dbRows[1].textContent.replace(/\s+/g, " "));
     ok("each metric draws one dot per reading (3 + 3)", document.querySelectorAll("#dashBodyMeas svg circle").length === 6, "dots=" + document.querySelectorAll("#dashBodyMeas svg circle").length);
+    const msTiles = [...dbCard.querySelectorAll(".meas-sum")];
+    ok("body measurements tops the card with latest weight and waist tiles", msTiles.length === 2 && msTiles[0].textContent.includes("149.2 lb") && msTiles[0].textContent.includes("-0.6 lb") && msTiles[1].textContent.includes("91 cm"), msTiles.map((t) => t.textContent.replace(/\s+/g, " ")).join(" | "));
     // missing-data honesty, via the pure row builder (no store mutation):
     const noMeas = Focus.UI.bodyMeasCompare(2026, 8, []);
     ok("no measurements -> honest per-row empty states", noMeas.rows[0].points.length === 0 && noMeas.rows[0].delta === null && noMeas.rows[0].empty === "No weight readings yet." && noMeas.rows[1].empty === "No waist readings yet.", JSON.stringify(noMeas.rows.map((r) => r.empty)));
