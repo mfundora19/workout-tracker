@@ -775,10 +775,10 @@ function dump() {
     Focus.UI.state.settingsTab = "preferences";
     Focus.UI.state.cthemeOpen = false;
     Focus.UI.renderSettings();
-    ok("theme picker starts collapsed showing only the active theme", document.querySelectorAll(".theme-card").length === 0 && !!document.querySelector(".theme-single") && ((document.querySelector(".theme-single .seg-btn") || {}).textContent || "").trim() === "Ember", (document.querySelector(".theme-single .seg-btn") || { textContent: "none" }).textContent.trim());
+    ok("theme picker starts collapsed showing only the active theme", document.querySelectorAll(".theme-card").length === 0 && ((document.querySelector(".theme-seg .seg-static") || {}).textContent || "").trim() === "Ember" && ((document.querySelector('.theme-seg [data-action="toggle-ctheme"]') || {}).textContent || "") === "Change", ((document.querySelector(".theme-seg .seg-static") || { textContent: "none" }).textContent || "").trim());
     Focus.UI.state.cthemeOpen = true;
     Focus.UI.renderSettings();
-    ok("expanding the picker shows all six themes", document.querySelectorAll(".theme-card").length === 6 && !document.querySelector(".theme-single"), String(document.querySelectorAll(".theme-card").length));
+    ok("expanding the picker shows all six themes", document.querySelectorAll(".theme-card").length === 6 && !!document.querySelector(".theme-grid"), String(document.querySelectorAll(".theme-card").length));
     document.documentElement.setAttribute("data-ctheme", "nord");
     await Focus.Store.setSetting("ctheme", "nord");
     Focus.UI.state.cthemeOpen = false;
