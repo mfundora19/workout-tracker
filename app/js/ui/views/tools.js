@@ -524,9 +524,11 @@
       height, heightUnit, heightSrc,
       age: s.age != null && s.age !== "" ? String(s.age) : "",
       ageSrc: s.age != null && s.age !== "" ? "From Settings › Profile" : "",
-      sex: s.sex === "female" || s.sex === "male" ? s.sex : "",
-      activity: "",
-      goal: "maintain",
+            sex: s.sex === "female" || s.sex === "male" ? s.sex : "",
+      // Moderately Active is the default: the middle of the range, and the
+      // user can still pick any other level. The multiplier only appears
+      // next to the results — the selector shows days per week instead.
+      activity: "moderately-active",
       pace: "gradual",
       custom: ""
     };
@@ -552,7 +554,7 @@
 
   function activityOptions(selected) {
     return TDEE().ACTIVITY_LEVELS.map((a) =>
-      `<option value="${a.id}" ${a.id === selected ? "selected" : ""}>${a.label} · ${a.multiplier}×</option>`).join("");
+      `<option value="${a.id}" ${a.id === selected ? "selected" : ""}>${a.label} · ${a.freq}</option>`).join("");
   }
 
   function tdeePanelHTML() {
@@ -613,23 +615,15 @@
           <div class="form-error" id="tdeeActivityErr" hidden></div>
         </div>
         <div class="field">
-          <span class="bmi-sex-lbl">Goal</span>
-          <div class="seg" role="group" aria-label="Calorie goal">
-            <button type="button" class="seg-btn ${d.goal === "maintain" ? "is-active" : ""}" data-tdee-goal="maintain">Maintain</button>
-            <button type="button" class="seg-btn ${d.goal === "lose" ? "is-active" : ""}" data-tdee-goal="lose">Lose</button>
-            <button type="button" class="seg-btn ${d.goal === "gain" ? "is-active" : ""}" data-tdee-goal="gain">Gain</button>
-          </div>
-        </div>
-        <div class="field" id="tdeePaceField" ${d.goal === "maintain" ? 'hidden' : ""}>
           <span class="bmi-sex-lbl">Pace</span>
           <div class="seg" role="group" aria-label="Pace">
-            <button type="button" class="seg-btn ${d.pace === "gradual" ? "is-active" : ""}" data-tdee-pace="gradual" id="tdeePaceGradual"></button>
-            <button type="button" class="seg-btn ${d.pace === "moderate" ? "is-active" : ""}" data-tdee-pace="moderate" id="tdeePaceModerate"></button>
+            <button type="button" class="seg-btn ${d.pace === "gradual" ? "is-active" : ""}" data-tdee-pace="gradual">Gradual ±250</button>
+            <button type="button" class="seg-btn ${d.pace === "moderate" ? "is-active" : ""}" data-tdee-pace="moderate">Moderate ±500</button>
             <button type="button" class="seg-btn ${d.pace === "custom" ? "is-active" : ""}" data-tdee-pace="custom">Custom…</button>
           </div>
         </div>
-        <div class="field" id="tdeeCustomField" ${d.pace === "custom" && d.goal !== "maintain" ? "" : "hidden"}>
-          <label for="tdeeCustom" id="tdeeCustomLbl">Custom daily adjustment (kcal)</label>
+        <div class="field" id="tdeeCustomField" ${d.pace === "custom" ? "" : "hidden"}>
+          <label for="tdeeCustom">Custom daily adjustment (kcal)</label>
           <input class="input" id="tdeeCustom" type="number" step="1" min="0" max="2000" placeholder="e.g. 300" value="${esc(d.custom)}" style="max-width:160px">
           <div class="form-error" id="tdeeCustomErr" hidden></div>
         </div>
@@ -668,13 +662,6 @@
         updateTdee();
       });
     });
-    document.querySelectorAll("[data-tdee-goal]").forEach((b) => {
-      b.addEventListener("click", () => {
-        tdeeDraft().goal = b.dataset.tdeeGoal;
-        document.querySelectorAll("[data-tdee-goal]").forEach((x) => x.classList.toggle("is-active", x === b));
-        updateTdee();
-      });
-    });
     document.querySelectorAll("[data-tdee-pace]").forEach((b) => {
       b.addEventListener("click", () => {
         tdeeDraft().pace = b.dataset.tdeePace;
@@ -704,22 +691,14 @@
       weightKg: wRaw === "" ? "" : (d.weightUnit === "lb" ? wNum * KG_PER_LB : wNum),
       heightCm: hRaw === "" ? "" : (d.heightUnit === "in" ? hNum * 2.54 : hNum),
       activityLevel: d.activity,
-      goal: d.goal,
+      goal: "maintain",
       pace: d.pace,
       customAdjustment: String(d.custom == null ? "" : d.custom).trim()
     });
-    // Pace labels depend on the goal (deficit vs surplus wording).
-    const lose = d.goal === "lose";
-    const gBtn = document.getElementById("tdeePaceGradual");
-    const mBtn = document.getElementById("tdeePaceModerate");
-    if (gBtn) gBtn.textContent = lose ? "Gradual −250" : "Gradual +250";
-    if (mBtn) mBtn.textContent = lose ? "Moderate −500" : "Moderate +500";
-    const paceField = document.getElementById("tdeePaceField");
-    if (paceField) paceField.hidden = d.goal === "maintain";
+    // One pace, three scenarios: the table always shows Maintain / Lose /
+    // Gain for the selected pace, so no goal picker is needed.
     const customField = document.getElementById("tdeeCustomField");
-    if (customField) customField.hidden = !(d.pace === "custom" && d.goal !== "maintain");
-    const custLbl = document.getElementById("tdeeCustomLbl");
-    if (custLbl) custLbl.textContent = lose ? "Custom daily deficit (kcal)" : "Custom daily surplus (kcal)";
+    if (customField) customField.hidden = d.pace !== "custom";
     const actDesc = document.getElementById("tdeeActivityDesc");
     if (actDesc) {
       const act = TDEE().activityById(d.activity);
@@ -779,20 +758,29 @@
       if (w.code !== "under-18") html += `<div class="sum-headline warn" style="margin-top:10px">⚠️ ${esc(w.message)}</div>`;
     });
     if (res.ageNote) html += `<p class="bmi-note">${esc(res.ageNote)}</p>`;
-    // All scenarios at a glance; the selected goal is highlighted.
-    const sel = (goal, pace) => res.goal === goal && (goal === "maintain" || res.pace === pace);
-    const rows = [
-      ["Maintain", res.targets.maintain, sel("maintain")],
-      ["Lose · Gradual (−250)", res.targets.loseGradual, sel("lose", "gradual")],
-      ["Lose · Moderate (−500)", res.targets.loseModerate, sel("lose", "moderate")],
-      ["Gain · Gradual (+250)", res.targets.gainGradual, sel("gain", "gradual")],
-      ["Gain · Moderate (+500)", res.targets.gainModerate, sel("gain", "moderate")]
-    ];
-    if (res.pace === "custom" && res.goal !== "maintain") {
-      rows.push([res.goal === "lose" ? `Lose · Custom (−${g(res.customAdjustment)})` : `Gain · Custom (+${g(res.customAdjustment)})`, res.primaryTarget, true]);
+    // The three scenarios for the selected pace — Maintain is the
+    // reference row and stays highlighted; Lose/Reward follow the pace.
+    const rows = res.pace === "moderate"
+      ? [["Maintain", res.targets.maintain, true],
+         ["Lose · Moderate (−500)", res.targets.loseModerate, false],
+         ["Gain · Moderate (+500)", res.targets.gainModerate, false]]
+      : res.pace === "custom"
+      ? [["Maintain", res.targets.maintain, true],
+         [`Lose · Custom (−${g(res.customAdjustment)})`, res.tdee - res.customAdjustment, false],
+         [`Gain · Custom (+${g(res.customAdjustment)})`, res.tdee + res.customAdjustment, false]]
+      : [["Maintain", res.targets.maintain, true],
+         ["Lose · Gradual (−250)", res.targets.loseGradual, false],
+         ["Gain · Gradual (+250)", res.targets.gainGradual, false]];
+    // A custom deficit bigger than the whole TDEE is not a target — say so
+    // instead of printing a zero or negative number.
+    if (res.pace === "custom" && rows[1][1] <= 0) {
+      html += `<div class="sum-headline warn" style="margin-top:10px">⚠️ That custom deficit is larger than your TDEE — pick a smaller one.</div>`;
+      rows[1] = [rows[1][0], null, false];
+    } else if (res.pace === "custom" && rows[1][1] < res.bmr) {
+      html += `<div class="sum-headline warn" style="margin-top:10px">⚠️ That custom target is below your estimated resting needs (${g(res.bmr)} kcal). Very low intakes can be risky — consider professional guidance.</div>`;
     }
     html += `<div class="conv-results" style="margin-top:10px">${rows.map(([name, v, isSel]) =>
-      `<div class="conv-row${isSel ? " source" : ""}"><span>${esc(name)}</span><b>${g(v)} kcal</b></div>`).join("")}</div>`;
+      `<div class="conv-row${isSel ? " source" : ""}"><span>${esc(name)}</span><b>${v == null ? "—" : g(v) + " kcal"}</b></div>`).join("")}</div>`;
     // Transparent math behind a dropdown.
     const e = res.explain;
     const constTerm = e.sex === "male" ? "+ 5" : "− 161";

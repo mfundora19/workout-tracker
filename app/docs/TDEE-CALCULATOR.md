@@ -25,13 +25,18 @@ app already holds. The math lives in one pure module,
 | Extremely Active | 1.9 | Very intense training or demanding work |
 
 The user always picks the level. Workouts never auto-select it (they
-cannot account for occupation, daily movement or intensity).
+cannot account for occupation, daily movement or intensity). The selector
+defaults to Moderately Active and shows each level's weekly frequency
+(e.g. “3–5 days / week”); the numeric multiplier appears next to the
+results, not in the picker.
 
 ## Goal adjustments (kcal/day)
 
 Maintain: TDEE. Lose gradual −250, lose moderate −500. Gain gradual +250,
-gain moderate +500. A custom magnitude (0–2000) is allowed per goal;
-negative magnitudes are rejected. Display rounds to whole kcal; internals
+gain moderate +500. A custom magnitude (0–2000) feeds both the custom lose
+and gain rows. The results table always shows exactly three rows for the
+selected pace — Maintain / Lose / Gain — with Maintain as the reference
+row; there is no separate goal picker. Display rounds to whole kcal; internals
 keep full precision. Inputs are never rounded before the formula.
 
 ## Engine API
