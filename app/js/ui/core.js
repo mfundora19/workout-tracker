@@ -151,11 +151,16 @@
     return COLOR_THEMES.some((t) => t.id === id) ? id : "focus-classic";
   }
 
+  /** Live theme token reader (charts read the active palette through this). */
+  function cssColor(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#6366f1";
+  }
+
   window.Focus = window.Focus || {};
   window.Focus.UI = {
     state, markDashEnter,
     TYPE_STYLES, typeStyle, fmtTypePct, splitTypes, existingTypes, existingMeasTypes,
     esc, el, icon, ICONS,
-    COLOR_THEMES, currentCtheme
+    COLOR_THEMES, currentCtheme, cssColor
   };
 })();
