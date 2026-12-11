@@ -2684,11 +2684,11 @@
       : `<div class="chart-empty">No workouts in ${year}.</div>`;
 
     // workouts by day of week (session counts, in the configured week order)
-    // workouts by day of week — stacked bars: the year's top 3 types per
+    // workouts by day of week — stacked bars: the year's top 4 types per
     // weekday (type colors match the Workout types card) plus an "Other"
     // remainder, with the day total on top. Mentions count like the types
     // card, so a "Back, Biceps" session counts once for each type.
-    const dws = St().weekdayTypeStacks(all, year, Store().settings.weekStartsOn, 3);
+    const dws = St().weekdayTypeStacks(all, year, Store().settings.weekStartsOn, 4);
     const dowEl = document.getElementById("acDayOfWeek");
     if (!all.some((w) => St().yearOf(w.date) === year)) {
       dowEl.innerHTML = `<div class="chart-empty">No workouts in ${year}.</div>`;
@@ -2698,7 +2698,7 @@
       dowEl.innerHTML = `<div class="stack-legend">${legend}</div><div id="acDayOfWeekChart"></div>`;
       C().barChart(document.getElementById("acDayOfWeekChart"), dws.days, stackSeries.map((s) => ({
         name: s.type, values: s.counts, color: s.style.color
-      })), { height: 180, stacked: true, stackTotals: true, valueFmt: (v) => v + (v === 1 ? " workout" : " workouts") });
+      })), { height: 210, stacked: true, stackTotals: true, valueFmt: (v) => v + (v === 1 ? " workout" : " workouts") });
     }
 
     // average session duration (valid recorded durations only — months without
