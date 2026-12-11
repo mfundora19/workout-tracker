@@ -26,6 +26,7 @@
     anaB: null,
     qaMode: "workout",
     qaMeasTypes: ["Weight"],
+    cthemeOpen: false,
     dashEnter: false
   };
 
@@ -145,10 +146,10 @@
     { id: "forest", name: "Forest", tag: "Natural · Green", preview: { bg: "#0f1712", surface: "#1c2a21", text: "#edf2e9", accent: "#34d399", accent2: "#a3b18a" } }
   ];
 
-  /** Stored theme id, falling back to Focus Classic for old installs. */
+  /** Stored theme id, falling back to Ember (the default) when missing. */
   function currentCtheme() {
     const id = Store().settings.ctheme;
-    return COLOR_THEMES.some((t) => t.id === id) ? id : "focus-classic";
+    return COLOR_THEMES.some((t) => t.id === id) ? id : "ember";
   }
 
   /** Live theme token reader (charts read the active palette through this). */

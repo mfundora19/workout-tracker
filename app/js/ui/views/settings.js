@@ -23,11 +23,13 @@
 
     /* Moved to ui/core.js: COLOR_THEMES, currentCtheme. */
 
-  /** One theme card: mini palette mock + name + selected state. */
-  function themeCardHTML(t, current) {
+  /** One theme card: mini palette mock + name + selected state. `action`
+   *  overrides the click behavior — the collapsed picker reuses the active
+   *  card as its expand toggle. */
+  function themeCardHTML(t, current, action) {
     const p = t.preview;
     const active = t.id === current;
-    return `<button type="button" class="theme-card${active ? " is-active" : ""}" data-action="set-ctheme" data-ctheme="${t.id}" role="radio" aria-checked="${active ? "true" : "false"}" aria-label="${esc(t.name)} theme">` +
+    return `<button type="button" class="theme-card${active ? " is-active" : ""}" data-action="${action || "set-ctheme"}" data-ctheme="${t.id}" role="radio" aria-checked="${active ? "true" : "false"}" aria-label="${esc(t.name)} theme">` +
       `<span class="tc-check" aria-hidden="true">✓</span>` +
       `<span class="theme-preview" aria-hidden="true" style="--pv-bg:${p.bg};--pv-surface:${p.surface};--pv-text:${p.text};--pv-accent:${p.accent};--pv-accent2:${p.accent2}">` +
       `<span class="pv-nav"><span class="pv-dot"></span><span class="pv-line" style="width:55%"></span></span>` +
@@ -95,6 +97,7 @@
     const tab = SETTINGS_TABS.some(([id]) => id === state.settingsTab) ? state.settingsTab : "profile";
     const w = Store().workouts.length, m = Store().measurements.length;
     const ctheme = currentCtheme();
+    const cthemeMeta = COLOR_THEMES.find((t) => t.id === ctheme) || COLOR_THEMES[0];
     const anim = s.animations !== false;
     const rem = s.backupReminder !== false;
     const remUnit = s.backupReminderUnit || "days";
@@ -126,9 +129,13 @@
           <div class="setting-row">
             <div class="setting-label"><b>Color theme</b><span>Six designed palettes — surfaces, charts and heat follow the theme. Works with dark, light or system mode.</span></div>
           </div>
+          ${state.cthemeOpen ? `
           <div class="theme-grid" role="radiogroup" aria-label="Color theme">
             ${COLOR_THEMES.map((t) => themeCardHTML(t, ctheme)).join("")}
-          </div>
+          </div>` : `
+          <div class="theme-grid theme-single" aria-label="Color theme, collapsed — activate to see all themes">
+            ${themeCardHTML(cthemeMeta, ctheme, "toggle-ctheme")}
+          </div>`}
           <div class="setting-row">
             <div class="setting-label"><b>Animations</b><span>Ambient background glows, card highlights, chart draw-ins and entrance animations. Respects your system's reduced-motion preference.</span></div>
             <div class="seg" role="group" aria-label="Animations">
