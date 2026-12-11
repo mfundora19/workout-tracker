@@ -1251,6 +1251,7 @@ function dump() {
     ok("tdee multipliers exact", TE.ACTIVITY_LEVELS.every((l) => { const r = TE.calculate({ sex: "male", age: 30, weightKg: 80, heightCm: 178, activityLevel: l.id }); return r.valid && r.tdee === Math.round(r.explain.bmrExact * l.multiplier); }));
     ok("tdee multipliers fixed values", JSON.stringify(TE.ACTIVITY_LEVELS.map((l) => l.multiplier)) === JSON.stringify([1.2, 1.375, 1.55, 1.725, 1.9]));
     ok("tdee lose-moderate = tdee-500", tdeeA.targets.loseModerate === tdeeA.tdee - 500 && tdeeA.targets.gainGradual === tdeeA.tdee + 250);
+    ok("tdee aggressive = tdee ∓ 1000", tdeeA.targets.loseAggressive === tdeeA.tdee - 1000 && tdeeA.targets.gainAggressive === tdeeA.tdee + 1000);
     const tdeeCust = TE.calculate({ sex: "male", age: 30, weightKg: 80, heightCm: 178, activityLevel: "moderately-active", goal: "lose", pace: "custom", customAdjustment: 300 });
     ok("tdee custom deficit subtracts", tdeeCust.valid && tdeeCust.primaryTarget === tdeeCust.tdee - 300, String(tdeeCust.primaryTarget));
     ok("tdee invalid inputs rejected", [{}, { sex: "male" }, { sex: "male", age: 30, weightKg: 0, heightCm: 175, activityLevel: "moderately-active" }, { sex: "other", age: 30, weightKg: 70, heightCm: 175, activityLevel: "moderately-active" }, { sex: "male", age: 30, weightKg: 70, heightCm: 175, activityLevel: "nope" }, { sex: "male", age: 30.5, weightKg: 70, heightCm: 175, activityLevel: "moderately-active" }, { sex: "male", age: 30, weightKg: 70, heightCm: 175, activityLevel: "moderately-active", goal: "lose", pace: "custom", customAdjustment: -50 }].every((i) => TE.calculate(i).valid === false));
@@ -1282,6 +1283,10 @@ function dump() {
     ok("tdee inputs survive tab switches", document.getElementById("tdeeAge").value === "30" && document.getElementById("tdeeActivity").value === "moderately-active" && document.getElementById("tdeeResults").textContent.includes("2,520"));
     document.querySelector('[data-tdee-pace="moderate"]').click();
     ok("tdee moderate pace shows only its 3 rows", document.getElementById("tdeeResults").textContent.includes("2,020") && document.getElementById("tdeeResults").textContent.includes("3,020") && !document.getElementById("tdeeResults").textContent.includes("2,270"));
+    document.querySelector('[data-tdee-pace="aggressive"]').click();
+    ok("tdee aggressive pace shows only its 3 rows", document.getElementById("tdeeResults").textContent.includes("1,520") && document.getElementById("tdeeResults").textContent.includes("3,520") && !document.getElementById("tdeeResults").textContent.includes("2,020"));
+    ok("tdee aggressive deficit warns below resting needs", document.getElementById("tdeeResults").textContent.includes("resting needs"));
+    document.querySelector('[data-tdee-pace="gradual"]').click();
     document.querySelector('[data-tdee-pace="custom"]').click();
     document.getElementById("tdeeCustom").value = "300";
     fire("tdeeCustom");

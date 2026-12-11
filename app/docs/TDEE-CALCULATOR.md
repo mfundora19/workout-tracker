@@ -32,8 +32,9 @@ results, not in the picker.
 
 ## Goal adjustments (kcal/day)
 
-Maintain: TDEE. Lose gradual −250, lose moderate −500. Gain gradual +250,
-gain moderate +500. A custom magnitude (0–2000) feeds both the custom lose
+Maintain: TDEE. Lose gradual −250, lose moderate −500, lose aggressive
+−1000; gain gradual +250, gain moderate +500, gain aggressive +1000.
+A custom magnitude (0–2000) feeds both the custom lose
 and gain rows. The results table always shows exactly three rows for the
 selected pace — Maintain / Lose / Gain — with Maintain as the reference
 row; there is no separate goal picker. Display rounds to whole kcal; internals
