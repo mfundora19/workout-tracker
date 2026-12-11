@@ -13,7 +13,7 @@
   ("Your Weight Journey"), proyecciones, insights y composición corporal (BMI + % grasa).
 - **Entrada:** botón del sidebar `data-view="progress"` en `Focus-Workout-Tracker.html`
   → `Focus.App.showView("progress")` → `Focus.UI.renderProgress()` (`app/js/app.js`,
-  `app/js/ui.js`, bloque `PROGRESS (measurements)` ≈ líneas 2022–2430 de `ui.js`).
+  `app/js/ui/views/progress.js`).
 - **Contenedores DOM** (definidos en el HTML, fijos):
   - `#progressHead` — chips de tipo de medida + botón `Add measurement`.
   - `#progressChartCard` — gráfico de la medida seleccionada en el tiempo.
@@ -26,7 +26,7 @@
 
 ## 2. Estado relevante
 
-En `Focus.UI.state` (`app/js/ui.js` línea 22):
+En `Focus.UI.state` (`app/js/ui/core.js`):
 - `progType` — tipo de medida seleccionado (p. ej. `"Weight"`). `null` = sin medidas.
   Cambia con `data-action="prog-type"` (`app.js` línea ~453 → re-render).
 - Regla de default en `renderProgress`: si `progType` es inválido → `"Weight"` si
@@ -108,7 +108,7 @@ Acepta `{ measurements }` o `{ weightMeasurements, waistMeasurements }` + `profi
 recentWindowMonths, halfLifeDays`). El peso-objetivo se convierte a `weightUnit`.
 Devuelve `{ weight, waist, composition }`.
 
-## 5. Lo que renderiza `ui.js` (orden real)
+## 5. Lo que renderiza `ui/views/progress.js` (orden real)
 
 1. **`progressHead`:** chips por tipo (`role="tablist"`, `data-action="prog-type"`)
    + botón `Add measurement` (`data-action="add-measurement"`). Vacío → "No measurements yet".
@@ -135,7 +135,7 @@ Devuelve `{ weight, waist, composition }`.
    tras `<details class="progress-more">`. Sin colores de juicio (sin
    `good-down/bad-up`) y sin `recommendation` genérica.
    + tarjeta Insights con `.ins-cards`: 1–4 tarjetas (`buildProgressInsights` +
-   `insightCardHTML` en `ui.js`, solo lectura del motor — sin refits). Cada tarjeta =
+   `insightCardHTML` en `ui/views/progress.js`, solo lectura del motor — sin refits). Cada tarjeta =
    título + conclusión (`<b>` valores, `.ins-hl` acento solo en la idea clave) +
    `<details class="ins-details">` al fondo de la tarjeta (`margin-top:auto`, con
    `.ins-cards` en `align-content/align-items:start`, y `.progress-insights` en
@@ -188,8 +188,9 @@ Devuelve `{ weight, waist, composition }`.
 
 ## 8. Archivos y puntos de extensión
 
-- `app/js/ui.js` → composición (`renderProgress`, `renderProgressChart`,
-  `renderProgressComposition`, `renderProgressTable`, formularios ~líneas 360–560).
+- `app/js/ui/views/progress.js` → composición (`renderProgress`, `renderProgressChart`,
+  `renderProgressComposition`, `renderProgressTable`); formularios en
+  `app/js/ui/shared/forms.js`.
   Nueva tarjeta: añadir contenedor en el HTML + render tras `renderProgressChart`.
 - `app/js/progressEngine.js` → métricas puras: añadir análisis vía `analyzeMetric`
   con `opts` (`unit, goal, stabilityThreshold, recentWindowMonths, halfLifeDays, now`).
@@ -199,8 +200,9 @@ Devuelve `{ weight, waist, composition }`.
 - `app/js/charts.js` → `lineChart(container, labels, series, opts)` con
   `xValues/xDomain/xTicks/currentX/dashedSeries/fillId/yMin`; cada serie acepta
   `opacity` (0–1, default 1) y `points` (puntos en cada valor, default false).
-- `app/js/store.js` → persistencia IndexedDB + `existingMeasTypes`/`measurementTypes`
-  en `ui.js` (Neck excluido a propósito).
+- `app/js/store.js` → persistencia IndexedDB; tipos de medida (`existingMeasTypes`
+  en `app/js/ui/core.js`, `measurementTypes` en `app/js/ui/shared/forms.js`)
+  (Neck excluido a propósito).
 - `app/tests/smoke-test.html` → tests: default Weight, Journey narrativa, comp-card
   pide altura+peso, ⓘ popovers con estilo icono, formulario multi-sección.
 - Estilos: `.progress-grid/head/journey/insights`, `.comp-card/grid/tile`,

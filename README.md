@@ -185,6 +185,29 @@ it in a browser and it prints pass/fail for dozens of checks against the core
 logic, including the exact Excel round-trip. Exports and imports live in the
 **`app/data/`** folder — see `app/data/README.md`.
 
+### UI architecture
+
+UI code lives in `app/js/ui/` as classic scripts (no modules, no bundler, so
+`file://` keeps working). Each file extends the `Focus.UI` namespace in place;
+`app/js/ui.js` loads last and only re-exports the historic API. Script order
+is explicit in `Focus-Workout-Tracker.html` (and mirrored in
+`app/tests/smoke-test.html`): `ui/core.js` → `ui/shared/*` → `ui/views/*` →
+`app/js/ui.js` → `app/js/app.js`.
+
+- `ui/core.js` — shared state, HTML helpers, icons, workout-type styles,
+  color themes.
+- `ui/shared/components.js` — number-stepper inputs (app-wide).
+- `ui/shared/dialogs.js` — modal, toast, confirm, backup-reminder banner.
+- `ui/shared/forms.js` — workout type picker, workout + measurement forms.
+- `ui/views/<name>.js` — one file per view: dashboard, calendar, tools,
+  settings, progress, analytics, data.
+
+Rule: new view-specific code belongs in that view's module; reusable UI goes
+in the matching `shared/` module; data and calculations stay out of `ui/`
+(`store.js`, `stats.js`, `progressEngine.js`, `charts.js`). CSS stays in the
+single organized `app/css/app.css` (design tokens first, then components,
+views, responsive, motion) — deliberately not split per view.
+
 ### Project layout
 
 ```
@@ -204,7 +227,12 @@ WorkoutTracker/
 │   │   ├── seed-data.js    ← your historical data, embedded
 │   │   ├── stats.js        ← streaks, monthly/yearly, comparisons, insights
 │   │   ├── store.js        ← IndexedDB persistence + dedup + multi-type normalize
-│   │   ├── ui.js           ← all views & dialogs
+│   │   ├── ui.js           ← compatibility manifest (re-exports core UI API)
+│   │   ├── ui/             ← UI modules (classic scripts, load in this order)
+│   │   │   ├── core.js     ← Focus.UI bootstrap: state, helpers, icons, themes
+│   │   │   ├── shared/     ← components, dialogs, forms
+│   │   │   └── views/      ← dashboard, calendar, tools, settings,
+│   │   │                      progress, analytics, data
 │   │   └── version.js      ← app version (auto-managed by app/tools/bump-version.py)
 │   ├── lib/                ← bundled locally, no CDN
 │   │   ├── jspdf.umd.min.js ← PDF library
