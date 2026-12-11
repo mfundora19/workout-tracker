@@ -111,7 +111,7 @@
 
   function currentCthemeId() {
     const id = Focus.Store.settings.ctheme;
-    return COLOR_THEME_IDS.includes(id) ? id : "focus-classic";
+    return COLOR_THEME_IDS.includes(id) ? id : "ember";
   }
 
   function applyCtheme(id) {
@@ -156,7 +156,7 @@
       Focus.Store.setSetting("theme", "system");
     }
     document.documentElement.setAttribute("data-theme", saved === "system" ? sysPref() : saved);
-    // Color theme: unknown ids (typos, future removals) fall back to Focus Classic.
+    // Color theme: unknown ids (typos, future removals) fall back to Ember.
     const ctheme = currentCthemeId();
     if (Focus.Store.settings.ctheme !== ctheme) Focus.Store.setSetting("ctheme", ctheme);
     applyCtheme(ctheme);
@@ -619,12 +619,18 @@
           const next = target.dataset.ctheme;
           if (next && COLOR_THEME_IDS.includes(next)) {
             applyCtheme(next);
+            Focus.UI.state.cthemeOpen = false;
             Focus.Store.setSetting("ctheme", next).then(() => {
               const meta = Focus.UI.COLOR_THEMES.find((t) => t.id === next);
               Focus.UI.toast("Theme: " + (meta ? meta.name : next));
             });
             renderCurrent();
           }
+          break;
+        }
+        case "toggle-ctheme": {
+          Focus.UI.state.cthemeOpen = !Focus.UI.state.cthemeOpen;
+          renderCurrent();
           break;
         }
         case "set-animations": {
