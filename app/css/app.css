@@ -1413,9 +1413,9 @@ table.data-table { width: 100%; border-collapse: collapse; background: var(--sur
   display: none; align-items: center; justify-content: center; font-size: 12px; font-weight: 800;
 }
 .theme-card.is-active .tc-check { display: inline-flex; }
-/* Collapsed picker: a seg-style row like Theme and Animations above it. */
-.theme-single { display: flex; align-items: center; gap: 10px; }
-.theme-single .seg-btn { display: inline-flex; align-items: center; }
+/* Color theme row: the active theme is a static label, only Change expands. */
+.theme-seg .seg-btn { display: inline-flex; align-items: center; }
+.seg-btn.seg-static { cursor: default; }
 .theme-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); margin-right: 7px; }
 .theme-preview {
   display: block; border-radius: 9px; overflow: hidden;
