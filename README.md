@@ -15,20 +15,22 @@ the HTML file and start.
 | ![Dashboard](app/screenshots/dashboard-dark.png) | ![Calendar](app/screenshots/calendar-dark.png) |
 | ![Analytics](app/screenshots/analytics-dark.png) | ![Progress](app/screenshots/progress-dark.png) |
 | ![Tools](app/screenshots/tools-dark.png) | ![Data](app/screenshots/data-dark.png) |
+| ![Settings](app/screenshots/settings-dark.png) | |
 
 *Screenshots show the app in dark mode with the built-in demo data (your seed
-history of 92 workouts across Jan–Aug 2026).*
+history of 92 workouts across Jan–Aug 2026) and **Ember**, the default color
+theme.*
 
 ## Features
 
-- 📊 **Dashboard** — year totals, streaks, year-vs-year and goals KPI cards, then **This Week / This Month** cards that benchmark **9 metrics** against the previous period (hover any ▲/▼ pill to reveal the previous period's value), then the current-month calendar, the Body Measurements card (Weight and Waist: last 3 readings each as dots, with neutral change display) and recent activity — tapping any month day or recent row opens that day in the Calendar, where every log of the day can be added, edited or deleted
+- 📊 **Dashboard** — year totals, streaks, year-vs-year and goals KPI cards, then **This Week / This Month** cards that benchmark **9 metrics** against the previous period (hover any ▲/▼ pill to reveal the previous period's value), then the current-month calendar, the Body Measurements card (latest Weight and Waist values with their change and date, then the last 3 readings of each as dots) and recent activity — tapping any month day or recent row opens that day in the Calendar, where every log of the day can be added, edited or deleted
 - 📅 **Calendar** — GitHub-style heatmap with intensity levels, a month view with a day panel (tap a day to drill in, tap elsewhere to return to the month summary), and subtle marking of your best day and the current month
 - 📏 **Body Progress** — weight, waist, neck, height… any measurement, any frequency. Trend charts (actual readings dominant; trend and projection lines faded), a **Body composition** card (current BMI + estimated body fat %, computed from your records — no re-entry) and a quiet Journey summary (current, lowest/highest, total change) with 1–4 insight cards (key finding + expandable evidence)
 - 📈 **Analytics** — monthly workouts / calories / duration, average calories per workout, average duration per session, workouts by day of week, workout-type distribution, daily goal hit rates, and a year-over-year comparison (current vs previous year by default); the calendar is the sole home for the consistency heatmap
 - 💾 **Data & Backup** — a full-fidelity **JSON backup** front and center (the one that restores everything), plus a friendly **Excel workbook**, a local **PDF annual report** and CSV exports, with a safe import preview that adds & updates but never deletes — plus an **automatic backup reminder** so your JSON backups never go stale
 - 🧰 **Tools** — **BMI + body-fat calculator** (U.S. Navy method, male/female formulas) with a combined interpretation and a ⓘ explainer, plus a weight converter
 - 🎯 **Goals** — daily **calorie (🔥)** and **duration (⏱️)** goals complete independently, plus a weekly workout target.
-- ⚙️ **Settings** — six tabs (Profile, Preferences, Goals, Notifications, Data & Privacy, About): appearance mode (dark / light / follow system) plus a **color theme** (Focus Classic, Dracula, Monokai, Ember, Nord, Forest — each with its own surfaces, charts and calendar heat, in dark and light variants), an **animations** toggle (ambient background glows, card highlights, chart draw-ins; on by default and respects your system's reduced-motion preference), configurable **week start** (Monday by default, or Sunday), weight unit (kg/lb), body profile (sex, **height**, age — set once), all goals including target weight, workout + **backup reminders** (JSON backup countdown, default every 10 days, configurable in days/weeks/years), data management and the app version
+- ⚙️ **Settings** — six tabs (Profile, Preferences, Goals, Notifications, Data & Privacy, About): appearance mode (dark / light / follow system) plus a **color theme** (Ember by default, then Focus Classic, Dracula, Monokai, Nord and Forest — each with its own surfaces, charts and calendar heat, in dark and light variants; the row shows the active theme and a **Change** button that expands the six-theme grid), an **animations** toggle (ambient background glows, card highlights, chart draw-ins; on by default and respects your system's reduced-motion preference), configurable **week start** (Monday by default, or Sunday), weight unit (kg/lb), body profile (sex, **height**, age — set once), all goals including target weight, workout + **backup reminders** (JSON backup countdown, default every 10 days, configurable in days/weeks/years), data management and the app version
 
 ## Getting started
 
