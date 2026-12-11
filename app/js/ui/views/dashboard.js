@@ -1,0 +1,583 @@
+/* =========================================================================
+ * Focus.UI — dashboard view
+ * -------------------------------------------------------------------------
+ * Greeting, KPI + comparison cards, month embed, quick add and recent
+ * activity. The month grid reuses the calendar cell renderer through
+ * Focus.UI (owned by the calendar module).
+ * ========================================================================= */
+(function (Focus) {
+  "use strict";
+  if (!Focus.UI) throw new Error("Focus.UI core must load before ui/views/dashboard.js.");
+  const Store = () => Focus.Store;
+  const St = () => Focus.Stats;
+  const C = () => Focus.Charts;
+  const UI = () => Focus.UI;
+  const state = Focus.UI.state;
+  const esc = Focus.UI.esc;
+  const icon = Focus.UI.icon;
+  const ICONS = Focus.UI.ICONS;
+  const typePickerHTML = Focus.UI.typePickerHTML;
+  const typeBadgesHTML = Focus.UI.typeBadgesHTML;
+  const measurementTypes = Focus.UI.measurementTypes;
+  const unitDefault = Focus.UI.unitDefault;
+  const unitOptsHTML = Focus.UI.unitOptsHTML;
+
+  /* =====================================================================
+   * DASHBOARD
+   * =================================================================== */
+
+  /**
+   * Body Measurements for the dashboard: Weight and Waist, last 3 valid
+   * readings of each as dots on their own scale (oldest left, latest right
+   * in accent). A quick visual overview only — the full analysis lives in
+   * Body Progress. Returns { sub, rows } where rows feed Charts.dumbbellChart.
+   */
+  function bodyMeasCompare(year, month, meas) {
+    const settings = Store().settings;
+    const all = meas || Store().measurements;
+    const rows = [
+      measTrendRow("Weight", "\u2696\uFE0F", all, "Weight", settings.weightUnit || "lb"),
+      measTrendRow("Waist", "\uD83D\uDC4F", all, "Waist", "cm")
+    ];
+    return { sub: "last 3 readings", rows };
+  }
+
+  /** One dumbbell row: last 3 valid readings of one type, oldest left and
+   *  latest right (accent). The change pill compares the latest vs the one
+   *  before it. An honest empty state when there is nothing to show. */
+  function measTrendRow(label, icon, all, type, displayUnit) {
+    const newest = St().latestNOfType(all, type, displayUnit, 3);
+    const fmtV = (r) => `${St().fmtNum(r.value, 1)}${r.unit ? " " + r.unit : ""}`;
+    const note = (r) => `${St().shortDate(r.date)} \u00B7 ${fmtV(r)}`;
+    if (!newest.length) {
+      return { label, icon, points: [], delta: null, empty: `No ${type.toLowerCase()} readings yet.` };
+    }
+    const points = newest.slice().reverse().map((r) => ({ value: r.value, note: note(r) }));
+    let delta = null;
+    if (points.length >= 2) {
+      const d = newest[0].value - newest[1].value;
+      delta = `${d > 0 ? "+" : ""}${St().fmtNum(d, 1)}${newest[0].unit ? " " + newest[0].unit : ""}`;
+    }
+    return { label, icon, points, delta, empty: null };
+  }
+
+  function renderDashboard() {
+    const year = Focus.App.year();
+    const today = St().todayISO();
+    const all = Store().workouts;
+    const yStats = St().yearlyStats(all, year);
+    const month = Number(today.slice(5, 7));
+    // One monthly pass per render is shared by the month grid and "This month".
+    const months = St().monthlyStats(all, year);
+    const mStats = months[month - 1];
+    const { current: streak, longest } = St().streaks(all);
+
+    const greeting = document.getElementById("dashGreeting");
+    const h = new Date().getHours();
+    const greet = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+    const hasData = yStats.workouts > 0;
+    greeting.innerHTML = `
+      <h2>${greet} 👋</h2>
+      <p>${hasData
+        ? `You've logged <strong>${St().fmtNum(yStats.workouts)} workouts</strong> (${St().fmtNum(yStats.days)} days) in ${year} — ${yStats.workouts ? yStats.calories.toLocaleString() + " kcal burned" : "no calories yet"} so far.`
+        : `No workouts recorded in ${year} yet. Start by adding your first one.`}</p>`;
+
+    const grid = document.getElementById("dashGrid");
+    const parts = [];
+
+    parts.push(quickAddCardHTML());
+
+    // --- KPI stat cards (4, one row on desktop) ---
+    const best = yStats.bestMonth;
+    const prevYear = year - 1;
+    const prev = St().yearlyStats(all, prevYear);
+    const cmpDelta = yStats.workouts - prev.workouts;
+
+    parts.push(`<div class="dash-stats">
+      ${statCard({
+        title: year + " totals", icon: "trophy", cls: "",
+        rows: [
+          { label: "Workouts", value: St().fmtNum(yStats.workouts) },
+          { label: "Workout days", value: St().fmtNum(yStats.days) },
+          { label: "Calories", value: yStats.calories ? St().fmtNum(yStats.calories) : "0" },
+          { label: "Duration", value: yStats.duration ? St().fmtDuration(yStats.duration) : "—" },
+          { label: "Avg workouts / month", value: St().fmtNum(yStats.avgWorkoutsPerMonth, 1) },
+          { label: "Best month", value: best ? best.label + " (" + St().fmtNum(best.days) + "d)" : "—" },
+        ]
+      })}
+      ${statCard({
+        title: "Streaks", icon: "flame", cls: "amber",
+        rows: [
+          { label: "Current streak", value: streak ? streak + " days" : "0 days", emoji: streak ? "🔥" : "" },
+          { label: "Longest streak", value: longest ? longest + " days" : "—" },
+          { label: "Year best", value: yStats.longestStreak ? yStats.longestStreak + " days" : "—" },
+          { label: "Frequency (YTD)", value: yStats.days ? Math.round((yStats.days / St().dayOfYear(today)) * 100) + "% of days" : "—" }
+        ]
+      })}
+      ${statCard({
+        title: year + " vs " + prevYear, icon: "activity", cls: "",
+        rows: [
+          { label: "Workouts", value: St().fmtNum(yStats.workouts) + " vs " + St().fmtNum(prev.workouts), delta: cmpDelta },
+          { label: "Calories", value: St().fmtNum(yStats.calories) + " vs " + St().fmtNum(prev.calories), delta: yStats.calories - prev.calories },
+          { label: "Workout days", value: St().fmtNum(yStats.days) + " vs " + St().fmtNum(prev.days), delta: yStats.days - prev.days },
+          { label: "Longest streak", value: yStats.longestStreak + " vs " + prev.longestStreak },
+        ]
+      })}
+      ${goalsCardHTML()}
+    </div>`);
+
+    // --- This week / This month (large comparison KPI cards) ---
+    // "This week" is scoped to the selected year, matching "This month".
+    const yearWk = all.filter((w) => St().yearOf(w.date) === year);
+    const weekStartsOn = Store().settings.weekStartsOn;
+    const wk = St().weeklyStats(yearWk, today, weekStartsOn);
+    const weekEndLabel = weekStartsOn === "sunday" ? "Saturday" : "Sunday";
+    // Longest run of consecutive workout days inside each week window.
+    const wkStreak = (start, end) => St().longestStreakInSet(new Set(yearWk.filter((w) => w.date >= start && w.date <= end).map((w) => w.date)));
+    const wkStreaks = {
+      cur: wkStreak(wk.start, wk.end),
+      prev: wkStreak(St().addDays(wk.start, -7), St().addDays(wk.end, -7))
+    };
+    // Longest run of consecutive rest days (no workout) inside each week window.
+    // The still-running current week only counts days up to yesterday — today is
+    // not over and future days don't exist yet. Lower is better: 0 = trained daily.
+    const wkRest = {
+      cur: St().longestRestStreak(yearWk, wk.start, wk.end, today),
+      prev: St().longestRestStreak(yearWk, St().addDays(wk.start, -7), St().addDays(wk.end, -7), today)
+    };
+    // Best day = the single day with the most calories in the period (date + kcal).
+    const bestDayOf = (rows) => {
+      let best = null;
+      St().dayAggregates(rows).forEach((a, iso) => {
+        if (!best || a.calories > best.calories) best = { date: iso, calories: a.calories };
+      });
+      return best;
+    };
+    const wkBest = {
+      cur: bestDayOf(yearWk.filter((w) => w.date >= wk.start && w.date <= wk.end)),
+      prev: bestDayOf(yearWk.filter((w) => w.date >= St().addDays(wk.start, -7) && w.date <= St().addDays(wk.end, -7)))
+    };
+    // Previous calendar month (December of the previous year when in January).
+    const prevMonth = month > 1 ? months[month - 2] : St().monthlyStats(all, year - 1)[11];
+    const curDaysInPeriod = St().daysInMonth(year, month);
+    const prevDaysInPeriod = month > 1 ? St().daysInMonth(year, month - 1) : St().daysInMonth(year - 1, 12);
+    const prevMonthYear = month > 1 ? year : year - 1;
+    const prevMonthNum = month > 1 ? month - 1 : 12;
+    const moBest = {
+      cur: bestDayOf(all.filter((w) => St().yearOf(w.date) === year && St().monthOf(w.date) === month)),
+      prev: bestDayOf(all.filter((w) => St().yearOf(w.date) === prevMonthYear && St().monthOf(w.date) === prevMonthNum))
+    };
+    const moRestCurRange = St().monthRange(year, month);
+    const moRestPrevRange = St().monthRange(prevMonthYear, prevMonthNum);
+    // Longest run of consecutive rest days in the current and previous month,
+    // capped at yesterday for the still-running current month.
+    const moRest = {
+      cur: St().longestRestStreak(all, moRestCurRange.start, moRestCurRange.end, today),
+      prev: St().longestRestStreak(all, moRestPrevRange.start, moRestPrevRange.end, today)
+    };
+
+    parts.push(`<div class="dash-compare">
+      ${periodCard({
+        title: "This week",
+        sub: St().shortDate(wk.start) + " – " + St().shortDate(wk.end) + " · ends " + weekEndLabel,
+        value: wk.cur.workouts,
+        pct: St().pctVsPrev(wk.cur.workouts, wk.prev.workouts),
+        vs: "last week",
+        period: "week",
+        cur: periodMetrics(wk.cur, { daysInPeriod: 7, bestStreak: wkStreaks.cur, bestDay: wkBest.cur, restStreak: wkRest.cur, currentStreak: wkStreaks.cur }),
+        streakLabel: "Week streak",
+        prev: periodMetrics(wk.prev, { daysInPeriod: 7, bestStreak: wkStreaks.prev, bestDay: wkBest.prev, restStreak: wkRest.prev })
+      })}
+      ${periodCard({
+        title: "This month",
+        sub: St().MONTHS_LONG[month - 1] + " " + year,
+        value: mStats.workouts,
+        pct: St().pctVsPrev(mStats.workouts, prevMonth.workouts),
+        vs: "last month",
+        period: "month",
+        cur: periodMetrics(mStats, { daysInPeriod: curDaysInPeriod, bestDay: moBest.cur, restStreak: moRest.cur, currentStreak: streak }),
+        prev: periodMetrics(prevMonth, { daysInPeriod: prevDaysInPeriod, bestDay: moBest.prev, restStreak: moRest.prev })
+      })}
+    </div>`);
+
+    // --- This month calendar + Body Measurements (side by side) ---
+    // The month grid reuses the Calendar's own cell renderer (with day-jump
+    // hooks), so heat levels, goal badges and the best-day ring always
+    // match the Calendar view.
+    const bodyMeas = bodyMeasCompare(year, month);
+    parts.push(`
+      <div class="dash-charts">
+        <div class="card dash-month">
+          <div class="card-title"><h3>${St().MONTHS_LONG[month - 1]} ${year}</h3><button class="btn btn-ghost btn-sm" data-action="openmonth" data-month="${month}">Open in Calendar</button></div>
+          <div class="weekdays">${St().weekdayLabels(weekStartsOn).map((d) => `<span>${d}</span>`).join("")}</div>
+          <div class="days-grid" id="dashMonthGrid">${UI().monthCellsHTML(year, month, { linkDays: true })}</div>
+        </div>
+        <div class="card">
+          <div class="card-title"><h3>Body Measurements</h3><span class="sub">${esc(bodyMeas.sub)}</span></div>
+          <div class="chart-wrap" id="dashBodyMeas"></div>
+        </div>
+      </div>`);
+
+    // --- Recent activity (3 most recent workout days) ---
+    const recent = recentDays(all, 3);
+    parts.push(`
+      <div class="card big-card">
+        <div class="card-title"><h3>Recent activity</h3><span class="sub">last 3 days</span></div>
+        <div id="dashRecent">${recent.length ? recentRows(recent) : `<div class="chart-empty">No workouts yet.</div>`}</div>
+      </div>`);
+
+    grid.innerHTML = parts.join("");
+
+    // Staggered entrance plays only when the view was just shown. The class is
+    // also removed on plain re-renders so freshly-created children never re-play it.
+    if (state.dashEnter) {
+      state.dashEnter = false;
+      grid.classList.remove("dash-enter");
+      void grid.offsetWidth; // reflow so a second visit re-triggers the animation
+      grid.classList.add("dash-enter");
+    } else {
+      grid.classList.remove("dash-enter");
+    }
+
+    // Drop any lingering hover tip — the pills were just re-created.
+    Focus.Charts.hideTip();
+
+    // One-time delegation: hovering a comparison pill for >0.75s reveals the
+    // previous period's actual value (never shown in the card itself).
+    if (!prevTipBound) {
+      prevTipBound = true;
+      bindPrevTipHover(grid);
+    }
+
+    // Body Measurements (last 3 valid readings per metric). Pure HTML content —
+    // the card sizes itself, so no height-matching is needed here.
+    C().dumbbellChart(document.getElementById("dashBodyMeas"), bodyMeas.rows);
+  }
+
+  /** Label of the nth quick-add measurement row: "Measurement", "Measurement 2", … */
+  function qaMeasRowLabel(index) {
+    return index === 0 ? "Measurement" : "Measurement " + (index + 1);
+  }
+
+  /** Keep the submit button plural in sync with the number of measurement rows. */
+  function updateQaMeasSubmit(rowsEl) {
+    const submit = document.querySelector('#quickMeasForm button[type="submit"]');
+    const count = rowsEl ? rowsEl.children.length : 1;
+    if (submit && submit.lastChild && submit.lastChild.nodeType === 3) {
+      submit.lastChild.textContent = " Add measurement" + (count > 1 ? "s" : "");
+    }
+  }
+
+  /** One row of the quick-add measurement form: type + value + unit.
+   *  The date is shared above the rows, so every row defaults to it. */
+  function quickMeasRowHTML(index, selectedType) {
+    const types = measurementTypes();
+    const opts = types.map((t) => `<option value="${esc(t)}" ${t === selectedType ? "selected" : ""}>${t}</option>`).join("");
+    const id = "qm" + (index === 0 ? "" : index + 1);
+    return `<div class="qa-meas-row" data-qa-row="${index}">
+      <div class="field">
+        <label for="${id}Type">${qaMeasRowLabel(index)}</label>
+        <select class="select qm-type" id="${id}Type">${opts}
+          <option value="__custom__">➕ Custom…</option>
+        </select>
+        <input class="input qm-custom" id="${id}CustomType" type="text" placeholder="Custom type" style="margin-top:8px;display:none">
+      </div>
+      <div class="field">
+        <label for="${id}Value">Value</label>
+        <input class="input qm-value" id="${id}Value" type="number" step="any" min="0" placeholder="e.g. 149.2">
+      </div>
+      <div class="field">
+        <label for="${id}Unit">Unit</label>
+        <select class="select qm-unit" id="${id}Unit">${unitOptsHTML(unitDefault(selectedType))}</select>
+      </div>
+      <button type="button" class="mini-btn danger qa-meas-remove" data-action="remove-meas-row" aria-label="Remove this measurement" title="Remove this measurement">✕</button>
+    </div>`;
+  }
+
+  function quickAddCardHTML() {
+    const mode = state.qaMode;
+    const measTypes = state.qaMeasTypes && state.qaMeasTypes.length ? state.qaMeasTypes : ["Weight"];
+    return `
+      <div class="card quick-add big-card">
+        <div class="card-title">
+          <h3>⚡ Quick add</h3>
+          <div class="seg" role="group" aria-label="Quick add type">
+            <button type="button" class="seg-btn ${mode === "workout" ? "is-active" : ""}" data-qamode="workout">💪 Workout</button>
+            <button type="button" class="seg-btn ${mode === "measurement" ? "is-active" : ""}" data-qamode="measurement">📏 Measurement</button>
+          </div>
+        </div>
+        <form id="quickAddForm" ${mode === "workout" ? "" : "hidden"}>
+          <div class="form-grid">
+            <div class="field">
+              <label for="qaDate">Date</label>
+              <input class="input" id="qaDate" name="date" type="date" value="${St().todayISO()}">
+            </div>
+            <div class="field" style="grid-column:1/-1">
+              <label for="qaPickerToggle">Type</label>
+              ${typePickerHTML("qa", [])}
+              <input type="hidden" id="qaType" name="type" value="">
+            </div>
+            <div class="field">
+              <label for="qaDuration">Duration (min)</label>
+              <input class="input" id="qaDuration" name="duration" type="number" min="0" step="1" placeholder="45">
+            </div>
+            <div class="field">
+              <label for="qaCalories">Calories</label>
+              <input class="input" id="qaCalories" name="calories" type="number" min="0" step="1" placeholder="420">
+            </div>
+          </div>
+          <div class="quick-actions">
+            <button type="submit" class="btn btn-primary">${ICONS.plus} Add workout</button>
+          </div>
+        </form>
+        <form id="quickMeasForm" ${mode === "measurement" ? "" : "hidden"}>
+          <div class="field">
+            <label for="qmDate">Date</label>
+            <input class="input" id="qmDate" name="date" type="date" value="${St().todayISO()}">
+          </div>
+          <div class="qa-meas-rows" id="qaMeasRows">
+            ${measTypes.map((t, i) => quickMeasRowHTML(i, t)).join("")}
+          </div>
+          <div class="quick-actions">
+            <button type="button" class="btn btn-ghost" data-action="add-meas-row">${ICONS.plus} Add another</button>
+            <button type="submit" class="btn btn-primary">${ICONS.plus} Add measurement${measTypes.length > 1 ? "s" : ""}</button>
+          </div>
+        </form>
+      </div>`;
+  }
+
+  function statCard({ title, icon: iconName, cls, rows }) {
+    return `
+      <div class="card stat">
+        <div class="stat-top">
+          <span class="stat-label">${esc(title)}</span>
+          ${icon(iconName, "stat-icon " + cls)}
+        </div>
+        ${rows.map((r) => `
+          <div class="stat-row">
+            <span class="l">${r.emoji || ""} ${esc(r.label)}</span>
+            <span class="v">${esc(r.value)} ${r.delta != null ? deltaPill(r.delta) : ""}</span>
+          </div>`).join("")}
+      </div>`;
+  }
+
+  function deltaPill(v) {
+    if (v === 0) return `<span class="delta flat">±0</span>`;
+    const cls = v > 0 ? "up" : "down";
+    return `<span class="delta ${cls}">${v > 0 ? "▲" : "▼"} ${St().fmtNum(Math.abs(v))}</span>`;
+  }
+
+  /**
+   * Large comparison KPI card ("This week" / "This month") — a headline
+   * workout count + % pill vs the previous period, plus a compact grid of
+   * secondary metrics (days, calories, duration, intensity), each with its
+   * own delta pill. Shares the large-card tier (title + sub) with the chart
+   * cards below it.
+   */
+  function periodCard({ title, sub, value, pct, vs, period, cur, prev, streakLabel }) {
+    // Hover tip (revealed after 2s on a pill): the previous period's actual value.
+    const tip = prev.workouts
+      ? { label: "Last " + period + ":", value: St().fmtNum(prev.workouts) + (prev.workouts === 1 ? " workout" : " workouts") }
+      : null;
+    return `
+      <div class="card period-card">
+        <div class="card-title">
+          <h3>${esc(title)}</h3>
+          <span class="sub">${esc(sub)}</span>
+        </div>
+        <div class="period-body">
+          <div class="period-hero">
+            <div class="period-value">${St().fmtNum(value)}<span>${value === 1 ? "workout" : "workouts"}</span></div>
+            ${pctPill(pct, vs, tip)}
+          </div>
+          <div class="stat-mini-grid">
+            ${metricTile("Rest streak", cur.restStreak, prev.restStreak, (v) => v + " days", period, "", { lowerIsBetter: true, emptyWhenZero: false })}
+            ${metricTile("Calories", cur.calories, prev.calories, (v) => St().fmtNum(v), period, "kcal")}
+            ${metricTile("Duration", cur.duration, prev.duration, (v) => St().fmtDuration(v), period)}
+            ${metricTile("Avg kcal / workout", cur.avgCal, prev.avgCal, (v) => St().fmtNum(v), period, "kcal")}
+            ${metricTile("Avg time / workout", cur.avgDur, prev.avgDur, (v) => St().fmtDuration(v), period)}
+            ${metricTile("Calories / day", cur.calPerDay, prev.calPerDay, (v) => St().fmtNum(v), period, "kcal")}
+            ${metricTile(streakLabel || "Current streak", cur.curStreak, null, (v) => v + " days", period, "", { emptyWhenZero: false })}
+            ${bestDayTile(cur.bestDay, prev.bestDay, period)}
+            ${metricTile("Best streak", cur.bestStreak, prev.bestStreak, (v) => v + " days", period)}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  /**
+   * Normalize a week/month stats object for the metric tiles. Computes the
+   * per-workout averages from the raw aggregates so both periods behave
+   * identically; opts: { daysInPeriod, bestStreak, restStreak, bestDay } for
+   * metrics that need the period length or a run-of-days computation the
+   * stats object lacks.
+   */
+  function periodMetrics(s, opts) {
+    const o = opts || {};
+    return {
+      workouts: s.workouts,
+      days: s.days,
+      calories: s.calories,
+      duration: s.duration,
+      avgCal: s.workouts ? s.calories / s.workouts : null,
+      avgDur: s.workouts ? s.duration / s.workouts : null,
+      calPerDay: o.daysInPeriod ? s.calories / o.daysInPeriod : null,
+      curStreak: o.currentStreak != null ? o.currentStreak : null,
+      bestDay: o.bestDay != null ? o.bestDay : null,
+      bestStreak: o.bestStreak != null ? o.bestStreak : (s.bestStreak != null ? s.bestStreak : null),
+      restStreak: o.restStreak != null ? o.restStreak : (s.restStreak != null ? s.restStreak : null)
+    };
+  }
+
+  /**
+   * Compact stat tile: label + current value + signed % pill vs the previous
+   * period. opts: { lowerIsBetter } flips the pill colors so a drop reads
+   * green (used for rest days, where less is good); { emptyWhenZero: false }
+   * keeps 0 meaningful instead of collapsing the tile to an em dash (a rest
+   * streak of 0 days means "trained every single day in the period").
+   */
+  function metricTile(label, cur, prev, fmt, period, unit, opts) {
+    const o = opts || {};
+    const hasPrev = prev != null && prev > 0;
+    // null current value (e.g. average with no workouts) or nothing recorded
+    // in either period → em dash, no pill — never a misleading percentage.
+    // Zero stays visible only when the caller says it is a real value.
+    if (cur == null || (cur <= 0 && !hasPrev && o.emptyWhenZero !== false)) return `<div class="stat-mini"><div class="l">${esc(label)}</div><div class="v">—</div></div>`;
+    const val = cur > 0 ? fmt(cur) : (o.emptyWhenZero === false ? fmt(cur) : "0");
+    const tip = hasPrev ? { label: "Last " + period + ":", value: fmt(prev) + (unit ? " " + unit : "") } : null;
+    const pill = hasPrev ? pctPill(St().pctVsPrev(cur > 0 ? cur : 0, prev), "", tip, o.lowerIsBetter) : "";
+    return `<div class="stat-mini"><div class="l">${esc(label)}</div><div class="v">${val} ${pill}</div></div>`;
+  }
+
+  /** Best-day tile: shows only the best day's date; the kcal metrics of both periods
+   *  appear on the % pill's hover tooltip vs the previous period's best day. */
+  function bestDayTile(cur, prev, period) {
+    if (!cur) return `<div class="stat-mini"><div class="l">Best day</div><div class="v">—</div></div>`;
+    const val = esc(St().shortDate(cur.date));
+    let pill = "";
+    if (prev) {
+      const tip = {
+        label: "This " + period + ":",
+        value: esc(St().shortDate(cur.date)) + " · " + St().fmtNum(cur.calories) + " kcal · last " + period + ": " + esc(St().shortDate(prev.date)) + " · " + St().fmtNum(prev.calories) + " kcal"
+      };
+      pill = pctPill(St().pctVsPrev(cur.calories, prev.calories), "", tip);
+    }
+    return `<div class="stat-mini"><div class="l">Best day</div><div class="v">${val} ${pill}</div></div>`;
+  }
+
+  /** Delta pill in the "2026 vs 2025" style — signed percentage, optional period label, and an optional hover tip revealing the previous period's actual value. With lowerIsBetter, colors flip so a decrease reads green (e.g. rest days). */
+  function pctPill(pct, vs, tip, lowerIsBetter) {
+    const suffix = vs ? " vs " + vs : "";
+    const attrs = tip ? ` data-prev="${esc(tip.value)}" data-prev-label="${esc(tip.label)}"` : "";
+    if (pct === 0) return `<span class="delta flat"${attrs}>±0%${suffix}</span>`;
+    const up = pct > 0;
+    // Base class follows the raw direction; with lowerIsBetter the good-down /
+    // bad-up marker overrides its colors (a falling rest streak reads green).
+    const cls = up ? "up" : "down";
+    const inv = lowerIsBetter ? (up ? " bad-up" : " good-down") : "";
+    return `<span class="delta ${cls}${inv}"${attrs}>${up ? "▲" : "▼"} ${St().fmtDelta(pct)}%${suffix}</span>`;
+  }
+
+  /* --- hover-to-reveal: previous period's value after a 0.3s hover on a pill --- */
+  let prevTipBound = false;
+  let prevTipTimer = null;
+
+  /** Show the previous-period value tooltip near the cursor. Positioning lives
+   *  in Charts.showTipHTML so every tooltip edge-flips the same way. */
+  function showPrevTip(pill, e) {
+    C().showTipHTML(`<b>${esc(pill.getAttribute("data-prev-label") || "")}</b> ${esc(pill.getAttribute("data-prev") || "")}`, e.clientX, e.clientY);
+  }
+
+  /** Event delegation on the dashboard grid: hover a pill 0.3s → show the previous value. */
+  function bindPrevTipHover(grid) {
+    grid.addEventListener("mouseover", (e) => {
+      const pill = e.target.closest(".delta[data-prev]");
+      if (!pill) return;
+      clearTimeout(prevTipTimer);
+      prevTipTimer = setTimeout(() => {
+        prevTipTimer = null;
+        showPrevTip(pill, e);
+      }, 300);
+    });
+    // Once visible, follow the pointer; while the 0.3s is still counting, keep the anchor.
+    grid.addEventListener("mousemove", (e) => {
+      if (prevTipTimer) return;
+      const pill = e.target.closest(".delta[data-prev]");
+      if (pill && !document.getElementById("chartTooltip").hidden) showPrevTip(pill, e);
+    });
+    grid.addEventListener("mouseout", (e) => {
+      const pill = e.target.closest(".delta[data-prev]");
+      if (!pill) return;
+      clearTimeout(prevTipTimer);
+      prevTipTimer = null;
+      Focus.Charts.hideTip();
+    });
+  }
+
+  /** Progress toward the user's goals (set in Settings). Shown as a stat card. */
+  function goalsCardHTML() {
+    const g = Store().settings.goals || {};
+    const has = g.calPerDay != null || g.durPerDay != null || g.workoutsPerWeek != null;
+    if (!has) {
+      return statCard({
+        title: "Goals", icon: "target", cls: "amber",
+        rows: [{ label: "No goals set — add them in Settings", value: "🎯", emoji: "" }]
+      });
+    }
+    const today = St().todayISO();
+    const agg = St().dayAggregates(Store().workouts).get(today);
+    const cal = agg ? agg.calories : 0;
+    const dur = agg ? agg.duration : 0;
+    const wk = St().weeklyStats(Store().workouts, today, Store().settings.weekStartsOn).cur.workouts;
+    // Daily completion comes from the shared goal logic (calorie and time are
+    // judged independently); only the weekly workout target is local here.
+    const hits = St().dailyGoalStatus(Store().workouts, g).get(today);
+    const row = (label, icon, cur, goal, unit, met) => {
+      if (goal == null) return null;
+      return { label, value: `${St().fmtNum(cur)} / ${St().fmtNum(goal)} ${unit} ${met ? "✅" : "⏳"}`, emoji: icon };
+    };
+    return statCard({
+      title: "Goals", icon: "target", cls: "amber",
+      rows: [
+        row("Calories (today)", "🔥", cal, g.calPerDay, "kcal", !!(hits && hits.calHit)),
+        row("Duration (today)", "⏱️", dur, g.durPerDay, "min", !!(hits && hits.timeHit)),
+        row("Workouts (this week)", "🎯", wk, g.workoutsPerWeek, "", wk >= g.workoutsPerWeek)
+      ].filter(Boolean)
+    });
+  }
+
+  /** Workouts from the most recent N distinct workout days (all workouts on those days). */
+  function recentDays(all, n) {
+    const seen = new Set();
+    const sorted = all.slice().sort((a, b) => b.date.localeCompare(a.date));
+    for (const w of sorted) {
+      seen.add(w.date);
+      if (seen.size >= n) break;
+    }
+    return sorted.filter((w) => seen.has(w.date));
+  }
+
+  /** One row per workout for the dashboard's Recent-activity card. Tapping a
+   *  row jumps to that day in the Calendar's day panel, where every log of
+   *  the day can be added, edited or deleted. */
+  function recentRows(list) {
+    return list.map((w) => {
+      return `
+        <div class="wk-row" data-day="${w.date}" data-calinfo="1" role="button" tabindex="0" title="Open ${w.date}">
+          <span class="type-badges">${typeBadgesHTML(w.type)}</span>
+          <div class="wk-date"><b>${St().shortDate(w.date)}</b><span>${St().weekdayName(w.date)}</span></div>
+          <div class="wk-meta">
+            ${w.calories != null ? `<div class="m"><b>${St().fmtNum(w.calories)}</b><span>kcal</span></div>` : ""}
+            ${w.duration != null ? `<div class="m"><b>${w.duration}</b><span>min</span></div>` : ""}
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  /* ---------------- public ---------------- */
+
+  Object.assign(Focus.UI, {
+    renderDashboard, bodyMeasCompare,
+    quickMeasRowHTML, qaMeasRowLabel, updateQaMeasSubmit
+  });
+})(window.Focus);
