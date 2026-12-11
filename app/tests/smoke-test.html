@@ -13,9 +13,9 @@
 <script src="../js/seed-data.js"></script>
 <script src="../js/version.js"></script>
 <script src="../js/store.js?v=13"></script>
-<script src="../js/stats.js?v=16"></script>
+<script src="../js/stats.js?v=17"></script>
 <script src="../js/progressEngine.js?v=3"></script>
-<script src="../js/charts.js?v=19"></script>
+<script src="../js/charts.js?v=20"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
 <script src="../js/ui/core.js?v=1"></script>
@@ -455,6 +455,8 @@ function dump() {
     const sep5 = Focus.Store.workouts.filter((w) => w.date === "2026-09-05");
     for (const w of sep5) await Focus.Store.deleteWorkout(w.id);
     ok("cleanup restores 92 workouts after round-trip suite", Focus.Store.workouts.length === 92, "n=" + Focus.Store.workouts.length);
+    const availYears = S.availableYears(Focus.Store.workouts, Focus.Store.measurements);
+    ok("year selector offers only the current year + data years (no phantom 2024/2025)", JSON.stringify(availYears) === JSON.stringify([2026]), JSON.stringify(availYears));
 
     // --- report insights engine (pure; runs on the pristine 92-workout seed) ---
     const pct = S.pctChange;
@@ -583,6 +585,9 @@ function dump() {
       Focus.Charts.lineChart(h2, ms.map((m) => m.label), [{ name: "c", values: ms.map((m) => m.calories) }], { height: 100 });
       ok("lineChart renders svg", h2.querySelectorAll("svg").length === 1);
       ok("lineChart has a fainter minor grid (12 minor + 5 major lines)", h2.querySelectorAll("line.grid-minor").length === 12 && h2.querySelectorAll("line.grid-major").length === 5);
+      const h3 = document.createElement("div"); document.body.appendChild(h3);
+      Focus.Charts.lineChart(h3, ["Jan", "Feb", "Mar"], [{ name: "c", values: [10, null, 30] }], { height: 100, hoverSlot: true });
+      ok("lineChart hoverSlot renders one full-column hit area per month with data", h3.querySelectorAll("rect.hover-slot").length === 2);
       const h4 = document.createElement("div"); document.body.appendChild(h4);
       Focus.Charts.compareBars(h4, cmp.months.map((m) => ({ label: m.label, a: m.a.workouts, b: m.b.workouts })), { a: "2026", b: "2025", colorA: "#6366f1", colorB: "#10b981", valueFmt: (v) => v + " workouts" });
       ok("compareBars renders rows", h4.querySelectorAll(".bars-compare .bars-row").length === 12);

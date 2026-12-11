@@ -209,7 +209,7 @@
           <div class="t"><b>${mStats.duration ? St().fmtDuration(mStats.duration) : "—"}</b><span>duration</span></div>
           <div class="t"><b>${mStats.bestStreak ? mStats.bestStreak + "d" : "—"}</b><span>best workout streak</span></div>
         </div>
-        ${gLine}        ${(() => { const range = St().monthRange(year, month); const top = St().bestTrainingDay(all, range.start, range.end); return `<div class="month-training-highlight"><div><b>🏅 Best training day</b><span>${top ? St().prettyDate(top.date) + " · " + top.workouts + " workouts · " + St().fmtNum(top.calories) + " kcal" : "No workout recorded this month."}</span></div></div>`; })()}
+        ${gLine}        ${(() => { const range = St().monthRange(year, month); const top = St().bestTrainingDay(all, range.start, range.end); return `<div class="month-training-highlight"><div><b>🏅 Best training day:</b> <span>${top ? St().prettyDate(top.date) + " · " + St().plural(top.workouts, "workout") + " · " + St().fmtNum(top.calories) + " kcal" : "No workout recorded this month."}</span></div></div>`; })()}
         <div style="font-size:13px;color:var(--text-dim)">Click a day to see its workouts.</div>
         <div class="day-actions">
           <button class="btn btn-primary" data-action="quick-add">${ICONS.plus} Add workout</button>

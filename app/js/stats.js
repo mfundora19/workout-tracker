@@ -1265,15 +1265,14 @@
     return map;
   }
 
-  /** Years present in data (sorted desc) plus a couple around today. */
+  /** The current year plus every year present in data (sorted desc) — never
+   *  empty phantom years, so the year selector only offers years that
+   *  actually have something to show. */
   function availableYears(workouts, measurements) {
     const set = new Set([new Date().getFullYear()]);
     workouts.forEach((w) => set.add(yearOf(w.date)));
     measurements.forEach((m) => set.add(yearOf(m.date)));
-    const arr = Array.from(set).sort((a, b) => b - a);
-    const min = Math.min(...arr, new Date().getFullYear());
-    for (let y = min - 1; y >= min - 2; y--) arr.push(y);
-    return Array.from(new Set(arr)).sort((a, b) => b - a);
+    return Array.from(set).sort((a, b) => b - a);
   }
 
   /** Years with at least one workout, newest first — the Analytics year-over-year
