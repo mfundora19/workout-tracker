@@ -1,0 +1,52 @@
+/* ---------- Color theme cards (Settings > Appearance) ---------- */
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; }
+.theme-card {
+  display: flex; flex-direction: column; gap: 8px; text-align: left;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2);
+  padding: 10px; cursor: pointer; color: var(--text);
+  transition: border-color .15s, box-shadow .15s, transform .15s;
+  position: relative;
+}
+.theme-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+.theme-card.is-active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft), 0 0 0 3px var(--accent); }
+.theme-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme-card .tc-check {
+  position: absolute; top: 7px; right: 7px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--accent); color: var(--accent-contrast);
+  display: none; align-items: center; justify-content: center; font-size: 12px; font-weight: 800;
+}
+.theme-card.is-active .tc-check { display: inline-flex; }
+/* Color theme row: the active theme is a static label, only Change expands. */
+.theme-seg .seg-btn { display: inline-flex; align-items: center; }
+.seg-btn.seg-static { cursor: default; }
+.theme-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); margin-right: 7px; }
+.theme-preview {
+  display: block; border-radius: 9px; overflow: hidden;
+  background: var(--pv-bg); border: 1px solid rgba(128, 128, 128, .25);
+}
+.theme-preview .pv-nav { display: flex; align-items: center; gap: 5px; padding: 6px 8px; background: var(--pv-surface); }
+.theme-preview .pv-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pv-accent); flex: none; }
+.theme-preview .pv-line { height: 5px; border-radius: 3px; background: var(--pv-text); opacity: .55; }
+.theme-preview .pv-body { display: flex; align-items: flex-end; gap: 5px; padding: 8px; min-height: 52px; }
+.theme-preview .pv-bar { flex: 1; border-radius: 2px 2px 0 0; }
+.theme-preview .pv-side { display: flex; flex-direction: column; gap: 4px; flex: 1.2; }
+.theme-card .tc-name { font-size: 13px; font-weight: 700; }
+.theme-card .tc-tag { font-size: 11px; color: var(--text-faint); font-weight: 600; }
+.goal-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 14px 0 16px; }
+.goal-form .goal-field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-dim); margin-bottom: 6px; }
+.goal-actions { display: flex; align-items: flex-end; }
+.suffix { align-self: stretch; display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; color: var(--text-faint); background: var(--surface-3); border-radius: 10px; padding: 0 12px; }
+.remind-picker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.remind-picker .input { width: 88px; }
+.remind-picker input[type="time"] { width: 132px; min-width: 132px; font-variant-numeric: tabular-nums; }
+.remind-picker .select { width: auto; min-width: 76px; }
+.info-pop .info-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; color: var(--text-dim); line-height: 1.45; }
+.info-pop .info-list b { color: var(--text); }
+.setting-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 13px 0 2px; flex-wrap: wrap; }
+.setting-row .setting-label { flex: 1 1 240px; min-width: 0; }
+.setting-row .input-with-unit { flex: 1 1 200px; max-width: 280px; min-width: 170px; }
+.setting-label b { display: block; font-size: 14px; }
+.setting-label span { font-size: 12.5px; color: var(--text-dim); }
+.about-list { margin: 0; padding-left: 2px; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; color: var(--text-dim); }
+.about-list code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; font-family: var(--mono); font-size: 12px; color: var(--text); }
+

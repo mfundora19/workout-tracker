@@ -1,0 +1,50 @@
+/* ---------- Responsive ---------- */
+@media (max-width: 1200px) {
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .dash-compare, .dash-charts { grid-template-columns: 1fr; }
+  .month-detail { grid-template-columns: 1fr; }
+  .progress-grid { flex-direction: column; }
+  .journey-hero { flex-direction: column; gap: 12px; }
+  .jh-current { border-right: 0; border-bottom: 1px solid var(--border); padding-right: 0; padding-bottom: 12px; }
+  .composition-extras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1100px) {
+  .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settings-grid, .tools-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 1024px) {
+  .sidebar { width: 78px; flex: 0 0 78px; padding: 18px 10px 14px; }
+  .brand-text, .nav-item span { display: none; }
+  .nav-item { justify-content: center; padding: 11px; }
+  .sidebar-foot { justify-content: center; }
+  .main { padding: 0 20px 50px; }
+}
+@media (max-width: 720px) {
+  .app { flex-direction: column; }
+  .sidebar { width: 100%; height: auto; flex: none; flex-direction: row; align-items: center; gap: 6px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--border); position: sticky; top: 0; }
+  .brand { padding: 0 10px 0 0; }
+  .nav { min-width: 0; flex: 1 1 0; flex-direction: row; overflow-x: auto; gap: 2px; }
+  .nav-item { width: auto; flex: 0 0 auto; padding: 9px 12px; }
+  .topbar { flex-wrap: wrap; }
+  .quick-add .form-grid { grid-template-columns: 1fr 1fr; }
+  .qa-meas-row { grid-template-columns: 1fr 1fr; }
+  #quickMeasForm > .field { max-width: none; }
+  .form-grid { grid-template-columns: 1fr; }
+  .day-actions { flex-direction: column; }
+  .data-stats { grid-template-columns: repeat(2, 1fr); }
+  .data-grid { grid-template-columns: 1fr; }
+  .data-status { grid-template-columns: repeat(2, 1fr); }
+  .import-grid { grid-template-columns: 1fr; }
+  .pdf-opts { grid-template-columns: 1fr; }
+  .imp-report { grid-template-columns: repeat(2, 1fr); }
+  .month-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-greeting h2 { font-size: 18px; }
+  .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Very narrow phones: stack the KPI cards so labels never wrap. */
+@media (max-width: 520px) {
+  .dash-stats { grid-template-columns: 1fr; }
+  .period-value { font-size: 34px; }
+  .period-card .stat-mini .delta { font-size: 10px; padding: 1px 6px; }
+}
+
