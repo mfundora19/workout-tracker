@@ -75,7 +75,11 @@
 
   /**
    * opts: { labels[], series: [{name, values[], color}], height, unit,
-   *         valueFmt(v), yFmt, highlight: [idx...], gridLines: 4 }
+   *         valueFmt(v), yFmt, highlight: [idx...], gridLines: 4,
+   *         stacked: bool — stack the series bottom-up per label (one bar
+   *           per label, segments in series order) with the axis scaled to
+   *           the tallest stack; stackTotals: bool — print the stack total
+   *           above each bar }
    */
   function barChart(container, labels, series, opts = {}) {
     if (!labels.length) { emptyChart(container); return; }
@@ -84,7 +88,10 @@
     const pad = { t: 14, r: 8, b: 26, l: 44 };
     const plotW = W - pad.l - pad.r;
     const plotH = H - pad.t - pad.b;
-    const max = Math.max(1, ...series.flatMap((s) => s.values), 1);
+    const stackSum = (i) => series.reduce((a, s) => a + (Number(s.values[i]) || 0), 0);
+    const max = opts.stacked
+      ? Math.max(1, ...labels.map((_, i) => stackSum(i)))
+      : Math.max(1, ...series.flatMap((s) => s.values), 1);
     const nice = niceMax(max);
     const gridLines = 4;
     const n = labels.length;
@@ -111,8 +118,40 @@
       svg.appendChild(t);
     }
 
-    // bars
+    // bars (grouped side-by-side, or one bottom-up stack per label)
     labels.forEach((lb, i) => {
+      if (opts.stacked) {
+        const total = series.reduce((a, s) => a + (Number(s.values[i]) || 0), 0);
+        const bw = Math.min(38, groupW * 0.55);
+        const x = pad.l + i * groupW + groupW / 2 - bw / 2;
+        let y = pad.t + plotH;
+        let topSi = -1;
+        series.forEach((s, si) => { if (Number(s.values[i]) > 0) topSi = si; });
+        series.forEach((s, si) => {
+          const v = Number(s.values[i]) || 0;
+          if (!(v > 0)) return;
+          const bh = Math.max(2, (v / nice) * plotH);
+          y -= bh;
+          const dim = opts.highlight && !opts.highlight.includes(i) ? 0.4 : 0.88;
+          const delay = animsOn() ? `--bd:${Math.min(i * 35, 420)}ms` : "";
+          // Only the topmost segment gets rounded top corners (and only
+          // when it is tall enough for the curve to fit inside it).
+          const bar = (si === topSi && bh > 6)
+            ? el("path", {
+              d: `M${x} ${y + 5}Q${x} ${y} ${x + 5} ${y}L${x + bw - 5} ${y}Q${x + bw} ${y} ${x + bw} ${y + 5}L${x + bw} ${y + bh}L${x} ${y + bh}Z`,
+              fill: colors[si], opacity: dim, style: delay
+            })
+            : el("rect", { x, y, width: bw, height: bh, fill: colors[si], opacity: dim, style: delay });
+          bindTip(bar, tipForSeries(s, lb, v, opts));
+          svg.appendChild(bar);
+        });
+        if (opts.stackTotals && total > 0) {
+          const t = el("text", { x: x + bw / 2, y: y - 6, "text-anchor": "middle", "font-size": 10.5, "font-weight": 700, fill: textFaint });
+          t.textContent = compact(total);
+          svg.appendChild(t);
+        }
+        return;
+      }
       series.forEach((s, si) => {
         const v = s.values[i];
         if (v == null) return;

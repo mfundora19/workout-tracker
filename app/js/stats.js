@@ -389,6 +389,51 @@
   }
 
   /**
+   * Per-weekday breakdown of workout mentions by type, in the configured
+   * week order. The topN types of the year (same mention-counting as
+   * typeBreakdown — a "Back, Biceps" record counts once for each type) get
+   * their own series; every other mention folds into an "Other" remainder
+   * (merged with a real "Other" type when present, so totals stay exact).
+   * Returns { days: [names], series: [{ type, counts: [7] }], totals: [7] }.
+   */
+  function weekdayTypeStacks(workouts, year, weekStartsOn, topN) {
+    const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const start = weekStartIndex(weekStartsOn);
+    const perDay = Array.from({ length: 7 }, () => new Map());
+    const yearTotals = new Map();
+    for (const w of workouts) {
+      if (!w || typeof w.date !== "string" || yearOf(w.date) !== year || !validISODate(w.date)) continue;
+      const d = weekdayOf(w.date);
+      const parts = String(w.type || "Other").split(",").map((p) => p.trim()).filter(Boolean);
+      for (const t of (parts.length ? parts : ["Other"])) {
+        perDay[d].set(t, (perDay[d].get(t) || 0) + 1);
+        yearTotals.set(t, (yearTotals.get(t) || 0) + 1);
+      }
+    }
+    const top = Array.from(yearTotals.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, Math.max(1, topN || 3))
+      .map((e) => e[0]);
+    const order = Array.from({ length: 7 }, (_, i) => (start + i) % 7);
+    const series = top.map((t) => ({ type: t, counts: order.map((d) => perDay[d].get(t) || 0) }));
+    const rest = order.map((d) => {
+      let n = 0;
+      perDay[d].forEach((c, t) => { if (!top.includes(t)) n += c; });
+      return n;
+    });
+    if (rest.some((n) => n > 0)) {
+      const other = series.find((s) => s.type === "Other");
+      if (other) other.counts = other.counts.map((c, i) => c + rest[i]);
+      else series.push({ type: "Other", counts: rest });
+    }
+    return {
+      days: order.map((d) => names[d]),
+      series,
+      totals: order.map((_, i) => series.reduce((a, s) => a + s.counts[i], 0))
+    };
+  }
+
+  /**
    * Average session duration per month: the sum of valid recorded durations
    * divided by the number of workouts with a valid recorded duration.
    * Missing, non-finite and negative durations are excluded — never treated
@@ -1304,7 +1349,7 @@
     validISODate,
     periodRecoveryStats, trainingRecoveryStats, trainingRecoveryMonthStats, allTimeRecoveryStats, workoutHistoryStats, bestTrainingDay, monthRange,
     typeBreakdown, measurementStats, measurementSeries, latestMeasurementInMonth,
-    weekdayCounts, monthlyAvgDuration, intensityForCalories,
+    weekdayCounts, weekdayTypeStacks, monthlyAvgDuration, intensityForCalories,
     toCm, toKg, convertTo, latestOfType, calcBMI, bmiCategory, navyNeeds,
     calcNavyBodyFat, bodyCompClass, bfInfoRanges,
     pctChange, pctVsPrev, monthlyAnalysis, plural, volumeInsights, monthlyInsights, comparisonInsights,

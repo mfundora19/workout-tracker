@@ -12,12 +12,12 @@
 <script src="../js/seed-data.js"></script>
 <script src="../js/version.js"></script>
 <script src="../js/store.js?v=12"></script>
-<script src="../js/stats.js?v=13"></script>
+<script src="../js/stats.js?v=14"></script>
 <script src="../js/progressEngine.js?v=3"></script>
-<script src="../js/charts.js?v=16"></script>
+<script src="../js/charts.js?v=17"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
-<script src="../js/ui.js?v=35"></script>
+<script src="../js/ui.js?v=36"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
 const out = document.getElementById("out");
@@ -165,6 +165,15 @@ function dump() {
     ok("weekday counts follow Monday order with per-record counts", wdMon.map((d) => d.day).join(",") === "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday" && wdMon[2].count === 2 && wdMon[5].count === 1 && wdMon.reduce((s, d) => s + d.count, 0) === 3, JSON.stringify(wdMon));
     const wdSun = S.weekdayCounts(wdRecs, 2026, "sunday");
     ok("weekday counts follow Sunday order", wdSun[0].day === "Sunday" && wdSun[3].day === "Wednesday" && wdSun[3].count === 2, JSON.stringify(wdSun.map((d) => d.day)));
+
+    // --- weekday type stacks (stacked day-of-week chart) ---
+    const wsRecs = [
+      { date: "2026-01-05", type: "Back" },
+      { date: "2026-01-06", type: "Back, Chest" },
+      { date: "2026-01-11", type: "Walk" }
+    ];
+    const wsTop1 = S.weekdayTypeStacks(wsRecs, 2026, "monday", 1);
+    ok("type stacks order days Monday-first with top type + Other remainder", wsTop1.days[0] === "Monday" && wsTop1.series[0].type === "Back" && wsTop1.series[1].type === "Other" && wsTop1.series[1].counts[1] === 1 && wsTop1.series[1].counts[6] === 1 && wsTop1.totals[0] === 1 && wsTop1.totals[1] === 2 && wsTop1.totals[6] === 1, JSON.stringify(wsTop1.series.map((s) => [s.type, s.counts])));
 
     // --- monthly average session duration (analytics avg-duration chart) ---
     const mdAvg = S.monthlyAvgDuration([
@@ -741,6 +750,9 @@ function dump() {
     Focus.UI.renderAnalytics();
     ok("avg-duration renders once durations exist (missing excluded)", !!document.querySelector("#acAvgDur svg") && !document.querySelector("#acAvgDur .chart-empty"), document.querySelector("#acAvgDur").textContent.slice(0, 60));
     ok("avg-duration draws one lollipop dot for March only", document.querySelectorAll("#acAvgDur svg circle.pop").length === 1, "dots=" + document.querySelectorAll("#acAvgDur svg circle.pop").length);
+    const dowLegend = [...document.querySelectorAll("#acDayOfWeek .stack-legend .stk")].map((s) => s.textContent.trim());
+    ok("day-of-week stacks types with a legend", dowLegend.length === 2 && dowLegend.some((t) => t.includes("Cardio")) && dowLegend.some((t) => t.includes("Other")), dowLegend.join(" | "));
+    ok("day-of-week shows Cardio segments in type color", document.querySelectorAll('#acDayOfWeekChart svg path[fill="#f43f5e"], #acDayOfWeekChart svg rect[fill="#f43f5e"]').length === 3, "cardio segs=" + document.querySelectorAll('#acDayOfWeekChart svg [fill="#f43f5e"]').length);
     await Focus.Store.deleteWorkout(durA.id);
     await Focus.Store.deleteWorkout(durB.id);
     await Focus.Store.deleteWorkout(durC.id);
