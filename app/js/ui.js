@@ -2684,15 +2684,23 @@
       : `<div class="chart-empty">No workouts in ${year}.</div>`;
 
     // workouts by day of week (session counts, in the configured week order)
-    // workouts by day of week — vertical bars (session counts, in the
-    // configured week order), with the count in each tooltip.
-    const dw = St().weekdayCounts(all, year, Store().settings.weekStartsOn);
+    // workouts by day of week — stacked bars: the year's top 3 types per
+    // weekday (type colors match the Workout types card) plus an "Other"
+    // remainder, with the day total on top. Mentions count like the types
+    // card, so a "Back, Biceps" session counts once for each type.
+    const dws = St().weekdayTypeStacks(all, year, Store().settings.weekStartsOn, 3);
+    const dowEl = document.getElementById("acDayOfWeek");
     if (!all.some((w) => St().yearOf(w.date) === year)) {
-      document.getElementById("acDayOfWeek").innerHTML = `<div class="chart-empty">No workouts in ${year}.</div>`;
+      dowEl.innerHTML = `<div class="chart-empty">No workouts in ${year}.</div>`;
     } else {
-      C().barChart(document.getElementById("acDayOfWeek"), dw.map((d) => d.day), [{
-        name: "Workouts", values: dw.map((d) => d.count)
-      }], { height: 180, valueFmt: (v) => v + (v === 1 ? " workout" : " workouts") });
+      const legend = dws.series.map((s) => {
+        const st = typeStyle(s.type);
+        return `<span class="stk"><span class="sw" style="background:${st.color}"></span>${st.emoji} ${esc(s.type)}</span>`;
+      }).join("");
+      dowEl.innerHTML = `<div class="stack-legend">${legend}</div><div class="chart-wrap" id="acDayOfWeekChart"></div>`;
+      C().barChart(document.getElementById("acDayOfWeekChart"), dws.days, dws.series.map((s) => ({
+        name: s.type, values: s.counts, color: typeStyle(s.type).color
+      })), { height: 180, stacked: true, stackTotals: true, valueFmt: (v) => v + (v === 1 ? " workout" : " workouts") });
     }
 
     // average session duration (valid recorded durations only — months without
