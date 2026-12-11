@@ -24,10 +24,25 @@
   const S = window.Focus.Stats;
 
   const INK = {
-    dark: "#1E2233", accent: "#6366F1", accent2: "#8B5CF6",
-    success: "#10B981", warn: "#F59E0B", danger: "#EF4444", info: "#0EA5E9",
-    muted: "#6B7280", light: "#EEF0F8", grid: "#E5E7F0", white: "#FFFFFF"
+    dark: "#202437", accent: "#6366F1", accent2: "#8B5CF6",
+    success: "#15845D", warn: "#B7791F", danger: "#C94A4A", info: "#087FA8",
+    muted: "#838A9A", secondary: "#596174", light: "#F7F8FC", surface: "#F7F8FC",
+    grid: "#E9EBF2", border: "#E3E6EF", soft: "#EEF0FF", white: "#FFFFFF"
   };
+  // Print-friendly report palette (spec §7.3). INK stays as the code alias.
+  const REPORT_COLORS = INK;
+  const PAGE = {
+    width: 595.28, height: 841.89,
+    marginLeft: 44, marginRight: 44, marginTop: 42, marginBottom: 42,
+    footerHeight: 56
+  };
+  const TYPE = {
+    coverTitle: 30, coverSub: 11, section: 18, subsection: 11,
+    kpiValue: 18, kpiLabel: 8.5, body: 9.5, insightTitle: 9.5,
+    insightBody: 8.5, tableHead: 8, tableBody: 8.5, axis: 7.5,
+    footnote: 7.5, footer: 7.5
+  };
+  const SPACE = { xs: 4, sm: 6, md: 8, lg: 12, xl: 16, xxl: 24, cover: 32 };
 
   function hexToRgb(h) {
     const s = h.replace("#", "");
@@ -65,13 +80,19 @@
       s = s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"');
     }
     let out = "";
+    let dropped = 0;
     for (const ch of s) {
       const c = ch.codePointAt(0);
       if ((c >= 0x20 && c <= 0x7E) || c === 0xA9 || c === 0xAE || c === 0xB0 || c === 0xB7 ||
           (USE_FONT && SAFE_POINTS.has(c))) {
         out += ch;
+      } else if (c === 0x0A || c === 0x0D || c === 0x09) {
+        out += " ";
+      } else {
+        dropped++;
       }
     }
+    if (dropped > 0 && typeof fontFallbacks === "object" && fontFallbacks) fontFallbacks.dropped += dropped;
     return out;
   }
 
@@ -105,9 +126,10 @@
     }
     const W = doc.internal.pageSize.getWidth();
     const H = doc.internal.pageSize.getHeight();
-    const M = 44;
-    const CW = W - M * 2;
-    const FOOTER_H = 64;
+    const M = PAGE.marginLeft;
+    const CW = W - PAGE.marginLeft - PAGE.marginRight;
+    const FOOTER_H = PAGE.footerHeight;
+    const TOP_SAFE = PAGE.marginTop;
     const debug = opts.debug === true;
 
     /* ---------------- page-flow engine ---------------- */
@@ -118,32 +140,38 @@
     const pageYUsed = [0];
     const warnings = [];
     const elements = [];
+    const collisions = [];
+    const missing = [];
+    const fontFallbacks = { dropped: 0 };
 
-    function track(x, yy, w, h, name) {
-      if (!debug) return;
-      elements.push({ page, x: Math.round(x), y: Math.round(yy), w: Math.round(w), h: Math.round(h), name });
-      if (x < -0.5 || yy < -0.5 || x + w > W + 0.5 || yy + h > H + 0.5) {
-        warnings.push("overflow: " + name + " (page " + page + ") box=[" + Math.round(x) + "," + Math.round(yy) + "," + Math.round(w) + "," + Math.round(h) + "]");
-      }
+    function track(x, yy, w, h, name, type) {
+      const el = { page, x: Math.round(x), y: Math.round(yy), w: Math.round(w), h: Math.round(h), name, type: type || "block" };
+      if (debug) elements.push(el);
+      if (x < M - 0.5) warnings.push("margin-left: " + name + " (page " + page + ") x=" + Math.round(x));
+      if (x + w > M + CW + 0.5) warnings.push("margin-right: " + name + " (page " + page + ") right=" + Math.round(x + w));
+      if (yy < TOP_SAFE - 0.5 && page > 1) warnings.push("margin-top: " + name + " (page " + page + ") y=" + Math.round(yy));
+      if (yy + h > H - FOOTER_H + 0.5) warnings.push("footer-overlap: " + name + " (page " + page + ") bottom=" + Math.round(yy + h));
+      if (w <= 0 || h <= 0) warnings.push("invalid-size: " + name + " w=" + w + " h=" + h);
+      return el;
     }
 
     function header(title, sub) {
-      doc.setFillColor(...hexToRgb(INK.dark));
+      doc.setFillColor(...hexToRgb(INK.white));
       doc.rect(0, 0, W, 62, "F");
       doc.setFont(FONT, "bold");
-      doc.setFontSize(17);
-      doc.setTextColor(255, 255, 255);
-      doc.text(pdfSafe(title), M, 38);
+      doc.setFontSize(13);
+      doc.setTextColor(...hexToRgb(INK.dark));
+      doc.text(pdfSafe(title), M, 34);
       doc.setFont(FONT, "normal");
-      doc.setFontSize(9);
-      doc.setTextColor(185, 190, 210);
-      doc.text(pdfSafe(sub), M, 52);
+      doc.setFontSize(8.5);
+      doc.setTextColor(...hexToRgb(INK.muted));
+      doc.text(pdfSafe(sub), M, 48);
       doc.setFillColor(...hexToRgb(INK.accent));
-      doc.rect(0, 62, W, 2.5, "F");
+      doc.rect(0, 62, W, 2, "F");
     }
 
     function footer() {
-      doc.setFontSize(8);
+      doc.setFontSize(TYPE.footer);
       doc.setTextColor(...hexToRgb(INK.muted));
       doc.text("Focus - generated locally on this device", M, H - 22);
       doc.text("Page " + page, W - M, H - 22, { align: "right" });
@@ -198,19 +226,40 @@
     function richWrap(segs, maxW, size) {
       const lines = [];
       let line = [], lineW = 0;
+      const pushTok = (t, w) => {
+        if (line.length && lineW + w > maxW) {
+          lines.push(line);
+          line = [];
+          lineW = 0;
+        }
+        if (!line.length && /^\s/.test(t.t)) return;
+        line.push(t);
+        lineW += w;
+      };
       for (const seg of segs) {
         const tokens = seg.t.split(/(\s+)/).filter((w) => w.length > 0);
-        for (const tok of tokens) {
-          const t = { t: tok, b: seg.b };
-          const w = segW(t, size);
-          if (line.length && lineW + w > maxW) {
-            lines.push(line);
-            line = [];
-            lineW = 0;
+        for (let tok of tokens) {
+          if (/^\s+$/.test(tok)) {
+            pushTok({ t: " ", b: seg.b }, segW({ t: " ", b: seg.b }, size));
+            continue;
           }
-          if (!line.length && /^\s/.test(tok)) continue; // no leading space on a fresh line
-          line.push(t);
-          lineW += w;
+          let t = { t: tok, b: seg.b };
+          let w = segW(t, size);
+          if (w <= maxW) {
+            pushTok(t, w);
+          } else {
+            let part = "";
+            for (const ch of tok) {
+              const trial = part + ch;
+              if (segW({ t: trial, b: seg.b }, size) > maxW && part) {
+                pushTok({ t: part, b: seg.b }, segW({ t: part, b: seg.b }, size));
+                part = ch;
+              } else {
+                part = trial;
+              }
+            }
+            if (part) pushTok({ t: part, b: seg.b }, segW({ t: part, b: seg.b }, size));
+          }
         }
       }
       if (line.length) lines.push(line);
@@ -263,6 +312,31 @@
           warnings.push("page " + (i + 1) + " content reached y=" + used + " (limit " + Math.round(H - FOOTER_H) + ")");
         }
       });
+      if (fontFallbacks.dropped > 0) {
+        warnings.push("font-fallback: " + fontFallbacks.dropped + " unsupported char(s) stripped (see EXPORT-GUIDELINES §7.4)");
+      }
+      // Sibling overlap check (independent blocks only; parent-child allowed
+      // via type "container" which we do not emit as overlapping).
+      if (debug) {
+        const byPage = {};
+        elements.forEach((e) => { (byPage[e.page] = byPage[e.page] || []).push(e); });
+        Object.keys(byPage).forEach((p) => {
+          const list = byPage[p];
+          for (let i = 0; i < list.length; i++) {
+            for (let j = i + 1; j < list.length; j++) {
+              const a = list[i], b = list[j];
+              const overlapX = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+              const overlapY = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+              if (overlapX > 2 && overlapY > 2) {
+                const names = [a.name, b.name].join(" <> ");
+                // Insight/chart internals are drawn inside their own tracked box;
+                // only flag overlaps between top-level differing blocks.
+                if (a.name !== b.name) collisions.push("page " + p + ": " + names);
+              }
+            }
+          }
+        });
+      }
       const blob = doc.output("blob");
       const filename = "focus-report-" + year + (compareYear ? "-vs-" + compareYear : "") + ".pdf";
       const result = { blob, filename };
@@ -272,6 +346,11 @@
           pageYUsed: pageYUsedOut,
           maxYUsed: Math.max(...pageYUsedOut),
           warnings,
+          collisions,
+          missing,
+          fontFallbacks: { dropped: fontFallbacks.dropped },
+          pageSize: { w: Math.round(W * 100) / 100, h: Math.round(H * 100) / 100 },
+          bounds: { left: M, right: Math.round((M + CW) * 100) / 100, top: TOP_SAFE, bottom: Math.round((H - FOOTER_H) * 100) / 100 },
           elements
         };
       }
@@ -281,26 +360,27 @@
     /* ---------------- reusable blocks ---------------- */
 
     function addSection(num, title, sub) {
-      ensure(60);
+      // Keep-with-next: heading + at least 70pt of following content move together.
+      ensure(60 + 70);
       doc.setFillColor(...hexToRgb(INK.accent));
       doc.roundedRect(M, y, 22, 22, 4, 4, "F");
       doc.setFont(FONT, "bold");
       doc.setFontSize(11);
       doc.setTextColor(255, 255, 255);
       doc.text(String(num), M + 11, y + 15, { align: "center" });
-      doc.setFontSize(14);
+      doc.setFontSize(TYPE.section);
       doc.setTextColor(...hexToRgb(INK.dark));
       doc.text(pdfSafe(title), M + 32, y + 15);
       if (sub) {
         doc.setFont(FONT, "normal");
-        doc.setFontSize(8.5);
+        doc.setFontSize(TYPE.insightBody);
         doc.setTextColor(...hexToRgb(INK.muted));
         doc.text(pdfSafe(sub), M + 32, y + 28);
       }
-      doc.setDrawColor(...hexToRgb(INK.grid));
+      doc.setDrawColor(...hexToRgb(INK.border));
       doc.setLineWidth(0.8);
       doc.line(M, y + 40, M + CW, y + 40);
-      track(M, y, CW, 46, "section:" + num);
+      track(M, y, CW, 46, "section:" + num, "section");
       y += 54;
     }
 
@@ -367,16 +447,19 @@
 
     /** Small card: value (+unit), optional delta, label. Used in 2/4-col grids. */
     function drawKpiCard(x, yy, w, h, it) {
-      doc.setFillColor(...hexToRgb(INK.light));
+      doc.setFillColor(...hexToRgb(INK.surface));
       doc.roundedRect(x, yy, w, h, 6, 6, "F");
+      doc.setDrawColor(...hexToRgb(INK.border));
+      doc.setLineWidth(0.5);
+      doc.roundedRect(x, yy, w, h, 6, 6, "S");
       doc.setFillColor(...hexToRgb(it.tone ? toneColor(it.tone) : INK.accent));
       doc.roundedRect(x, yy, 3, h, 1.5, 1.5, "F");
       // value + unit on one line
       doc.setFont(FONT, "bold");
-      doc.setFontSize(14);
+      doc.setFontSize(TYPE.kpiValue);
       doc.setTextColor(...hexToRgb(INK.dark));
       const vx = x + 12;
-      doc.text(pdfSafe(String(it.value)), vx, yy + 21);
+      doc.text(pdfSafe(String(it.value)), vx, yy + 23);
       let vw = doc.getTextWidth(pdfSafe(String(it.value)));
       if (it.unit) {
         doc.setFont(FONT, "normal");
@@ -811,7 +894,10 @@
     const ms = S.monthlyStats(workouts, year);
     const st = S.streaks(workouts, S.todayISO());
     const labels = ms.map((m) => m.label);
-    const hasData = ys.workouts > 0;
+    const hasWorkouts = ys.workouts > 0;
+    const mYearAll = measurements.filter((m) => String(m.date).slice(0, 4) === String(year));
+    const hasMeas = mYearAll.length > 0;
+    const hasData = hasWorkouts || hasMeas;
 
     const kpiDelta = (row, fmt) => {
       if (!row || (row.a === 0 && row.b === 0)) return null;
@@ -825,23 +911,24 @@
 
     /* ================= PAGE 1 — COVER ================= */
 
-    doc.setFillColor(...hexToRgb(INK.dark));
-    doc.rect(0, 0, W, 205, "F");
+    // Print-friendly cover: white paper, slim accent bar, ink title.
+    doc.setFillColor(...hexToRgb(INK.white));
+    doc.rect(0, 0, W, H, "F");
     doc.setFillColor(...hexToRgb(INK.accent));
-    doc.rect(0, 205, W, 3, "F");
+    doc.rect(0, 0, W, 8, "F");
     doc.setFont(FONT, "bold");
-    doc.setFontSize(11);
-    doc.setTextColor(165, 172, 205);
-    doc.text("FOCUS  -  ANNUAL PROGRESS REPORT", M, 46);
-    doc.setFontSize(30);
-    doc.setTextColor(255, 255, 255);
-    doc.text(String(year) + " Progress Report", M, 88);
+    doc.setFontSize(TYPE.coverSub);
+    doc.setTextColor(...hexToRgb(INK.muted));
+    doc.text("FOCUS  ·  ANNUAL PROGRESS REPORT", M, 46);
+    doc.setFontSize(TYPE.coverTitle);
+    doc.setTextColor(...hexToRgb(INK.dark));
+    doc.text(String(year) + " Progress Report", M, 84);
     doc.setFont(FONT, "normal");
     doc.setFontSize(10.5);
-    doc.setTextColor(202, 207, 232);
-    doc.text("Workout & Fitness Tracker  -  generated " + S.prettyDate(S.todayISO()), M, 110);
+    doc.setTextColor(...hexToRgb(INK.secondary));
+    doc.text("Workout & Fitness Tracker  —  generated " + S.prettyDate(S.todayISO()), M, 106);
     doc.setFontSize(9);
-    doc.setTextColor(180, 186, 216);
+    doc.setTextColor(...hexToRgb(INK.secondary));
     const inYearW = workouts.filter((w) => S.yearOf(w.date) === year);
     if (inYearW.length) {
       const d1 = inYearW.reduce((a, b) => (a.date < b.date ? a : b)).date;
@@ -851,11 +938,11 @@
       doc.text("Reporting period: January 1 - December 31, " + year, M, 134);
     }
     if (cmp) doc.text("Comparison period: " + compareYear, M, 148);
-    doc.setDrawColor(...hexToRgb(INK.accent));
-    doc.setLineWidth(1);
-    doc.line(M, 176, M + CW, 176);
-    track(0, 0, W, 205, "cover-band");
-    y = 206;
+    doc.setDrawColor(...hexToRgb(INK.border));
+    doc.setLineWidth(0.8);
+    doc.line(M, 132, M + CW, 132);
+    track(M, 20, CW, 116, "cover-head", "header");
+    y = 148;
 
     // Executive summary paragraphs — deliberate breathing room between the
     // heading, each titled paragraph, the KPI row and the key insights.
@@ -879,7 +966,7 @@
       y += h;
     });
 
-    if (hasData) {
+    if (hasWorkouts) {
       y += 8;
       // Four highlight KPIs
       const hs = [
@@ -918,6 +1005,10 @@
           y += h + 5;
         });
       }
+    } else if (hasMeas) {
+      y += 8;
+      addText("No workouts were recorded in " + year + " — this report focuses on your body measurements below.",
+        { size: 9, color: INK.muted });
     } else {
       y += 8;
       addText("There is no workout data for " + year + ". Add workouts from the Calendar view and re-export the report.",
@@ -967,15 +1058,12 @@
     {
       addText("This section turns the raw totals into a readable story. Every statement below is computed from your records - nothing is estimated or assumed.", { size: 8.5, color: INK.muted });
       y += 12;
-      // Two insights per theme keeps the overview page tight; the deeper
-      // signals live in their own sections later in the report. For body
-      // measurements only the single most significant change is highlighted.
-      const measTop = meas.slice().sort((a, b) => Math.abs(b.magnitude || 0) - Math.abs(a.magnitude || 0))[0];
+      const measSorted = meas.slice().sort((a, b) => Math.abs(b.magnitude || 0) - Math.abs(a.magnitude || 0));
       const groups = [
         ["Volume", vol.slice(0, 2)],
         ["Consistency", cons.slice(0, 2)],
         ["Month by month", mi.slice(0, 2)],
-        ["Body measurements", measTop ? [measTop] : []]
+        ["Body measurements", measSorted.slice(0, 3)]
       ];
       groups.forEach(([label, items]) => {
         if (!items.length) return;
@@ -988,9 +1076,10 @@
 
     /* ================= SECTION 2 — KEY PERFORMANCE INDICATORS ================= */
 
+    if (hasWorkouts) {
     beginPage("Key Performance Indicators - " + year, "Headline metrics with year-over-year context where available");
-    addSection(2, "Key Performance Indicators", hasData ? "Your headline numbers for " + year : "Headline numbers");
-    if (!hasData) {
+    addSection(2, "Key Performance Indicators", hasWorkouts ? "Your headline numbers for " + year : "Headline numbers");
+    if (!hasWorkouts) {
       addText("No workout data for " + year + ".");
     } else {
       addKpiQuad([
@@ -1048,11 +1137,14 @@
       }
     }
 
+    } // end hasWorkouts §2
+
     /* ================= SECTION 3 — PROGRESS ANALYSIS ================= */
 
+    if (hasWorkouts) {
     beginPage("Progress Analysis - " + year, "Monthly trends for workouts, calories and duration");
     addSection(3, "Progress Analysis", "How your training evolved month by month");
-    if (!hasData) {
+    if (!hasWorkouts) {
       addText("Not enough data to chart a monthly trend for " + year + ".");
     } else {
       const caps = S.chartCaptions(workouts, year);
@@ -1072,12 +1164,14 @@
         sig.forEach((i) => addInsight(i));
       }
     }
+    } // end hasWorkouts §3
 
     /* ================= SECTION 4 — MONTHLY PERFORMANCE ================= */
 
+    if (hasWorkouts) {
     beginPage("Monthly Performance - " + year, "One compact view of every month");
     addSection(4, "Monthly Performance", "Workouts, active days, calories and duration by month");
-    if (!hasData) {
+    if (!hasWorkouts) {
       addText("Not enough data to build a monthly table for " + year + ".");
     } else {
       addTable(
@@ -1147,6 +1241,8 @@
         }
       }
     }
+
+    } // end hasWorkouts §4
 
     /* ================= SECTION 5 — YEAR OVER YEAR ================= */
 
@@ -1268,11 +1364,34 @@
         addText(mSingles.map((s) => s.type + " has only one reading in " + year + " (" + S.fmtNum(s.latest.value, 1) + (s.unit ? " " + s.unit : "") + " on " + S.shortDate(s.latest.date) + ") - not enough to chart a trend.").join("  "),
           { size: 8.5, color: INK.muted });
       }
+      // Body-composition snapshot (dated, estimated, non-diagnostic).
+      try {
+        const stt = Focus.Store.settings || {};
+        const pick = (names) => {
+          const low = names.map((n) => String(n).toLowerCase());
+          const cands = mYearAll.filter((m) => low.includes(String(m.type).toLowerCase()));
+          cands.sort((a, b) => a.date < b.date ? 1 : -1);
+          return cands[0] || null;
+        };
+        const wRec = pick(["weight"]);
+        const hRec = pick(["height"]);
+        const heightCm = hRec ? Number(hRec.value) : (stt.height != null && (stt.heightUnit || "cm") === "cm" ? Number(stt.height) : null);
+        if (wRec && heightCm && S.calcBMI && S.bodyCompClass) {
+          const bmi = S.calcBMI(heightCm, Number(wRec.value));
+          if (bmi != null) {
+            const cat = S.bodyCompClass(stt.sex === "female" ? "female" : "male", bmi, null);
+            y += 6;
+            ensure(52);
+            addText("Body composition snapshot (based on latest available profile + records, not a year-end reconstruction)", { size: 9, bold: true, color: INK.dark });
+            addRich("BMI **" + S.fmtNum(bmi, 1) + "**" + (cat && cat.label ? " (" + cat.label + ")" : "") + " from weight **" + S.fmtNum(Number(wRec.value), 1) + "** on **" + S.shortDate(wRec.date) + "**. Body-fat estimates need waist (+ hips for women) and neck — see Tools for the full Navy estimate. This is an estimate, not a medical assessment.", { size: 8.5, color: INK.muted });
+          }
+        }
+      } catch (e) { /* composition is optional; never break the report */ }
     }
 
     /* ================= SECTION 7 — CONSISTENCY & STREAKS ================= */
 
-    if (hasData) {
+    if (hasWorkouts) {
       beginPage("Consistency & Streaks - " + year, "How regularly you trained");
       addSection(7, "Consistency & Streaks", "Frequency, streaks and the rhythm of your year");
       const weekStartsOn = Focus.Store.settings.weekStartsOn === "sunday" ? "sunday" : "monday";
@@ -1345,6 +1464,15 @@
       addText("Report generated locally on this device. All figures are computed from your own records; this report is an estimate of your progress, not a medical assessment.",
         { size: 7.5, color: INK.muted });
     }
+
+    /* ================= SECTION 9 — METHODOLOGY & DATA NOTES ================= */
+
+    beginPage("Methodology & Data Notes - " + year, "What the numbers mean");
+    addSection(9, "Methodology & Data Notes", "Definitions, limits and how to read this report");
+    addRich("A **workout** is one logged session; a **workout day** is a calendar day with at least one workout. A session tagged **Back, Biceps** counts as **one workout** but **two type mentions**.", { size: 8.5, color: INK.dark });
+    addRich("Averages divide by workouts with data (**avg calories/workout**, **avg duration/workout**); missing duration or calories are omitted from that average, never treated as zero. **Streaks** count consecutive workout days ending today (or yesterday if today is empty).", { size: 8.5, color: INK.muted });
+    addRich("Body changes compare **initial vs latest** recorded values in the year with **% change** when the baseline allows it; one reading cannot form a trend. Body-fat and BMI are **estimates** from stored profile + records (Navy method, +/-3-4%), not a medical assessment and not a historical year-end reconstruction unless dated as such.", { size: 8.5, color: INK.muted });
+    addRich("Report window is **Jan 1 - Dec 31, " + year + "**; actual coverage ends at your latest record. Generated **" + S.prettyDate(S.todayISO()) + "** locally on this device; comparison year **" + (compareYear || "none") + "**. Charts are vector and print-friendly; no data leaves your browser.", { size: 8.5, color: INK.muted });
 
     /* ---------------- finish ---------------- */
 
