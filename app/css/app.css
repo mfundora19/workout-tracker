@@ -1215,9 +1215,23 @@ table.data-table { width: 100%; border-collapse: collapse; background: var(--sur
 .adv-row.danger b { color: var(--danger); }
 
 /* PDF report modal */
-.pdf-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 4px 0 10px; }
-.pdf-opts label { font-size: 11px; font-weight: 700; color: var(--text-faint); text-transform: uppercase; letter-spacing: .4px; display: flex; flex-direction: column; gap: 6px; }
-.pdf-opts .select, .pdf-opts select { width: 100%; }
+.pdf-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 6px 0 12px; }
+.pdf-opts label { font-size: 11px; font-weight: 700; color: var(--text-faint); text-transform: uppercase; letter-spacing: .4px; display: flex; flex-direction: column; gap: 8px; }
+.pdf-opts .select {
+  width: 100%;
+  appearance: none; -webkit-appearance: none;
+  padding-right: 34px;
+  font-weight: 600;
+  background-color: var(--surface-2);
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-faint) 50%), linear-gradient(135deg, var(--text-faint) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+.pdf-opts .select:hover { border-color: var(--accent); background-color: var(--surface); }
+.pdf-opts .select:focus-visible, .pdf-opts .select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.pdf-opts .select option { background: var(--surface); color: var(--text); font-weight: 500; }
 
 /* Import preview: per-kind breakdown */
 .imp-kind { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 14px; }
