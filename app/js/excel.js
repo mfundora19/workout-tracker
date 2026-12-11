@@ -93,6 +93,13 @@
     const wb = XLSX.utils.book_new();
     const years = S.availableYears(Focus.Store.workouts, Focus.Store.measurements);
     const selYear = Focus.Store.settings.selectedYear;
+    if (!years.length) {
+      const wb0 = XLSX.utils.book_new();
+      const ws0 = XLSX.utils.aoa_to_sheet([["Focus — Workout & Fitness Tracker"],["No data yet — add workouts or measurements, then re-export."]]);
+      XLSX.utils.book_append_sheet(wb0, ws0, "Overview");
+      const out0 = XLSX.write(wb0, { bookType: "xlsx", type: "array", cellStyles: true });
+      return new Blob([out0], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    }
     // availableYears returns insertion order, so the "latest year" must be
     // derived numerically — years[years.length-1] is NOT the maximum.
     const year = years.includes(selYear) ? selYear : Math.max(...years);

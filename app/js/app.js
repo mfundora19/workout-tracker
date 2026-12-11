@@ -18,6 +18,7 @@
 
   const App = {
     currentView: "dashboard",
+    _exportBusy: {},
 
     year() {
       return Number(Focus.Store.settings.selectedYear) || new Date().getFullYear();
@@ -759,10 +760,19 @@
           renderCurrent();
           break;
         case "export-excel": {
-          const blob = Focus.Excel.exportExcel();
-          downloadBlob(blob, "focus-export-" + S().todayISO() + ".xlsx");
-          Focus.App.setSetting("lastExcelExportAt", new Date().toISOString()).then(() => Focus.UI.renderData());
-          Focus.UI.toast("Excel workbook downloaded — open it in Excel or Google Sheets");
+          if (App._exportBusy.excel) break;
+          App._exportBusy.excel = true;
+          try {
+            const blob = Focus.Excel.exportExcel();
+            if (!blob || !blob.size) throw new Error("empty workbook");
+            downloadBlob(blob, "focus-export-" + S().todayISO() + ".xlsx");
+            Focus.App.setSetting("lastExcelExportAt", new Date().toISOString()).then(() => Focus.UI.renderData());
+            Focus.UI.toast("Excel workbook downloaded — open it in Excel or Google Sheets");
+          } catch (e) {
+            Focus.UI.toast("Excel export failed: " + e.message, "error", 5000);
+          } finally {
+            App._exportBusy.excel = false;
+          }
           break;
         }
         case "export-pdf":
@@ -783,12 +793,21 @@
           break;
         }
         case "export-backup": {
+          if (App._exportBusy.backup) break;
+          App._exportBusy.backup = true;
+          try {
           const blob = new Blob([JSON.stringify(Focus.Store.exportBackup(), null, 2)], { type: "application/json" });
+          if (!blob || !blob.size) throw new Error("empty backup");
           downloadBlob(blob, "focus-workout-" + S().todayISO() + ".json");
           Focus.App.setSetting("lastBackupAt", new Date().toISOString());
           Focus.UI.closeModal(); // safety: close any open modal
           Focus.UI.hideBackupBanner(); // "Back up now" on the banner
           Focus.UI.toast("Full backup downloaded — keep it safe 🗄️");
+          } catch (e) {
+            Focus.UI.toast("Backup failed: " + e.message, "error", 5000);
+          } finally {
+            App._exportBusy.backup = false;
+          }
           break;
         }
         case "export-csv": {
