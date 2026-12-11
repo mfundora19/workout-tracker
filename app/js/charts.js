@@ -71,6 +71,19 @@
     container.innerHTML = '<div class="chart-empty"><span>📭</span><div>' + (msg || "Not enough data to chart yet.") + "</div></div>";
   }
 
+  /* Faint minor grid: splits every major y-interval in four so small changes
+   * read against something without adding label noise. Same grid color as
+   * the majors, only more transparent. */
+  function minorGrid(svg, pad, W, plotH, majors, grid, minorPer) {
+    const per = minorPer || 4;
+    for (let i = 0; i < majors; i++) {
+      for (let k = 1; k < per; k++) {
+        const y = pad.t + plotH - (plotH * (i + k / per)) / majors;
+        svg.appendChild(el("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: grid, "stroke-width": 1, opacity: 0.35, class: "grid-minor" }));
+      }
+    }
+  }
+
   /* ---------------- bar chart ---------------- */
 
   /**
@@ -104,19 +117,22 @@
     const success = cssVar("--success", "#10b981");
     const grid = cssVar("--chart-grid", "#e8eaf3");
     const textFaint = cssVar("--text-faint", "#9499ab");
+    // Theme chart palette: each theme paints its own 5 series colors.
+    const palette = [cssVar("--chart-1", accent), cssVar("--chart-2", accent2), cssVar("--chart-3", success), cssVar("--chart-4", cssVar("--info", "#0ea5e9")), cssVar("--chart-5", cssVar("--warn", "#f59e0b"))];
 
-    const colors = series.map((s, i) => s.color || (i === 0 ? accent : i === 1 ? accent2 : success));
+    const colors = series.map((s, i) => s.color || palette[i % palette.length]);
     const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": series.map((s) => s.name).join(" vs ") });
 
     // grid + y labels
     for (let i = 0; i <= gridLines; i++) {
       const y = pad.t + plotH - (plotH * i) / gridLines;
-      svg.appendChild(el("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: grid, "stroke-width": 1 }));
+      svg.appendChild(el("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: grid, "stroke-width": 1, class: "grid-major" }));
       const label = compact((nice * i) / gridLines);
       const t = el("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", "font-size": 10.5, fill: textFaint });
       t.textContent = label;
       svg.appendChild(t);
     }
+    minorGrid(svg, pad, W, plotH, gridLines, grid);
 
     // bars (grouped side-by-side, or one bottom-up stack per label)
     labels.forEach((lb, i) => {
@@ -237,17 +253,20 @@
     const success = cssVar("--success", "#10b981");
     const grid = cssVar("--chart-grid", "#e8eaf3");
     const textFaint = cssVar("--text-faint", "#9499ab");
+    // Theme chart palette: each theme paints its own 5 series colors.
+    const palette = [cssVar("--chart-1", accent), cssVar("--chart-2", accent2), cssVar("--chart-3", success), cssVar("--chart-4", cssVar("--info", "#0ea5e9")), cssVar("--chart-5", cssVar("--warn", "#f59e0b"))];
 
-    const colors = series.map((s, i) => s.color || (i === 0 ? accent : i === 1 ? accent2 : success));
+    const colors = series.map((s, i) => s.color || palette[i % palette.length]);
     const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
 
     for (let i = 0; i <= 4; i++) {
       const y = pad.t + plotH - (plotH * i) / 4;
-      svg.appendChild(el("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: grid, "stroke-width": 1 }));
+      svg.appendChild(el("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: grid, "stroke-width": 1, class: "grid-major" }));
       const t = el("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", "font-size": 10.5, fill: textFaint });
       t.textContent = compact(domainMin + (nice * i) / 4);
       svg.appendChild(t);
     }
+    minorGrid(svg, pad, W, plotH, 4, grid);
 
     const xAt = (value) => pad.l + ((value - xMin) / Math.max(1e-9, xMax - xMin)) * plotW;
     const xOf = (i) => rawX ? xAt(rawX[i]) : pad.l + (n === 1 ? plotW / 2 : (i / Math.max(1, n - 1)) * plotW);
@@ -392,18 +411,19 @@
     const base = pad.t + plotH;
     const yOf = (v) => base - (Math.max(0, v) / nice) * plotH;
 
-    const color = s.color || cssVar("--accent", "#6366f1");
+    const color = s.color || cssVar("--chart-1", cssVar("--accent", "#6366f1"));
     const grid = cssVar("--chart-grid", "#e8eaf3");
     const textFaint = cssVar("--text-faint", "#9499ab");
     const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": s.name });
 
     for (let i = 0; i <= 4; i++) {
       const y = pad.t + plotH - (plotH * i) / 4;
-      svg.appendChild(el("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: grid, "stroke-width": 1 }));
+      svg.appendChild(el("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: grid, "stroke-width": 1, class: "grid-major" }));
       const t = el("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", "font-size": 10.5, fill: textFaint });
       t.textContent = compact((nice * i) / 4);
       svg.appendChild(t);
     }
+    minorGrid(svg, pad, W, plotH, 4, grid);
 
     const fmt = opts.valueFmt || ((x) => x);
     s.values.forEach((v, i) => {
@@ -439,12 +459,13 @@
   /* ---------------- paired-dot comparison (dumbbell) ---------------- */
 
   /**
-   * One row per metric: the previous value (muted dot) joined to the current
-   * value (accent dot) by a subtle line. Each row scales independently, so
-   * metrics with different units never share an axis. The numeric change is
-   * carried by `delta` text — the graphic only shows direction, so small
-   * variations are padded rather than stretched edge to edge.
-   * rows: [{ label, icon, prev: { value, note } | null, cur: { value, note } | null,
+   * One row per metric: up to 3 readings as dots on their own scale —
+   * oldest muted on the left, latest in accent on the right — joined by a
+   * subtle line. Each row scales independently, so metrics with different
+   * units never share an axis. The numeric change is carried by `delta`
+   * text — the graphic only shows direction, so small variations are
+   * padded rather than stretched edge to edge.
+   * rows: [{ label, icon, points: [{ value, note }] (oldest first),
    *          delta: string | null, empty: string }]
    * opts: { height (svg row height, default 44) }
    */
@@ -467,32 +488,40 @@
       head.innerHTML = `<span class="db-label">${row.icon || ""} ${row.label}</span>` +
         (row.delta != null ? `<span class="delta flat">${row.delta}</span>` : "");
       box.appendChild(head);
-      if (row.prev && row.cur) {
-        const lo = Math.min(row.prev.value, row.cur.value);
-        const hi = Math.max(row.prev.value, row.cur.value);
+      if (row.points && row.points.length >= 2) {
+        const vals = row.points.map((p) => p.value);
+        const lo = Math.min(...vals);
+        const hi = Math.max(...vals);
         const mid = (hi + lo) / 2;
         let half = (hi - lo) * 0.8;
         if (half < Math.abs(mid) * 0.01) half = Math.abs(mid) * 0.01;
         if (!(half > 0)) half = 1;
         const x = (v) => pad.l + ((v - (mid - half)) / (2 * half)) * plotW;
         const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": row.label });
-        svg.appendChild(el("line", { x1: x(row.prev.value), y1: H / 2, x2: x(row.cur.value), y2: H / 2, stroke: track, "stroke-width": 4, "stroke-linecap": "round" }));
-        svg.appendChild(el("circle", { cx: x(row.prev.value), cy: H / 2, r: 7, fill: muted }));
-        svg.appendChild(el("circle", { cx: x(row.cur.value), cy: H / 2, r: 8, fill: accent }));
+        svg.appendChild(el("line", { x1: x(vals[0]), y1: H / 2, x2: x(vals[vals.length - 1]), y2: H / 2, stroke: track, "stroke-width": 4, "stroke-linecap": "round" }));
+        row.points.forEach((p, i) => {
+          const last = i === row.points.length - 1;
+          const dot = el("circle", { cx: x(p.value), cy: H / 2, r: last ? 8 : 7, fill: last ? accent : muted, opacity: last ? 1 : 0.55 + (0.25 * i) / Math.max(1, row.points.length - 1) });
+          bindTip(dot, `<b>${row.label}</b><div class="row">${p.note}</div>`);
+          svg.appendChild(dot);
+        });
         box.appendChild(svg);
-      } else if (row.prev || row.cur) {
-        // Only one side has a reading: a single centered dot, no line, so no
-        // fake distance is implied.
+      } else if (row.points && row.points.length === 1) {
+        // A single reading: a centered dot, no line, so no fake
+        // distance is implied.
         const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": row.label });
-        svg.appendChild(el("circle", { cx: W / 2, cy: H / 2, r: 8, fill: row.cur ? accent : muted }));
+        svg.appendChild(el("circle", { cx: W / 2, cy: H / 2, r: 8, fill: accent }));
         box.appendChild(svg);
       }
       const meta = document.createElement("div");
       meta.className = "db-meta";
       const side = (r, cls, fallback) => `<span class="${cls}">${r ? r.note : fallback}</span>`;
-      meta.innerHTML = row.prev || row.cur
-        ? side(row.prev, "db-prev", row.empty) + side(row.cur, "db-cur", row.empty)
-        : `<span class="db-empty">${row.empty}</span>`;
+      const pts = row.points || [];
+      meta.innerHTML = pts.length >= 2
+        ? side(pts[0], "db-prev", row.empty) + side(pts[pts.length - 1], "db-cur", row.empty)
+        : pts.length === 1
+          ? `<span class="db-cur">${pts[0].note}</span>`
+          : `<span class="db-empty">${row.empty}</span>`;
       box.appendChild(meta);
       wrap.appendChild(box);
     });
