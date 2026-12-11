@@ -771,7 +771,7 @@ function dump() {
     const emberAccent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().toLowerCase();
     ok("switching ctheme changes the live palette", draculaAccent === "#7c3aed" && emberAccent === "#ea580c", draculaAccent + " vs " + emberAccent);
     ok("charts default to the theme chart palette", (() => { const d = document.createElement("div"); document.body.appendChild(d); Focus.Charts.barChart(d, ["Jan", "Feb"], [{ name: "w", values: [3, 5] }], { height: 60 }); const bar = d.querySelector("path"); const want = getComputedStyle(document.documentElement).getPropertyValue("--chart-1").trim(); return bar && bar.getAttribute("fill") === want; })());
-    ok("backup carries ctheme and restore leaves the live theme untouched", Focus.Store.exportBackup().settings.ctheme === "ember" && await Focus.Store.importBackup(Focus.Store.exportBackup()).then((r) => r.added === 0 && Focus.Store.settings.ctheme === "ember"));
+    ok("backup carries ctheme and a self-import keeps it", Focus.Store.exportBackup().settings.ctheme === "ember" && await Focus.Store.importBackup(Focus.Store.exportBackup()).then((r) => r.added === 0 && Focus.Store.settings.ctheme === "ember"));
     Focus.UI.state.settingsTab = "preferences";
     Focus.UI.state.cthemeOpen = false;
     Focus.UI.renderSettings();
@@ -785,6 +785,35 @@ function dump() {
     Focus.UI.renderSettings();
     ok("picking a theme applies it and collapses the picker", Focus.UI.state.cthemeOpen === false && document.querySelectorAll(".theme-card").length === 0 && document.documentElement.getAttribute("data-ctheme") === "nord" && Focus.Store.settings.ctheme === "nord", document.documentElement.getAttribute("data-ctheme") + "/" + String(document.querySelectorAll(".theme-card").length));
     await Focus.Store.setSetting("ctheme", "ember");
+    document.documentElement.setAttribute("data-ctheme", "ember");
+    Focus.UI.renderSettings();
+
+    // --- JSON backup restores exported settings (GitHub issue #1) ---
+    const prefsBefore = JSON.parse(JSON.stringify(Focus.Store.settings));
+    await Focus.Store.setSettings({
+      height: 171, age: 31, neck: 37, heightUnit: "cm", neckUnit: "cm",
+      weightUnit: "kg", weekStartsOn: "sunday", theme: "light", ctheme: "nord",
+      animations: false, customTypes: ["Yoga"], removedTypes: ["Bike"],
+      goals: { calPerDay: 450, durPerDay: 35, workoutsPerWeek: 4, weight: 70, goalWeightUnit: "kg" }
+    });
+    const prefsBackup = Focus.Store.exportBackup();
+    await Focus.Store.setSettings({
+      height: null, age: null, neck: null, weightUnit: "lb", weekStartsOn: "monday",
+      theme: "system", ctheme: "ember", animations: true, customTypes: [], removedTypes: [],
+      goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null, weight: null, goalWeightUnit: null }
+    });
+    await Focus.Store.setSetting("selectedYear", 2025);
+    await Focus.Store.setSetting("lastBackupAt", "2026-01-01");
+    const prefsPlan = Focus.Store.planBackupSettings(prefsBackup.settings);
+    ok("backup settings plan lists the changed preferences", prefsPlan.changed.includes("weightUnit") && prefsPlan.changed.includes("goals") && prefsPlan.changed.includes("ctheme"), prefsPlan.changed.join(","));
+    const prefsRes = await Focus.Store.importBackup(prefsBackup);
+    const sRestored = Focus.Store.settings;
+    ok("JSON backup restores profile, units, goals and appearance", prefsRes.settingsRestored.length >= 10 && sRestored.height === 171 && sRestored.age === 31 && sRestored.neck === 37 && sRestored.weightUnit === "kg" && sRestored.weekStartsOn === "sunday" && sRestored.goals.calPerDay === 450 && sRestored.goals.durPerDay === 35 && sRestored.goals.workoutsPerWeek === 4 && sRestored.goals.weight === 70 && sRestored.theme === "light" && sRestored.ctheme === "nord" && sRestored.animations === false && sRestored.customTypes.join(",") === "Yoga" && sRestored.removedTypes.join(",") === "Bike", JSON.stringify(prefsRes.settingsRestored));
+    ok("JSON restore keeps local bookkeeping (year, backup stamp, seed)", sRestored.selectedYear === 2025 && sRestored.lastBackupAt === "2026-01-01" && sRestored.seedVersion === prefsBefore.seedVersion, "year=" + sRestored.selectedYear + " backup=" + sRestored.lastBackupAt);
+    const badPrefs = Focus.Store.planBackupSettings({ ctheme: "bogus", weightUnit: "stone", goals: "nope" });
+    ok("invalid backup settings are ignored, not written", badPrefs.changed.length === 0, JSON.stringify(badPrefs));
+    await Focus.Store.setSettings(prefsBefore);
+    await Focus.Store.setSetting("selectedYear", prefsBefore.selectedYear);
     document.documentElement.setAttribute("data-ctheme", "ember");
     Focus.UI.renderSettings();
     ok("type colors swapped: Walk green, Abs orange, Legs dark blue", Focus.UI.typeStyle("Walk").color === "#84cc16" && Focus.UI.typeStyle("Abs").color === "#f97316" && Focus.UI.typeStyle("Legs").color === "#1e40af", JSON.stringify([Focus.UI.typeStyle("Walk").color, Focus.UI.typeStyle("Abs").color, Focus.UI.typeStyle("Legs").color]));

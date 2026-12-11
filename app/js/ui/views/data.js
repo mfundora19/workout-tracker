@@ -198,13 +198,21 @@
     const N = Focus.Store;
     const plan = N.planImport(workoutRows, measurementRows);
     const t = plan.totals;
-    if (!t.added && !t.updated && !t.invalid) { toast("Nothing to import — all records already exist unchanged.", "warn"); return; }
+    // A JSON backup also carries preferences. Plan them so a settings-only
+    // restore is possible and the preview can say what will change.
+    const prefs = extra.source === "json" && extra.backupData
+      ? N.planBackupSettings(extra.backupData.settings)
+      : { values: {}, changed: [] };
+    if (!t.added && !t.updated && !t.invalid && !prefs.changed.length) {
+      toast("Nothing to import — all records and settings already match.", "warn");
+      return;
+    }
 
     const pW = plan.workouts, pM = plan.measurements;
     const srcLabel = extra.source === "appdata"
       ? "Detected: Focus workbook export — records restore exactly from the internal _AppData sheet."
       : extra.source === "json"
-        ? "Detected: Focus JSON backup — full-fidelity restore."
+        ? "Detected: Focus JSON backup — full-fidelity restore of records and settings."
         : "Detected: Workouts & Measurements sheets — records are matched by content (add, update, never delete).";
 
     const sample = [
@@ -222,6 +230,7 @@
         <div class="ik"><span>Workouts</span><b class="add">+${pW.added.length}</b><b class="upd">↻${pW.updated.length}</b><b class="same">=${pW.skipped}</b><b class="bad">⚠${pW.invalid}</b></div>
         <div class="ik"><span>Measurements</span><b class="add">+${pM.added.length}</b><b class="upd">↻${pM.updated.length}</b><b class="same">=${pM.skipped}</b><b class="bad">⚠${pM.invalid}</b></div>
       </div>
+      ${prefs.changed.length ? `<p class="modal-sub" style="margin:0 0 14px">Settings: <b>${prefs.changed.length}</b> preference${prefs.changed.length === 1 ? "" : "s"} will be restored — profile, units, goals, appearance and custom types. This browser's selected year and reminder timestamps stay local.</p>` : ""}
       ${errors.length ? `
         <div class="imp-errors">
           <b>⚠ ${errors.length} row${errors.length === 1 ? "" : "s"} could not be imported</b>
@@ -244,7 +253,7 @@
         </div>` : `<p class="modal-sub">(Nothing to preview)</p>`}
       <div class="modal-actions">
         <button class="btn btn-ghost" data-close>Cancel</button>
-        <button class="btn btn-primary" id="confirmImport">Import ${t.added + t.updated} record${t.added + t.updated === 1 ? "" : "s"}</button>
+        <button class="btn btn-primary" id="confirmImport">${t.added + t.updated ? `Import ${t.added + t.updated} record${t.added + t.updated === 1 ? "" : "s"}` : "Restore settings"}</button>
       </div>`, {
       onOpen: (m) => {
         m.querySelector("#confirmImport").addEventListener("click", async () => {
@@ -254,11 +263,16 @@
               ? await N.importBackup(extra.backupData)
               : await N.importRecords(workoutRows, measurementRows);
             await N.setSetting("lastImportAt", new Date().toISOString());
+            // Restored preferences take effect at once (theme, palette, motion).
+            if (res.settingsRestored && res.settingsRestored.length && Focus.App && Focus.App.applyPreferences) {
+              Focus.App.applyPreferences();
+            }
             Focus.UI.renderData();
             const bits = [];
             if (res.added) bits.push(res.added + " added");
             if (res.updated) bits.push(res.updated + " updated");
             if (res.invalid) bits.push(res.invalid + " invalid");
+            if (res.settingsRestored && res.settingsRestored.length) bits.push(res.settingsRestored.length + " settings restored");
             toast("Import complete — " + (bits.join(", ") || "nothing to do") + ". Your dashboard has been updated.", "success", 5500);
           } catch (e) {
             toast("Import failed: " + e.message, "error", 5000);

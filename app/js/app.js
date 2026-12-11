@@ -54,6 +54,19 @@
       if (!App.shouldShowBackupReminder(today)) return;
       Focus.Store.setSetting("lastBackupReminderAt", today);
       Focus.UI.showBackupBanner();
+    },
+
+    /** Re-apply appearance and reminder preferences after a JSON restore,
+     *  so the restored theme, color palette and animations show at once. */
+    applyPreferences() {
+      const s = Focus.Store.settings;
+      const sysPref = () => (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      const mode = s.theme === "light" || s.theme === "dark" ? s.theme : "system";
+      document.documentElement.setAttribute("data-theme", mode === "system" ? sysPref() : mode);
+      applyCtheme(currentCthemeId());
+      applyMotionPref();
+      rescheduleWorkoutReminder();
+      renderCurrent();
     }
   };
 

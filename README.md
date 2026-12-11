@@ -56,7 +56,7 @@ anywhere. Storage is per-browser, so to move data between browsers or computers:
 2. Move the file, then **Data → Import JSON backup** on the other side.
    Imports are deduplicated — importing twice never creates duplicates.
 
-- **Export JSON backup** is the most important export: it is the only one that restores *everything* (workouts, measurements, settings). Make it regularly; it is highlighted first in **Data → Export** for that reason.
+- **Export JSON backup** is the most important export: it is the only one that restores *everything* — workouts, measurements and settings (profile, units, goals, appearance, custom types). Make it regularly; it is highlighted first in **Data → Export** for that reason. A restore keeps this browser's own bookkeeping local: the selected year and the backup/import reminder timestamps do not come from the file.
 - **Export Excel** produces a spreadsheet-friendly copy with clean, human-readable sheets (`Overview`, `Workouts`, `Measurements`, `Monthly Summary`, `Yearly Summary`, `Analytics`) that read perfectly in Google Sheets. A hidden `_AppData` sheet carries the internal record IDs and timestamps, so re-import is exact.
 - **Google Sheets archiving**: export → upload → archive; later download as `.xlsx` and import back. Imports show a preview (will add / will update / unchanged / invalid) and never delete local records — they match on stable ID, then identical content, then a human-edit key, and only add what's genuinely new.
 - **Export PDF Report** builds a multi-page **Progress & Analytics Report** locally — see below.
