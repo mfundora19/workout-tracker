@@ -2684,25 +2684,15 @@
       : `<div class="chart-empty">No workouts in ${year}.</div>`;
 
     // workouts by day of week (session counts, in the configured week order)
-    // workouts by day of week — horizontal ranking bars (same session counts,
-    // in the configured week order). Reads as a most/least-common ranking and
-    // stays visually distinct from the vertical bars and the duration lollipop.
+    // workouts by day of week — vertical bars (session counts, in the
+    // configured week order), with the count in each tooltip.
     const dw = St().weekdayCounts(all, year, Store().settings.weekStartsOn);
-    const dowEl = document.getElementById("acDayOfWeek");
     if (!all.some((w) => St().yearOf(w.date) === year)) {
-      dowEl.innerHTML = `<div class="chart-empty">No workouts in ${year}.</div>`;
+      document.getElementById("acDayOfWeek").innerHTML = `<div class="chart-empty">No workouts in ${year}.</div>`;
     } else {
-      const dwMax = Math.max(1, ...dw.map((d) => d.count));
-      const dwTotal = dw.reduce((a, d) => a + d.count, 0);
-      dowEl.innerHTML = dw.map((d) => {
-        const pct = dwTotal ? Math.round((d.count / dwTotal) * 100) : 0;
-        const label = d.count === 1 ? "workout" : "workouts";
-        const width = d.count ? Math.max((d.count / dwMax) * 100, 2.5) : 0;
-        return `<div class="type-bar-row" data-day="${esc(d.day)}" title="${esc(d.day)}: ${d.count} ${label} (${pct}% of ${year} workouts)">
-          <div class="tbr-head"><span>${esc(d.day)}</span><span class="tbr-meta"><span class="cnt">${d.count} ·</span><b class="pct">${pct}%</b></span></div>
-          <div class="tbr-track"><span style="width:${width}%;background:var(--accent)"></span></div>
-        </div>`;
-      }).join("");
+      C().barChart(document.getElementById("acDayOfWeek"), dw.map((d) => d.day), [{
+        name: "Workouts", values: dw.map((d) => d.count)
+      }], { height: 180, valueFmt: (v) => v + (v === 1 ? " workout" : " workouts") });
     }
 
     // average session duration (valid recorded durations only — months without
