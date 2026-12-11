@@ -1,0 +1,182 @@
+/* ---------- Views & grid ---------- */
+.view { animation: fadeUp .3s ease; padding-top: 4px; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 14px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow-sm);
+  padding: 18px;
+}
+.card-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.card-title h3 { margin: 0; font-size: 14.5px; font-weight: 700; letter-spacing: -.2px; }
+.card-title .sub { font-size: 12px; color: var(--text-faint); font-weight: 500; }
+.chart-wrap { width: 100%; }
+.chart-wrap svg { width: 100%; height: auto; display: block; }
+.chart-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 34px 10px; color: var(--text-faint); text-align: center; font-size: 13.5px; }
+
+/* Stat cards */
+.stat { position: relative; overflow: hidden; }
+.stat .stat-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.stat-label { font-size: 12.5px; font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: .5px; }
+.stat-icon { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); }
+.stat-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.stat-icon.green { background: var(--success-soft); color: var(--success); }
+/* The flame sits on a dark ember circle so the orange icon always stands
+   out — orange-on-orange washed out in both themes. */
+.stat-icon.amber { background: #292524; color: #fb923c; }
+.stat-icon.red { background: var(--danger-soft); color: var(--danger); }
+.stat-value { font-size: 27px; font-weight: 750; letter-spacing: -.6px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat-value small { font-size: 14px; font-weight: 600; color: var(--text-faint); }
+.stat-foot { margin-top: 8px; font-size: 12px; color: var(--text-faint); display: flex; align-items: center; gap: 5px; }
+.stat-foot .up { color: var(--success); font-weight: 700; }
+.stat-foot .down { color: var(--danger); font-weight: 700; }
+
+/* Delta pill */
+.delta { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+.delta.up { background: var(--success-soft); color: var(--success); }
+.delta.down { background: var(--danger-soft); color: var(--danger); }
+.delta.flat { background: var(--surface-3); color: var(--text-dim); }
+
+/* ---------- Forms ---------- */
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 13px; }
+.field label { font-size: 12.5px; font-weight: 600; color: var(--text-dim); }
+.input, .select, .textarea {
+  width: 100%; padding: 9px 12px;
+  border: 1px solid var(--border-strong); border-radius: 10px;
+  background: var(--surface-2); color: var(--text); font-size: 14px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+/* Quick add Date/Duration/Calories light up on hover like the Type picker. */
+#qaDate:hover, #qmDate:hover, #qaDuration:hover, #qaCalories:hover { border-color: var(--accent); }
+/* Native date-picker popup follows the app theme instead of staying white. */
+.input[type="date"], .input[type="time"] { color-scheme: light; }
+html[data-theme="dark"] .input[type="date"], html[data-theme="dark"] .input[type="time"] { color-scheme: dark; }
+/* Native dropdown popups follow the app theme (closed control keeps its own
+   surface; the opened menu must never flash plain white in dark themes). */
+.select, .year-select, .prog-horizon select { color-scheme: light; }
+html[data-theme="dark"] .select, html[data-theme="dark"] .year-select, html[data-theme="dark"] .prog-horizon select { color-scheme: dark; }
+.select option, .year-select option, .prog-horizon select option { background: var(--surface); color: var(--text); }
+.input::placeholder, .textarea::placeholder { color: var(--text-faint); }
+.input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.select { cursor: pointer; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.form-error { color: var(--danger); font-size: 12.5px; margin: -4px 0 10px; font-weight: 600; }
+
+/* ---------- Number steppers ---------- */
+/* The native browser spinner is hidden; app-styled − / + buttons (injected by
+   JS in ui.js) replace it. The buttons are real elements, so clicks work in
+   every browser — unlike restyling the WebKit pseudo-element, which stops
+   responding to clicks in current Chrome. */
+.input[type="number"] { padding-right: 36px; -moz-appearance: textfield; }
+.input[type="number"]::-webkit-inner-spin-button,
+.input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.stepper { position: relative; display: block; min-width: 0; }
+.stepper .input { width: 100%; }
+.input-with-unit .stepper { flex: 1; min-width: 0; }
+.stepper-btn {
+  position: absolute; right: 3px; width: 26px;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; background: transparent; color: var(--text-faint);
+  cursor: pointer; padding: 0; z-index: 1;
+  transition: background .15s, color .15s;
+}
+.stepper-btn.up { top: 3px; bottom: calc(50% + 1px); border-radius: 8px 8px 3px 3px; }
+.stepper-btn.down { top: calc(50% + 1px); bottom: 3px; border-radius: 3px 3px 8px 8px; }
+.stepper-btn:hover { background: var(--surface-3); color: var(--text); }
+.stepper-btn:active { background: var(--border); }
+.stepper-btn svg { width: 12px; height: 12px; display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- Chips / seg ---------- */
+.seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 3px; gap: 2px; }
+.seg-btn { border: 0; background: transparent; color: var(--text-dim); font-size: 13px; font-weight: 600; padding: 6px 14px; border-radius: 8px; transition: background .15s, color .15s; }
+.seg-btn.is-active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+/* Measurement section bar inside the add-measurement modal. */
+.seg-measure { display: flex; margin: 2px 0 14px; }
+.seg-measure .seg-btn { flex: 1; text-align: center; }
+.mtab[hidden] { display: none; }
+.chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 13px; border-radius: 99px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-dim); font-size: 13px; font-weight: 600;
+  transition: all .15s;
+}
+.chip:hover { border-color: var(--accent); color: var(--text); }
+.chip.is-active { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- Workout type multi-select ---------- */
+.type-picker-wrap { width: 100%; }
+.type-picker-toggle {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 8px 13px; border-radius: var(--radius-sm); border: 1px dashed var(--border-strong);
+  background: var(--surface-2); color: var(--text-dim); font-size: 12.5px; font-weight: 600;
+  cursor: pointer; transition: border-color .15s, color .15s, background .15s;
+}
+.type-picker-toggle:hover { border-color: var(--accent); color: var(--text); background: var(--surface); }
+.type-picker-toggle .tpt-value { flex: 1; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-width: 0; text-align: left; }
+.type-picker-toggle .tpt-placeholder { opacity: .65; font-weight: 500; }
+.type-picker-toggle .tpt-chev { font-size: 11px; opacity: .6; transition: transform .18s; }
+.type-picker-toggle.is-open .tpt-chev { transform: rotate(180deg); }
+.tpt-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 99px; white-space: nowrap;
+  background: color-mix(in srgb, var(--tc, var(--accent)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tc, var(--accent)) 28%, transparent);
+  color: var(--text);
+}
+.type-picker-body { margin-top: 8px; }
+.type-picker-body[hidden] { display: none; }
+html:not(.no-anim) .type-picker-body:not([hidden]) { animation: picker-in .18s ease; }
+@keyframes picker-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.type-picker { display: flex; flex-wrap: wrap; gap: 7px; }
+.type-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 13px; border-radius: 99px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text-dim); font-size: 12.5px; font-weight: 600;
+  cursor: pointer; transition: all .15s;
+}
+.type-chip:hover { border-color: var(--tc, var(--accent)); color: var(--text); transform: translateY(-1px); }
+.type-chip .tcdot { width: 7px; height: 7px; border-radius: 50%; background: var(--tc, var(--accent)); opacity: .45; transition: opacity .15s; }
+.type-chip.is-on { background: color-mix(in srgb, var(--tc, var(--accent)) 16%, transparent); border-color: var(--tc, var(--accent)); color: var(--text); }
+.type-chip.is-on .tcdot { opacity: 1; }
+/* ✕ only appears on unselected custom chips — it manages the picker list, so
+   it must never look like it can remove a type from the workout being edited. */
+.type-chip.is-on .type-chip-x { display: none; }
+.type-chip-x {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 15px; height: 15px; margin-left: 4px; border-radius: 50%;
+  background: var(--surface-3); color: var(--text-faint); font-size: 10px; line-height: 1;
+  cursor: pointer; transition: background .15s, color .15s;
+}
+.type-chip-x:hover { background: var(--danger); color: var(--accent-contrast); }
+.type-custom-row { display: flex; gap: 8px; margin-top: 9px; }
+.type-custom-row .input { flex: 1; }
+.type-badges { display: inline-flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+
+/* ---------- Badges ---------- */
+.badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
+.type-badge { background: var(--surface-3); color: var(--text-dim); }
+.type-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.streak-badge { background: var(--warn-soft); color: var(--warn); }
+
+/* ---------- Quick add ---------- */
+.quick-add { background: linear-gradient(135deg, var(--accent-soft), transparent 60%), var(--surface); }
+.quick-add .form-grid { grid-template-columns: 1.1fr 1fr 1fr .9fr; }
+.quick-actions { display: flex; gap: 10px; margin-top: 4px; }
+.quick-actions .btn { flex: 1; }
+/* Quick add measurements: one row per measurement sharing the date above, so
+   weight and waist can be logged in the same save. */
+#quickMeasForm > .field { max-width: 240px; }
+.qa-meas-rows { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.qa-meas-row { display: grid; grid-template-columns: 1.3fr 1fr .8fr auto; gap: 0 14px; align-items: start; }
+/* The first row is always required, so only extra rows can be removed. */
+.qa-meas-row[data-qa-row="0"] .qa-meas-remove { display: none; }
+.qa-meas-remove { margin-top: 24px; width: 32px; height: 32px; flex: none; }
+.qa-meas-row + .qa-meas-row { padding-top: 12px; border-top: 1px dashed var(--border); }
+

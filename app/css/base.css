@@ -1,0 +1,110 @@
+/* ---------- Base ---------- */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+  background-image: var(--bg-grad);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color .3s ease, color .3s ease;
+}
+
+/* Ambient background illumination — two slow-drifting glows behind the app. */
+body::before, body::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  width: 56vmax;
+  height: 56vmax;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.6s ease;
+}
+body::before {
+  /* Keep the bright core fully inside the viewport so the orb never looks
+     sliced by the top edge; only the gradient's transparent tail crosses it. */
+  top: -6vmax;
+  right: -15vmax;
+  background: radial-gradient(circle at 35% 35%, var(--glow-a), transparent 62%);
+}
+body::after {
+  bottom: -24vmax;
+  left: -17vmax;
+  background: radial-gradient(circle at 65% 65%, var(--glow-b), transparent 62%);
+}
+html:not(.no-anim) body::before { opacity: 1; animation: orbDriftA 36s ease-in-out infinite alternate; }
+html:not(.no-anim) body::after { opacity: 1; animation: orbDriftB 44s ease-in-out infinite alternate; }
+@keyframes orbDriftA {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(-4vmax, 3vmax, 0) scale(1.12); }
+}
+@keyframes orbDriftB {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(4vmax, -3vmax, 0) scale(1.1); }
+}
+
+[hidden] { display: none !important; }
+button { font-family: inherit; cursor: pointer; }
+input, select, textarea { font-family: inherit; }
+svg { display: block; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* ---------- Layout ---------- */
+.app { display: flex; min-height: 100vh; }
+
+.sidebar {
+  width: 232px;
+  flex: 0 0 232px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 14px 16px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  z-index: 20;
+}
+.brand { display: flex; align-items: center; gap: 11px; padding: 2px 8px 14px; }
+.brand-logo { color: var(--accent); display: flex; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.2; }
+.brand-text strong { font-size: 17px; letter-spacing: -.2px; }
+.brand-text span { font-size: 11.5px; color: var(--text-faint); }
+
+.nav { display: flex; flex-direction: column; gap: 3px; flex: 1; }
+.nav-item {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; padding: 10px 12px;
+  border: 0; border-radius: 11px;
+  background: transparent; color: var(--text-dim);
+  font-size: 14.5px; font-weight: 500;
+  text-align: left; transition: background .15s, color .15s;
+}
+.nav-item svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nav-item:hover { background: var(--surface-2); color: var(--text); }
+.nav-item.is-active {
+  background: var(--accent-soft); color: var(--accent); font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--accent-soft), 0 4px 16px -8px var(--accent-soft);
+}
+
+.sidebar-foot { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 8px 0; border-top: 1px solid var(--border); margin-top: 6px; }
+
+.main { flex: 1; min-width: 0; padding: 0 30px 60px; max-width: 1480px; margin: 0 auto; }
+
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 22px 0 18px; position: sticky; top: 0; z-index: 15;
+  background: linear-gradient(var(--bg) 75%, transparent);
+}
+.topbar-left { min-width: 0; }
+.page-title { margin: 0; font-size: 23px; font-weight: 700; letter-spacing: -.4px; }
+.page-subtitle { margin: 2px 0 0; font-size: 13.5px; color: var(--text-dim); }
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+

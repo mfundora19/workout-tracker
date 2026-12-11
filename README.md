@@ -206,9 +206,12 @@ is explicit in `Focus-Workout-Tracker.html` (and mirrored in
 
 Rule: new view-specific code belongs in that view's module; reusable UI goes
 in the matching `shared/` module; data and calculations stay out of `ui/`
-(`store.js`, `stats.js`, `progressEngine.js`, `charts.js`). CSS stays in the
-single organized `app/css/app.css` (design tokens first, then components,
-views, responsive, motion) — deliberately not split per view.
+(`store.js`, `stats.js`, `progressEngine.js`, `charts.js`). CSS lives in `app/css/` as layered modules (`tokens.css`, `base.css`,
+`controls.css`, `components.css`, `calendar.css`, `lists.css`, `overlays.css`,
+`analytics.css`, `data.css`, `tools.css`, `progress.css`, `settings.css`,
+`dashboard.css`, `responsive.css`, `motion.css`) centralized through `app.css`
+(a manifest of `@import`s in cascade order) — deliberately split by layer,
+not per view.
 
 ### Project layout
 
@@ -218,8 +221,9 @@ WorkoutTracker/
 ├── README.md
 ├── LICENSE
 ├── app/                    ← everything else lives here
-│   ├── css/                ← theme-token design system, six color themes × dark/light, motion
-│   │   └── app.css
+│   ├── css/                ← design system in layered modules, centralized via app.css
+│   │   ├── app.css         ← manifest (@import in cascade order)
+│   │   └── tokens/base/controls/components/calendar/lists/overlays/…css
 │   ├── js/                 ← application source
 │   │   ├── app.js          ← bootstrap & wiring
 │   │   ├── charts.js       ← SVG charts (zero dependencies)

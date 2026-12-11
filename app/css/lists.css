@@ -1,0 +1,48 @@
+/* ---------- Workout list ---------- */
+.filters { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+.filters .input, .filters .select { width: auto; }
+.filters .search { flex: 1; min-width: 180px; }
+.wk-group { margin-bottom: 22px; }
+.wk-group-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.wk-group-head h3 { margin: 0; font-size: 15.5px; }
+.wk-group-head span { font-size: 12.5px; color: var(--text-faint); font-weight: 600; }
+.wk-row {
+  display: flex; align-items: center; gap: 14px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 13px;
+  padding: 12px 14px; margin-bottom: 8px; transition: border-color .15s, box-shadow .15s;
+}
+.wk-row:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+/* Dashboard recent-activity rows jump to that day in the Calendar. */
+#dashRecent .wk-row { cursor: pointer; }
+/* Dashboard month days jump to that day; padding cells stay inert. */
+#dashMonthGrid .day-cell[data-day] { cursor: pointer; }
+.wk-date { min-width: 92px; }
+.wk-date b { display: block; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.wk-date span { font-size: 11px; color: var(--text-faint); font-weight: 600; text-transform: uppercase; }
+.wk-meta { display: flex; gap: 14px; margin-left: auto; align-items: center; }
+.wk-meta .m { text-align: right; }
+.wk-meta .m b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.wk-meta .m span { font-size: 10.5px; color: var(--text-faint); font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
+.wk-notes { font-size: 12.5px; color: var(--text-dim); max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Progress ---------- */
+.progress-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
+#progressTable { margin-top: 22px; }
+.stat-mini-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.stat-mini { background: var(--surface-2); border-radius: 12px; padding: 11px 13px; }
+.stat-mini .l { font-size: 11px; color: var(--text-faint); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+.stat-mini .v { font-size: 19px; font-weight: 750; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.stat-mini .v small { font-size: 12px; color: var(--text-faint); font-weight: 600; }
+.stat-mini .trend { font-size: 12px; font-weight: 700; }
+.analysis-title { margin: 16px 0 8px; font-size: 11px; font-weight: 700; color: var(--text-faint); text-transform: uppercase; letter-spacing: .5px; }
+
+.meas-row { display: flex; align-items: center; gap: 14px; }
+
+/* ---------- Tables ---------- */
+.table-wrap { overflow-x: auto; border-radius: var(--radius); border: 1px solid var(--border); }
+table.data-table { width: 100%; border-collapse: collapse; background: var(--surface); font-size: 13.5px; }
+.data-table th { text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--text-faint); padding: 11px 14px; border-bottom: 1px solid var(--border); background: var(--surface-2); white-space: nowrap; }
+.data-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.data-table tr:last-child td { border-bottom: 0; }
+.data-table tr:hover td { background: var(--surface-2); }
+

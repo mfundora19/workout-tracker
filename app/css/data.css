@@ -1,0 +1,81 @@
+/* ---------- Data page ---------- */
+.data-card { margin-bottom: 18px; }
+.data-card h3 { margin: 0 0 4px; }
+.data-card .desc { margin: 0 0 14px; font-size: 13px; color: var(--text-dim); }
+.data-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+.data-stats .s { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 15px; }
+.data-stats .s b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.data-stats .s span { font-size: 12px; color: var(--text-faint); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+
+/* Data & Backup center */
+.data-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 18px; margin-bottom: 18px; }
+.data-card-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.data-card-head .stat-icon {
+  width: 40px; height: 40px; flex: 0 0 auto; border-radius: 12px; display: flex;
+  align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent);
+}
+.data-card-head .stat-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.data-card-head h3 { margin: 0; font-size: 15.5px; }
+.data-card-head .desc { margin: 2px 0 0; font-size: 12px; color: var(--text-faint); }
+.data-foot { margin: 10px 0 0; font-size: 12px; color: var(--text-faint); }
+.data-foot b { color: var(--text-dim); }
+.data-status { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.data-status .st { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.data-status .st b { display: block; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.data-status .st span { font-size: 10.5px; color: var(--text-faint); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+.export-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.export-btns .btn { min-width: 150px; justify-content: center; }
+.export-sub { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.export-sub > span { font-size: 11px; color: var(--text-faint); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; margin-right: 2px; }
+.import-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.card.safety { border-color: var(--success-soft); background: linear-gradient(180deg, var(--success-soft), transparent 130%); }
+.card.advanced { opacity: .96; }
+.adv-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--border); }
+.adv-row:first-of-type { border-top: 0; }
+.adv-row b { font-size: 13.5px; }
+.adv-row .desc { margin: 3px 0 0; font-size: 12px; color: var(--text-faint); }
+.adv-row.danger b { color: var(--danger); }
+
+/* PDF report modal */
+.pdf-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 6px 0 12px; }
+.pdf-opts label { font-size: 11px; font-weight: 700; color: var(--text-faint); text-transform: uppercase; letter-spacing: .4px; display: flex; flex-direction: column; gap: 8px; }
+.pdf-opts .select {
+  width: 100%;
+  appearance: none; -webkit-appearance: none;
+  padding-right: 34px;
+  font-weight: 600;
+  background-color: var(--surface-2);
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-faint) 50%), linear-gradient(135deg, var(--text-faint) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+.pdf-opts .select:hover { border-color: var(--accent); background-color: var(--surface); }
+.pdf-opts .select:focus-visible, .pdf-opts .select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.pdf-opts .select option { background: var(--surface); color: var(--text); font-weight: 500; }
+
+/* Import preview: per-kind breakdown */
+.imp-kind { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 14px; }
+.imp-kind .ik { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; }
+.imp-kind .ik span { font-size: 12.5px; font-weight: 700; margin-right: auto; }
+.imp-kind .ik b { font-size: 12.5px; font-variant-numeric: tabular-nums; padding: 3px 9px; border-radius: 99px; }
+.imp-kind .ik b.add { color: var(--success); background: var(--success-soft); }
+.imp-kind .ik b.upd { color: var(--info); background: var(--info-soft); }
+.imp-kind .ik b.same { color: var(--text-faint); background: var(--surface-3); }
+.imp-kind .ik b.bad { color: var(--danger); background: var(--danger-soft); }
+.imp-errors { background: var(--danger-soft); border: 1px solid var(--danger); border-radius: 12px; padding: 10px 14px; margin: 0 0 12px; }
+.imp-errors b { font-size: 12.5px; color: var(--danger); }
+.imp-errors ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--text-dim); }
+.imp-errors ul li { margin: 2px 0; }
+.imp-errors > span { font-size: 11.5px; color: var(--text-faint); }
+.import-drop {
+  border: 2px dashed var(--border-strong); border-radius: var(--radius);
+  padding: 26px; text-align: center; cursor: pointer;
+  transition: border-color .15s, background .15s; background: var(--surface-2);
+}
+.import-drop:hover, .import-drop.drag { border-color: var(--accent); background: var(--accent-soft); }
+.import-drop b { display: block; font-size: 14.5px; margin-top: 8px; }
+.import-drop span { font-size: 12.5px; color: var(--text-faint); }
+.import-drop svg { width: 30px; height: 30px; margin: 0 auto; fill: none; stroke: var(--text-dim); stroke-width: 1.6; }
+

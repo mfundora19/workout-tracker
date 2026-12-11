@@ -1,0 +1,122 @@
+/* Progress layout: chart + body composition stack in the left column while the
+   summary card stretches to match their combined height. */
+/* Flex row (overrides .grid-2's grid) so both columns stretch to the same
+   height. The body-composition card sizes to its content instead of
+   stretching — no blank filler space below its tiles. */
+.progress-grid { display: flex; align-items: stretch; gap: 16px; }
+.progress-left { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+#progressCompCard { flex: 0 0 auto; min-width: 0; }
+#progressCompCard > .card { display: flex; flex-direction: column; }
+#progressCompCard .comp-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+#progressCompCard .comp-tile { display: flex; flex-direction: column; justify-content: center; }
+#progressStatsCard { flex: 1 1 0; min-width: 0; display: flex; }
+#progressStatsCard > .progress-story { flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; }
+#progressStatsCard > .progress-story > .card { display: flex; flex-direction: column; }
+#progressStatsCard .analysis-title { margin-top: auto; }
+.comp-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.comp-tile { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; }
+.comp-val b { font-size: 26px; font-weight: 800; letter-spacing: -.5px; font-variant-numeric: tabular-nums; line-height: 1; }
+.comp-val span { display: block; font-size: 10.5px; color: var(--text-faint); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; margin-top: 4px; }
+.comp-tile .bmi-cat { display: inline-block; margin-top: 9px; }
+.comp-note { margin: 8px 0 0; font-size: 12px; color: var(--text-dim); line-height: 1.5; }
+.comp-missing { display: flex; flex-direction: column; justify-content: center; }
+/* Smaller info buttons inside stat-mini labels; comp tiles use the full-size
+   project button. */
+.stat-mini .l .info-btn { width: 18px; height: 18px; margin-left: 6px; vertical-align: -4px; }
+.stat-mini .l .info-btn svg { width: 11px; height: 11px; }
+.comp-missing p { margin: 6px 0 0; font-size: 12.5px; color: var(--text-dim); line-height: 1.5; }
+.progress-narrative { margin: -2px 0 14px; color: var(--text-dim); font-size: 13px; line-height: 1.6; }
+.progress-narrative b { color: var(--text); font-variant-numeric: tabular-nums; }
+/* Journey hero: one prominent current value, quiet range beside it. */
+.journey-hero { display: flex; gap: 18px; align-items: stretch; }
+.jh-current { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-right: 18px; border-right: 1px solid var(--border); }
+.jh-current span { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-faint); }
+.jh-current b { font-size: 30px; font-weight: 800; letter-spacing: -.5px; font-variant-numeric: tabular-nums; line-height: 1.1; white-space: nowrap; }
+.jh-current b small { font-size: 13px; font-weight: 600; color: var(--text-faint); }
+.jh-current em, .jh-row em { font-style: normal; font-size: 11.5px; color: var(--text-faint); }
+.jh-side { display: flex; flex-direction: column; justify-content: center; gap: 7px; min-width: 0; }
+.jh-row { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; }
+.jh-row span { color: var(--text-faint); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; min-width: 86px; }
+.jh-row b { font-variant-numeric: tabular-nums; font-weight: 700; }
+.jh-note { color: var(--text-faint); font-size: 12px; }
+/* Quiet secondary statistics behind a toggle. */
+.progress-more { margin-top: 12px; }
+.progress-more summary { cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--text-faint); width: fit-content; }
+.progress-more dl { display: grid; gap: 4px; margin: 8px 0 0; }
+.progress-more dl > div { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
+.progress-more dt { color: var(--text-faint); }
+.progress-more dd { margin: 0; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+/* Insights: compact content-driven cards, one <details> per card. No fixed
+   heights — the card grows only when a dropdown opens. */
+/* Content-sized: the Insights card never stretches to fill leftover column
+   height (that produced an empty band below the last insight card). */
+.progress-insights { flex: 0 0 auto; min-width: 0; }
+.ins-cards > .ins-card:last-child { padding-bottom: 8px; }
+.ins-cards { display: grid; gap: 8px; align-content: start; align-items: start; }
+.ins-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; min-width: 0; display: flex; flex-direction: column; }
+.ins-head h4 { margin: 0; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-faint); }
+.ins-main { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+.ins-main b { font-variant-numeric: tabular-nums; }
+.ins-hl { color: var(--accent); font-weight: 700; }
+.ins-trend.is-down { color: var(--accent); }
+.ins-trend.is-up { color: var(--warn); }
+.ins-trend.is-steady { color: var(--text); }
+.ins-muted { color: var(--text-faint); font-weight: 400; font-size: 12px; }
+.ins-details { margin-top: auto; padding-top: 6px; }
+.ins-details summary { cursor: pointer; display: inline-block; font-size: 12px; font-weight: 700; color: var(--accent); border-radius: 6px; padding: 6px 2px; min-height: 32px; line-height: 20px; }
+.ins-details summary:hover { text-decoration: underline; }
+.ins-details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ins-detail-body { padding-top: 6px; display: grid; gap: 8px; }
+.ins-group-h { margin: 0 0 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-faint); }
+.ins-dl { margin: 0; display: grid; gap: 4px; }
+.ins-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 12.5px; padding: 3px 0; border-top: 1px dashed var(--border); }
+.ins-row:first-child { border-top: 0; }
+.ins-row dt { color: var(--text-faint); flex: 0 1 auto; min-width: 0; }
+.ins-row dd { margin: 0; text-align: right; color: var(--text-dim); font-variant-numeric: tabular-nums; flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ins-row dd b { color: var(--text); }
+@media (max-width: 560px) {
+  .ins-card { padding: 9px 10px; }
+  .ins-main { font-size: 12.5px; }
+  .ins-row { font-size: 12px; gap: 8px; }
+  .ins-details summary { min-height: 44px; line-height: 32px; }
+}
+/* Legend swatches mirror the series opacity so the hierarchy reads at a glance. */
+.progress-chart-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; color: var(--text-faint); font-size: 10.5px; }
+.progress-chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.progress-chart-legend i { display: inline-block; width: 16px; height: 2px; background: var(--accent); }
+.progress-chart-legend i.fit { background: var(--success); opacity: .35; }
+.progress-chart-legend i.forecast { height: 0; border-top: 2px dashed var(--warn); background: transparent; opacity: .6; }
+/* View selector + legend share one control row below the chart plotting area. */
+.prog-chart-wrap { position: relative; }
+.prog-bottom-row { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; margin-top: 8px; flex-wrap: wrap; }
+.prog-horizon { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 5px 8px; margin-left: auto; }
+.prog-horizon select { font: inherit; font-weight: 600; color: var(--text); background: var(--surface-2); border: 0; outline: none; cursor: pointer; border-radius: 6px; color-scheme: light; max-width: 140px; }
+html[data-theme="dark"] .prog-horizon select { color-scheme: dark; }
+.prog-horizon select option { background: var(--surface); color: var(--text); }
+.prog-horizon:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+@media (max-width: 560px) { .prog-bottom-row { align-items: flex-start; } .prog-horizon { font-size: 13px; padding: 7px 10px; min-height: 44px; } .prog-horizon select { min-height: 32px; } }
+.prog-window-note { margin: 6px 0 0; font-size: 11px; color: var(--text-faint); }
+@media (max-width: 640px) { .prog-horizon { bottom: 30px; right: 4px; font-size: 12px; } }
+.composition-meter { height: 5px; overflow: hidden; margin-top: 10px; border-radius: 99px; background: var(--border); }
+.composition-meter span { display: block; height: 100%; border-radius: inherit; }
+.composition-extras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 9px; }
+.composition-metric .comp-val { display: flex; flex-direction: column; }
+.progress-table-note { margin: 9px 2px 0; color: var(--text-faint); font-size: 11.5px; }
+
+.field-hint { color: var(--text-faint); font-size: 11.5px; }
+.sum-headline { display: flex; align-items: center; gap: 8px; margin: -2px 0 12px; padding: 9px 13px; border-radius: 10px; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.sum-headline.ok { background: var(--success-soft); color: var(--success); }
+.sum-headline.warn { background: var(--warn-soft); color: var(--warn); }
+.sum-headline.neutral { background: var(--surface-2); color: var(--text-dim); }
+.comp-empty { flex: 1 1 auto; display: flex; align-items: center; gap: 16px; padding: 6px 4px; }
+.comp-empty .es-icon { flex: 0 0 auto; }
+.comp-empty p { margin: 0; font-size: 13.5px; color: var(--text-dim); line-height: 1.6; }
+@media (max-width: 560px) { .comp-grid { grid-template-columns: 1fr; } .comp-empty { flex-direction: column; text-align: center; } }
+.conv-results { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.conv-row { display: flex; justify-content: space-between; align-items: center; background: var(--surface-2); border-radius: 11px; padding: 11px 14px; }
+.conv-row span { font-size: 13px; color: var(--text-dim); font-weight: 600; }
+.conv-row b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.conv-row.source { background: var(--accent-soft); }
+.conv-row.source span { color: var(--accent); font-weight: 700; }
+.settings-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; align-items: start; }
+

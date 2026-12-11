@@ -1,0 +1,44 @@
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 9px 16px; border-radius: 11px; border: 1px solid var(--border-strong);
+  background: var(--surface); color: var(--text);
+  font-size: 14px; font-weight: 600;
+  transition: transform .1s, box-shadow .15s, background .15s, border-color .15s;
+}
+.btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn:hover { background: var(--surface-2); border-color: var(--accent); }
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--accent-contrast); box-shadow: 0 6px 18px -6px var(--accent-shadow); }
+.btn-primary:hover { filter: brightness(1.07); background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+.btn-danger { background: var(--danger-soft); border-color: transparent; color: var(--danger); }
+.btn-danger:hover { background: var(--danger); color: var(--accent-contrast); }
+.btn-ghost { border-color: transparent; background: transparent; color: var(--text-dim); }
+.btn-ghost:hover { background: var(--surface-2); color: var(--text); }
+.btn-sm { padding: 6px 11px; font-size: 13px; border-radius: 9px; }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 38px; height: 38px; border-radius: 11px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-dim);
+  transition: background .15s, color .15s, border-color .15s;
+}
+.icon-btn:hover { background: var(--surface-2); color: var(--text); border-color: var(--border-strong); }
+.icon-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#themeToggle .icon-sun { display: none; }
+html[data-theme="light"] #themeToggle .icon-sun { display: block; }
+html[data-theme="light"] #themeToggle .icon-moon { display: none; }
+
+/* ---------- Year picker ---------- */
+.year-picker { display: flex; align-items: center; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 3px; }
+.year-picker .icon-btn { border: 0; width: 32px; height: 32px; }
+.year-select {
+  appearance: none; -webkit-appearance: none;
+  border: 0; background: transparent; color: var(--text);
+  font-size: 15px; font-weight: 700; text-align: center; width: 72px; padding: 4px 2px;
+  cursor: pointer; border-radius: 8px;
+}
+.year-select:hover { background: var(--surface-2); }
+.year-select option { background: var(--surface); color: var(--text); }
+

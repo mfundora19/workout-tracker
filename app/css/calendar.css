@@ -1,0 +1,146 @@
+/* ---------- Calendar ---------- */
+.cal-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
+.legend { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--text-faint); flex-wrap: wrap; }
+.legend .lvl { width: 12px; height: 12px; border-radius: 4px; }
+.lvl-1 { background: var(--heat-1); }
+.lvl-2 { background: var(--heat-2); }
+.lvl-3 { background: var(--heat-3); }
+.lvl-4 { background: var(--heat-4); }
+.lvl-0 { background: var(--surface-3); border: 1px dashed var(--border); }
+
+.month-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px;
+}
+.month-card { display: flex; flex-direction: column; cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; }
+.month-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--shadow-md); }
+.month-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.month-head strong { font-size: 13.5px; white-space: nowrap; flex-shrink: 0; }
+.month-head span { font-size: 12px; color: var(--accent); font-weight: 700; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.month-head span.rest { color: var(--text-faint); font-weight: 600; }
+/* Status chips pinned to the bottom-right of each month card — margin-top:auto
+   keeps them flush against the card's bottom edge even when the card is taller
+   than its calendar grid (e.g. a short 4-week February). */
+.month-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 6px; margin-top: auto; padding-top: 8px; min-height: 20px; }
+.best-chip { font-size: 10.5px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 99px; padding: 1px 7px; white-space: nowrap; }
+.heat { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.heat .day {
+  aspect-ratio: 1; border-radius: 4px;
+  background: var(--surface-3); border: 1px solid transparent;
+  font-size: 10px; color: var(--text-faint);
+  display: flex; align-items: center; justify-content: center;
+  transition: transform .12s;
+}
+.heat .day:not(.empty):hover { transform: scale(1.25); z-index: 2; box-shadow: var(--shadow-sm); }
+/* Intensity tints must beat the base .heat .day background (specificity). */
+.heat .day.lvl-1 { background: var(--heat-1); }
+.heat .day.lvl-2 { background: var(--heat-2); }
+.heat .day.lvl-3 { background: var(--heat-3); }
+.heat .day.lvl-4 { background: var(--heat-4); }
+.heat .day.has-workout { color: var(--accent-contrast); font-weight: 700; border: 0; }
+.heat .day.today { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Best day of the year (most calories) — subtle inner accent ring. */
+.heat .day.best-day { box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+/* Month detail view */
+.month-detail { display: grid; grid-template-columns: 1fr 340px; gap: 18px; align-items: start; }
+.weekdays, .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.weekdays { margin-bottom: 6px; }
+.weekdays span { font-size: 11px; font-weight: 700; color: var(--text-faint); text-align: center; text-transform: uppercase; }
+.day-cell {
+  min-height: 74px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface-2); padding: 7px; cursor: pointer; position: relative;
+  display: flex; flex-direction: column; gap: 4px;
+  transition: transform .12s, border-color .15s;
+}
+.day-cell:hover { border-color: var(--accent); transform: translateY(-1px); }
+/* Workout days tinted by intensity (same levels as the legend). */
+.day-cell.lvl-1 { background: var(--heat-1); }
+.day-cell.lvl-2 { background: var(--heat-2); }
+.day-cell.lvl-3 { background: var(--heat-3); }
+.day-cell.lvl-4 { background: var(--heat-4); }
+.day-cell .dnum { font-size: 11.5px; font-weight: 700; color: var(--text-faint); }
+.day-cell.has-wk .dnum { color: var(--accent); }
+.day-cell.lvl-3 .dnum, .day-cell.lvl-4 .dnum { color: var(--accent-contrast); }
+.day-cell.today .dnum { color: var(--accent); }
+.day-cell.empty { background: transparent; border-color: transparent; cursor: default; }
+.day-cell .kcal { font-size: 10.5px; font-weight: 700; color: var(--accent); }
+.day-cell.lvl-3 .kcal, .day-cell.lvl-4 .kcal { color: var(--accent-contrast); }
+.day-cell.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Best day of the month (most calories) — subtle inner accent ring. */
+.day-cell.best-day { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.day-cell .mini-bar { height: 4px; border-radius: 3px; margin-top: auto; }
+/* Dashboard month card: the Calendar's own cells at half width — the kcal
+   line and mini bar hide (the kcal tooltip on hover stays), while the day
+   number, heat, goal symbols and today/best-day rings all stay. */
+.dash-month .day-cell { min-height: 54px; padding: 5px; gap: 2px; cursor: default; }
+.dash-month .day-cell:hover { transform: none; }
+.dash-month .day-cell .kcal, .dash-month .day-cell .mini-bar { display: none; }
+/* The Open button moved into the card title; the old footer row is gone. */
+/* Days that hit every configured daily goal get a gold ring (both goals when
+   both are set, the single one otherwise); each goal still gets its own badge
+   (🔥 calories, ⏱️ time) that is filled when met and muted when not — the two
+   goals are judged independently. */
+.day-cell.goal-hit { border-color: var(--warn); }
+.day-cell .goal-badges { position: absolute; top: 4px; right: 4px; display: flex; flex-direction: row; gap: 2px; z-index: 1; }
+.day-cell .goal-badge { width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 9.5px; line-height: 1; background: var(--surface-3); border: 1px solid var(--border); filter: grayscale(1); opacity: .5; }
+.day-cell .goal-badge.met { background: var(--warn); border-color: var(--warn); filter: none; opacity: 1; box-shadow: 0 1px 4px rgba(0, 0, 0, .28); }
+.day-cell .goal-badge.time.met { background: var(--info); border-color: var(--info); }
+.goal-chip { display: inline-block; font-size: 10.5px; font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: 99px; padding: 2px 8px; white-space: nowrap; }
+.goal-chip.time { color: var(--info); background: var(--info-soft); }
+/* Current month in the year heat-grid gets a colored border + glow only. */
+.month-card.is-current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 8px 22px -10px var(--accent); }
+.goal-summary { margin: 4px 0 10px; font-size: 12.5px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.goal-hit-count { color: var(--warn); font-weight: 700; }
+.goal-hit-count.time { color: var(--info); }
+.goal-summary-sep { color: var(--text-faint); }
+.goal-miss { color: var(--text-faint); }
+/* Analytics: daily-goal hit-rate rows live in their own card (paired with
+   Workout types); the header reuses .card-title. */
+.goal-block { display: flex; flex-direction: column; gap: 4px; background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+.goal-row { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; }
+.goal-row span { color: var(--text-dim); }
+.goal-row b { font-variant-numeric: tabular-nums; }
+.goal-row.ok b { color: var(--success); }
+
+.link-btn { background: none; border: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; }
+.settings-tabs { margin-bottom: 14px; }
+.tools-tabs { margin-bottom: 14px; }
+.stat-pill { font-size: 12px; color: var(--text-dim); background: var(--surface-2); border-radius: 999px; padding: 6px 12px; white-space: nowrap; }
+
+/* Day popover */
+.day-panel { display: flex; flex-direction: column; gap: 10px; }
+.day-panel h3 { margin: 0 0 2px; font-size: 16px; }
+.day-actions { display: flex; gap: 10px; margin-top: 12px; }
+.day-actions .btn { flex: 1; }
+.month-summary .day-total + .day-total { margin-top: 8px; }
+#dayPanel .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.day-total { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.day-total .t { background: var(--surface-2); border-radius: 11px; padding: 9px; text-align: center; }
+.day-total .t b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+.day-total .t span { font-size: 10.5px; color: var(--text-faint); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+.wk-item {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+  padding: 10px 12px; transition: border-color .15s;
+}
+.wk-item:hover { border-color: var(--accent); }
+.wk-item .grow { flex: 1; min-width: 0; }
+.wk-item .grow b { font-size: 14px; }
+.wk-item .grow p { margin: 1px 0 0; font-size: 12px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Calendar day panel: workouts as compact horizontal cards so a busy day
+   doesn't stretch the right pane into a long vertical list. */
+.day-wk-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.day-wk-list .wk-item { flex: 1 1 190px; min-width: 170px; max-width: 320px; flex-direction: column; align-items: stretch; gap: 6px; }
+.day-wk-list .wk-item .grow b { font-size: 13.5px; }
+.day-wk-list .wk-item .grow p { font-size: 11.5px; }
+.day-wk-list .wk-actions { justify-content: flex-end; margin-top: auto; }
+.wk-actions { display: flex; gap: 6px; }
+.mini-btn {
+  width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-dim); display: flex; align-items: center; justify-content: center;
+  transition: all .15s;
+}
+.mini-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mini-btn:hover { color: var(--accent); border-color: var(--accent); }
+.mini-btn.danger:hover { color: var(--danger); border-color: var(--danger); }
+
