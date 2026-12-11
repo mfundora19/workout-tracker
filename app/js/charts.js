@@ -225,6 +225,11 @@
    * Per-series display hints (both optional, both default to full prominence):
    *   s.opacity (0-1) — stroke + dot opacity for that series only.
    *   s.points (bool)  — draw a filled dot at every non-null value.
+   *   hoverSlot (bool) — replace the small per-point hit circles with one
+   *     invisible hit area per index covering the full column height, so the
+   *     tip shows anywhere over the month — never just on the wavy line.
+   *     Unchanged: only indexes with a value get a hit area, and the
+   *     tooltip content is identical.
    */
   function lineChart(container, labels, series, opts = {}) {
     if (!labels.length) { emptyChart(container); return; }
@@ -326,22 +331,47 @@
         });
       }
 
-      // hover nodes (only where a value exists)
-      s.values.forEach((v, i) => {
-        if (v == null) return;
-        const hit = el("circle", { cx: xOf(i), cy: yOf(v), r: 11, fill: "transparent" });
-        // tipFmt(i, label, series, colors, fmt) lets a caller add per-point
-        // context (e.g. a sample count) to the shared tooltip style.
+      // hover nodes (only where a value exists) — skipped when hoverSlot
+      // covers the whole column with a single generous hit area instead.
+      if (!opts.hoverSlot) {
+        s.values.forEach((v, i) => {
+          if (v == null) return;
+          const hit = el("circle", { cx: xOf(i), cy: yOf(v), r: 11, fill: "transparent" });
+          // tipFmt(i, label, series, colors, fmt) lets a caller add per-point
+          // context (e.g. a sample count) to the shared tooltip style.
+          const html = typeof opts.tipFmt === "function"
+            ? opts.tipFmt(i, labels[i], series, colors, opts.valueFmt || ((x) => x))
+            : series.map((ss, ssI) => {
+              const vv = ss.values[i];
+              return `<div class="row"><span class="sw" style="background:${colors[ssI]}"></span>${ss.name}: <strong>${(opts.valueFmt || ((x) => x))(vv)}</strong></div>`;
+            }).join("");
+          bindTip(hit, `<b>${labels[i]}</b>${html}`);
+          svg.appendChild(hit);
+        });
+      }
+    });
+
+    // hoverSlot: one invisible hit area per index with data, spanning the
+    // full plot height between neighboring column midpoints — hovering
+    // anywhere in the month column shows the same tooltip as hovering the
+    // point itself, so a steep or wavy line stays easy to read.
+    if (opts.hoverSlot) {
+      const xs = labels.map((_, i) => xOf(i));
+      labels.forEach((lb, i) => {
+        if (!series.some((s) => s.values[i] != null)) return;
+        const lo = i === 0 ? pad.l : (xs[i - 1] + xs[i]) / 2;
+        const hi = i === xs.length - 1 ? W - pad.r : (xs[i] + xs[i + 1]) / 2;
         const html = typeof opts.tipFmt === "function"
           ? opts.tipFmt(i, labels[i], series, colors, opts.valueFmt || ((x) => x))
           : series.map((ss, ssI) => {
             const vv = ss.values[i];
             return `<div class="row"><span class="sw" style="background:${colors[ssI]}"></span>${ss.name}: <strong>${(opts.valueFmt || ((x) => x))(vv)}</strong></div>`;
           }).join("");
+        const hit = el("rect", { x: lo, y: pad.t, width: Math.max(1, hi - lo), height: plotH, fill: "transparent", class: "hover-slot" });
         bindTip(hit, `<b>${labels[i]}</b>${html}`);
         svg.appendChild(hit);
       });
-    });
+    }
 
     if (animsOn()) svg.setAttribute("class", "anim-line");
 
