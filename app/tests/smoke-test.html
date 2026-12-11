@@ -775,7 +775,7 @@ function dump() {
     Focus.UI.state.settingsTab = "preferences";
     Focus.UI.state.cthemeOpen = false;
     Focus.UI.renderSettings();
-    ok("theme picker starts collapsed showing only the active theme", document.querySelectorAll(".theme-card").length === 1 && !!document.querySelector(".theme-single .theme-card.is-active"), document.querySelector(".theme-single .tc-name") ? document.querySelector(".theme-single .tc-name").textContent : "none");
+    ok("theme picker starts collapsed showing only the active theme", document.querySelectorAll(".theme-card").length === 0 && !!document.querySelector(".theme-single") && ((document.querySelector(".theme-single .seg-btn") || {}).textContent || "").trim() === "Ember", (document.querySelector(".theme-single .seg-btn") || { textContent: "none" }).textContent.trim());
     Focus.UI.state.cthemeOpen = true;
     Focus.UI.renderSettings();
     ok("expanding the picker shows all six themes", document.querySelectorAll(".theme-card").length === 6 && !document.querySelector(".theme-single"), String(document.querySelectorAll(".theme-card").length));
@@ -783,7 +783,7 @@ function dump() {
     await Focus.Store.setSetting("ctheme", "nord");
     Focus.UI.state.cthemeOpen = false;
     Focus.UI.renderSettings();
-    ok("picking a theme applies it and collapses the picker", Focus.UI.state.cthemeOpen === false && document.querySelectorAll(".theme-card").length === 1 && document.documentElement.getAttribute("data-ctheme") === "nord" && Focus.Store.settings.ctheme === "nord", document.documentElement.getAttribute("data-ctheme") + "/" + String(document.querySelectorAll(".theme-card").length));
+    ok("picking a theme applies it and collapses the picker", Focus.UI.state.cthemeOpen === false && document.querySelectorAll(".theme-card").length === 0 && document.documentElement.getAttribute("data-ctheme") === "nord" && Focus.Store.settings.ctheme === "nord", document.documentElement.getAttribute("data-ctheme") + "/" + String(document.querySelectorAll(".theme-card").length));
     await Focus.Store.setSetting("ctheme", "ember");
     document.documentElement.setAttribute("data-ctheme", "ember");
     Focus.UI.renderSettings();
