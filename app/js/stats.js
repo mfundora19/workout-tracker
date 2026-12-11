@@ -335,6 +335,82 @@
     return out;
   }
 
+  /**
+   * Latest valid measurement of a type inside one calendar month.
+   * Validity mirrors the Progress engine: a real ISO date, a finite value
+   * above zero, and convertible to displayUnit when one is given. Ties on
+   * the same date break by record id — the same rule as latestOfType.
+   * Returns { value, date, unit } in displayUnit (or the stored unit when no
+   * displayUnit is given), or null when the month has no valid reading.
+   */
+  function latestMeasurementInMonth(records, type, year, month, displayUnit) {
+    const prefix = String(year).padStart(4, "0") + "-" + String(month).padStart(2, "0");
+    let best = null;
+    for (const r of records) {
+      if (!r || r.type !== type || typeof r.date !== "string" || !r.date.startsWith(prefix)) continue;
+      if (!validISODate(r.date)) continue;
+      const v = Number(r.value);
+      if (!isFinite(v) || v <= 0) continue;
+      let value = v, unit = r.unit || "";
+      // Same rule as the Progress engine: values already in the display
+      // unit are kept exactly (no lossy convert-and-back round trip).
+      if (displayUnit && r.unit !== displayUnit) {
+        const c = convertTo(v, r.unit, displayUnit);
+        if (c == null) continue;
+        value = c; unit = displayUnit;
+      } else if (displayUnit) {
+        unit = displayUnit;
+      }
+      if (!best || r.date > best.date || (r.date === best.date && String(r.id) > String(best.id))) {
+        best = { value, date: r.date, unit, id: r.id };
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Workout sessions per weekday for a year, in the configured week order.
+   * Every workout record counts as one session — the same convention as the
+   * "Workouts per month" chart. Returns 7 { day, short, count } entries.
+   */
+  function weekdayCounts(workouts, year, weekStartsOn) {
+    const counts = [0, 0, 0, 0, 0, 0, 0]; // index 0 = Sunday
+    for (const w of workouts) {
+      if (!w || typeof w.date !== "string" || yearOf(w.date) !== year || !validISODate(w.date)) continue;
+      counts[weekdayOf(w.date)] += 1;
+    }
+    const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const shorts = weekdayLabels(weekStartsOn);
+    const start = weekStartIndex(weekStartsOn);
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = (start + i) % 7;
+      return { day: names[d], short: shorts[i], count: counts[d] };
+    });
+  }
+
+  /**
+   * Average session duration per month: the sum of valid recorded durations
+   * divided by the number of workouts with a valid recorded duration.
+   * Missing, non-finite and negative durations are excluded — never treated
+   * as zero. A month with no valid durations reports null so charts render
+   * a gap instead of a misleading zero. Returns 12 { label, avg, count }.
+   */
+  function monthlyAvgDuration(workouts, year) {
+    const out = [];
+    for (let m = 1; m <= 12; m++) {
+      const prefix = year + "-" + String(m).padStart(2, "0");
+      let sum = 0, n = 0;
+      for (const w of workouts) {
+        if (!w || typeof w.date !== "string" || !w.date.startsWith(prefix) || !validISODate(w.date)) continue;
+        const d = w.duration == null ? null : Number(w.duration);
+        if (d == null || !isFinite(d) || d < 0) continue;
+        sum += d; n += 1;
+      }
+      out.push({ month: m, label: MONTHS_SHORT[m - 1], avg: n ? sum / n : null, count: n });
+    }
+    return out;
+  }
+
   function longestStreakInSet(set) {
     const sorted = Array.from(set).sort();
     let longest = 0, run = 0, prev = null;
@@ -1227,7 +1303,8 @@
     dayAggregates, workoutDays, streaks, weeklyStats, monthlyStats, yearlyStats, compareYears,
     validISODate,
     periodRecoveryStats, trainingRecoveryStats, trainingRecoveryMonthStats, allTimeRecoveryStats, workoutHistoryStats, bestTrainingDay, monthRange,
-    typeBreakdown, measurementStats, measurementSeries, intensityForCalories,
+    typeBreakdown, measurementStats, measurementSeries, latestMeasurementInMonth,
+    weekdayCounts, monthlyAvgDuration, intensityForCalories,
     toCm, toKg, convertTo, latestOfType, calcBMI, bmiCategory, navyNeeds,
     calcNavyBodyFat, bodyCompClass, bfInfoRanges,
     pctChange, pctVsPrev, monthlyAnalysis, plural, volumeInsights, monthlyInsights, comparisonInsights,

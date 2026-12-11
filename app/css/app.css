@@ -705,6 +705,7 @@ table.data-table { width: 100%; border-collapse: collapse; background: var(--sur
 .tooltip b { font-size: 13px; }
 .tooltip .row { display: flex; align-items: center; gap: 7px; }
 .tooltip .sw { width: 8px; height: 8px; border-radius: 3px; flex: 0 0 auto; }
+.tooltip .tip-sub { font-size: 11.5px; padding-left: 15px; opacity: .8; }
 
 /* ---------- Analytics ---------- */
 .analytics-compare { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; }
@@ -1006,6 +1007,21 @@ table.data-table { width: 100%; border-collapse: collapse; background: var(--sur
 .dash-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .dash-charts .card { display: flex; flex-direction: column; min-width: 0; }
 .dash-charts .chart-wrap { margin-top: 2px; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+
+/* Paired-dot comparison (dashboard Body Measurements): previous reading
+   (muted dot) vs current reading (accent dot), one independent row each. */
+.dumbbell { display: flex; flex-direction: column; gap: 20px; padding: 6px 2px 4px; }
+.db-row { min-width: 0; }
+.db-row svg { width: 100%; height: auto; display: block; }
+.db-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 2px; }
+.db-label { font-size: 13.5px; font-weight: 700; }
+.db-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 2px; font-size: 12.5px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.db-prev, .db-cur { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-cur { font-weight: 700; color: var(--text); }
+.db-empty { color: var(--text-faint); font-size: 13px; }
+@media (max-width: 560px) {
+  .db-meta { flex-direction: column; gap: 1px; }
+}
 
 /* Large comparison KPI cards (This week / This month) */
 .period-card { display: flex; flex-direction: column; min-width: 0; container-type: inline-size; }

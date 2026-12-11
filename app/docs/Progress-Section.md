@@ -1,7 +1,8 @@
 # Progress Section — Technical Guide for LLMs
 
-> Esta es la vista **Progress** de la app (`data-view="progress"`, `#view-progress`,
-> `Focus.UI.renderProgress`). No confundir con la vista **Analytics** (gráficos de
+> Esta es la vista **Body Progress** de la app (nombre visible; internamente
+> `data-view="progress"`, `#view-progress`, `Focus.UI.renderProgress`, ruta `#/progress`).
+> No confundir con la vista **Analytics** (gráficos de
 > workouts) ni con **Tools** (calculadora puntual de BMI). Progress es el análisis
 > longitudinal de **medidas corporales** (peso, cintura, etc.) más la tarjeta de
 > **composición corporal**. Válido desde la v8.0.0.

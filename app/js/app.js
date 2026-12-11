@@ -9,7 +9,7 @@
   const VIEW_META = {
     dashboard: ["Dashboard", "Your year at a glance"],
     calendar: ["Calendar", "Workout days, intensity and streaks"],
-    progress: ["Progress", "Body measurements and trends"],
+        progress: ["Body Progress", "Measurements & Body Composition"],
     analytics: ["Analytics", "Charts and year-over-year insights"],
     data: ["Data", "Export, backup and restore your data"],
     tools: ["Tools", "BMI calculator & weight converter"],

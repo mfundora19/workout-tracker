@@ -83,12 +83,13 @@ el proyecto. Fecha: 10 de diciembre de 2026. Versión de la app: **8.4.0**.
 - **This week / This month:** tarjetas grandes que comparan 9 métricas
   (días, calorías, duración, promedios, calorías/día, rachas, mejor día…)
   contra la semana/mes anterior, cada una con su píldora de % .
-- **Mes actual + Active days:** el mes corriente como mini-calendario idéntico
+- **Mes actual + Body Measurements:** el mes corriente como mini-calendario idéntico
   al del Calendar (inerte; botón **Open in Calendar** arriba a la derecha que
-  abre ese mes en el Calendar) al lado de la gráfica **Active days · año**
-  (días entrenados por mes). La gráfica llena su tarjeta: al lado del
-  calendario iguala su altura; apilada en móvil, su altura crece con el ancho.
-  Las barras siempre nacen del eje X, abajo de la tarjeta.
+  abre ese mes en el Calendar) al lado de la tarjeta **Body Measurements**
+  (comparación dumbbell/doble punto: última lectura válida de Weight y Waist
+  del mes actual vs la del mes anterior, con cambio neutro sin juicios de
+  color y estados vacíos honestos sin ceros inventados). Cada medida usa su
+  propia escala.
 - **Recent activity:** los últimos 3 días con entreno.
 
 ### 4.2 📅 Calendar (`#/calendar`) — "Workout days, intensity and streaks"
@@ -103,7 +104,10 @@ el proyecto. Fecha: 10 de diciembre de 2026. Versión de la app: **8.4.0**.
 - Los días futuros no cuentan para rachas; la racha actual sigue viva si hoy
   aún no tiene entreno.
 
-### 4.3 📏 Progress (`#/progress`)
+### 4.3 📏 Body Progress (`#/progress`)
+
+Nombre visible **Body Progress** (ruta `#/progress` e identificadores internos
+sin cambios). Subtítulo "Measurements & Body Composition".
 
 - Seguimiento de medidas por tipo (Weight, Waist, más cualquiera personalizada;
   Neck vive en Settings → Profile, no aquí). Cualquier frecuencia: diaria,
@@ -124,12 +128,18 @@ Rejilla de tarjetas mensuales del año seleccionado:
 2. **Calories per month** (barras, kcal).
 3. **Workout duration** (barras, minutos).
 4. **Average calories / workout** (barras, intensidad).
-5. **Cumulative workouts** (línea de ritmo acumulado).
-6. **Active days** (barras de días entrenados por mes — la dimensión de
-   consistencia; reemplazó a "Cumulative calories", que siempre sube y aporta
-   poco junto a las calorías mensuales).
+5. **Workouts by day of week** (barras lun–dom o dom–sáb según ajuste de
+   inicio de semana; cuenta registros de entreno como las estadísticas
+   existentes).
+6. **Average workout duration per session** (línea mensual: promedio de
+   duraciones válidas; los meses sin duraciones válidas quedan como hueco,
+   no como cero; tooltip con número de sesiones incluidas).
 7. **Workout types** (distribución por tipo, contando menciones).
 8. **Goal hit rates** (cumplimiento diario de metas).
+
+Active Days y el Cumulative Workouts standalone se eliminaron de Dashboard y
+Analytics (sin contenedores ni descripciones huérfanas). El heatmap de
+consistencia vive únicamente en el Calendar.
 
 Más **comparativa año vs año** (A vs B elegibles; por defecto actual vs
 anterior): barras por mes + **líneas de workouts acumulados** (ritmo contra
@@ -271,7 +281,7 @@ workout-tracker/                    ← raíz del proyecto (repo git, rama main)
 - **Commits sí, push solo con permiso.** Commitear antes/durante/después del
   trabajo. No `git push` sin que lo pidan. Mensajes claros en inglés.
 - **Cache-busting con `?v=`:** los `<script>`/`<link>` llevan versión
-  (`ui.js?v=30`, `app.css?v=21`). Al cambiar `ui.js` o `app.css`, subir el
+  (`ui.js?v=31`, `app.css?v=22`). Al cambiar `ui.js` o `app.css`, subir el
   número en `Focus-Workout-Tracker.html` (y en `smoke-test.html` para ui.js).
 - **Tras cambiar código:** `bun build app/js/ui.js` (chequeo de sintaxis),
   correr el smoke test

@@ -12,12 +12,12 @@
 <script src="../js/seed-data.js"></script>
 <script src="../js/version.js"></script>
 <script src="../js/store.js?v=12"></script>
-<script src="../js/stats.js?v=12"></script>
+<script src="../js/stats.js?v=13"></script>
 <script src="../js/progressEngine.js?v=3"></script>
-<script src="../js/charts.js?v=13"></script>
+<script src="../js/charts.js?v=14"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
-<script src="../js/ui.js?v=30"></script>
+<script src="../js/ui.js?v=32"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
 const out = document.getElementById("out");
@@ -140,6 +140,40 @@ function dump() {
     ok("weight count=29", weight.count === 29, "got " + weight.count);
     ok("weight first=158.5 latest=149.2 change=-9.3", weight.first.value === 158.5 && weight.latest.value === 149.2 && Math.abs(weight.change - (-9.3)) < 0.001, JSON.stringify({f: weight.first.value, l: weight.latest.value, c: weight.change}));
     ok("waist trend down", mstats.find((m) => m.type === "Waist").trend === "down");
+
+    // --- latest valid measurement in a month (dashboard Body Measurements) ---
+    const mmRecs = [
+      { id: "m1", date: "2025-12-05", type: "Weight", value: 152, unit: "lb" },
+      { id: "m2", date: "2025-12-20", type: "Weight", value: 151, unit: "lb" },
+      { id: "m3", date: "2025-12-20", type: "Weight", value: 150.5, unit: "lb" },
+      { id: "m4", date: "2026-01-10", type: "Weight", value: 150, unit: "lb" },
+      { id: "m5", date: "2026-01-10", type: "Weight", value: 0, unit: "lb" },
+      { id: "m6", date: "2026-01-12", type: "Weight", value: "oops", unit: "lb" }
+    ];
+    const decLatest = S.latestMeasurementInMonth(mmRecs, "Weight", 2025, 12, "lb");
+    ok("latest in month picks newest date, ties break by id", decLatest && decLatest.value === 150.5 && decLatest.date === "2025-12-20", JSON.stringify(decLatest));
+    const janLatest = S.latestMeasurementInMonth(mmRecs, "Weight", 2026, 1, "lb");
+    ok("zero and non-numeric values are not valid readings", janLatest && janLatest.value === 150 && janLatest.date === "2026-01-10", JSON.stringify(janLatest));
+    ok("empty month returns null (no fake zero)", S.latestMeasurementInMonth(mmRecs, "Weight", 2026, 2, "lb") === null);
+    const kgRec = S.latestMeasurementInMonth([{ id: "k1", date: "2026-02-01", type: "Weight", value: 68, unit: "kg" }], "Weight", 2026, 2, "lb");
+    ok("month reading converts to the display unit", kgRec && kgRec.unit === "lb" && Math.abs(kgRec.value - 149.914) < 0.01, JSON.stringify(kgRec));
+    ok("unconvertible unit is not a valid reading", S.latestMeasurementInMonth([{ id: "u1", date: "2026-02-01", type: "Weight", value: 68, unit: "" }], "Weight", 2026, 2, "lb") === null);
+
+    // --- weekday session counts (analytics day-of-week chart) ---
+    const wdRecs = [{ date: "2026-01-07" }, { date: "2026-01-07" }, { date: "2026-01-10" }];
+    const wdMon = S.weekdayCounts(wdRecs, 2026, "monday");
+    ok("weekday counts follow Monday order with per-record counts", wdMon.map((d) => d.day).join(",") === "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday" && wdMon[2].count === 2 && wdMon[5].count === 1 && wdMon.reduce((s, d) => s + d.count, 0) === 3, JSON.stringify(wdMon));
+    const wdSun = S.weekdayCounts(wdRecs, 2026, "sunday");
+    ok("weekday counts follow Sunday order", wdSun[0].day === "Sunday" && wdSun[3].day === "Wednesday" && wdSun[3].count === 2, JSON.stringify(wdSun.map((d) => d.day)));
+
+    // --- monthly average session duration (analytics avg-duration chart) ---
+    const mdAvg = S.monthlyAvgDuration([
+      { date: "2026-03-05", duration: 30 }, { date: "2026-03-06", duration: 60 },
+      { date: "2026-03-07" }, { date: "2026-03-08", duration: -5 },
+      { date: "2026-04-01", duration: 45 }
+    ], 2026);
+    ok("avg duration excludes missing and negative durations", mdAvg[2].avg === 45 && mdAvg[2].count === 2 && mdAvg[3].avg === 45 && mdAvg[3].count === 1, JSON.stringify(mdAvg.slice(2, 4)));
+    ok("month without valid durations reports null (gap, not zero)", mdAvg[4].avg === null && mdAvg[4].count === 0);
 
     // --- dedicated Progress engine: edge cases, regression, projections, composition ---
     const PE = Focus.ProgressEngine;
@@ -691,7 +725,26 @@ function dump() {
     const gridA = document.querySelectorAll("#analyticsCharts .grid-2")[0];
     ok("analytics grid A has 6 cards", gridA && gridA.querySelectorAll(".card").length === 6, "cards=" + (gridA ? gridA.querySelectorAll(".card").length : 0));
     ok("workout types render as horizontal bars", document.querySelectorAll("#acTypeBars .type-bar-row").length > 0, "rows=" + document.querySelectorAll("#acTypeBars .type-bar-row").length);
-    ok("active days replaces cumulative calories in grid A", gridA && gridA.textContent.includes("Active days") && !gridA.textContent.includes("Cumulative calories"), gridA && gridA.textContent.slice(0, 120));
+    ok("grid A has day-of-week + avg-duration, no Active days or Cumulative workouts", gridA && gridA.textContent.includes("Workouts by day of week") && gridA.textContent.includes("Average workout duration") && !gridA.textContent.includes("Active days") && !gridA.textContent.includes("Cumulative workouts"), gridA && gridA.textContent.slice(0, 160));
+    // --- new analytics charts: rendering, empty states, week-start order ---
+    const dowXTicks = [...document.querySelectorAll("#acDayOfWeek svg text")].filter((t) => t.getAttribute("y") === "172").map((t) => t.textContent);
+    ok("day-of-week chart renders all seven weekdays in Monday order", !!document.querySelector("#acDayOfWeek svg") && dowXTicks.join(",") === "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday", dowXTicks.join(","));
+    ok("avg-duration shows an empty state when no durations are recorded", !!document.querySelector("#acAvgDur .chart-empty") && document.querySelector("#acAvgDur").textContent.includes("No recorded durations in 2026."), document.querySelector("#acAvgDur").textContent);
+    Focus.Store.settings.weekStartsOn = "sunday";
+    Focus.UI.renderAnalytics();
+    const dowSunTicks = [...document.querySelectorAll("#acDayOfWeek svg text")].filter((t) => t.getAttribute("y") === "172").map((t) => t.textContent);
+    ok("day-of-week follows the Sunday week start", dowSunTicks[0] === "Sunday" && dowSunTicks[6] === "Saturday", dowSunTicks.join(","));
+    Focus.Store.settings.weekStartsOn = "monday";
+    const durA = await Focus.Store.addWorkout({ date: "2026-03-05", type: "Cardio", duration: 30, calories: 200 });
+    const durB = await Focus.Store.addWorkout({ date: "2026-03-06", type: "Cardio", duration: 60, calories: 200 });
+    const durC = await Focus.Store.addWorkout({ date: "2026-03-07", type: "Cardio", calories: 200 });
+    Focus.UI.renderAnalytics();
+    ok("avg-duration renders once durations exist (missing excluded)", !!document.querySelector("#acAvgDur svg") && !document.querySelector("#acAvgDur .chart-empty"), document.querySelector("#acAvgDur").textContent.slice(0, 60));
+    await Focus.Store.deleteWorkout(durA.id);
+    await Focus.Store.deleteWorkout(durB.id);
+    await Focus.Store.deleteWorkout(durC.id);
+    Focus.UI.renderAnalytics();
+    ok("cleanup restores the avg-duration empty state", !!document.querySelector("#acAvgDur .chart-empty"));
 
     // --- goals: settings card, dashboard card, calendar badges ---
     Focus.UI.state.settingsTab = "goals";
@@ -783,13 +836,27 @@ function dump() {
     ok("dashboard month grid shows August 2026 (5 blanks + 31 days)", document.querySelector(".dash-month h3").textContent === "August 2026" && dashCells.length === 36 && document.querySelectorAll("#dashMonthGrid .day-cell.empty").length === 5, "cells=" + dashCells.length);
     ok("dashboard grid marks today and workout days like the calendar", !!document.querySelector("#dashMonthGrid .day-cell.today") && document.querySelectorAll("#dashMonthGrid .day-cell.has-wk").length === 4, "wk=" + document.querySelectorAll("#dashMonthGrid .day-cell.has-wk").length);
     ok("dashboard month cells are inert (no day-picker hooks)", !document.querySelector("#dashMonthGrid [data-calday]"));
-    ok("dashboard Active-days chart renders bars", !!document.querySelector("#dashChartActive svg"), "svg=" + !!document.querySelector("#dashChartActive svg"));
+    ok("dashboard shows a Body Measurements card instead of Active days", !!document.querySelector("#dashBodyMeas .dumbbell") && !document.querySelector("#dashChartActive") && !document.getElementById("dashGrid").textContent.includes("Active days"), "meas=" + !!document.querySelector("#dashBodyMeas .dumbbell"));
     // --- dashboard header + Active-days layout ---
     const dashMonthCard = document.getElementById("dashMonthGrid").closest(".card");
     ok("month card title carries the Open button, not a caption", !!dashMonthCard.querySelector(".card-title [data-action=\"openmonth\"]") && !dashMonthCard.textContent.includes("same view as Calendar"));
     ok("month card footer row is gone", !dashMonthCard.querySelector(".dash-month-foot"));
-    const activeSvg = document.querySelector("#dashChartActive svg");
-    ok("Active-days chart height fills its card", !!activeSvg && activeSvg.viewBox.baseVal.height >= 190, "h=" + (activeSvg && activeSvg.viewBox.baseVal.height));
+    const dbCard = document.getElementById("dashBodyMeas").closest(".card");
+    const dbSub = dbCard.querySelector(".card-title .sub").textContent;
+    ok("body measurements compares the current month vs the previous one", dbSub === "Aug vs Jul 2026", dbSub);
+    const dbRows = [...document.querySelectorAll("#dashBodyMeas .db-row")];
+    ok("weight row shows Jul 22 vs Aug 1 with a -0.6 lb change", dbRows.length === 2 && dbRows[0].textContent.includes("Weight") && dbRows[0].textContent.includes("Jul 22") && dbRows[0].textContent.includes("149.8 lb") && dbRows[0].textContent.includes("Aug 1") && dbRows[0].textContent.includes("149.2 lb") && dbRows[0].textContent.includes("-0.6 lb"), dbRows[0] && dbRows[0].textContent.replace(/\s+/g, " "));
+    ok("waist row shows Jul 22 vs Aug 1 with a -0.2 cm change", dbRows[1].textContent.includes("Waist") && dbRows[1].textContent.includes("91.2 cm") && dbRows[1].textContent.includes("91 cm") && dbRows[1].textContent.includes("-0.2 cm"), dbRows[1] && dbRows[1].textContent.replace(/\s+/g, " "));
+    ok("each comparison draws a prev dot and a current dot", document.querySelectorAll("#dashBodyMeas svg circle").length === 4, "dots=" + document.querySelectorAll("#dashBodyMeas svg circle").length);
+    // missing-data honesty, via the pure row builder (no store mutation):
+    const bothMissing = Focus.UI.bodyMeasCompare(2026, 8, []);
+    ok("both months missing -> compact per-row empty states", bothMissing.rows[0].cur === null && bothMissing.rows[0].prev === null && bothMissing.rows[0].empty === "No weight readings in Jul or Aug." && bothMissing.rows[1].empty === "No waist readings in Jul or Aug.", JSON.stringify(bothMissing.rows.map((r) => r.empty)));
+    const curOnly = Focus.UI.bodyMeasCompare(2026, 8, [{ id: "x1", date: "2026-08-02", type: "Weight", value: 150, unit: "lb" }]);
+    ok("current only -> value shown, previous honestly missing", curOnly.rows[0].cur && curOnly.rows[0].cur.value === 150 && curOnly.rows[0].prev === null && curOnly.rows[0].delta === null && curOnly.rows[0].empty === "No Jul reading to compare against.", JSON.stringify(curOnly.rows[0]));
+    const prevOnly = Focus.UI.bodyMeasCompare(2026, 8, [{ id: "y1", date: "2026-07-02", type: "Weight", value: 152, unit: "lb" }]);
+    ok("previous only -> no fake current month value", prevOnly.rows[0].cur === null && prevOnly.rows[0].prev && prevOnly.rows[0].prev.value === 152 && prevOnly.rows[0].empty === "No measurement recorded this month.", JSON.stringify(prevOnly.rows[0]));
+    const janEdge = Focus.UI.bodyMeasCompare(2026, 1, [{ id: "d1", date: "2025-12-15", type: "Weight", value: 155, unit: "lb" }]);
+    ok("January compares against last December", janEdge.sub === "Jan 2026 vs Dec 2025" && janEdge.rows[0].prev.note === "Dec 15 \u00B7 155 lb" && janEdge.rows[0].cur === null, janEdge.sub + " | " + JSON.stringify(janEdge.rows[0]));
 
     // --- week-start setting defaults to Monday and renders both choices ---
     Focus.Store.settings.weekStartsOn = "monday";
@@ -867,7 +934,7 @@ function dump() {
     Focus.UI.renderSettings();
     ok("reminder restored to days/10", document.getElementById("setBackupUnit").value === "days" && document.getElementById("setBackupDays").value === "10", document.getElementById("setBackupUnit").value + "/" + document.getElementById("setBackupDays").value);
     Focus.UI.renderDashboard();
-    ok("dashboard charts carry draw-in animation classes", !!document.querySelector("#dashChartActive svg.anim-bars") && !!document.querySelector("#dashMonthGrid .day-cell"), "bars=" + !!document.querySelector("#dashChartActive svg.anim-bars"));
+    ok("dashboard month grid renders its cells", !!document.querySelector("#dashMonthGrid .day-cell"), "cells=" + !!document.querySelector("#dashMonthGrid .day-cell"));
     Focus.UI.markDashEnter();
     Focus.UI.renderDashboard();
     ok("dashboard entrance plays on view entry", document.getElementById("dashGrid").classList.contains("dash-enter"), "class=" + document.getElementById("dashGrid").className);

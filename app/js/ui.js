@@ -597,20 +597,65 @@
    * DASHBOARD
    * =================================================================== */
 
+  /**
+   * Body Measurements comparison for the dashboard: Weight and Waist, latest
+   * valid reading of the current calendar month vs the previous one (the
+   * year boundary is handled, so January compares against last December).
+   * A quick visual overview only — the full analysis lives in Body Progress.
+   * Returns { sub, rows } where rows feed Charts.dumbbellChart.
+   */
+  function bodyMeasCompare(year, month, meas) {
+    const prevRef = month > 1 ? { year, month: month - 1 } : { year: year - 1, month: 12 };
+    const curLabel = St().MONTHS_SHORT[month - 1];
+    const prevLabel = St().MONTHS_SHORT[prevRef.month - 1];
+    const sub = prevRef.year === year
+      ? `${curLabel} vs ${prevLabel} ${year}`
+      : `${curLabel} ${year} vs ${prevLabel} ${prevRef.year}`;
+    const settings = Store().settings;
+    const all = meas || Store().measurements;
+    const rows = [
+      measCompareRow("Weight", "\u2696\uFE0F", all, "Weight", year, month, prevRef, settings.weightUnit || "lb"),
+      measCompareRow("Waist", "\uD83D\uDC4F", all, "Waist", year, month, prevRef, "cm")
+    ];
+    return { sub, rows };
+  }
+
+  /** One dumbbell row: latest valid reading of this month vs last month.
+   *  Missing sides stay honest — never presented as the other month's value. */
+  function measCompareRow(label, icon, all, type, year, month, prevRef, displayUnit) {
+    const cur = St().latestMeasurementInMonth(all, type, year, month, displayUnit);
+    const prv = St().latestMeasurementInMonth(all, type, prevRef.year, prevRef.month, displayUnit);
+    const curLabel = St().MONTHS_SHORT[month - 1];
+    const prevLabel = St().MONTHS_SHORT[prevRef.month - 1];
+    const fmtV = (r) => `${St().fmtNum(r.value, 1)}${r.unit ? " " + r.unit : ""}`;
+    const note = (r) => `${St().shortDate(r.date)} \u00B7 ${fmtV(r)}`;
+    if (!cur && !prv) {
+      return { label, icon, prev: null, cur: null, delta: null, empty: `No ${type.toLowerCase()} readings in ${prevLabel} or ${curLabel}.` };
+    }
+    let delta = null;
+    if (cur && prv && cur.unit === prv.unit) {
+      const d = cur.value - prv.value;
+      delta = `${d > 0 ? "+" : ""}${St().fmtNum(d, 1)}${cur.unit ? " " + cur.unit : ""}`;
+    }
+    return {
+      label, icon, delta,
+      prev: prv ? { value: prv.value, note: note(prv) } : null,
+      cur: cur ? { value: cur.value, note: note(cur) } : null,
+      empty: cur ? `No ${prevLabel} reading to compare against.` : "No measurement recorded this month."
+    };
+  }
+
   function renderDashboard() {
     const year = Focus.App.year();
     const today = St().todayISO();
     const all = Store().workouts;
     const yStats = St().yearlyStats(all, year);
     const month = Number(today.slice(5, 7));
-    // One monthly pass per render is shared by the month grid, "This month" and
-    // the Active-days chart.
+    // One monthly pass per render is shared by the month grid and "This month".
     const months = St().monthlyStats(all, year);
     const mStats = months[month - 1];
     const { current: streak, longest } = St().streaks(all);
 
-    const curYear = Number(today.slice(0, 4));
-    const highlightLimit = year < curYear ? 12 : year > curYear ? 0 : month;
     const greeting = document.getElementById("dashGreeting");
     const h = new Date().getHours();
     const greet = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
@@ -739,9 +784,10 @@
       })}
     </div>`);
 
-    // --- This month calendar + Active days per month (side by side) ---
+    // --- This month calendar + Body Measurements (side by side) ---
     // The month grid reuses the Calendar's own cell renderer, so heat levels,
     // goal badges and the best-day ring always match the Calendar view.
+    const bodyMeas = bodyMeasCompare(year, month);
     parts.push(`
       <div class="dash-charts">
         <div class="card dash-month">
@@ -750,8 +796,8 @@
           <div class="days-grid" id="dashMonthGrid">${monthCellsHTML(year, month)}</div>
         </div>
         <div class="card">
-          <div class="card-title"><h3>Active days · ${year}</h3><span class="sub">workout days per month</span></div>
-          <div class="chart-wrap" id="dashChartActive"></div>
+          <div class="card-title"><h3>Body Measurements</h3><span class="sub">${esc(bodyMeas.sub)}</span></div>
+          <div class="chart-wrap" id="dashBodyMeas"></div>
         </div>
       </div>`);
 
@@ -786,27 +832,10 @@
       bindPrevTipHover(grid);
     }
 
-    // Active-days chart (reusing the monthly pass computed at the top of the render).
-    // Its height fills the card so the x-axis always sits at the bottom: beside
-    // the month grid it matches that card's height; stacked (narrow) it scales
-    // with the card width instead of staying a flat 190px strip.
-    const activeWrap = document.getElementById("dashChartActive");
-    let activeH = 190;
-    if (activeWrap) {
-      const wrapW = Math.max(1, activeWrap.getBoundingClientRect().width);
-      if (window.matchMedia("(min-width: 1201px)").matches) {
-        const monthCard = activeWrap.closest(".dash-charts").querySelector(".dash-month");
-        const chrome = activeWrap.closest(".card").getBoundingClientRect().height - activeWrap.getBoundingClientRect().height;
-        const target = monthCard.getBoundingClientRect().height - chrome;
-        if (target > 0) activeH = (target * 640) / wrapW;
-      } else {
-        activeH = (Math.min(340, Math.max(190, wrapW * 0.45)) * 640) / wrapW;
-      }
-      activeH = Math.min(900, Math.max(190, Math.round(activeH)));
-    }
-    C().barChart(activeWrap, months.map((m) => m.label), [{
-      name: "Active days", values: months.map((m) => m.days), color: "var(--accent)"
-    }], { height: activeH, valueFmt: (v) => v + (v === 1 ? " day" : " days"), highlight: months.map((m, i) => i).filter((i) => i < highlightLimit) });
+    // Body Measurements comparison (latest valid reading of the current
+    // calendar month vs the previous one, per metric). Pure HTML content —
+    // the card sizes itself, so no height-matching is needed here.
+    C().dumbbellChart(document.getElementById("dashBodyMeas"), bodyMeas.rows);
   }
 
   /** Label of the nth quick-add measurement row: "Measurement", "Measurement 2", … */
@@ -2606,12 +2635,12 @@
           <div class="chart-wrap" id="acAvgCal"></div>
         </div>
         <div class="card">
-          <div class="card-title"><h3>Cumulative workouts · ${year}</h3><span class="sub">progress</span></div>
-          <div class="chart-wrap" id="acCumWk"></div>
+          <div class="card-title"><h3>Workouts by day of week · ${year}</h3><span class="sub">sessions per weekday</span></div>
+          <div class="chart-wrap" id="acDayOfWeek"></div>
         </div>
         <div class="card">
-          <div class="card-title"><h3>Active days · ${year}</h3><span class="sub">workout days per month</span></div>
-          <div class="chart-wrap" id="acActiveDays"></div>
+          <div class="card-title"><h3>Average workout duration · ${year}</h3><span class="sub">minutes per session</span></div>
+          <div class="chart-wrap" id="acAvgDur"></div>
         </div>
       </div>
 
@@ -2654,11 +2683,36 @@
       }).join("")
       : `<div class="chart-empty">No workouts in ${year}.</div>`;
 
-    // cumulative workouts (pace) + active days (consistency — the missing
-    // dimension next to volume, energy, time and intensity)
-    const cumWk = ms.map((m, i) => ms.slice(0, i + 1).reduce((s, x) => s + x.workouts, 0));
-    C().lineChart(document.getElementById("acCumWk"), labels, [{ name: "Workouts", values: cumWk, color: "var(--accent)" }], { height: 180, area: true, valueFmt: (v) => v + " workouts" });
-    C().barChart(document.getElementById("acActiveDays"), labels, [{ name: "Active days", values: ms.map((m) => m.days), color: "var(--accent)" }], { height: 180, valueFmt: (v) => v + (v === 1 ? " day" : " days"), highlight: hl });
+    // workouts by day of week (session counts, in the configured week order)
+    const dw = St().weekdayCounts(all, year, Store().settings.weekStartsOn);
+    if (!all.some((w) => St().yearOf(w.date) === year)) {
+      document.getElementById("acDayOfWeek").innerHTML = `<div class="chart-empty">No workouts in ${year}.</div>`;
+    } else {
+      C().barChart(document.getElementById("acDayOfWeek"), dw.map((d) => d.day), [{
+        name: "Workouts", values: dw.map((d) => d.count)
+      }], { height: 180, valueFmt: (v) => v + (v === 1 ? " workout" : " workouts") });
+    }
+
+    // average session duration (valid recorded durations only — months without
+    // any read as gaps, never as zero; an empty year gets an empty state)
+    const ad = St().monthlyAvgDuration(all, year);
+    const avgDurEl = document.getElementById("acAvgDur");
+    if (ad.every((m) => m.avg == null)) {
+      avgDurEl.innerHTML = `<div class="chart-empty">${all.some((w) => St().yearOf(w.date) === year) ? `No recorded durations in ${year}.` : `No workouts in ${year}.`}</div>`;
+    } else {
+      C().lineChart(avgDurEl, labels, [{
+        name: "Avg minutes", values: ad.map((m) => m.avg), color: "var(--info)"
+      }], {
+        height: 180,
+        valueFmt: (v) => Math.round(v) + " min",
+        tipFmt: (i, label, series, colors, fmt) => {
+          const m = ad[i];
+          const plural = m.count === 1 ? "duration" : "durations";
+          return `<div class="row"><span class="sw" style="background:${colors[0]}"></span>${series[0].name}: <strong>${fmt(series[0].values[i])}</strong></div>` +
+            `<div class="row tip-sub">Based on ${m.count} recorded ${plural}</div>`;
+        }
+      });
+    }
 
     // comparison (only rendered when both years actually have workouts)
     if (hasCmp) {
@@ -3008,6 +3062,6 @@
     openWorkoutForm, readWorkoutForm, openMeasurementForm, openMeasurementList, unitDefault,
     measurementTypes, quickMeasRowHTML, qaMeasRowLabel, updateQaMeasSubmit,
     renderDashboard, renderCalendar, renderTools, renderProgress, renderAnalytics, renderData, renderSettings,
-    yearHeatGrid, renderMonthView, dayPanelHTML, showImportPreview, showPdfModal, wireDrop, cssColor
+    bodyMeasCompare,    yearHeatGrid, renderMonthView, dayPanelHTML, showImportPreview, showPdfModal, wireDrop, cssColor
   };
 })();
