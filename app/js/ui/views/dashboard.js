@@ -564,8 +564,8 @@
     return list.map((w) => {
       return `
         <div class="wk-row" data-day="${w.date}" data-calinfo="1" role="button" tabindex="0" title="Open ${w.date}">
-          <span class="type-badges">${typeBadgesHTML(w.type)}</span>
           <div class="wk-date"><b>${St().shortDate(w.date)}</b><span>${St().weekdayName(w.date)}</span></div>
+          <span class="type-badges">${typeBadgesHTML(w.type)}</span>
           <div class="wk-meta">
             ${w.calories != null ? `<div class="m"><b>${St().fmtNum(w.calories)}</b><span>kcal</span></div>` : ""}
             ${w.duration != null ? `<div class="m"><b>${w.duration}</b><span>min</span></div>` : ""}

@@ -922,6 +922,7 @@ function dump() {
     ok("every dashboard month day links to its day (empty days included)", dashDays.length === 31 && dashDays.some((c) => c.dataset.day === "2026-08-07") && dashDays.some((c) => c.dataset.day === "2026-08-15" && !c.classList.contains("has-wk")), "linked=" + dashDays.length);
     const dashRecentRows = [...document.querySelectorAll("#dashRecent .wk-row[data-day][data-calinfo]")];
     ok("recent rows link to their day", dashRecentRows.length === 3 && dashRecentRows[0].dataset.day === "2026-08-07", dashRecentRows.map((r) => r.dataset.day).join(","));
+    ok("recent rows show the date first, then the workout types", dashRecentRows.every((r) => r.firstElementChild && r.firstElementChild.classList.contains("wk-date")), dashRecentRows.length ? dashRecentRows[0].firstElementChild.className : "no rows");
     const dayPanel = Focus.UI.dayPanelHTML("2026-08-07");
     ok("day panel edits that day's logs and adds new ones", dayPanel.includes('data-action="edit-workout"') && dayPanel.includes('data-action="quick-add" data-date="2026-08-07"') && dayPanel.includes('data-action="add-measurement" data-date="2026-08-07"'), dayPanel.slice(0, 120));
 
