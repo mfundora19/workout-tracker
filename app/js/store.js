@@ -11,6 +11,9 @@
   const DB_NAME = "focus-tracker";
   const DB_VERSION = 2;
 
+  /* Curated color-theme ids (mirrors Focus.UI.COLOR_THEMES). */
+  const CTHEMES = ["focus-classic", "dracula", "monokai", "ember", "nord", "forest"];
+
   let db = null;
   const state = {
     workouts: [],
@@ -173,7 +176,6 @@
       // Color theme: installs with no ctheme (or a stale value) fall back to
       // Ember, the default theme. A stored Focus Classic is kept as-is.
       // The legacy `accent` key is left untouched (harmless) but no longer read.
-      const CTHEMES = ["focus-classic", "dracula", "monokai", "ember", "nord", "forest"];
       if (!CTHEMES.includes(state.settings.ctheme)) state.settings.ctheme = "ember";
       if (state.settings.weekStartsOn !== "sunday" && state.settings.weekStartsOn !== "monday") state.settings.weekStartsOn = "monday";
       state.settings.goals = Object.assign({}, defaults.goals, s.goals || {});
@@ -486,12 +488,29 @@
       };
     },
 
-    /** Import a JSON backup blob (object). Never destroys data. */
+    /** Which exported settings a JSON restore would change, without touching
+     *  anything. Local bookkeeping (selected year, reminder/import timestamps,
+     *  seed marker) is never part of a backup restore. */
+    planBackupSettings(raw) {
+      const values = sanitizeBackupSettings(raw);
+      const changed = Object.keys(values).filter((k) => JSON.stringify(values[k]) !== JSON.stringify(state.settings[k]));
+      return { values, changed };
+    },
+
+    /** Import a JSON backup blob (object). Never destroys data: records are
+     *  added/updated and the exported preferences are restored. */
     async importBackup(obj) {
       if (!obj || (obj.app !== "focus" && obj.app !== "pulse") || !Array.isArray(obj.workouts) || !Array.isArray(obj.measurements)) {
         throw new Error("This file is not a valid Focus backup.");
       }
+      const prefs = this.planBackupSettings(obj.settings);
       const result = await this.importRecords(obj.workouts, obj.measurements);
+      if (prefs.changed.length) {
+        Object.assign(state.settings, prefs.values);
+        await saveSettings();
+        this.notify();
+      }
+      result.settingsRestored = prefs.changed;
       return result;
     },
 
@@ -503,6 +522,55 @@
       this.notify();
     }
   };
+
+  /* ---------------- backup settings ---------------- */
+
+  /** Pick the portable preferences out of an exported backup and validate
+   *  them, so a hand-edited or old file can never write junk into settings.
+   *  Invalid values are skipped (the local value stays). Numeric profile and
+   *  goal fields accept null, which clears them like the export showed. */
+  function sanitizeBackupSettings(raw) {
+    const out = {};
+    if (!raw || typeof raw !== "object") return out;
+    const num = (v) => {
+      if (v == null || v === "") return null;
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    };
+    const put = (key, value) => { out[key] = value; };
+    const putEnum = (key, allowed) => {
+      if (allowed.includes(raw[key])) out[key] = raw[key];
+    };
+
+    putEnum("theme", ["light", "dark", "system"]);
+    putEnum("ctheme", CTHEMES);
+    putEnum("weightUnit", ["kg", "lb"]);
+    putEnum("sex", ["male", "female"]);
+    putEnum("heightUnit", ["cm", "in"]);
+    putEnum("neckUnit", ["cm", "in"]);
+    putEnum("weekStartsOn", ["monday", "sunday"]);
+    putEnum("backupReminderUnit", ["days", "weeks", "years"]);
+    if (/^\d{2}:\d{2}$/.test(raw.workoutReminderTime || "")) put("workoutReminderTime", raw.workoutReminderTime);
+    ["height", "age", "neck", "backupReminderDays"].forEach((k) => {
+      if (k in raw) put(k, num(raw[k]));
+    });
+    ["animations", "backupReminder", "workoutReminder"].forEach((k) => {
+      if (typeof raw[k] === "boolean") put(k, raw[k]);
+    });
+    if (Array.isArray(raw.customTypes)) put("customTypes", raw.customTypes.map(stripTypeEmoji).filter(Boolean));
+    if (Array.isArray(raw.removedTypes)) put("removedTypes", raw.removedTypes.map(stripTypeEmoji).filter(Boolean));
+    if (raw.goals && typeof raw.goals === "object") {
+      const g = raw.goals;
+      out.goals = {
+        calPerDay: num(g.calPerDay),
+        durPerDay: num(g.durPerDay),
+        workoutsPerWeek: num(g.workoutsPerWeek),
+        weight: num(g.weight),
+        goalWeightUnit: ["kg", "lb"].includes(g.goalWeightUnit) ? g.goalWeightUnit : null
+      };
+    }
+    return out;
+  }
 
   /* ---------------- helpers ---------------- */
 
