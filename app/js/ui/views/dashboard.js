@@ -92,8 +92,11 @@
     const prevYear = year - 1;
     const prev = St().yearlyStats(all, prevYear);
     const cmpDelta = yStats.workouts - prev.workouts;
+    // The year-vs-year card only makes sense when the previous year has
+    // workouts; otherwise it would show a wall of zeros.
+    const hasPrev = prev.workouts > 0;
 
-    parts.push(`<div class="dash-stats">
+    parts.push(`<div class="dash-stats${hasPrev ? "" : " cols-3"}">
       ${statCard({
         title: year + " totals", icon: "trophy", cls: "",
         rows: [
@@ -114,7 +117,7 @@
           { label: "Frequency (YTD)", value: yStats.days ? Math.round((yStats.days / St().dayOfYear(today)) * 100) + "% of days" : "—" }
         ]
       })}
-      ${statCard({
+      ${hasPrev ? statCard({
         title: year + " vs " + prevYear, icon: "activity", cls: "",
         rows: [
           { label: "Workouts", value: St().fmtNum(yStats.workouts) + " vs " + St().fmtNum(prev.workouts), delta: cmpDelta },
@@ -122,7 +125,7 @@
           { label: "Workout days", value: St().fmtNum(yStats.days) + " vs " + St().fmtNum(prev.days), delta: yStats.days - prev.days },
           { label: "Longest streak", value: yStats.longestStreak + " vs " + prev.longestStreak },
         ]
-      })}
+      }) : ""}
       ${goalsCardHTML()}
     </div>`);
 

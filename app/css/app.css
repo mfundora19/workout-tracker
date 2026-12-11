@@ -1473,6 +1473,8 @@ table.data-table { width: 100%; border-collapse: collapse; background: var(--sur
 .dash-stats {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px;
 }
+/* Without the year-vs-year card there are 3 KPI cards: spread them evenly. */
+.dash-stats.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* Stat card rows (label left, value + delta right) — a class instead of
    repeating the same inline styles on every row. */
 .stat-row { display: flex; justify-content: space-between; align-items: baseline; padding: 5px 0; border-bottom: 1px dashed var(--border); }
