@@ -157,10 +157,10 @@
       <p class="modal-sub">A clean, printable annual report — generated locally on this device.</p>
       <div class="pdf-opts">
         <label>Report year
-          <select id="pdfYear">${years.map((y) => `<option value="${y}" ${y === cur ? "selected" : ""}>${y}</option>`).join("")}</select>
+          <select id="pdfYear" class="select">${years.map((y) => `<option value="${y}" ${y === cur ? "selected" : ""}>${y}</option>`).join("")}</select>
         </label>
         <label>Compare with
-          <select id="pdfCompare">
+          <select id="pdfCompare" class="select">
             <option value="">No comparison</option>
             ${years.filter((y) => y !== cur).map((y) => `<option value="${y}">${y}</option>`).join("")}
           </select>
