@@ -12,7 +12,7 @@
         progress: ["Body Progress", "Measurements & Body Composition"],
     analytics: ["Analytics", "Charts and year-over-year insights"],
     data: ["Data", "Export, backup and restore your data"],
-    tools: ["Tools", "BMI calculator & weight converter"],
+    tools: ["Tools", "BMI, TDEE & weight converter"],
     settings: ["Settings", "Preferences, units and about"]
   };
 

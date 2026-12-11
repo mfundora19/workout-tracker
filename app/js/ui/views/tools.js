@@ -1,24 +1,69 @@
 /* =========================================================================
- * Focus.UI — tools view (BMI, body fat, converter)
+ * Focus.UI — tools view (BMI, TDEE calculator, converter)
  * -------------------------------------------------------------------------
+ * One tool at a time behind a top tab navigation. Each panel keeps its own
+ * draft state, so switching tabs (or any full re-render) never loses what
+ * the user typed. The TDEE panel is a thin UI over the pure
+ * Focus.TDEEEngine — no formula lives here.
  * Info-popover infrastructure shared with other views, plus the BMI
- * calculator, body-fat estimator and weight converter.
+ * calculator, TDEE calculator and weight converter.
  * ========================================================================= */
 (function (Focus) {
   "use strict";
   if (!Focus.UI) throw new Error("Focus.UI core must load before ui/views/tools.js.");
   const Store = () => Focus.Store;
   const St = () => Focus.Stats;
+  const TDEE = () => Focus.TDEEEngine;
+  const state = Focus.UI.state;
   const UI = () => Focus.UI;
   const esc = Focus.UI.esc;
   const ICONS = Focus.UI.ICONS;
 
   /* =====================================================================
-   * TOOLS (BMI calculator + weight converter)
+   * TOOLS (BMI calculator + TDEE calculator + weight converter)
    * =================================================================== */
 
   const KG_PER_LB = 0.45359237;
   const G_PER_OZ = 28.349523125;
+
+  const TOOLS_TABS = [
+    ["bmi", "BMI & Body Fat"],
+    ["tdee", "TDEE Calculator"],
+    ["conv", "Weight Converter"]
+  ];
+
+  /* Per-panel drafts: raw user input that survives tab switches and full
+   * re-renders. renderTools() stashes the live DOM into these before
+   * rebuilding, and each panel rehydrates from them. */
+  const drafts = { bmi: null, conv: null, tdee: null };
+
+  function curTab() {
+    const t = state.toolsTab;
+    return TOOLS_TABS.some(([id]) => id === t) ? t : "bmi";
+  }
+
+  /** Read-only helper: value of an input/select, or null when missing. */
+  function val(id) {
+    const n = document.getElementById(id);
+    return n ? n.value : null;
+  }
+
+  /** Copy the live panel inputs into drafts before a rebuild. */
+  function stashTools() {
+    if (document.getElementById("bmiHeight")) {
+      drafts.bmi = {
+        height: val("bmiHeight"), heightUnit: val("bmiHeightUnit"),
+        weight: val("bmiWeight"), weightUnit: val("bmiWeightUnit"),
+        neck: val("bmiNeck"), neckUnit: val("bmiNeckUnit"),
+        waist: val("bmiWaist"), waistUnit: val("bmiWaistUnit"),
+        hips: val("bmiHips"), hipsUnit: val("bmiHipsUnit")
+      };
+    }
+    if (document.getElementById("convValue")) {
+      drafts.conv = { value: val("convValue"), unit: val("convUnit") };
+    }
+    readTdeeInputs();
+  }
 
   /* Compact ⓘ popover explaining the body-fat reference ranges. */
   let infoPopEl = null;
@@ -132,7 +177,10 @@
     });
   }
 
-  function renderTools() {
+  /* ---------------- BMI panel (unchanged math) ---------------- */
+
+  /** Store/measurement-derived defaults, overridden by the user's draft. */
+  function bmiDefaults() {
     const wt = Store().settings.weightUnit || "lb";
     const sex = Store().settings.sex || "male";
     // Prefill from the Settings profile first (height, neck — they rarely
@@ -155,104 +203,94 @@
     const wstCm = latestCm("Waist");
     const hipCm = latestCm("Hips");
     const r1 = (x) => x == null ? null : Math.round(x * 10) / 10;
-    const hVal = r1(hCm) != null ? r1(hCm) : 175;
-    const wVal = wKg != null ? r1(wt === "lb" ? wKg / KG_PER_LB : wKg) : (wt === "lb" ? 154 : 70);
-    const nVal = r1(nCm) != null ? r1(nCm) : "";
-    const wstVal = r1(wstCm) != null ? r1(wstCm) : "";
-    const hipVal = r1(hipCm) != null ? r1(hipCm) : "";
-    const lenUnitOpts = `<option value="cm" selected>cm</option><option value="in">in</option>`;
-    document.getElementById("toolsBody").innerHTML = `
-      <div class="tools-grid">
-        <div class="card data-card">
-          <h3>BMI + body-fat calculator</h3>
-          <p class="desc">Body Mass Index from height and weight, plus an estimated body fat % (U.S. Navy method) once you add your neck and waist${sex === "female" ? " and hips" : ""} measurements. Estimates — not a diagnosis.</p>
-          <div class="bmi-sex" role="group" aria-label="Body profile">
-            <span class="bmi-sex-lbl">Body profile</span>
-            <button type="button" class="chip ${sex === "male" ? "is-active" : ""}" data-bmi-sex="male">Male</button>
-            <button type="button" class="chip ${sex === "female" ? "is-active" : ""}" data-bmi-sex="female">Female</button>
-          </div>
-          <div class="form-grid">
-            <div class="field">
-              <label for="bmiHeight">Height</label>
-              <div class="input-with-unit">
-                <input class="input" id="bmiHeight" type="number" step="any" min="0" placeholder="175" value="${hVal}">
-                <select class="select" id="bmiHeightUnit" aria-label="Height unit">
-                  ${lenUnitOpts}
-                </select>
-              </div>
-            </div>
-            <div class="field">
-              <label for="bmiWeight">Weight</label>
-              <div class="input-with-unit">
-                <input class="input" id="bmiWeight" type="number" step="any" min="0" placeholder="70" value="${wVal}">
-                <select class="select" id="bmiWeightUnit" aria-label="Weight unit">
-                  <option value="kg">kg</option>
-                  <option value="lb" ${wt === "lb" ? "selected" : ""}>lb</option>
-                </select>
-              </div>
-            </div>
-            <div class="field">
-              <label for="bmiNeck">Neck</label>
-              <div class="input-with-unit">
-                <input class="input" id="bmiNeck" type="number" step="any" min="0" placeholder="38" value="${nVal}">
-                <select class="select" id="bmiNeckUnit" aria-label="Neck unit">${lenUnitOpts}</select>
-              </div>
-            </div>
-            <div class="field">
-              <label for="bmiWaist">Waist</label>
-              <div class="input-with-unit">
-                <input class="input" id="bmiWaist" type="number" step="any" min="0" placeholder="81" value="${wstVal}">
-                <select class="select" id="bmiWaistUnit" aria-label="Waist unit">${lenUnitOpts}</select>
-              </div>
-            </div>
-            <div class="field" id="bmiHipsField" ${sex === "female" ? "" : 'style="display:none"'}>
-              <label for="bmiHips">Hips <span class="req-tag">women only</span></label>
-              <div class="input-with-unit">
-                <input class="input" id="bmiHips" type="number" step="any" min="0" placeholder="96" value="${hipVal}">
-                <select class="select" id="bmiHipsUnit" aria-label="Hips unit">${lenUnitOpts}</select>
-              </div>
-            </div>
-          </div>
-          <div class="bmi-result" aria-live="polite">
-            <div class="bmi-value"><b id="bmiValue">—</b><span>BMI</span></div>
-            <div class="bmi-cat-wrap">
-              <div class="bmi-cat neutral" id="bmiCat">Enter your height and weight</div>
-              <div class="bmi-desc" id="bmiDesc">both fields are needed</div>
-            </div>
-          </div>
-          <div class="bf-result" id="bfResult" hidden aria-live="polite">
-            <div class="bmi-value"><b id="bfValue">—</b><span>Est. body fat <button type="button" class="info-btn" id="bfInfoBtn" aria-label="About body-fat ranges">${ICONS.info}</button></span></div>
-            <div class="bmi-cat-wrap">
-              <div class="bmi-cat neutral" id="bfCat">—</div>
-              <div class="bmi-desc" id="bfNote"></div>
-            </div>
-          </div>
-          <div class="bf-hint" id="bfHint" hidden></div>
-          <p class="bmi-note">💪 Body fat is estimated with the U.S. Navy circumference method (±3–4%). BMI doesn't measure muscle — a very muscular build can read “overweight” at low body fat.</p>
-        </div>
+    const d = {
+      height: r1(hCm) != null ? r1(hCm) : 175, heightUnit: "cm",
+      weight: wKg != null ? r1(wt === "lb" ? wKg / KG_PER_LB : wKg) : (wt === "lb" ? 154 : 70), weightUnit: "kg",
+      neck: r1(nCm) != null ? r1(nCm) : "", neckUnit: "cm",
+      waist: r1(wstCm) != null ? r1(wstCm) : "", waistUnit: "cm",
+      hips: r1(hipCm) != null ? r1(hipCm) : "", hipsUnit: "cm"
+    };
+    d.weightUnit = wt === "lb" ? "lb" : "kg";
+    if (drafts.bmi) Object.assign(d, drafts.bmi);
+    return { d, wt, sex };
+  }
 
-        <div class="card data-card">
-          <h3>Weight converter</h3>
-          <p class="desc">Convert between kilograms, pounds, grams and ounces instantly.</p>
+  function bmiPanelHTML() {
+    const { d, sex } = bmiDefaults();
+    const lenOpts = (sel) => `<option value="cm" ${sel !== "in" ? "selected" : ""}>cm</option><option value="in" ${sel === "in" ? "selected" : ""}>in</option>`;
+    return `
+      <div class="card data-card">
+        <h3>BMI + body-fat calculator</h3>
+        <p class="desc">Body Mass Index from height and weight, plus an estimated body fat % (U.S. Navy method) once you add your neck and waist${sex === "female" ? " and hips" : ""} measurements. Estimates — not a diagnosis.</p>
+        <div class="bmi-sex" role="group" aria-label="Body profile">
+          <span class="bmi-sex-lbl">Body profile</span>
+          <button type="button" class="chip ${sex === "male" ? "is-active" : ""}" data-bmi-sex="male">Male</button>
+          <button type="button" class="chip ${sex === "female" ? "is-active" : ""}" data-bmi-sex="female">Female</button>
+        </div>
+        <div class="form-grid">
           <div class="field">
-            <label for="convValue">Value</label>
+            <label for="bmiHeight">Height</label>
             <div class="input-with-unit">
-              <input class="input" id="convValue" type="number" step="any" min="0" placeholder="80" value="80">
-              <select class="select" id="convUnit" aria-label="Source unit">
-                <option value="kg" selected>kg</option>
-                <option value="lb">lb</option>
-                <option value="g">g</option>
-                <option value="oz">oz</option>
+              <input class="input" id="bmiHeight" type="number" step="any" min="0" placeholder="175" value="${d.height}">
+              <select class="select" id="bmiHeightUnit" aria-label="Height unit">
+                ${lenOpts(d.heightUnit)}
               </select>
             </div>
           </div>
-          <div class="conv-results" id="convResults"></div>
+          <div class="field">
+            <label for="bmiWeight">Weight</label>
+            <div class="input-with-unit">
+              <input class="input" id="bmiWeight" type="number" step="any" min="0" placeholder="70" value="${d.weight}">
+              <select class="select" id="bmiWeightUnit" aria-label="Weight unit">
+                <option value="kg">kg</option>
+                <option value="lb" ${d.weightUnit === "lb" ? "selected" : ""}>lb</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="bmiNeck">Neck</label>
+            <div class="input-with-unit">
+              <input class="input" id="bmiNeck" type="number" step="any" min="0" placeholder="38" value="${d.neck}">
+              <select class="select" id="bmiNeckUnit" aria-label="Neck unit">${lenOpts(d.neckUnit)}</select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="bmiWaist">Waist</label>
+            <div class="input-with-unit">
+              <input class="input" id="bmiWaist" type="number" step="any" min="0" placeholder="81" value="${d.waist}">
+              <select class="select" id="bmiWaistUnit" aria-label="Waist unit">${lenOpts(d.waistUnit)}</select>
+            </div>
+          </div>
+          <div class="field" id="bmiHipsField" ${sex === "female" ? "" : 'style="display:none"'}>
+            <label for="bmiHips">Hips <span class="req-tag">women only</span></label>
+            <div class="input-with-unit">
+              <input class="input" id="bmiHips" type="number" step="any" min="0" placeholder="96" value="${d.hips}">
+              <select class="select" id="bmiHipsUnit" aria-label="Hips unit">${lenOpts(d.hipsUnit)}</select>
+            </div>
+          </div>
         </div>
+        <div class="bmi-result" aria-live="polite">
+          <div class="bmi-value"><b id="bmiValue">—</b><span>BMI</span></div>
+          <div class="bmi-cat-wrap">
+            <div class="bmi-cat neutral" id="bmiCat">Enter your height and weight</div>
+            <div class="bmi-desc" id="bmiDesc">both fields are needed</div>
+          </div>
+        </div>
+        <div class="bf-result" id="bfResult" hidden aria-live="polite">
+          <div class="bmi-value"><b id="bfValue">—</b><span>Est. body fat <button type="button" class="info-btn" id="bfInfoBtn" aria-label="About body-fat ranges">${ICONS.info}</button></span></div>
+          <div class="bmi-cat-wrap">
+            <div class="bmi-cat neutral" id="bfCat">—</div>
+            <div class="bmi-desc" id="bfNote"></div>
+          </div>
+        </div>
+        <div class="bf-hint" id="bfHint" hidden></div>
+        <p class="bmi-note">💪 Body fat is estimated with the U.S. Navy circumference method (±3–4%). BMI doesn't measure muscle — a very muscular build can read “overweight” at low body fat.</p>
       </div>`;
-    updateBMI();
-    updateConverter();
-    const refresh = () => { updateBMI(); updateConverter(); };
-    ["bmiHeight", "bmiHeightUnit", "bmiWeight", "bmiWeightUnit", "bmiNeck", "bmiNeckUnit", "bmiWaist", "bmiWaistUnit", "bmiHips", "bmiHipsUnit", "convValue", "convUnit"].forEach((id) => {
+  }
+
+  function bindBmiPanel() {
+    const refresh = () => { updateBMI(); };
+    ["bmiHeight", "bmiHeightUnit", "bmiWeight", "bmiWeightUnit", "bmiNeck", "bmiNeckUnit", "bmiWaist", "bmiWaistUnit", "bmiHips", "bmiHipsUnit"].forEach((id) => {
       const n = document.getElementById(id);
       if (!n) return;
       n.addEventListener("input", refresh);
@@ -357,6 +395,45 @@
     }
   }
 
+  /* ---------------- converter panel (unchanged math) ---------------- */
+
+  function convDefaults() {
+    const d = { value: "80", unit: "kg" };
+    if (drafts.conv) Object.assign(d, drafts.conv);
+    return d;
+  }
+
+  function convPanelHTML() {
+    const d = convDefaults();
+    return `
+      <div class="card data-card">
+        <h3>Weight converter</h3>
+        <p class="desc">Convert between kilograms, pounds, grams and ounces instantly.</p>
+        <div class="field">
+          <label for="convValue">Value</label>
+          <div class="input-with-unit">
+            <input class="input" id="convValue" type="number" step="any" min="0" placeholder="80" value="${esc(d.value)}">
+            <select class="select" id="convUnit" aria-label="Source unit">
+              <option value="kg" ${d.unit === "kg" ? "selected" : ""}>kg</option>
+              <option value="lb" ${d.unit === "lb" ? "selected" : ""}>lb</option>
+              <option value="g" ${d.unit === "g" ? "selected" : ""}>g</option>
+              <option value="oz" ${d.unit === "oz" ? "selected" : ""}>oz</option>
+            </select>
+          </div>
+        </div>
+        <div class="conv-results" id="convResults"></div>
+      </div>`;
+  }
+
+  function bindConvPanel() {
+    ["convValue", "convUnit"].forEach((id) => {
+      const n = document.getElementById(id);
+      if (!n) return;
+      n.addEventListener("input", updateConverter);
+      n.addEventListener("change", updateConverter);
+    });
+  }
+
   function updateConverter() {
     const out = document.getElementById("convResults");
     if (!out) return;
@@ -380,6 +457,411 @@
   function fmtNumber(n) {
     const s = n.toFixed(2).replace(/\.?0+$/, "");
     return s === "" || s === "-" ? "0" : s;
+  }
+
+  /* ---------------- TDEE panel ---------------- */
+
+  /**
+   * Latest valid Weight record: finite, positive, convertible to the
+   * preferred unit. Newest date wins, ties break by record id.
+   */
+  function latestValidWeight(wt) {
+    let best = null;
+    for (const r of Store().measurements) {
+      if (!r || r.type !== "Weight" || typeof r.date !== "string") continue;
+      const v = Number(r.value);
+      if (!isFinite(v) || v <= 0) continue;
+      if (St().convertTo(v, r.unit, wt) == null) continue;
+      if (!best || r.date > best.date || (r.date === best.date && String(r.id) > String(best.id))) best = r;
+    }
+    return best;
+  }
+
+  function latestValidHeight() {
+    let best = null;
+    for (const r of Store().measurements) {
+      if (!r || r.type !== "Height" || typeof r.date !== "string") continue;
+      if (St().toCm(r.value, r.unit) == null) continue;
+      if (!best || r.date > best.date || (r.date === best.date && String(r.id) > String(best.id))) best = r;
+    }
+    return best;
+  }
+
+  function daysAgo(iso) {
+    const p = String(iso).split("-").map(Number);
+    const then = new Date(p[0], p[1] - 1, p[2]).getTime();
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    return Math.round((today - then) / 86400000);
+  }
+
+  /** First-run defaults from profile + measurements; manual edits only ever
+   *  touch the draft — the stored profile and records are never written. */
+  function makeTdeeDraft() {
+    const s = Store().settings;
+    const wt = s.weightUnit || "lb";
+    const wRec = latestValidWeight(wt);
+    const shown = wRec ? St().convertTo(Number(wRec.value), wRec.unit, wt) : null;
+    const hUnit = s.heightUnit === "in" ? "in" : "cm";
+    let height = "", heightUnit = hUnit, heightSrc = "";
+    if (s.height != null && St().toCm(s.height, s.heightUnit || "cm") != null) {
+      const c = St().convertTo(Number(s.height), s.heightUnit || "cm", hUnit);
+      height = String(Math.round(c * 10) / 10);
+      heightSrc = "From Settings › Profile";
+    } else {
+      const hRec = latestValidHeight();
+      if (hRec) {
+        heightUnit = hRec.unit === "in" ? "in" : "cm";
+        height = String(Math.round(St().convertTo(Number(hRec.value), hRec.unit, heightUnit) * 10) / 10);
+        heightSrc = "From your latest Height measurement · " + St().prettyDate(hRec.date);
+      }
+    }
+    return {
+      weight: shown != null ? String(Math.round(shown * 10) / 10) : "",
+      weightUnit: wt,
+      weightSrc: wRec ? "From your latest Weight measurement · " + St().prettyDate(wRec.date) : "",
+      weightDate: wRec ? wRec.date : null,
+      height, heightUnit, heightSrc,
+      age: s.age != null && s.age !== "" ? String(s.age) : "",
+      ageSrc: s.age != null && s.age !== "" ? "From Settings › Profile" : "",
+      sex: s.sex === "female" || s.sex === "male" ? s.sex : "",
+      activity: "",
+      goal: "maintain",
+      pace: "gradual",
+      custom: ""
+    };
+  }
+
+  function tdeeDraft() {
+    if (!drafts.tdee) drafts.tdee = makeTdeeDraft();
+    return drafts.tdee;
+  }
+
+  /** Fold the live TDEE inputs back into the draft (called before rebuilds). */
+  function readTdeeInputs() {
+    if (!drafts.tdee || !document.getElementById("tdeeWeight")) return;
+    const d = drafts.tdee;
+    d.weight = val("tdeeWeight");
+    d.weightUnit = val("tdeeWeightUnit") || d.weightUnit;
+    d.height = val("tdeeHeight");
+    d.heightUnit = val("tdeeHeightUnit") || d.heightUnit;
+    d.age = val("tdeeAge");
+    d.custom = val("tdeeCustom");
+    d.activity = val("tdeeActivity") || "";
+  }
+
+  function activityOptions(selected) {
+    return TDEE().ACTIVITY_LEVELS.map((a) =>
+      `<option value="${a.id}" ${a.id === selected ? "selected" : ""}>${a.label} · ${a.multiplier}×</option>`).join("");
+  }
+
+  function tdeePanelHTML() {
+    const d = tdeeDraft();
+    const acts = TDEE().ACTIVITY_LEVELS;
+    const act = acts.find((a) => a.id === d.activity);
+    return `
+      <div class="card data-card">
+        <h3>TDEE calculator</h3>
+        <p class="desc">Estimate the calories you burn per day (Mifflin-St Jeor) and the daily target for maintaining, losing or gaining weight. Prefilled from your profile — edits stay here and never change your saved data.</p>
+        <div class="form-grid">
+          <div class="field">
+            <label for="tdeeWeight">Weight</label>
+            <div class="input-with-unit">
+              <input class="input" id="tdeeWeight" type="number" step="any" min="0" placeholder="e.g. 70" value="${esc(d.weight)}">
+              <select class="select" id="tdeeWeightUnit" aria-label="Weight unit">
+                <option value="kg" ${d.weightUnit !== "lb" ? "selected" : ""}>kg</option>
+                <option value="lb" ${d.weightUnit === "lb" ? "selected" : ""}>lb</option>
+              </select>
+            </div>
+            ${d.weightSrc ? `<div class="field-hint">${esc(d.weightSrc)}</div>` : `<div class="field-hint">No saved Weight measurement — enter it manually.</div>`}
+            <div class="form-error" id="tdeeWeightErr" hidden></div>
+          </div>
+          <div class="field">
+            <label for="tdeeHeight">Height</label>
+            <div class="input-with-unit">
+              <input class="input" id="tdeeHeight" type="number" step="any" min="0" placeholder="e.g. 175" value="${esc(d.height)}">
+              <select class="select" id="tdeeHeightUnit" aria-label="Height unit">
+                <option value="cm" ${d.heightUnit !== "in" ? "selected" : ""}>cm</option>
+                <option value="in" ${d.heightUnit === "in" ? "selected" : ""}>in</option>
+              </select>
+            </div>
+            ${d.heightSrc ? `<div class="field-hint">${esc(d.heightSrc)}</div>` : `<div class="field-hint">No saved height — enter it manually.</div>`}
+            <div class="form-error" id="tdeeHeightErr" hidden></div>
+          </div>
+          <div class="field">
+            <label for="tdeeAge">Age</label>
+            <input class="input" id="tdeeAge" type="number" step="1" min="10" max="120" placeholder="e.g. 30" value="${esc(d.age)}" style="max-width:140px">
+            ${d.ageSrc ? `<div class="field-hint">${esc(d.ageSrc)}</div>` : `<div class="field-hint">Add your age in Settings or enter it here.</div>`}
+            <div class="form-error" id="tdeeAgeErr" hidden></div>
+          </div>
+          <div class="field">
+            <span class="bmi-sex-lbl" id="tdeeSexLbl">Sex for the formula</span>
+            <div class="seg" role="group" aria-labelledby="tdeeSexLbl">
+              <button type="button" class="seg-btn ${d.sex === "male" ? "is-active" : ""}" data-tdee-sex="male">Male</button>
+              <button type="button" class="seg-btn ${d.sex === "female" ? "is-active" : ""}" data-tdee-sex="female">Female</button>
+            </div>
+            <div class="form-error" id="tdeeSexErr" hidden></div>
+          </div>
+        </div>
+        <div class="field">
+          <label for="tdeeActivity">Activity level</label>
+          <select class="select" id="tdeeActivity" aria-label="Activity level">
+            <option value="">Choose your activity level…</option>
+            ${activityOptions(d.activity)}
+          </select>
+          <div class="field-hint" id="tdeeActivityDesc">${act ? esc(act.desc) : "Choose the level that best represents your typical overall activity, not just your best training week."}</div>
+          <div class="form-error" id="tdeeActivityErr" hidden></div>
+        </div>
+        <div class="field">
+          <span class="bmi-sex-lbl">Goal</span>
+          <div class="seg" role="group" aria-label="Calorie goal">
+            <button type="button" class="seg-btn ${d.goal === "maintain" ? "is-active" : ""}" data-tdee-goal="maintain">Maintain</button>
+            <button type="button" class="seg-btn ${d.goal === "lose" ? "is-active" : ""}" data-tdee-goal="lose">Lose</button>
+            <button type="button" class="seg-btn ${d.goal === "gain" ? "is-active" : ""}" data-tdee-goal="gain">Gain</button>
+          </div>
+        </div>
+        <div class="field" id="tdeePaceField" ${d.goal === "maintain" ? 'hidden' : ""}>
+          <span class="bmi-sex-lbl">Pace</span>
+          <div class="seg" role="group" aria-label="Pace">
+            <button type="button" class="seg-btn ${d.pace === "gradual" ? "is-active" : ""}" data-tdee-pace="gradual" id="tdeePaceGradual"></button>
+            <button type="button" class="seg-btn ${d.pace === "moderate" ? "is-active" : ""}" data-tdee-pace="moderate" id="tdeePaceModerate"></button>
+            <button type="button" class="seg-btn ${d.pace === "custom" ? "is-active" : ""}" data-tdee-pace="custom">Custom…</button>
+          </div>
+        </div>
+        <div class="field" id="tdeeCustomField" ${d.pace === "custom" && d.goal !== "maintain" ? "" : "hidden"}>
+          <label for="tdeeCustom" id="tdeeCustomLbl">Custom daily adjustment (kcal)</label>
+          <input class="input" id="tdeeCustom" type="number" step="1" min="0" max="2000" placeholder="e.g. 300" value="${esc(d.custom)}" style="max-width:160px">
+          <div class="form-error" id="tdeeCustomErr" hidden></div>
+        </div>
+        <div id="tdeeResults" aria-live="polite"></div>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn btn-ghost btn-sm" data-tdee-reset>↺ Use profile values</button>
+        </div>
+        <p class="bmi-note">These values are estimates based on your profile, current weight and selected activity level. Actual needs vary between people. This calculator is for general information and is not medical advice.</p>
+      </div>`;
+  }
+
+  function bindTdeePanel() {
+    ["tdeeWeight", "tdeeWeightUnit", "tdeeHeight", "tdeeHeightUnit", "tdeeAge", "tdeeActivity", "tdeeCustom"].forEach((id) => {
+      const n = document.getElementById(id);
+      if (!n) return;
+      n.addEventListener("input", updateTdee);
+      n.addEventListener("change", updateTdee);
+    });
+    // Switching a unit converts the typed value so the measurement stays
+    // physically the same (70 kg -> 154.3 lb), never reinterpreted.
+    const convUnit = (inputId, unitId, toOther) => {
+      const u = document.getElementById(unitId);
+      if (u) u.addEventListener("change", () => {
+        const inp = document.getElementById(inputId);
+        const v = parseFloat(inp.value);
+        if (isFinite(v) && v > 0) inp.value = Math.round(toOther(v) * 10) / 10;
+        updateTdee();
+      });
+    };
+    convUnit("tdeeWeight", "tdeeWeightUnit", (v) => document.getElementById("tdeeWeightUnit").value === "lb" ? v / KG_PER_LB : v * KG_PER_LB);
+    convUnit("tdeeHeight", "tdeeHeightUnit", (v) => document.getElementById("tdeeHeightUnit").value === "in" ? v / 2.54 : v * 2.54);
+    document.querySelectorAll("[data-tdee-sex]").forEach((b) => {
+      b.addEventListener("click", () => {
+        tdeeDraft().sex = b.dataset.tdeeSex;
+        document.querySelectorAll("[data-tdee-sex]").forEach((x) => x.classList.toggle("is-active", x === b));
+        updateTdee();
+      });
+    });
+    document.querySelectorAll("[data-tdee-goal]").forEach((b) => {
+      b.addEventListener("click", () => {
+        tdeeDraft().goal = b.dataset.tdeeGoal;
+        document.querySelectorAll("[data-tdee-goal]").forEach((x) => x.classList.toggle("is-active", x === b));
+        updateTdee();
+      });
+    });
+    document.querySelectorAll("[data-tdee-pace]").forEach((b) => {
+      b.addEventListener("click", () => {
+        tdeeDraft().pace = b.dataset.tdeePace;
+        document.querySelectorAll("[data-tdee-pace]").forEach((x) => x.classList.toggle("is-active", x === b));
+        updateTdee();
+      });
+    });
+    const reset = document.querySelector("[data-tdee-reset]");
+    if (reset) reset.addEventListener("click", () => {
+      drafts.tdee = makeTdeeDraft();
+      paintTdeePanel();
+    });
+  }
+
+  /** Redraw the TDEE results (and only the results) from the live inputs. */
+  function updateTdee() {
+    if (!document.getElementById("tdeeResults")) return;
+    readTdeeInputs();
+    const d = tdeeDraft();
+    const wRaw = String(d.weight == null ? "" : d.weight).trim();
+    const hRaw = String(d.height == null ? "" : d.height).trim();
+    const wNum = wRaw === "" ? "" : Number(wRaw);
+    const hNum = hRaw === "" ? "" : Number(hRaw);
+    const res = TDEE().calculate({
+      sex: d.sex,
+      age: String(d.age == null ? "" : d.age).trim(),
+      weightKg: wRaw === "" ? "" : (d.weightUnit === "lb" ? wNum * KG_PER_LB : wNum),
+      heightCm: hRaw === "" ? "" : (d.heightUnit === "in" ? hNum * 2.54 : hNum),
+      activityLevel: d.activity,
+      goal: d.goal,
+      pace: d.pace,
+      customAdjustment: String(d.custom == null ? "" : d.custom).trim()
+    });
+    // Pace labels depend on the goal (deficit vs surplus wording).
+    const lose = d.goal === "lose";
+    const gBtn = document.getElementById("tdeePaceGradual");
+    const mBtn = document.getElementById("tdeePaceModerate");
+    if (gBtn) gBtn.textContent = lose ? "Gradual −250" : "Gradual +250";
+    if (mBtn) mBtn.textContent = lose ? "Moderate −500" : "Moderate +500";
+    const paceField = document.getElementById("tdeePaceField");
+    if (paceField) paceField.hidden = d.goal === "maintain";
+    const customField = document.getElementById("tdeeCustomField");
+    if (customField) customField.hidden = !(d.pace === "custom" && d.goal !== "maintain");
+    const custLbl = document.getElementById("tdeeCustomLbl");
+    if (custLbl) custLbl.textContent = lose ? "Custom daily deficit (kcal)" : "Custom daily surplus (kcal)";
+    const actDesc = document.getElementById("tdeeActivityDesc");
+    if (actDesc) {
+      const act = TDEE().activityById(d.activity);
+      actDesc.textContent = act ? act.desc : "Choose the level that best represents your typical overall activity, not just your best training week.";
+    }
+    const setErr = (id, msg) => {
+      const n = document.getElementById(id);
+      if (!n) return;
+      if (msg) { n.textContent = msg; n.hidden = false; }
+      else { n.textContent = ""; n.hidden = true; }
+    };
+    setErr("tdeeWeightErr", res.fieldErrors.weightKg);
+    setErr("tdeeHeightErr", res.fieldErrors.heightCm);
+    setErr("tdeeAgeErr", res.fieldErrors.age);
+    setErr("tdeeSexErr", res.fieldErrors.sex);
+    setErr("tdeeActivityErr", res.fieldErrors.activityLevel);
+    setErr("tdeeCustomErr", res.fieldErrors.customAdjustment);
+    document.getElementById("tdeeResults").innerHTML = tdeeResultsHTML(res, d);
+  }
+
+  function tdeeResultsHTML(res, d) {
+    if (!res.valid) {
+      // Nothing filled in yet -> a neutral prompt, not a wall of errors.
+      // One or two gaps -> the specific message helps more.
+      const missing = res.errors.length > 2
+        ? "Fill in the fields above to see your estimate."
+        : res.errors[0] || "Fill in the fields above to see your estimate.";
+      return `<div class="chart-empty">${esc(missing)}</div>`;
+    }
+    const g = (v) => St().fmtNum(v);
+    let html = "";
+    // Stale saved weight: a warning, never a silent substitution.
+    if (d.weightDate) {
+      const age = daysAgo(d.weightDate);
+      if (age > TDEE().STALE_WEIGHT_DAYS) {
+        html += `<div class="sum-headline warn" style="margin-top:12px">⚠️ Your latest saved weight is over ${TDEE().STALE_WEIGHT_DAYS} days old (${esc(St().prettyDate(d.weightDate))}). Consider updating it for a more useful estimate.</div>`;
+      }
+    }
+    if (res.under18) {
+      html += `<div class="sum-headline warn" style="margin-top:12px">🔞 ${esc(res.warnings[0].message)}</div>
+        <div class="bf-result" style="margin-top:10px">
+          <div class="bmi-value"><b>${g(res.tdee)}</b><span>Est. daily burn (TDEE)</span></div>
+          <div class="bmi-cat-wrap"><div class="bmi-cat neutral">BMR ${g(res.bmr)} kcal</div>
+          <div class="bmi-desc">${esc(res.activity.label)} · ${res.activity.multiplier}×</div></div>
+        </div>`;
+      return html;
+    }
+    // Primary target.
+    html += `
+      <div class="bf-result" style="margin-top:12px">
+        <div class="bmi-value"><b>${g(res.primaryTarget)}</b><span>Daily calorie target</span></div>
+        <div class="bmi-cat-wrap"><div class="bmi-cat ok">${esc(res.primaryLabel)}</div>
+        <div class="bmi-desc">BMR ${g(res.bmr)} · TDEE ${g(res.tdee)} · ${esc(res.activity.label)} ${res.activity.multiplier}×</div></div>
+      </div>`;
+    // Safety + study-range notes.
+    res.warnings.forEach((w) => {
+      if (w.code !== "under-18") html += `<div class="sum-headline warn" style="margin-top:10px">⚠️ ${esc(w.message)}</div>`;
+    });
+    if (res.ageNote) html += `<p class="bmi-note">${esc(res.ageNote)}</p>`;
+    // All scenarios at a glance; the selected goal is highlighted.
+    const sel = (goal, pace) => res.goal === goal && (goal === "maintain" || res.pace === pace);
+    const rows = [
+      ["Maintain", res.targets.maintain, sel("maintain")],
+      ["Lose · Gradual (−250)", res.targets.loseGradual, sel("lose", "gradual")],
+      ["Lose · Moderate (−500)", res.targets.loseModerate, sel("lose", "moderate")],
+      ["Gain · Gradual (+250)", res.targets.gainGradual, sel("gain", "gradual")],
+      ["Gain · Moderate (+500)", res.targets.gainModerate, sel("gain", "moderate")]
+    ];
+    if (res.pace === "custom" && res.goal !== "maintain") {
+      rows.push([res.goal === "lose" ? `Lose · Custom (−${g(res.customAdjustment)})` : `Gain · Custom (+${g(res.customAdjustment)})`, res.primaryTarget, true]);
+    }
+    html += `<div class="conv-results" style="margin-top:10px">${rows.map(([name, v, isSel]) =>
+      `<div class="conv-row${isSel ? " source" : ""}"><span>${esc(name)}</span><b>${g(v)} kcal</b></div>`).join("")}</div>`;
+    // Transparent math behind a dropdown.
+    const e = res.explain;
+    const constTerm = e.sex === "male" ? "+ 5" : "− 161";
+    html += `
+      <details class="progress-more">
+        <summary>How is this calculated?</summary>
+        <dl>
+          <div><dt>BMR (Mifflin-St Jeor)</dt><dd>(10 × ${g(e.weightKg)}) + (6.25 × ${g(e.heightCm)}) − (5 × ${e.age}) ${constTerm} = <b>${g(e.bmrExact)} kcal</b></dd></div>
+          <div><dt>Activity multiplier</dt><dd>${esc(res.activity.label)} · <b>${res.activity.multiplier}×</b></dd></div>
+          <div><dt>TDEE = BMR × activity</dt><dd><b>${g(res.tdee)} kcal/day</b> — your maintenance estimate</dd></div>
+          <div><dt>Targets</dt><dd>maintenance = TDEE · lose = TDEE − deficit · gain = TDEE + surplus</dd></div>
+        </dl>
+      </details>`;
+    return html;
+  }
+
+  /** Rebuild only the TDEE panel (used by the reset button — no stashing). */
+  function paintTdeePanel() {
+    const host = document.getElementById("toolsPanel-tdee");
+    if (!host) return;
+    host.innerHTML = tdeePanelHTML();
+    bindTdeePanel();
+    updateTdee();
+  }
+
+  /* ---------------- tab shell ---------------- */
+
+  function renderTools() {
+    stashTools();
+    state.toolsTab = curTab();
+    const tab = state.toolsTab;
+    document.getElementById("toolsBody").innerHTML = `
+      <div class="chip-row settings-tabs" role="tablist" aria-label="Tools sections">
+        ${TOOLS_TABS.map(([id, label]) => `<button type="button" class="chip ${tab === id ? "is-active" : ""}" role="tab" id="toolsTab-${id}" aria-selected="${tab === id}" aria-controls="toolsPanel-${id}" data-tools-tab="${id}">${label}</button>`).join("")}
+      </div>
+      <section id="toolsPanel-bmi" role="tabpanel" aria-labelledby="toolsTab-bmi" ${tab === "bmi" ? "" : "hidden"}>${bmiPanelHTML()}</section>
+      <section id="toolsPanel-tdee" role="tabpanel" aria-labelledby="toolsTab-tdee" ${tab === "tdee" ? "" : "hidden"}>${tdeePanelHTML()}</section>
+      <section id="toolsPanel-conv" role="tabpanel" aria-labelledby="toolsTab-conv" ${tab === "conv" ? "" : "hidden"}>${convPanelHTML()}</section>`;
+    document.querySelectorAll("[data-tools-tab]").forEach((b) => {
+      b.addEventListener("click", () => {
+        stashTools();
+        state.toolsTab = b.dataset.toolsTab;
+        document.querySelectorAll("[data-tools-tab]").forEach((x) => {
+          const on = x === b;
+          x.classList.toggle("is-active", on);
+          x.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        TOOLS_TABS.forEach(([id]) => {
+          document.getElementById("toolsPanel-" + id).hidden = id !== state.toolsTab;
+        });
+      });
+    });
+    // Arrow keys move between tabs like a native tablist.
+    const list = document.querySelector('[role="tablist"]');
+    if (list) list.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      const ids = TOOLS_TABS.map(([id]) => id);
+      let i = ids.indexOf(state.toolsTab) + (e.key === "ArrowRight" ? 1 : -1);
+      i = (i + ids.length) % ids.length;
+      const next = document.querySelector(`[data-tools-tab="${ids[i]}"]`);
+      if (next) { next.focus(); next.click(); }
+      e.preventDefault();
+    });
+    bindBmiPanel();
+    bindTdeePanel();
+    bindConvPanel();
+    updateBMI();
+    updateTdee();
+    updateConverter();
   }
 
   /* ---------------- public ---------------- */
