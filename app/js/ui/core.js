@@ -22,6 +22,7 @@
     calMonth: new Date().getMonth() + 1,
     calDay: null,
     progType: null,
+    progHorizon: "3M",
     anaA: null,
     anaB: null,
     qaMode: "workout",

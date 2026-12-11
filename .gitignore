@@ -4,3 +4,7 @@ desktop-v2.db-shm
 desktop-v2.db-wal
 .version-state.json
 __pycache__/
+
+# Windows NUL device artifact: Git Bash `> nul` creates a real file
+nul
+NUL

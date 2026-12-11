@@ -587,6 +587,10 @@
           Focus.UI.state.progType = target.dataset.type;
           renderCurrent();
           break;
+        case "prog-horizon":
+          Focus.UI.state.progHorizon = target.value || target.dataset.horizon || "3M";
+          renderCurrent();
+          break;
         case "set-theme": {
           const next = target.dataset.setTheme;
           if (next === "light" || next === "dark" || next === "system") {

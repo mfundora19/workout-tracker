@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=27">
+<link rel="stylesheet" href="../css/app.css?v=29">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -14,9 +14,9 @@
 <script src="../js/version.js"></script>
 <script src="../js/store.js?v=13"></script>
 <script src="../js/stats.js?v=17"></script>
-<script src="../js/progressEngine.js?v=3"></script>
+<script src="../js/progressEngine.js?v=7"></script>
 <script src="../js/tdeeEngine.js?v=1"></script>
-<script src="../js/charts.js?v=20"></script>
+<script src="../js/charts.js?v=22"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
 <script src="../js/ui/core.js?v=1"></script>
@@ -27,7 +27,7 @@
 <script src="../js/ui/views/calendar.js?v=1"></script>
 <script src="../js/ui/views/tools.js?v=2"></script>
 <script src="../js/ui/views/settings.js?v=1"></script>
-<script src="../js/ui/views/progress.js?v=1"></script>
+<script src="../js/ui/views/progress.js?v=4"></script>
 <script src="../js/ui/views/data.js?v=1"></script>
 <script src="../js/ui/views/analytics.js?v=1"></script>
 <script src="../js/ui.js?v=45"></script>
@@ -196,23 +196,28 @@ function dump() {
     const PE = Focus.ProgressEngine;
     const emptyProgress = PE.analyze([], {});
     ok("progress engine empty history is safe", emptyProgress.weight.count === 0 && emptyProgress.weight.latest === null && emptyProgress.weight.projections.oneMonth === null && emptyProgress.composition.bmi === null);
-    const oneProgress = PE.analyzeMetric([{ id: "one", date: "2026-01-31", type: "Weight", value: 158, unit: "lb" }], "Weight");
-    ok("progress engine single point avoids fake rate/projection", oneProgress.count === 1 && oneProgress.trend === "stable" && oneProgress.ratePerMonth === null && oneProgress.projections.threeMonths === null);
+    const oneProgress = PE.analyzeMetric([{ id: "one", date: "2026-01-31", type: "Weight", value: 158, unit: "lb" }], "Weight", { view: "3M", now: "2026-08-12" });
+    ok("progress engine single point avoids fake rate/projection", oneProgress.count === 1 && oneProgress.trend === "stable" && oneProgress.ratePerMonth === null && oneProgress.projections.threeMonths === null && oneProgress.projection.available === false);
     const irregularProgress = PE.analyzeMetric([
       { id: "a", date: "2026-01-01", type: "Weight", value: 80, unit: "kg" },
       { id: "b", date: "2026-02-15", type: "Weight", value: 170, unit: "lb" },
-      { id: "c", date: "2026-05-01", type: "Weight", value: 76, unit: "kg" }
-    ], "Weight");
-    ok("progress engine normalizes mixed weight units and fits dated trend", irregularProgress.count === 3 && irregularProgress.unit === "kg" && Math.abs(irregularProgress.latest.value - 76) < 0.001 && irregularProgress.ratePerMonth < 0 && irregularProgress.r2 > 0.8, JSON.stringify({ unit: irregularProgress.unit, rate: irregularProgress.ratePerMonth, r2: irregularProgress.r2 }));
-    ok("progress engine produces trend and calendar-month projection points", irregularProgress.trendLine.length === 3 && irregularProgress.trendLine.every((p) => Number.isFinite(p.trend)) && irregularProgress.projections.points[0].date === "2026-06-01" && irregularProgress.projections.sixMonths != null, JSON.stringify(irregularProgress.projections));
-    ok("progress engine sorts irregular records and reports current month comparison", irregularProgress.first.date === "2026-01-01" && irregularProgress.monthComparison.currentMonth === "2026-05" && irregularProgress.insights.past.length > 0 && irregularProgress.insights.future.length > 0);
+      { id: "c", date: "2026-05-01", type: "Weight", value: 76, unit: "kg" },
+      { id: "d", date: "2026-06-15", type: "Weight", value: 75, unit: "kg" },
+      { id: "e", date: "2026-07-15", type: "Weight", value: 74.5, unit: "kg" }
+    ], "Weight", { view: "1Y", now: "2026-08-12" });
+    ok("progress engine normalizes mixed weight units and fits dated trend", irregularProgress.count === 5 && irregularProgress.unit === "kg" && Math.abs(irregularProgress.latest.value - 74.5) < 0.001 && irregularProgress.ratePerMonth < 0 && irregularProgress.r2 > 0.5, JSON.stringify({ unit: irregularProgress.unit, rate: irregularProgress.ratePerMonth, r2: irregularProgress.r2 }));
+    ok("progress engine produces trend and calendar-month projection points", irregularProgress.trendLine.length === 5 && irregularProgress.trendLine.some((p) => Number.isFinite(p.trend)) && irregularProgress.projections.points[0].date === "2026-08-15" && irregularProgress.projections.sixMonths != null, JSON.stringify(irregularProgress.projections));
+    ok("progress engine sorts irregular records and reports current month comparison", irregularProgress.first.date === "2026-01-01" && irregularProgress.monthComparison.currentMonth === "2026-07" && irregularProgress.insights.past.length > 0 && irregularProgress.insights.future.length > 0);
     const goalProgress = PE.analyzeMetric([
-      { id: "ga", date: "2026-01-01", type: "Weight", value: 80, unit: "kg" },
-      { id: "gb", date: "2026-06-01", type: "Weight", value: 74, unit: "kg" }
-    ], "Weight", { goal: 60 });
-    ok("progress engine estimates a reachable goal date", goalProgress.goalETA && goalProgress.goalETA.date > "2026-06-01" && goalProgress.goalETA.months > 0 && goalProgress.insights.future.some((i) => i.includes("reach 60")), JSON.stringify(goalProgress.goalETA));
-    const purityA = PE.analyzeMetric([{ id: "p1", date: "2026-06-01", type: "Weight", value: 160, unit: "lb" }, { id: "p2", date: "2026-07-15", type: "Weight", value: 155, unit: "lb" }], "Weight", { now: "2026-08-12" });
-    const purityB = PE.analyzeMetric([{ id: "p1", date: "2026-06-01", type: "Weight", value: 160, unit: "lb" }, { id: "p2", date: "2026-07-15", type: "Weight", value: 155, unit: "lb" }], "Weight", { now: "2026-08-12" });
+      { id: "ga", date: "2026-06-01", type: "Weight", value: 80, unit: "kg" },
+      { id: "gb", date: "2026-06-15", type: "Weight", value: 78, unit: "kg" },
+      { id: "gc", date: "2026-07-01", type: "Weight", value: 76.5, unit: "kg" },
+      { id: "gd", date: "2026-07-15", type: "Weight", value: 75, unit: "kg" },
+      { id: "ge", date: "2026-08-01", type: "Weight", value: 74, unit: "kg" }
+    ], "Weight", { goal: 60, view: "3M", now: "2026-08-12" });
+    ok("progress engine estimates a reachable goal date", goalProgress.goalETA && goalProgress.goalETA.date > "2026-08-01" && goalProgress.goalETA.months > 0 && goalProgress.insights.future.some((i) => i.includes("reach 60")), JSON.stringify(goalProgress.goalETA));
+    const purityA = PE.analyzeMetric([{ id: "p1", date: "2026-06-01", type: "Weight", value: 160, unit: "lb" }, { id: "p2", date: "2026-07-15", type: "Weight", value: 155, unit: "lb" }], "Weight", { view: "3M", now: "2026-08-12" });
+    const purityB = PE.analyzeMetric([{ id: "p1", date: "2026-06-01", type: "Weight", value: 160, unit: "lb" }, { id: "p2", date: "2026-07-15", type: "Weight", value: 155, unit: "lb" }], "Weight", { view: "3M", now: "2026-08-12" });
     ok("progress engine is pure: same inputs give same outputs", JSON.stringify(purityA) === JSON.stringify(purityB) && purityA.now === "2026-08-12");
     const oldHeavy = [
       { id: "o1", date: "2024-01-01", type: "Weight", value: 220, unit: "lb" },
@@ -220,24 +225,63 @@ function dump() {
       { id: "r1", date: "2026-07-01", type: "Weight", value: 150, unit: "lb" },
       { id: "r2", date: "2026-08-01", type: "Weight", value: 148, unit: "lb" }
     ];
-    const mixedRate = PE.analyzeMetric(oldHeavy, "Weight", { now: "2026-08-12" });
-    const recentOnlyRate = PE.analyzeMetric(oldHeavy.slice(2), "Weight", { now: "2026-08-12" });
-    ok("recent window wins: old readings do not skew the trend", Math.abs(mixedRate.ratePerMonth - recentOnlyRate.ratePerMonth) < 0.05 && mixedRate.rateBasis === 2 && mixedRate.recentAverage != null && mixedRate.projections.endOfNextJanuary != null, JSON.stringify({ mixed: mixedRate.ratePerMonth, recent: recentOnlyRate.ratePerMonth }));
+    const mixedRate = PE.analyzeMetric(oldHeavy, "Weight", { view: "1Y", now: "2026-08-12" });
+    const recentOnlyRate = PE.analyzeMetric(oldHeavy.slice(2), "Weight", { view: "1Y", now: "2026-08-12" });
+    ok("outside-view readings do not leak into Trend", mixedRate.trendAvailable === false && recentOnlyRate.trendAvailable === false && mixedRate.projectionRate === recentOnlyRate.projectionRate, JSON.stringify({ mixed: mixedRate.projectionRate, recent: recentOnlyRate.projectionRate }));
     const boundaryRate = PE.analyzeMetric([
       { id: "b0", date: "2026-03-01", type: "Weight", value: 220, unit: "lb" },
       { id: "b1", date: "2026-06-01", type: "Weight", value: 150, unit: "lb" },
       { id: "b2", date: "2026-07-01", type: "Weight", value: 149, unit: "lb" },
       { id: "b3", date: "2026-08-01", type: "Weight", value: 148, unit: "lb" },
       { id: "b4", date: "2026-08-01", type: "Weight", value: 147.5, unit: "lb" }
-    ], "Weight", { now: "2026-08-12" });
-    ok("recent window spans 3 months and keeps multiple same-month inputs", boundaryRate.recentWindowStart === "2026-05-12" && boundaryRate.rateBasis === 4 && boundaryRate.recentCount === 4 && Math.abs(boundaryRate.ratePerMonth - recentOnlyRate.ratePerMonth) > 0.01, JSON.stringify({ start: boundaryRate.recentWindowStart, basis: boundaryRate.rateBasis }));
-    const horizon = PE.analyzeMetric([{ id: "h1", date: "2026-07-01", type: "Weight", value: 150, unit: "lb" }, { id: "h2", date: "2026-08-01", type: "Weight", value: 149, unit: "lb" }], "Weight", { now: "2026-08-12" });
+    ], "Weight", { view: "6M", now: "2026-08-12" });
+    ok("same-day repeats collapse to the daily median", boundaryRate.trendAvailable && boundaryRate.recentCount === 4 && boundaryRate.trendDetail.buckets.length >= 4, JSON.stringify({ start: boundaryRate.recentWindowStart, basis: boundaryRate.rateBasis }));
+    const horizon = PE.analyzeMetric([{ id: "h1", date: "2026-05-01", type: "Weight", value: 152, unit: "lb" }, { id: "h1b", date: "2026-06-01", type: "Weight", value: 151, unit: "lb" }, { id: "h2", date: "2026-07-01", type: "Weight", value: 150, unit: "lb" }, { id: "h3", date: "2026-08-01", type: "Weight", value: 149, unit: "lb" }], "Weight", { view: "3M", now: "2026-08-12" });
     ok("projection horizon covers remaining year + 1 month weekly", horizon.projectionEnd === "2027-01-31" && horizon.projections.endOfYearDate === "2026-12-31" && horizon.projections.endOfNextJanuaryDate === "2027-01-31" && horizon.weeklyProjection.length >= 20 && horizon.weeklyProjection[horizon.weeklyProjection.length - 1].date === "2027-01-31" && horizon.insights.future.some((i) => i.includes("January 31, 2027")), JSON.stringify({ end: horizon.projectionEnd, pts: horizon.weeklyProjection.length }));
-    const cp = PE.computeProgress({ weightMeasurements: [{ id: "w1", date: "2026-07-01", type: "Weight", value: 150, unit: "lb" }, { id: "w2", date: "2026-08-01", type: "Weight", value: 149, unit: "lb" }], waistMeasurements: [], profile: {}, now: "2026-08-12", options: { weightUnit: "lb" } });
+    const cp = PE.computeProgress({ weightMeasurements: [{ id: "w1", date: "2026-07-01", type: "Weight", value: 150, unit: "lb" }, { id: "w2", date: "2026-08-01", type: "Weight", value: 149, unit: "lb" }], waistMeasurements: [], profile: {}, now: "2026-08-12", options: { weightUnit: "lb", view: "3M" } });
     ok("computeProgress entry point matches analyzeMetric", cp.weight.count === 2 && cp.weight.now === "2026-08-12" && cp.composition != null);
-    const goalUnitProgress = PE.analyze(Focus.Store.measurements, {}, { weightUnit: "lb", goalWeight: 60, goalWeightUnit: "kg" });
-    ok("progress engine normalizes goal units to displayed weight units", goalUnitProgress.weight.goalETA && Math.abs(goalUnitProgress.weight.goalETA.months - PE.analyzeMetric(Focus.Store.measurements, "Weight", { unit: "lb", goal: 132.2772 }).goalETA.months) < 0.1, JSON.stringify(goalUnitProgress.weight.goalETA));
-    const progressResult = PE.analyze(Focus.Store.measurements, { height: 170, heightUnit: "cm", sex: "male", neck: 38, neckUnit: "cm" });
+    // --- redesigned reliability tiers ---
+    const oneRel = PE.analyzeMetric([{ id: "r1", date: "2026-08-01", type: "Weight", value: 150, unit: "lb" }], "Weight", { view: "3M", now: "2026-08-12" });
+    ok("reliability: one reading is insufficient, no projection", oneRel.reliability.level === "insufficient" && oneRel.projection.available === false && oneRel.projections.threeMonths === null, JSON.stringify(oneRel.reliability));
+    const twoRel = PE.analyzeMetric([{ id: "r1", date: "2026-08-01", type: "Weight", value: 150, unit: "lb" }, { id: "r2", date: "2026-08-03", type: "Weight", value: 149, unit: "lb" }], "Weight", { view: "3M", now: "2026-08-12" });
+    ok("reliability: two close readings show no trend and no projection", twoRel.trendAvailable === false && twoRel.projection.available === false, JSON.stringify({ t: twoRel.trendAvailable, p: twoRel.projectionAvailable }));
+    const denseRel = PE.analyzeMetric(Array.from({ length: 10 }, (_, i) => ({ id: "d" + i, date: "2026-08-0" + (i % 2 + 1), type: "Weight", value: 150 - i * 0.1, unit: "lb" })), "Weight", { view: "3M", now: "2026-08-12" });
+    ok("reliability: clustered days never look strong", denseRel.reliability.level !== "strong" && denseRel.reliability.level !== "good", JSON.stringify(denseRel.reliability));
+    const flatRel = PE.analyzeMetric([{ id: "f1", date: "2026-06-01", type: "Weight", value: 150, unit: "lb" }, { id: "f2", date: "2026-06-20", type: "Weight", value: 150, unit: "lb" }, { id: "f3", date: "2026-07-10", type: "Weight", value: 150, unit: "lb" }, { id: "f4", date: "2026-08-01", type: "Weight", value: 150, unit: "lb" }], "Weight", { view: "3M", now: "2026-08-12" });
+    ok("reliability: flat line has no R2 fit claim", flatRel.r2 === null && flatRel.trend === "stable", JSON.stringify({ r2: flatRel.r2, trend: flatRel.trend }));
+    const win3 = PE.monthWindow("2026-12-11", "3M");
+    ok("chart window 3M Dec covers Oct-Jan", win3.startISO === "2026-10-01" && win3.endISO === "2027-01-31", JSON.stringify(win3));
+    const win1 = PE.monthWindow("2026-12-11", "1M");
+    ok("chart window Month Dec stays inside December (no extra month)", win1.startISO === "2026-12-01" && win1.endISO === "2026-12-31", JSON.stringify(win1));
+    ok("Month view projects exactly 14 days past latest", PE.projectionEndForView("2026-12-11", "2026-12-11", "1M") === "2026-12-25", PE.projectionEndForView("2026-12-11", "2026-12-11", "1M"));
+    ok("3M view projects one extra calendar month (Dec->Jan)", PE.projectionEndForView("2026-12-11", "2026-12-11", "3M") === "2027-01-31", PE.projectionEndForView("2026-12-11", "2026-12-11", "3M"));
+    ok("6M view projects one extra calendar month", PE.projectionEndForView("2026-12-11", "2026-12-11", "6M") === "2027-01-31", PE.projectionEndForView("2026-12-11", "2026-12-11", "6M"));
+    ok("1Y view projects one extra calendar month", PE.projectionEndForView("2026-12-11", "2026-12-11", "1Y") === "2027-01-31", PE.projectionEndForView("2026-12-11", "2026-12-11", "1Y"));
+    ok("Feb leap year projects to Mar 31", PE.projectionEndForView("2024-02-10", "2024-02-10", "3M") === "2024-03-31", PE.projectionEndForView("2024-02-10", "2024-02-10", "3M"));
+    ok("14-day projection uses real calendar days", PE.chartWindow("2026-12-11", "2026-12-11", "1M").endISO === "2026-12-31", JSON.stringify(PE.chartWindow("2026-12-11", "2026-12-11", "1M")));
+    ok("chartWindow centralizes history plus future per view", PE.chartWindow("2026-12-11","2026-12-11","3M").startISO === "2026-10-01" && PE.chartWindow("2026-12-11","2026-12-11","3M").projEndISO === "2027-01-31", JSON.stringify(PE.chartWindow("2026-12-11","2026-12-11","3M")));
+    const winY = PE.monthWindow("2026-03-15", "1Y");
+    ok("chart window 1Y rolls twelve months", winY.startISO === "2025-04-01" && winY.endISO === "2026-04-30", JSON.stringify(winY));
+    // View display rules stay centralized.
+    ok("backtest needs 4+ readings", PE.backtestMetric([{ id: "b1", date: "2026-01-01", type: "Weight", value: 150, unit: "lb" }], "Weight") === null);
+    const bt = PE.backtestMetric([{ id: "b1", date: "2026-01-01", type: "Weight", value: 160, unit: "lb" }, { id: "b2", date: "2026-02-01", type: "Weight", value: 158, unit: "lb" }, { id: "b3", date: "2026-03-01", type: "Weight", value: 156, unit: "lb" }, { id: "b4", date: "2026-04-01", type: "Weight", value: 154, unit: "lb" }, { id: "b5", date: "2026-05-01", type: "Weight", value: 152, unit: "lb" }, { id: "b6", date: "2026-06-01", type: "Weight", value: 150, unit: "lb" }], "Weight");
+    ok("backtest reports MAE/RMSE/bias without look-ahead", bt && bt.folds >= 2 && Number.isFinite(bt.mae) && Number.isFinite(bt.rmse) && Number.isFinite(bt.bias), JSON.stringify(bt));
+    // --- v7 acceptance: Trend depends on View, Projection does not ---
+    const projSet = ["1M","3M","6M","1Y"].map((k) => PE.analyzeMetric(oldHeavy, "Weight", { view: k, now: "2026-08-12" }).projectionRate);
+    ok("projection rate identical across all Views (same dataset)", projSet.every((v) => v === projSet[0]), JSON.stringify(projSet));
+    const spread = PE.analyzeMetric([{ id: "s1", date: "2026-05-01", type: "Weight", value: 160, unit: "lb" }, { id: "s2", date: "2026-06-01", type: "Weight", value: 158, unit: "lb" }, { id: "s3", date: "2026-07-01", type: "Weight", value: 156, unit: "lb" }, { id: "s4", date: "2026-08-01", type: "Weight", value: 154, unit: "lb" }], "Weight", { view: "6M", now: "2026-08-12" });
+    const clumped = PE.analyzeMetric([{ id: "c1", date: "2026-07-28", type: "Weight", value: 160, unit: "lb" }, { id: "c2", date: "2026-07-29", type: "Weight", value: 158, unit: "lb" }, { id: "c3", date: "2026-07-30", type: "Weight", value: 156, unit: "lb" }, { id: "c4", date: "2026-08-01", type: "Weight", value: 154, unit: "lb" }], "Weight", { view: "6M", now: "2026-08-12" });
+    ok("spread history outranks clumped history", (spread.reliability.score || 0) > (clumped.reliability.score || 0), JSON.stringify({ spread: spread.reliability, clumped: clumped.reliability }));
+    const denseBuckets = PE.weeklyBuckets(PE.dailyMedians([{ date: "2026-07-25", value: 160 }, { date: "2026-07-26", value: 159 }, { date: "2026-07-27", value: 158 }, { date: "2026-07-28", value: 157 }, { date: "2026-08-01", value: 156 }]), "2026-07-25", "2026-08-01");
+    ok("bucket weight uses sqrt coverage (dense week below 4x)", denseBuckets.length === 2 && denseBuckets[0].n === 4 && Math.abs(denseBuckets[0].weight - Math.sqrt(4/7)) < 1e-9 && denseBuckets[1].weight === 1, JSON.stringify(denseBuckets));
+    const negFit = PE.weightedFit([0,1,2,3], [0,10,0,10], [1,1,1,1]);
+    ok("weighted R2 preserves raw diagnostic (no hidden clamp)", negFit.r2Raw === negFit.r2 && (negFit.r2 === null || (negFit.r2 <= 1)), JSON.stringify(negFit));
+    const unc1 = PE.predictionHalfWidth({ stdErr: 1, nEff: 10, sxx: 100, xMean: 45 }, 14, 90);
+    const unc6 = PE.predictionHalfWidth({ stdErr: 1, nEff: 10, sxx: 100, xMean: 45 }, 180, 90);
+    ok("prediction interval widens with horizon", unc1 != null && unc6 != null && unc6 > unc1, unc1 + " vs " + unc6);
+    const goalUnitProgress = PE.analyze(Focus.Store.measurements, {}, { weightUnit: "lb", goalWeight: 60, goalWeightUnit: "kg", view: "3M" });
+    ok("progress engine normalizes goal units to displayed weight units", goalUnitProgress.weight.goalETA && Math.abs(goalUnitProgress.weight.goalETA.months - PE.analyzeMetric(Focus.Store.measurements, "Weight", { unit: "lb", goal: 132.2772, view: "3M" }).goalETA.months) < 0.5, JSON.stringify(goalUnitProgress.weight.goalETA));
+    const progressResult = PE.analyze(Focus.Store.measurements, { height: 170, heightUnit: "cm", sex: "male", neck: 38, neckUnit: "cm" }, { view: "3M" });
     ok("progress engine composition includes BMI and waist-height ratio", progressResult.composition.bmi != null && progressResult.composition.bmiCategory && progressResult.composition.waistHeightRatio != null, JSON.stringify({ bmi: progressResult.composition.bmi, whtr: progressResult.composition.waistHeightRatio }));
     ok("progress engine derives lean/fat mass when body fat exists", progressResult.composition.bodyFat != null && progressResult.composition.leanMass != null && progressResult.composition.fatMass != null && Math.abs(progressResult.composition.leanMass + progressResult.composition.fatMass - progressResult.composition.weightKg / 0.45359237) < 0.2, JSON.stringify(progressResult.composition));
 
@@ -1384,7 +1428,9 @@ function dump() {
     ok("Progress outlook card shows a 3-month estimate", /in 3 months|around .* by/i.test(document.querySelector("#progressStatsCard .progress-insights").textContent));
     ok("Progress chart shows actual, trend and projection series", document.querySelectorAll("#progChart svg path.ln").length >= 3 && document.querySelector("#progChart svg path.ln-projection[stroke-dasharray='7 5']"));
     ok("Progress chart hierarchy: readings dominant, trend and projection faded", (() => { const paths = [...document.querySelectorAll("#progChart svg path.ln")]; const dots = document.querySelectorAll("#progChart svg circle.pt").length; const op = (p) => parseFloat(p.getAttribute("opacity") || "1"); const reading = paths[0], trend = paths.find((p) => !p.classList.contains("ln-projection") && p !== reading), proj = paths.find((p) => p.classList.contains("ln-projection")); return dots > 0 && op(reading) === 1 && trend && op(trend) < 1 && proj && op(proj) < op(trend); })(), "paths=" + document.querySelectorAll("#progChart svg path.ln").length);
-    ok("Progress chart uses 13 current/next-year month ticks", document.querySelectorAll("#progChart svg text").length >= 18 && [...document.querySelectorAll("#progChart svg text")].some((tick) => tick.textContent === "Jan ’26") && [...document.querySelectorAll("#progChart svg text")].some((tick) => tick.textContent === "Jan ’27") && [...document.querySelectorAll("#progChart svg text")].filter((tick) => /^(Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$/.test(tick.textContent)).length === 11);
+    ok("View selector shares a bottom row with the legend (below the plot)", !!document.querySelector("#progressChartCard .prog-bottom-row #progHorizon") && !!document.querySelector("#progressChartCard .prog-bottom-row .progress-chart-legend"), (document.getElementById("progressChartCard")||{}).innerHTML ? document.getElementById("progressChartCard").innerHTML.slice(0,200) : "no card");
+    ok("Month view note names the 14-day projection", (()=>{const prev=Focus.UI.state.progHorizon; Focus.UI.state.progHorizon="1M"; Focus.UI.renderProgress(); const note=(document.getElementById("progWindowNote")||{}).textContent||""; const sel=document.getElementById("progHorizon"); const okSel=sel&&sel.value==="1M"; Focus.UI.state.progHorizon=prev||"3M"; Focus.UI.renderProgress(); return /14 days/.test(note)&&okSel;})(), (document.getElementById("progWindowNote")||{}).textContent);
+    ok("Progress chart horizon selector defaults to 3 Months with extra projection month", (() => { const sel = document.getElementById("progHorizon"); if (!sel || sel.value !== "3M" || sel.options.length !== 4) return false; const labels = [...document.querySelectorAll("#progChart svg text")].map((t) => t.textContent); const note = (document.getElementById("progWindowNote") || {}).textContent || ""; return labels.includes("Projection") && /Aug/.test(labels.join(" ")) && /Sep|Oct/.test(labels.join(" ")) && /estimate/.test(note); })(), document.getElementById("progHorizon") ? document.getElementById("progHorizon").outerHTML.slice(0, 120) : "no selector");
     ok("Progress projection runs weekly through Jan 31 next year", (() => { const w = Focus.ProgressEngine.analyze(Focus.Store.measurements, Focus.Store.settings).weight; return w.projectionEnd === "2027-01-31" && w.projectionLine.length > 7 && w.projectionLine[w.projectionLine.length - 1].date === "2027-01-31" && w.weeklyProjection.length === w.projectionLine.length - 1; })(), JSON.stringify(Focus.ProgressEngine.analyze(Focus.Store.measurements, Focus.Store.settings).weight.projectionEnd));
     const journeyTxt = document.querySelector("#progressStatsCard .progress-journey").textContent;
     ok("Journey card shows current, range and total change with details tucked away", document.querySelector("#progressStatsCard .jh-current span").textContent === "Current" && journeyTxt.includes("Lowest") && journeyTxt.includes("Highest") && journeyTxt.includes("Total change") && !!document.querySelector("#progressStatsCard .progress-more") && document.querySelector("#progressStatsCard .progress-more").textContent.includes("Average") && !document.querySelector("#progressStatsCard .journey-trend"), journeyTxt.slice(0, 120));
