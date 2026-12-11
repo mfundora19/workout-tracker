@@ -2693,13 +2693,11 @@
     if (!all.some((w) => St().yearOf(w.date) === year)) {
       dowEl.innerHTML = `<div class="chart-empty">No workouts in ${year}.</div>`;
     } else {
-      const legend = dws.series.map((s) => {
-        const st = typeStyle(s.type);
-        return `<span class="stk"><span class="sw" style="background:${st.color}"></span>${st.emoji} ${esc(s.type)}</span>`;
-      }).join("");
-      dowEl.innerHTML = `<div class="stack-legend">${legend}</div><div class="chart-wrap" id="acDayOfWeekChart"></div>`;
-      C().barChart(document.getElementById("acDayOfWeekChart"), dws.days, dws.series.map((s) => ({
-        name: s.type, values: s.counts, color: typeStyle(s.type).color
+      const stackSeries = dws.series.map((s) => ({ ...s, style: typeStyle(s.type) }));
+      const legend = stackSeries.map((s) => `<span class="stk"><span class="sw" style="background:${s.style.color}"></span>${s.style.emoji} ${esc(s.type)}</span>`).join("");
+      dowEl.innerHTML = `<div class="stack-legend">${legend}</div><div id="acDayOfWeekChart"></div>`;
+      C().barChart(document.getElementById("acDayOfWeekChart"), dws.days, stackSeries.map((s) => ({
+        name: s.type, values: s.counts, color: s.style.color
       })), { height: 180, stacked: true, stackTotals: true, valueFmt: (v) => v + (v === 1 ? " workout" : " workouts") });
     }
 
