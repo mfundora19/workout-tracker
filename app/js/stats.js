@@ -369,26 +369,6 @@
   }
 
   /**
-   * Workout sessions per weekday for a year, in the configured week order.
-   * Every workout record counts as one session — the same convention as the
-   * "Workouts per month" chart. Returns 7 { day, short, count } entries.
-   */
-  function weekdayCounts(workouts, year, weekStartsOn) {
-    const counts = [0, 0, 0, 0, 0, 0, 0]; // index 0 = Sunday
-    for (const w of workouts) {
-      if (!w || typeof w.date !== "string" || yearOf(w.date) !== year || !validISODate(w.date)) continue;
-      counts[weekdayOf(w.date)] += 1;
-    }
-    const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-    const shorts = weekdayLabels(weekStartsOn);
-    const start = weekStartIndex(weekStartsOn);
-    return Array.from({ length: 7 }, (_, i) => {
-      const d = (start + i) % 7;
-      return { day: names[d], short: shorts[i], count: counts[d] };
-    });
-  }
-
-  /**
    * Per-weekday breakdown of workout mentions by type, in the configured
    * week order. The topN types of the year (same mention-counting as
    * typeBreakdown — a "Back, Biceps" record counts once for each type) get
@@ -1349,7 +1329,7 @@
     validISODate,
     periodRecoveryStats, trainingRecoveryStats, trainingRecoveryMonthStats, allTimeRecoveryStats, workoutHistoryStats, bestTrainingDay, monthRange,
     typeBreakdown, measurementStats, measurementSeries, latestMeasurementInMonth,
-    weekdayCounts, weekdayTypeStacks, monthlyAvgDuration, intensityForCalories,
+    weekdayTypeStacks, monthlyAvgDuration, intensityForCalories,
     toCm, toKg, convertTo, latestOfType, calcBMI, bmiCategory, navyNeeds,
     calcNavyBodyFat, bodyCompClass, bfInfoRanges,
     pctChange, pctVsPrev, monthlyAnalysis, plural, volumeInsights, monthlyInsights, comparisonInsights,
