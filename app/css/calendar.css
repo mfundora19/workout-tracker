@@ -133,15 +133,18 @@
 .legend .lvl-missed { background: transparent; border: 1px dashed var(--border-strong); }
 /* Quick Add rest option carries the rest identity (more prominent than the
    ~50% calendar tint) as a blue-dominant gradient in the app's 135deg
-   button style, so it sits in tone with Quick Add while staying blue. */
+   button style, so it sits in tone with Quick Add while staying blue.
+   Both stops are mixed toward black so white text keeps ≥4.5:1 contrast
+   in every theme, light and dark (verified per theme — dracula/monokai
+   dark carry the lightest info tokens). */
 [data-qamode="rest"].is-active {
-  background: linear-gradient(135deg, var(--info), color-mix(in srgb, var(--info) 70%, var(--accent-2)));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--info) 52%, black), color-mix(in srgb, color-mix(in srgb, var(--info) 73%, var(--accent-2)) 55%, black));
   border-color: transparent;
   color: #fff;
 }
 [data-qamode="rest"].is-active:hover { filter: brightness(1.07); }
 #quickRestForm .btn-primary {
-  background: linear-gradient(135deg, var(--info), color-mix(in srgb, var(--info) 70%, var(--accent-2)));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--info) 52%, black), color-mix(in srgb, color-mix(in srgb, var(--info) 73%, var(--accent-2)) 55%, black));
   border-color: transparent;
 }
 #quickRestForm .btn-primary:hover { filter: brightness(1.07); }
