@@ -25,7 +25,7 @@
 <script src="../js/ui/shared/components.js?v=1"></script>
 <script src="../js/ui/shared/dialogs.js?v=2"></script>
 <script src="../js/ui/shared/forms.js?v=3"></script>
-<script src="../js/ui/views/dashboard.js?v=6"></script>
+<script src="../js/ui/views/dashboard.js?v=7"></script>
 <script src="../js/ui/views/calendar.js?v=2"></script>
 <script src="../js/ui/views/tools.js?v=3"></script>
 <script src="../js/ui/views/settings.js?v=2"></script>
@@ -1799,7 +1799,7 @@ function dump() {
     ok("quick add rest form has date + notes, no duration/calories", !!document.getElementById("qaRestDate") && !!document.getElementById("qaRestNotes") && !document.querySelector("#quickRestForm #qaDuration") && !document.querySelector("#quickRestForm #qaCalories"));
     Focus.UI.state.qaMode = "workout";
     Focus.UI.renderDashboard();
-    ok("quick add workout has notes toggle next to calories", !!document.querySelector('[data-action="toggle-qa-notes"]') && !!document.getElementById("qaNotesWrap"));
+    ok("quick add notes toggle sits next to the calories box, not the label", (() => { const b = document.querySelector('#quickAddForm [data-action="toggle-qa-notes"]'); const box = document.getElementById("qaCalories"); const lab = document.querySelector('#quickAddForm label[for="qaCalories"]'); return !!b && !!box && b.parentElement !== lab && b.parentElement.contains(box) && !lab.contains(b); })());
     Focus.UI.openRestForm({ date: "2026-08-12" });
     ok("rest modal opens with date + notes", !!document.getElementById("rfDate") && !!document.getElementById("rfNotes"));
     Focus.UI.closeModal();
