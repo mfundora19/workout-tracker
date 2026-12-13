@@ -131,10 +131,20 @@
 .heat .day.is-missed { border: 1px dashed var(--border-strong); color: var(--text-faint); }
 .legend .lvl-rest { background: color-mix(in srgb, var(--info) 45%, var(--surface-3)); border: 1px solid color-mix(in srgb, var(--info) 60%, transparent); }
 .legend .lvl-missed { background: transparent; border: 1px dashed var(--border-strong); }
-/* Quick Add rest option carries the solid rest identity (more prominent
-   than the ~50% calendar tint) while keeping contrast. */
-[data-qamode="rest"].is-active { background: var(--info); border-color: var(--info); color: #fff; }
-#quickRestForm .btn-primary { background: var(--info); border-color: var(--info); }
+/* Quick Add rest option carries the rest identity (more prominent than the
+   ~50% calendar tint) as a blue-dominant gradient in the app's 135deg
+   button style, so it sits in tone with Quick Add while staying blue. */
+[data-qamode="rest"].is-active {
+  background: linear-gradient(135deg, var(--info), color-mix(in srgb, var(--info) 70%, var(--accent-2)));
+  border-color: transparent;
+  color: #fff;
+}
+[data-qamode="rest"].is-active:hover { filter: brightness(1.07); }
+#quickRestForm .btn-primary {
+  background: linear-gradient(135deg, var(--info), color-mix(in srgb, var(--info) 70%, var(--accent-2)));
+  border-color: transparent;
+}
+#quickRestForm .btn-primary:hover { filter: brightness(1.07); }
 
 .link-btn { background: none; border: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; }
 .settings-tabs { margin-bottom: 14px; }
