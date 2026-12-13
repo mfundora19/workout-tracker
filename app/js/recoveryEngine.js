@@ -82,13 +82,13 @@
     return n == null ? DEFAULT_ALLOWED : n;
   }
 
-  function defaultRecovery(today) {
+  function defaultRecovery(today, weekStartsOn) {
     var t = validISO(today) ? today : todayISO();
     return {
       enabled: true,
       activationDate: t,
       allowedPerWeek: DEFAULT_ALLOWED,
-      history: [{ weekId: weekIdOf(t, "monday"), limit: DEFAULT_ALLOWED, changedAt: new Date().toISOString() }],
+      history: [{ weekId: weekIdOf(t, weekStartsOn || "monday"), limit: DEFAULT_ALLOWED, changedAt: new Date().toISOString() }],
       version: SCHEMA_VERSION
     };
   }
@@ -125,11 +125,6 @@
       else break;
     }
     return limit;
-  }
-
-  function getCurrentLimit(recovery, weekStartsOn, refISO) {
-    var ref = validISO(refISO) ? refISO : todayISO();
-    return getPolicyForWeek(ref, recovery, weekStartsOn);
   }
 
   /* ---------------- daily classification ---------------- */
@@ -233,16 +228,18 @@
     var limit = getPolicyForWeek(iso, c.recovery, weekStartsOn);
     var wid = weekIdOf(iso, weekStartsOn);
     var used = getWeeklyRestUsed(c.restSet, wid, weekStartsOn);
-    // When converting a workout date that is not yet REST, `used` is current
-    // usage; a same-date REST does not exist so no adjustment needed.
-    if (used >= limit) {
-      return { ok: false, code: "WEEKLY_LIMIT_REACHED", message: "You have already used your " + limit + " permitted Rest Day" + (limit === 1 ? "" : "s") + " this week.", limit: limit, used: used, remaining: 0 };
-    }
-    // Missed-streak rule: any MISSED after the latest WORKOUT and before iso blocks REST.
+    // Missed-streak rule first: it always outranks the quota, so a blocked
+    // date explains the streak rather than hiding it behind a limit message.
+    // Any MISSED after the latest WORKOUT and before iso blocks REST.
     var dayBefore = addDays(iso, -1);
     var st = missedStreakUntil(dayBefore, { workoutSet: c.workoutSet, restSet: c.restSet, activationDate: activation });
     if (st.streak > 0) {
       return { ok: false, code: "MISSED_STREAK_ACTIVE", message: "You have an ongoing Missed Days Streak. Log a workout first to reset your streak before registering another Rest Day.", limit: limit, used: used, remaining: getRemaining(limit, used) };
+    }
+    // When converting a workout date that is not yet REST, `used` is current
+    // usage; a same-date REST does not exist so no adjustment needed.
+    if (used >= limit) {
+      return { ok: false, code: "WEEKLY_LIMIT_REACHED", message: "You have already used your " + limit + " permitted Rest Day" + (limit === 1 ? "" : "s") + " this week.", limit: limit, used: used, remaining: 0 };
     }
     return { ok: true, code: "REST_ALLOWED", message: "Rest Day allowed.", limit: limit, used: used, remaining: getRemaining(limit, used) - 1 };
   }
@@ -270,9 +267,7 @@
       // Build a rest set without r for the check.
       var without = new Set(c.restSet);
       without.delete(r);
-      var st2 = missedStreakUntil(before, { workoutSet: next, restSet: without, activationDate: c.activationDate });
-      if (st2.streak > 0) affected.push(r);
-      void st;
+      if (missedStreakUntil(before, { workoutSet: next, restSet: without, activationDate: c.activationDate }).streak > 0) affected.push(r);
     }
     if (affected.length) {
       return { ok: false, code: "LATER_REST_INVALID", message: "Removing this workout would invalidate Rest Day(s) on " + affected.join(", ") + ".", affected: affected };
@@ -421,7 +416,7 @@
     weekIdOf: weekIdOf, weekRangeOf: weekRangeOf,
     sanitizeAllowed: sanitizeAllowed, clampAllowed: clampAllowed,
     defaultRecovery: defaultRecovery, normalizeRecovery: normalizeRecovery,
-    getPolicyForWeek: getPolicyForWeek, getCurrentLimit: getCurrentLimit,
+    getPolicyForWeek: getPolicyForWeek,
     classifyDay: classifyDay, missedStreakUntil: missedStreakUntil, computeMissedStreak: computeMissedStreak,
     getWeeklyRestUsed: getWeeklyRestUsed, getRemaining: getRemaining,
     canRegisterRest: canRegisterRest, impactOfWorkoutRemoval: impactOfWorkoutRemoval,

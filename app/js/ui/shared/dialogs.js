@@ -36,6 +36,9 @@
       modal.classList.remove("wide");
       modal.innerHTML = "";
       if (opts.onClose) opts.onClose();
+      // A store mutation may have fired while the dialog was open (its
+      // refresh was deferred so the page never rebuilds under a modal).
+      if (window.Focus && window.Focus.App && typeof window.Focus.App.flushRender === "function") window.Focus.App.flushRender();
     };
     activeModalClose = close;
     backdrop.onclick = (e) => { if (e.target === backdrop && !opts.sticky) close(); };

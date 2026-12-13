@@ -141,8 +141,37 @@
         err.hidden = true;
         const data = read.data;
         if (values.id) {
-          Store().updateWorkout(values.id, data).then(() => UI().toast("Workout updated"));
-          close();
+          const old = Store().workouts.find((x) => x.id === values.id);
+          const finishEdit = () => Store().updateWorkout(values.id, data).then(() => {
+            // Moving onto a rest date converts it: the workout wins the date.
+            const rest = data.date && old && data.date !== old.date && Store().rests && Store().rests.find((r) => r.date === data.date);
+            const done = () => UI().toast(rest ? "Workout moved — rest day converted 💪" : "Workout updated");
+            if (rest) Store().deleteRest(data.date).then(done);
+            else done();
+          });
+          // Moving a workout off its date can invalidate later Rest Days
+          // under the missed-streak rule — surface the impact like deletes
+          // do, never silently invalidate.
+          const R = window.Focus && window.Focus.Recovery;
+          const staying = old && data.date && data.date !== old.date && Store().workouts.some((x) => x.date === old.date && x.id !== old.id);
+          const impact = (R && old && data.date && data.date !== old.date && !staying)
+            ? R.impactOfWorkoutRemoval(old.date, Store().recoveryCtx())
+            : { ok: true, affected: [] };
+          if (!impact.ok && impact.affected.length) {
+            // Close the edit dialog first: confirmDialog reuses the same
+            // modal shell, so closing afterwards would wipe it.
+            close();
+            UI().confirmDialog({
+              title: "Move workout?",
+              message: `Moving this workout off ${old.date} would invalidate rest day${impact.affected.length === 1 ? "" : "s"} on ${impact.affected.join(", ")}. Move the workout and remove those rest day${impact.affected.length === 1 ? "" : "s"} together?`,
+              confirmLabel: "Move workout",
+              danger: false,
+              onConfirm: () => finishEdit().then(() => Promise.all(impact.affected.map((d) => Store().deleteRest(d))).then(() => UI().toast("Workout moved and affected rest days removed")))
+            });
+          } else {
+            finishEdit();
+            close();
+          }
         } else {
           // REST-to-WORKOUT conversion: a workout wins the date — drop the
           // rest record, keep its notes when the workout has none.

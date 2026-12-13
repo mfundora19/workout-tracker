@@ -203,7 +203,7 @@
     const prefs = extra.source === "json" && extra.backupData
       ? N.planBackupSettings(extra.backupData.settings)
       : { values: {}, changed: [] };
-    if (!t.added && !t.updated && !t.invalid && !prefs.changed.length) {
+    if (!t.added && !t.updated && !t.invalid && !t.conflicts && !prefs.changed.length) {
       toast("Nothing to import — all records and settings already match.", "warn");
       return;
     }
@@ -219,7 +219,8 @@
       ...pW.added.slice(0, 5).map((r) => ({ ...r, kind: "workout", state: "new" })),
       ...pM.added.slice(0, 5).map((r) => ({ ...r, kind: "measurement", state: "new" })),
       ...pW.updated.slice(0, 4).map((u) => ({ ...u.norm, kind: "workout", state: "update" })),
-      ...pM.updated.slice(0, 4).map((u) => ({ ...u.norm, kind: "measurement", state: "update" }))
+      ...pM.updated.slice(0, 4).map((u) => ({ ...u.norm, kind: "measurement", state: "update" })),
+      ...pW.conflicts.slice(0, 4).map((c) => ({ date: c.date, type: c.type, kind: "workout", state: "conflict", reason: c.reason }))
     ].slice(0, 12);
 
     openModal(`
@@ -227,7 +228,7 @@
       <p class="modal-sub">${esc(srcLabel)}</p>
       <p class="modal-sub" style="color:var(--text-faint);margin-top:2px">Nothing is changed until you confirm.</p>
       <div class="imp-kind">
-        <div class="ik"><span>Workouts</span><b class="add">+${pW.added.length}</b><b class="upd">↻${pW.updated.length}</b><b class="same">=${pW.skipped}</b><b class="bad">⚠${pW.invalid}</b></div>
+        <div class="ik"><span>Workouts</span><b class="add">+${pW.added.length}</b><b class="upd">↻${pW.updated.length}</b><b class="same">=${pW.skipped}</b><b class="bad">⚠${pW.invalid}</b>${pW.conflicts.length ? `<b class="bad">⛔${pW.conflicts.length}</b>` : ""}</div>
         <div class="ik"><span>Measurements</span><b class="add">+${pM.added.length}</b><b class="upd">↻${pM.updated.length}</b><b class="same">=${pM.skipped}</b><b class="bad">⚠${pM.invalid}</b></div>
       </div>
       ${prefs.changed.length ? `<p class="modal-sub" style="margin:0 0 14px">Settings: <b>${prefs.changed.length}</b> preference${prefs.changed.length === 1 ? "" : "s"} will be restored — profile, units, goals, appearance and custom types. This browser's selected year and reminder timestamps stay local.</p>` : ""}
@@ -243,17 +244,17 @@
             <thead><tr><th></th><th>Type</th><th>Date</th><th>Detail</th></tr></thead>
             <tbody>${sample.map((r) => `
               <tr>
-                <td>${r.state === "update" ? "↻" : "+"}</td>
+                <td>${r.state === "update" ? "↻" : r.state === "conflict" ? "⛔" : "+"}</td>
                 <td>${r.kind === "workout" ? "🏋️ Workout" : "📏 " + esc(r.type)}</td>
                 <td>${r.date}</td>
-                <td>${r.kind === "workout" ? esc(r.type) + (r.calories != null ? " · " + r.calories + " kcal" : "") : esc(r.value) + " " + esc(r.unit || "")}</td>
+                <td>${r.state === "conflict" ? esc(r.reason || "Rest Day conflict — skipped") : r.kind === "workout" ? esc(r.type) + (r.calories != null ? " · " + r.calories + " kcal" : "") : esc(r.value) + " " + esc(r.unit || "")}</td>
               </tr>`).join("")}
             </tbody>
           </table>
         </div>` : `<p class="modal-sub">(Nothing to preview)</p>`}
       <div class="modal-actions">
         <button class="btn btn-ghost" data-close>Cancel</button>
-        <button class="btn btn-primary" id="confirmImport">${t.added + t.updated ? `Import ${t.added + t.updated} record${t.added + t.updated === 1 ? "" : "s"}` : "Restore settings"}</button>
+        <button class="btn btn-primary" id="confirmImport">${t.added + t.updated ? `Import ${t.added + t.updated} record${t.added + t.updated === 1 ? "" : "s"}` : t.conflicts ? "Close" : "Restore settings"}</button>
       </div>`, {
       onOpen: (m) => {
         m.querySelector("#confirmImport").addEventListener("click", async () => {
@@ -272,6 +273,7 @@
             if (res.added) bits.push(res.added + " added");
             if (res.updated) bits.push(res.updated + " updated");
             if (res.invalid) bits.push(res.invalid + " invalid");
+            if (res.conflicts) bits.push(res.conflicts + " rest-date conflict" + (res.conflicts === 1 ? "" : "s") + " skipped");
             if (res.settingsRestored && res.settingsRestored.length) bits.push(res.settingsRestored.length + " settings restored");
             toast("Import complete — " + (bits.join(", ") || "nothing to do") + ". Your dashboard has been updated.", "success", 5500);
           } catch (e) {

@@ -12,8 +12,8 @@
 <script src="../lib/fonts/fonts.js"></script>
 <script src="../js/seed-data.js"></script>
 <script src="../js/version.js"></script>
-<script src="../js/recoveryEngine.js?v=1"></script>
-<script src="../js/store.js?v=14"></script>
+<script src="../js/recoveryEngine.js?v=2"></script>
+<script src="../js/store.js?v=15"></script>
 <script src="../js/stats.js?v=17"></script>
 <script src="../js/insightsEngine.js?v=3"></script>
 <script src="../js/progressEngine.js?v=7"></script>
@@ -23,14 +23,14 @@
 <script src="../js/pdf.js"></script>
 <script src="../js/ui/core.js?v=1"></script>
 <script src="../js/ui/shared/components.js?v=1"></script>
-<script src="../js/ui/shared/dialogs.js?v=1"></script>
-<script src="../js/ui/shared/forms.js?v=2"></script>
+<script src="../js/ui/shared/dialogs.js?v=2"></script>
+<script src="../js/ui/shared/forms.js?v=3"></script>
 <script src="../js/ui/views/dashboard.js?v=6"></script>
 <script src="../js/ui/views/calendar.js?v=2"></script>
 <script src="../js/ui/views/tools.js?v=3"></script>
 <script src="../js/ui/views/settings.js?v=2"></script>
 <script src="../js/ui/views/progress.js?v=4"></script>
-<script src="../js/ui/views/data.js?v=1"></script>
+<script src="../js/ui/views/data.js?v=2"></script>
 <script src="../js/ui/views/analytics.js?v=3"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
@@ -371,6 +371,16 @@ function dump() {
     await Focus.Store.deleteWorkout(mtw.id);
     await Focus.Store.deleteWorkout(multiRec.id);
     ok("multi-type cleanup back to 92", Focus.Store.workouts.length === 92);
+    // --- import never stacks a workout onto a rest date ---
+    const impActPrev = Focus.Store.settings.recovery.activationDate;
+    Focus.Store.settings.recovery.activationDate = "2026-08-01";
+    await Focus.Store.addRest({ date: "2026-08-05", notes: "import probe" });
+    const conflictPlan = Focus.Store.planImport([{ date: "2026-08-05", type: "Run", duration: 20, calories: 200 }], []);
+    ok("import flags workout-on-rest-date as conflict, not add", conflictPlan.workouts.conflicts.length === 1 && conflictPlan.workouts.added.length === 0 && conflictPlan.totals.conflicts === 1, JSON.stringify(conflictPlan.totals));
+    const conflictRes = await Focus.Store.importRecords([{ date: "2026-08-05", type: "Run", duration: 20, calories: 200 }], []);
+    ok("conflicted import adds nothing and keeps the rest", conflictRes.added === 0 && conflictRes.conflicts === 1 && Focus.Store.restDateSet().has("2026-08-05") && !Focus.Store.workouts.some((w) => w.date === "2026-08-05"), JSON.stringify({ added: conflictRes.added, conflicts: conflictRes.conflicts }));
+    await Focus.Store.deleteRest("2026-08-05");
+    Focus.Store.settings.recovery.activationDate = impActPrev;
 
     // --- Excel export round-trip ---
     const blob = Focus.Excel.exportExcel();
@@ -1741,6 +1751,8 @@ function dump() {
     ok("classify WORKOUT/REST/MISSED", R.classifyDay("2026-08-10", clsCtx) === "WORKOUT" && R.classifyDay("2026-08-11", clsCtx) === "REST" && R.classifyDay("2026-08-09", clsCtx) === "MISSED");
     const limCtx = (used, limit) => ({ workoutSet: new Set(["2026-08-10"]), restSet: new Set(), activationDate: "2026-08-01", today: "2026-08-12", weekStartsOn: "monday", recovery: { allowedPerWeek: limit, history: [{ weekId: R.weekIdOf("2026-08-10", "monday"), limit }], activationDate: "2026-08-01" } });
     ok("zero rest days blocks everything", R.canRegisterRest("2026-08-11", limCtx(0, 0)).code === "WEEKLY_LIMIT_REACHED");
+    const bothCtx = { workoutSet: new Set(["2026-08-03"]), restSet: new Set(["2026-08-04"]), activationDate: "2026-08-01", today: "2026-08-08", weekStartsOn: "monday", recovery: { allowedPerWeek: 1, history: [{ weekId: "2026-08-03", limit: 1 }], activationDate: "2026-08-01" } };
+    ok("streak outranks quota in the error code", R.canRegisterRest("2026-08-06", bothCtx).code === "MISSED_STREAK_ACTIVE", JSON.stringify(R.canRegisterRest("2026-08-06", bothCtx)));
     const ctxA = { workoutSet: new Set(["2026-08-03"]), restSet: new Set(["2026-08-04", "2026-08-05"]), activationDate: "2026-08-01", today: "2026-08-07", weekStartsOn: "monday", recovery: { allowedPerWeek: 2, history: [{ weekId: "2026-08-03", limit: 2 }], activationDate: "2026-08-01" } };
     ok("scenario A: Thu MISSED starts streak=1", R.computeMissedStreak(ctxA).streak === 1, JSON.stringify(R.computeMissedStreak(ctxA)));
     ok("scenario A: REST before first MISSED allowed", R.canRegisterRest("2026-08-04", { workoutSet: new Set(["2026-08-03"]), restSet: new Set(), activationDate: "2026-08-01", today: "2026-08-08", weekStartsOn: "monday", recovery: ctxA.recovery }).ok === true);
@@ -1850,6 +1862,23 @@ function dump() {
     document.dispatchEvent(new Event("visibilitychange"));
     window.dispatchEvent(new Event("focus"));
     ok("focus/visibility refocus runs without errors", document.getElementById("dashGrid").textContent.includes("Missed days streak"));
+    // --- editing a workout date honors dependent rests ---
+    Focus.Store.settings.recovery.activationDate = "2026-08-01";
+    await Focus.Store.addRest({ date: "2026-08-05", notes: "move probe" });
+    const w4 = Focus.Store.workouts.find((w) => w.date === "2026-08-04");
+    Focus.UI.openWorkoutForm(w4);
+    document.getElementById("wfDate").value = "2026-08-06";
+    document.getElementById("workoutForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 50));
+    ok("moving off a date with a dependent rest asks first", document.getElementById("modal").textContent.includes("Move workout?"), document.getElementById("modal").textContent.slice(0, 120));
+    document.getElementById("confirmBtn").click();
+    await new Promise((r) => setTimeout(r, 150));
+    ok("confirmed move relocates the workout and removes the rest", Focus.Store.workouts.find((x) => x.id === w4.id).date === "2026-08-06" && !Focus.Store.restDateSet().has("2026-08-05"), "date=" + Focus.Store.workouts.find((x) => x.id === w4.id).date);
+    await Focus.Store.updateWorkout(w4.id, { date: "2026-08-04" });
+    await Focus.Store.addRest({ date: "2026-08-05", notes: "move probe" });
+    await Focus.Store.deleteRest("2026-08-05");
+    Focus.Store.settings.recovery.activationDate = origActivation;
+    Focus.UI.renderDashboard();
 
     ok("progress returns to BMI-missing state without height source", /weight and height for BMI/i.test(document.getElementById("progressCompCard").textContent));
 

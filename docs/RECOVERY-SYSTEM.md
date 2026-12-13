@@ -107,16 +107,24 @@ Pure functions over explicit inputs (`recoveryCtx()` supplies
 - `canRegisterRest(date, ctx, opts)` → `{ ok, code, message, remaining, … }`.
   Codes: `REST_ALLOWED`, `BEFORE_ACTIVATION`, `FUTURE_DATE`,
   `WORKOUT_ALREADY_EXISTS`, `REST_ALREADY_EXISTS`, `WEEKLY_LIMIT_REACHED`,
-  `MISSED_STREAK_ACTIVE`, `INVALID_DATE`.
+  `MISSED_STREAK_ACTIVE`, `INVALID_DATE`. When quota and streak both block,
+  the streak code wins — the user must see the streak explanation, never
+  just the quota.
 - `getWeeklyRestUsed(restSet, weekId, weekStartsOn)`, `weekIdOf(date, weekStartsOn)`,
   `getPolicyForWeek(date, recovery, weekStartsOn)`.
 - `computeMissedStreak(ctx)` → `{ streak, … }` (see §6).
 - `yearRecoveryStats(year, ctx)` → `{ restDays, missedDays }` (tracking period only).
 - `weekdayBreakdown(year, ctx, weekStartsOn)` → `{ days, per, order }` for Analytics.
 - `consistentWeeks(workouts, restSet, year, …)` → consistent-week stats.
-- `impactOfWorkoutRemoval(date, ctx)` → `{ ok, affected }`: deleting/editing a
-  workout that later rests depend on is blocked or needs explicit confirmation;
-  dependent rests are never silently deleted or invalidated.
+- `Store.addWorkout`/`updateWorkout` never create a second state for a date:
+  saving a workout form on a rest date converts the rest (notes kept); moving
+  a workout onto a rest date converts that rest too. Moving a workout *off*
+  a date runs `impactOfWorkoutRemoval` first — same block-or-confirm-with-
+  resolution rule as deletes (§7.5), never silent invalidation.
+- Imports (`planImport`/`importRecords`) never stack a workout onto a rest
+  date: such rows become `plan.workouts.conflicts` (shown with ⛔ in the
+  preview, counted in totals, skipped on execute). Convert the rest day in
+  the Calendar first, then import again.
 
 Persistence validates through the same engine: `Store.addRest` runs
 `canRegisterRest` at the data layer, so UI disabling alone is never trusted.
@@ -210,7 +218,10 @@ Main Calendar and Dashboard Calendar share the same engine classification:
 
 - `Store.notify()` re-renders the current view after every mutation, so
   Quick Add, Calendar, Dashboard, Goals and Analytics never go stale and no
-  full reload is needed. No duplicate listeners, no cached metrics.
+  full reload is needed. A mutation that fires while a modal is open defers
+  its refresh (`renderPending`) and the modal shell flushes it on close, so
+  the page behind a rest/workout dialog is always current afterwards.
+  No duplicate listeners, no cached metrics.
 - Day rollover while open: `app/js/app.js` re-renders on `visibilitychange` /
   `window focus` when the local date changed (skipped while a modal is open),
   so newly finished days derive their `MISSED` state on return.

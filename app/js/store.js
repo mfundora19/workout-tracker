@@ -207,7 +207,7 @@
       const localToday = toISODate(new Date());
       let recoveryTouched = false;
       if (!state.settings.recovery || typeof state.settings.recovery !== "object" || !state.settings.recovery.activationDate) {
-        const fresh = R ? R.defaultRecovery(localToday) : { enabled: true, activationDate: localToday, allowedPerWeek: 1, history: [], version: 1 };
+        const fresh = R ? R.defaultRecovery(localToday, state.settings.weekStartsOn || "monday") : { enabled: true, activationDate: localToday, allowedPerWeek: 1, history: [], version: 1 };
         // Preserve a user-set limit if one somehow exists without activation.
         if (state.settings.recovery && state.settings.recovery.allowedPerWeek != null && R) {
           const lim = R.clampAllowed(state.settings.recovery.allowedPerWeek);
@@ -348,8 +348,7 @@
     },
 
     /* ----- recovery: rests + policy (centralized validation) ----- */
-    get rests2() { return state.rests; },
-    workoutDateSet() { return new Set(state.workouts.map((w) => w.date)); },
+        workoutDateSet() { return new Set(state.workouts.map((w) => w.date)); },
     restDateSet() { return new Set(state.rests.map((r) => r.date)); },
     getRecovery() {
       const R = (window.Focus && window.Focus.Recovery) || null;
@@ -515,11 +514,19 @@
      * Matching precedence: stable ID (with content diff -> update), else
      * date+type+duration+calories (workouts) / date+type+value+unit (measurements).
      */
-    planImport(workoutRows, measurementRows) {
-      const plan = {
-        workouts: { added: [], updated: [], skipped: 0, invalid: 0 },
-        measurements: { added: [], updated: [], skipped: 0, invalid: 0 }
-      };
+        planImport(workoutRows, measurementRows) {
+    const plan = {
+      workouts: { added: [], updated: [], skipped: 0, invalid: 0, conflicts: [] },
+      measurements: { added: [], updated: [], skipped: 0, invalid: 0 }
+    };
+    // A workout and a rest day can never share a date: rows that would
+    // create that overlap are conflicts, never silent overwrites. They are
+    // listed in the preview and skipped — convert the rest day in the
+    // Calendar first, then import again.
+    const restSet = new Set(state.rests.map((r) => r.date));
+    const restConflict = (norm, existing) => restSet.has(norm.date) && (!existing || existing.date !== norm.date)
+      ? { date: norm.date, type: norm.type, reason: `${norm.date} already has a Rest Day` }
+      : null;
 
       const wById = new Map(state.workouts.map((w) => [w.id, w]));
       const wByKey = new Map(state.workouts.map((w) => [workoutKey(w), w]));
@@ -529,6 +536,8 @@
         if (!norm) { plan.workouts.invalid++; continue; }
         if (norm.id && wById.has(norm.id)) {
           const existing = wById.get(norm.id);
+          const conflict = restConflict(norm, existing);
+          if (conflict) { plan.workouts.conflicts.push(conflict); continue; }
           if (workoutDiffers(existing, norm)) plan.workouts.updated.push({ existing, norm });
           else plan.workouts.skipped++;
           continue;
@@ -543,11 +552,15 @@
         const candidates = pk == null ? [] : (wByPartial.get(pk) || []);
         if (candidates.length === 1) {
           const existing = candidates[0];
+          const conflict = restConflict(norm, existing);
+          if (conflict) { plan.workouts.conflicts.push(conflict); continue; }
           plan.workouts.updated.push({ existing, norm });
           wByKey.delete(workoutKey(existing));
           wByKey.set(workoutKey(norm), { exists: true });
           continue;
         }
+        const conflict = restConflict(norm, null);
+        if (conflict) { plan.workouts.conflicts.push(conflict); continue; }
         plan.workouts.added.push(norm);
         wById.set(norm.id || "new-" + plan.workouts.added.length, {});
         wByKey.set(workoutKey(norm), { exists: true });
@@ -586,7 +599,8 @@
         added: plan.workouts.added.length + plan.measurements.added.length,
         updated: plan.workouts.updated.length + plan.measurements.updated.length,
         skipped: plan.workouts.skipped + plan.measurements.skipped,
-        invalid: plan.workouts.invalid + plan.measurements.invalid
+        invalid: plan.workouts.invalid + plan.measurements.invalid,
+        conflicts: plan.workouts.conflicts.length
       };
       return plan;
     },
@@ -596,9 +610,9 @@
      * Never destroys data: identical records are skipped, ID-matched records
      * with different content are updated, everything else is added.
      */
-    async importRecords(workoutRows, measurementRows) {
-      const plan = this.planImport(workoutRows, measurementRows);
-      const result = { added: 0, updated: 0, skipped: 0, invalid: 0, workouts: [], measurements: [] };
+        async importRecords(workoutRows, measurementRows) {
+    const plan = this.planImport(workoutRows, measurementRows);
+    const result = { added: 0, updated: 0, skipped: 0, invalid: 0, conflicts: plan.workouts.conflicts.length, workouts: [], measurements: [] };
 
       const addedW = plan.workouts.added.map((n) => makeWorkout(n));
       const addedM = plan.measurements.added.map((n) => makeMeasurement(n));

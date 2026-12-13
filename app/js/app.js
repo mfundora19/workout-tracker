@@ -104,10 +104,19 @@
     showView(VIEW_META[v] ? v : "dashboard"); // also triggers the backup banner check
     rescheduleWorkoutReminder();
 
+    // A mutation that fires while a modal is open must not rebuild the page
+    // underneath the dialog; remember it and flush on modal close instead.
+    let renderPending = false;
     Focus.Store.onChange(() => {
-      if (!document.getElementById("modalBackdrop").hidden) return;
+      if (!document.getElementById("modalBackdrop").hidden) { renderPending = true; return; }
       renderCurrent();
     });
+    App.flushRender = () => {
+      if (renderPending && document.getElementById("modalBackdrop").hidden) {
+        renderPending = false;
+        renderCurrent();
+      }
+    };
     // Recovery reconciliation: MISSED days are derived at render time, so
     // when the app regains visibility after days away (or midnight passes
     // while it is open) a re-render picks up newly finished days. Skipped
