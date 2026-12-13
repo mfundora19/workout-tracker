@@ -832,13 +832,7 @@
           });
           break;
         }
-        case "convert-rest-workout": {
-          const date = target.dataset.date;
-          const r = Focus.Store.rests.find((x) => x.date === date);
-          Focus.UI.openWorkoutForm({ date, notes: r ? r.notes : "" });
-          break;
-        }
-        case "convert-workout-rest": {
+                case "convert-workout-rest": {
           Focus.UI.confirmWorkoutToRest(target.dataset.date);
           break;
         }

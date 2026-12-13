@@ -313,9 +313,10 @@
         <div class="goal-row ok"><span>🛌 Rest Day</span><b>${all.length ? "inactive — workout wins" : "planned recovery"}</b></div>
         ${rest.notes ? `<div class="goal-row"><span>Notes</span><b>${esc(rest.notes)}</b></div>` : ""}
       </div>` : "";
+    // One path to train on a rest day: "Add workout" opens the workout form
+    // and saving converts the rest (notes kept) — no duplicate button.
     const restActions = rest
-      ? `<button class="btn btn-ghost" data-action="convert-rest-workout" data-date="${iso}">${ICONS.plus} Log workout instead</button>
-         <button class="btn btn-ghost" data-action="delete-rest" data-date="${iso}">Remove rest</button>`
+      ? `<button class="btn btn-ghost" data-action="delete-rest" data-date="${iso}">Remove rest</button>`
       : (!all.length ? `<button class="btn btn-ghost" data-action="quick-rest" data-date="${iso}">🛌 Add rest day</button>` : "");
     const convertAction = all.length ? `<button class="btn btn-ghost" data-action="convert-workout-rest" data-date="${iso}">🛌 Convert to rest</button>` : "";
     return `
