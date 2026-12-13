@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=30">
+<link rel="stylesheet" href="../css/app.css?v=32">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -14,6 +14,7 @@
 <script src="../js/version.js"></script>
 <script src="../js/store.js?v=13"></script>
 <script src="../js/stats.js?v=17"></script>
+<script src="../js/insightsEngine.js?v=1"></script>
 <script src="../js/progressEngine.js?v=7"></script>
 <script src="../js/tdeeEngine.js?v=1"></script>
 <script src="../js/charts.js?v=22"></script>
@@ -23,13 +24,13 @@
 <script src="../js/ui/shared/components.js?v=1"></script>
 <script src="../js/ui/shared/dialogs.js?v=1"></script>
 <script src="../js/ui/shared/forms.js?v=1"></script>
-<script src="../js/ui/views/dashboard.js?v=1"></script>
+<script src="../js/ui/views/dashboard.js?v=2"></script>
 <script src="../js/ui/views/calendar.js?v=1"></script>
 <script src="../js/ui/views/tools.js?v=2"></script>
 <script src="../js/ui/views/settings.js?v=1"></script>
 <script src="../js/ui/views/progress.js?v=4"></script>
 <script src="../js/ui/views/data.js?v=1"></script>
-<script src="../js/ui/views/analytics.js?v=1"></script>
+<script src="../js/ui/views/analytics.js?v=2"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -796,10 +797,11 @@ function dump() {
     await Focus.Store.deleteWorkout(futureW.id);
     ok("cleanup back to 92 after comparison tests", Focus.Store.workouts.length === 92, "len=" + Focus.Store.workouts.length);
     ok("month-by-month has no [object Object]", !document.getElementById("analyticsCharts").textContent.includes("[object Object]"));
-    const gridA = document.querySelectorAll("#analyticsCharts .grid-2")[0];
-    ok("analytics grid A has 6 cards", gridA && gridA.querySelectorAll(".card").length === 6, "cards=" + (gridA ? gridA.querySelectorAll(".card").length : 0));
+    const gridA = document.querySelector("#analyticsCharts .ana-cols");
+    ok("analytics columns hold the 6 chart cards", gridA && gridA.querySelectorAll(".card").length === 6, "cards=" + (gridA ? gridA.querySelectorAll(".card").length : 0));
+    ok("analytics splits into two independent card columns", !!gridA && gridA.querySelectorAll(":scope > .ana-col").length === 2, "cols=" + (gridA ? gridA.querySelectorAll(":scope > .ana-col").length : 0));
     ok("workout types render as horizontal bars", document.querySelectorAll("#acTypeBars .type-bar-row").length > 0, "rows=" + document.querySelectorAll("#acTypeBars .type-bar-row").length);
-    ok("grid A has day-of-week + avg-duration, no Active days or Cumulative workouts", gridA && gridA.textContent.includes("Workouts by day of week") && gridA.textContent.includes("Average workout duration") && !gridA.textContent.includes("Active days") && !gridA.textContent.includes("Cumulative workouts"), gridA && gridA.textContent.slice(0, 160));
+    ok("columns have day-of-week + avg-duration, no Active days or Cumulative workouts", gridA && gridA.textContent.includes("Workouts by day of week") && gridA.textContent.includes("Average workout duration") && !gridA.textContent.includes("Active days") && !gridA.textContent.includes("Cumulative workouts"), gridA && gridA.textContent.slice(0, 160));
     // --- new analytics charts: rendering, empty states, week-start order ---
     const DOW_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
     const dowXTicks = [...document.querySelectorAll("#acDayOfWeek svg text")].map((t) => t.textContent).filter((t) => DOW_DAYS.includes(t));
@@ -897,7 +899,7 @@ function dump() {
     const metricGrids = document.querySelectorAll(".period-card .stat-mini-grid");
     ok("each comparison card has 9 metric tiles", metricGrids.length === 2 && [...metricGrids].every((g) => g.querySelectorAll(".stat-mini").length === 9), "grids=" + metricGrids.length);
     const wkHero = document.querySelector(".period-card .period-hero");
-    ok("week card shows headline + % vs last week", /workouts/.test(wkHero.textContent) && wkHero.querySelector(".delta").textContent.includes("vs last week"), wkHero.textContent.slice(0, 60));
+    ok("week card shows headline + % vs last week", /active day/.test(wkHero.textContent) && wkHero.querySelector(".delta").textContent.includes("vs last week"), wkHero.textContent.slice(0, 60));
     const monthTiles = [...periodCards[1].querySelectorAll(".stat-mini")].map((t) => ({ l: t.querySelector(".l").textContent, v: t.querySelector(".v") }));
     const monthPills = monthTiles.map((t) => t.v.querySelector(".delta")).filter(Boolean).map((p) => p.textContent.trim());
     ok("month card compares calories/averages from seed data", monthPills.includes("▼ -64.9%") && monthPills.includes("▲ +5.3%"), monthPills.join(" | "));
@@ -915,7 +917,7 @@ function dump() {
       restTile ? restTile.v.textContent.replace(/\s+/g, " ") + " | classes=" + (restPillEl ? restPillEl.className : "none") : "no Rest streak tile");
     const streakTile = monthTiles.find((t) => t.l === "Best streak");
     ok("month card compares best streak (3 vs 5 days)", streakTile && streakTile.v.textContent.includes("3 days") && streakTile.v.querySelector(".delta").textContent.includes("▼ -40%"), streakTile && streakTile.v.textContent.replace(/\s+/g, " "));
-    ok("month card has rest-streak, avg time + calories/day tiles and no workout-days tile", monthTiles.some((t) => t.l === "Rest streak") && monthTiles.some((t) => t.l === "Avg time / workout") && monthTiles.some((t) => t.l === "Calories / day") && !monthTiles.some((t) => t.l === "Workout days"), monthTiles.map((t) => t.l).join(" | "));
+    ok("month card has rest-streak, avg time + calories/day tiles and no workout-days tile", monthTiles.some((t) => t.l === "Rest streak") && monthTiles.some((t) => t.l === "Avg time / active day") && monthTiles.some((t) => t.l === "Calories / day") && !monthTiles.some((t) => t.l === "Workout days"), monthTiles.map((t) => t.l).join(" | "));
     const bestDayTileEl = monthTiles.find((t) => t.l === "Best day");
     const curStreakTile = monthTiles.find((t) => t.l === "Current streak");
     ok("month card shows current streak instead of time/day (9 total, no pill)", !!bestDayTileEl && !!curStreakTile && !monthTiles.some((t) => t.l === "Time / day") && monthTiles.length === 9 && /^\d+ days/.test(curStreakTile.v.textContent.trim()) && !curStreakTile.v.querySelector(".delta"), monthTiles.map((t) => t.l).join(" | "));
@@ -932,14 +934,14 @@ function dump() {
     // --- hover-to-reveal: previous-period value after a 0.3s hover on a pill ---
     Focus.UI.renderDashboard();
     const heroPill = document.querySelector(".period-card .period-hero .delta");
-    ok("hero pill carries the previous value for hover", heroPill.getAttribute("data-prev-label") === "Last week:" && heroPill.getAttribute("data-prev") === "3 workouts", (heroPill.getAttribute("data-prev-label") || "") + " " + (heroPill.getAttribute("data-prev") || ""));
+    ok("hero pill carries the previous value for hover", heroPill.getAttribute("data-prev-label") === "Last week:" && heroPill.getAttribute("data-prev") === "3 active days", (heroPill.getAttribute("data-prev-label") || "") + " " + (heroPill.getAttribute("data-prev") || ""));
     const tipEl = document.getElementById("chartTooltip");
     ok("prev-value tooltip hidden before 0.3s", tipEl.hidden === true, "hidden=" + tipEl.hidden);
     heroPill.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, clientX: 100, clientY: 100 }));
     await new Promise((r) => setTimeout(r, 150));
     ok("prev-value tooltip still hidden at 0.15s", tipEl.hidden === true, "hidden=" + tipEl.hidden);
     await new Promise((r) => setTimeout(r, 250));
-    ok("prev-value tooltip appears after 0.3s hover", tipEl.hidden === false && tipEl.textContent.includes("Last week: 3 workouts"), tipEl.textContent.replace(/\s+/g, " "));
+    ok("prev-value tooltip appears after 0.3s hover", tipEl.hidden === false && tipEl.textContent.includes("Last week: 3 active days"), tipEl.textContent.replace(/\s+/g, " "));
     heroPill.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
     ok("prev-value tooltip hides on leave", tipEl.hidden === true, "hidden=" + tipEl.hidden);
 
@@ -971,11 +973,92 @@ function dump() {
     ok("dashboard month grid shows August 2026 (5 blanks + 31 days)", document.querySelector(".dash-month h3").textContent === "August 2026" && dashCells.length === 36 && document.querySelectorAll("#dashMonthGrid .day-cell.empty").length === 5, "cells=" + dashCells.length);
     ok("dashboard grid marks today and workout days like the calendar", !!document.querySelector("#dashMonthGrid .day-cell.today") && document.querySelectorAll("#dashMonthGrid .day-cell.has-wk").length === 4, "wk=" + document.querySelectorAll("#dashMonthGrid .day-cell.has-wk").length);
     ok("dashboard month cells carry no day-picker selection hooks", !document.querySelector("#dashMonthGrid [data-calday]"));
-    ok("dashboard shows a Body Measurements card instead of Active days", !!document.querySelector("#dashBodyMeas .dumbbell") && !document.querySelector("#dashChartActive") && !document.getElementById("dashGrid").textContent.includes("Active days"), "meas=" + !!document.querySelector("#dashBodyMeas .dumbbell"));
+    ok("dashboard shows a Body Measurements card (no legacy active chart)", !!document.querySelector("#dashBodyMeas .dumbbell") && !document.querySelector("#dashChartActive"), "meas=" + !!document.querySelector("#dashBodyMeas .dumbbell"));
     // --- dashboard header + Active-days layout ---
     const dashMonthCard = document.getElementById("dashMonthGrid").closest(".card");
     ok("month card title carries the Open button, not a caption", !!dashMonthCard.querySelector(".card-title [data-action=\"openmonth\"]") && !dashMonthCard.textContent.includes("same view as Calendar"));
-    ok("month card footer row is gone", !dashMonthCard.querySelector(".dash-month-foot"));
+
+    // --- Personal Records & Dynamic Milestones engine ---
+    const IN = Focus.Insights;
+    ok("insights engine loaded", !!IN && Array.isArray(IN.DAYS_SEQ) && IN.DAYS_SEQ[0] === 10, typeof IN);
+    // empty history -> all records null, milestones start at first step
+    const emptyRec = IN.personalRecords([], { weekStartsOn: "monday" });
+    ok("records empty -> nulls", !emptyRec.longest && !emptyRec.bestWeekDur && !emptyRec.bestWeekDays && !emptyRec.bestCal, JSON.stringify(emptyRec));
+    const emptyMS = IN.annualMilestones([], 2026, { weekStartsOn: "monday", refISO: "2026-08-12" });
+    ok("empty year milestones start at first step", emptyMS.days.target === 10 && emptyMS.hours.target === 8 && emptyMS.weeks.target === 2, JSON.stringify({d: emptyMS.days.target, h: emptyMS.hours.target, w: emptyMS.weeks.target}));
+    // one session -> counts once even with multi-type
+    const oneSess = [{ id: "a", date: "2026-03-10", type: "Back, Biceps", duration: 60, calories: 500 }];
+    ok("one session = one active day", IN.activeDaySet(oneSess, 2026).size === 1, String(IN.activeDaySet(oneSess, 2026).size));
+    ok("one session = one active week", IN.activeWeekMapForYear(oneSess, 2026, "monday").size === 1, String(IN.activeWeekMapForYear(oneSess, 2026, "monday").size));
+    ok("training hours converts minutes", Math.abs(IN.trainingHours(oneSess, 2026).hours - 1) < 1e-9, JSON.stringify(IN.trainingHours(oneSess, 2026)));
+    // duplicate date (legacy/import) counts once
+    const dupDay = [{ id: "a", date: "2026-03-10", duration: 30 }, { id: "b", date: "2026-03-10", duration: 20 }];
+    ok("duplicate date counts once", IN.activeDaySet(dupDay, 2026).size === 1, String(IN.activeDaySet(dupDay, 2026).size));
+    // seven days in one week -> best week days = 7 capped
+    const week7 = ["2026-04-06","2026-04-07","2026-04-08","2026-04-09","2026-04-10","2026-04-11","2026-04-12"].map((d,i)=>({id:"w"+i,date:d,duration:30,calories:200}));
+    const rec7 = IN.personalRecords(week7, { weekStartsOn: "monday" });
+    ok("best week days caps at 7", rec7.bestWeekDays && rec7.bestWeekDays.days === 7, JSON.stringify(rec7.bestWeekDays));
+    // ties break by earliest date
+    const tie = [{ id: "b", date: "2026-02-02", duration: 60, calories: 100 }, { id: "a", date: "2026-01-01", duration: 60, calories: 100 }];
+    const recTie = IN.personalRecords(tie, { weekStartsOn: "monday" });
+    ok("ties break by earliest date", recTie.longest && recTie.longest.date === "2026-01-01", JSON.stringify(recTie.longest));
+    // missing calories never treated as zero
+    const noCal = [{ id: "a", date: "2026-01-01", duration: 30 }];
+    ok("missing calories -> null record", IN.personalRecords(noCal, {}).bestCal === null, "got record");
+    const zeroCal = [{ id: "a", date: "2026-01-01", duration: 30, calories: 0 }];
+    ok("zero calories not a record", IN.personalRecords(zeroCal, {}).bestCal === null, "got record");
+    // December cap: 100 days on Dec 10, today counted -> max 121, target capped
+    const decDays = [];
+    for (let d = 1; d <= 100; d++) { const iso = S.addDays("2026-01-01", d - 1); decDays.push({ id: "d"+d, date: iso, duration: 30, calories: 200 }); }
+    // move 100 distinct days to Jan-Apr then test Dec 10 ref
+    const decSet = IN.activeDaySet(decDays, 2026);
+    const decSel = IN.selectDaysMilestone(100, 2026, new Set([...decSet, "2026-12-10"].filter((_,i)=>i<100).concat(["2026-12-10"])), "2026-12-10");
+    ok("december days target never exceeds reachable max", decSel.target <= decSel.maxReach, JSON.stringify(decSel));
+    // spec example: 100 days, today Dec 10 counted, 21 left -> max 121
+    const specSet = new Set();
+    for (let d = 0; d < 99; d++) specSet.add(S.addDays("2026-01-01", d));
+    specSet.add("2026-12-10");
+    const specMax = IN.maxReachableDays(2026, specSet, "2026-12-10");
+    ok("spec Dec10 max = 121", specMax === 121, "got " + specMax);
+    const specSel = IN.selectDaysMilestone(100, 2026, specSet, "2026-12-10");
+    ok("spec Dec10 target capped at 121", specSel.target === 121, JSON.stringify(specSel));
+    // today not recorded -> today counts as eligible
+    const specSet2 = new Set();
+    for (let d = 0; d < 100; d++) specSet2.add(S.addDays("2026-01-01", d));
+    const specMax2 = IN.maxReachableDays(2026, specSet2, "2026-12-10");
+    ok("today open counts as eligible", specMax2 === 122, "got " + specMax2);
+    // leap year + january reset
+    ok("leap year has 366 days", IN.daysInYearCount(2024) === 366 && IN.daysInYearCount(2026) === 365, IN.daysInYearCount(2024) + "/" + IN.daysInYearCount(2026));
+    const janMS = IN.annualMilestones([], 2026, { refISO: "2026-01-05" });
+    ok("january starts at first milestones", janMS.days.target === 10 && janMS.hours.target === 8 && janMS.weeks.target === 2, JSON.stringify(janMS));
+    // exceeding thresholds skips to next
+    const big178 = [];
+    for (let d = 0; d < 178; d++) big178.push({ id: "b"+d, date: S.addDays("2026-01-01", d), duration: 30 });
+    const bigMS = IN.annualMilestones(big178, 2026, { refISO: "2026-08-12" });
+    ok("178 days -> next is 200", bigMS.days.target === 200, JSON.stringify(bigMS.days));
+    // weeks cap
+    const wcount = IN.weeksInYear(2026, "monday").length;
+    ok("weeks in year 52 or 53", wcount === 52 || wcount === 53, String(wcount));
+    // hours adaptive stable: low data uses starter, high pace keeps standard
+    const hLow = IN.selectHoursMilestone(2, 2026, "2026-08-12");
+    ok("hours adapts when starter out of reach", hLow.target === 5 && hLow.adapted && hLow.target > 2, JSON.stringify(hLow));
+    const hHigh = IN.selectHoursMilestone(42, 2026, "2026-08-12");
+    ok("hours target never below current", hHigh.target > 42, JSON.stringify(hHigh));
+    // completed state
+    const doneSel = IN.selectDaysMilestone(365, 2026, new Set(Array.from({length:365},(_,i)=>S.addDays("2026-01-01",i))), "2026-12-31");
+    ok("annual max shows completed", doneSel.completed === true, JSON.stringify(doneSel));
+    // dashboard integration: card below Quick Add, full width, order preserved
+    Focus.UI.renderDashboard();
+    const recGrid = document.getElementById("dashGrid");
+    const recCards = [...recGrid.children];
+    ok("records card directly below Quick Add", recCards.length >= 2 && recCards[0].classList.contains("quick-add") && recCards[1].classList.contains("records-card"), recCards.map((c)=>c.className).join(" | "));
+    ok("records card full width like Recent", recCards[1].classList.contains("big-card"), recCards[1].className);
+    const recOrder = recGrid.textContent;
+    ok("dashboard order preserved", recOrder.indexOf("Quick add") < recOrder.indexOf("Personal Records") && recOrder.indexOf("Personal Records") < recOrder.indexOf("This week") && recOrder.indexOf("This month") < recOrder.indexOf("Body Measurements") && recOrder.indexOf("Recent activity") > recOrder.indexOf("Body Measurements"), "order ok");
+    ok("records card has 4 records + 3 milestones", document.querySelectorAll(".records-card .rec-item").length === 4 && document.querySelectorAll(".records-card .mile-item").length === 3, "rec=" + document.querySelectorAll(".records-card .rec-item").length + " mile=" + document.querySelectorAll(".records-card .mile-item").length);
+    ok("milestone bars have no overflow", [...document.querySelectorAll(".records-card .mile-fill")].every((el)=>parseFloat(el.style.width) <= 100), "widths ok");
+
+        ok("month card footer row is gone", !dashMonthCard.querySelector(".dash-month-foot"));
     const dbCard = document.getElementById("dashBodyMeas").closest(".card");
     const dbSub = dbCard.querySelector(".card-title .sub").textContent;
     ok("body measurements shows the last 3 readings per metric", dbSub === "last 3 readings", dbSub);
