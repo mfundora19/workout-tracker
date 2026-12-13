@@ -102,6 +102,40 @@
 .goal-row b { font-variant-numeric: tabular-nums; }
 .goal-row.ok b { color: var(--success); }
 
+/* ---------- Recovery states (Weekly Recovery System) ----------
+ * REST uses the theme's own info token (a complementary blue in every
+ * palette) as a background tint at roughly half intensity — never a flat
+ * opacity on the whole cell, so the date number stays legible. Quick Add
+ * uses the solid token, which reads more prominent than the calendar tint.
+ * MISSED is a muted dashed treatment, distinct from empty future days and
+ * from pre-activation days (which render as plain empty cells). */
+.day-cell.has-rest {
+  background: color-mix(in srgb, var(--info) 42%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--info) 60%, transparent);
+}
+.day-cell.has-rest .dnum { color: var(--info); font-weight: 800; }
+.day-cell.has-rest .rest-mark {
+  position: absolute; bottom: 4px; right: 6px; font-size: 12px; line-height: 1;
+}
+.heat .day.has-rest {
+  background: color-mix(in srgb, var(--info) 45%, var(--surface-3));
+  color: var(--info);
+  font-weight: 700;
+}
+.day-cell.is-missed { border-style: dashed; }
+.day-cell.is-missed .dnum { color: var(--text-faint); font-weight: 600; }
+.day-cell.is-missed::after {
+  content: ""; position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%);
+  width: 4px; height: 4px; border-radius: 50%; background: var(--text-faint); opacity: .7;
+}
+.heat .day.is-missed { border: 1px dashed var(--border-strong); color: var(--text-faint); }
+.legend .lvl-rest { background: color-mix(in srgb, var(--info) 45%, var(--surface-3)); border: 1px solid color-mix(in srgb, var(--info) 60%, transparent); }
+.legend .lvl-missed { background: transparent; border: 1px dashed var(--border-strong); }
+/* Quick Add rest option carries the solid rest identity (more prominent
+   than the ~50% calendar tint) while keeping contrast. */
+[data-qamode="rest"].is-active { background: var(--info); border-color: var(--info); color: #fff; }
+#quickRestForm .btn-primary { background: var(--info); border-color: var(--info); }
+
 .link-btn { background: none; border: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; }
 .settings-tabs { margin-bottom: 14px; }
 .tools-tabs { margin-bottom: 14px; }

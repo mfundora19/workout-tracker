@@ -1794,6 +1794,28 @@ function dump() {
     for (const w of cw2) await Focus.Store.deleteWorkout(w.id);
     await Focus.Store.deleteWorkout(cw.id).catch(() => {});
     ok("conversion cleanup restores state", !Focus.Store.workouts.some((w) => w.date === "2026-08-12") && !Focus.Store.restDateSet().has("2026-08-12"));
+    // --- Calendar recovery states (shared engine, theme-aware tint) ---
+    const origActivation = Focus.Store.getRecovery().activationDate;
+    Focus.Store.settings.recovery.activationDate = "2026-08-01";
+    await Focus.Store.addRest({ date: "2026-08-08", notes: "cal test" });
+    Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 8; Focus.UI.state.calDay = null;
+    Focus.UI.renderCalendar();
+    ok("calendar legend names Rest and Missed", document.getElementById("calLegend").textContent.includes("Rest") && document.getElementById("calLegend").textContent.includes("Missed"));
+    ok("month view marks the rest day", !!document.querySelector('#calendarBody .day-cell.has-rest .rest-mark'), document.getElementById("calendarBody").innerHTML.slice(0, 120));
+    ok("month view marks missed days distinctly", !!document.querySelector('#calendarBody .day-cell.is-missed'));
+    ok("rest and workout never share a cell", !document.querySelector('#calendarBody .day-cell.has-rest.has-wk'));
+    Focus.UI.state.calMode = "year";
+    Focus.UI.renderCalendar();
+    ok("year heatmap marks rest days", !!document.querySelector('#calendarBody .heat .day.has-rest'));
+    Focus.UI.renderDashboard();
+    ok("dashboard month embed matches calendar rest state", !!document.querySelector('#dashMonthGrid .day-cell.has-rest'));
+    const julyCells = Focus.UI.monthCellsHTML(2026, 7);
+    ok("pre-activation dates are not reclassified", !julyCells.includes("is-missed") && !julyCells.includes("has-rest"));
+    const septCells = Focus.UI.monthCellsHTML(2026, 9);
+    ok("future dates are never missed", !septCells.includes("is-missed"));
+    await Focus.Store.deleteRest("2026-08-08");
+    Focus.Store.settings.recovery.activationDate = origActivation;
+    ok("calendar cleanup restores activation", Focus.Store.getRecovery().activationDate === origActivation && !Focus.Store.restDateSet().has("2026-08-08"));
 
     ok("progress returns to BMI-missing state without height source", /weight and height for BMI/i.test(document.getElementById("progressCompCard").textContent));
 

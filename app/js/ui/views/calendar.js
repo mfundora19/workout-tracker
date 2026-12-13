@@ -26,7 +26,9 @@
     document.getElementById("calLegend").innerHTML = `
       <span>No workout</span>
       ${[1, 2, 3, 4].map((l) => `<span class="lvl lvl-${l}"></span>`).join("")}
-      <span>More intense →</span>`;
+      <span>More intense →</span>
+      <span class="lvl lvl-rest" title="Planned recovery"></span><span>Rest</span>
+      <span class="lvl lvl-missed" title="Ended with no workout or rest"></span><span>Missed</span>`;
 
     const body = document.getElementById("calendarBody");
     if (state.calMode === "year") {
@@ -38,6 +40,8 @@
 
   function yearHeatGrid(all, year, interactive) {
     const ms = St().monthlyStats(all, year);
+    const R = window.Focus && window.Focus.Recovery;
+    const recCtx = (R && Store().recoveryCtx) ? Store().recoveryCtx() : null;
     const g = Store().settings.goals || {};
     // Independent per-day goal statuses (🔥 calories and ⏱️ time evaluated separately).
     const gs = St().dailyGoalStatus(all, g);
@@ -69,11 +73,14 @@
       for (let d = 1; d <= St().daysInMonth(year, i + 1); d++) {
         const info = map.get(d);
         const iso = St().isoDate(year, i + 1, d);
+        const dayState = (R && recCtx) ? R.classifyDay(iso, recCtx) : (info ? "WORKOUT" : "EMPTY");
         const lvl = info ? info.level : 0;
         const hits = gs.get(iso);
         if (hits) { if (hits.calHit) calCnt++; if (hits.timeHit) durCnt++; }
         const isTodayCell = year === curYear && i + 1 === curMonth && d === curDay;
-        cells.push(`<div class="day ${lvl ? "has-workout lvl-" + lvl : ""} ${isTodayCell ? "today" : ""} ${info && interactive && iso === bestDayISO ? "best-day" : ""}" ${info ? `data-day="${iso}" data-calinfo="1"` : ""} title="${info ? `${d} · ${St().fmtNum(info.calories)} kcal · ${info.count} workout${info.count > 1 ? "s" : ""}` : ""}">${d}</div>`);
+        const stateCls = dayState === "REST" ? "has-rest" : dayState === "MISSED" ? "is-missed" : "";
+        const stateTitle = dayState === "REST" ? " · rest day" : dayState === "MISSED" ? " · missed" : "";
+        cells.push(`<div class="day ${lvl ? "has-workout lvl-" + lvl : ""} ${stateCls} ${isTodayCell ? "today" : ""} ${info && interactive && iso === bestDayISO ? "best-day" : ""}" ${info || dayState === "REST" || dayState === "MISSED" ? `data-day="${iso}" data-calinfo="1"` : ""} title="${info ? `${d} · ${St().fmtNum(info.calories)} kcal · ${info.count} workout${info.count > 1 ? "s" : ""}` : `${d}${stateTitle}`}">${d}</div>`);
       }
       // Interactive grids (the real calendar) highlight the current month with
       // a colored border only; the analytics heatmap reuses this renderer.
@@ -114,6 +121,18 @@
    *  including empty days, so a workout can be added there too. */
   function monthCellsHTML(year, month, { selected = null, selectable = false, linkDays = false } = {}) {
     const all = Store().workouts;
+    const R = window.Focus && window.Focus.Recovery;
+    // Shared daily classification (same engine as the year heatmap and the
+    // dashboard embed): WORKOUT wins over REST on conflict; PRE / FUTURE /
+    // PENDING days render as plain empty cells, never as missed.
+    const recCtx = (R && Store().recoveryCtx) ? Store().recoveryCtx() : null;
+    const stateOf = (iso) => {
+      if (!R || !recCtx) {
+        const has = all.some((w) => w.date === iso);
+        return has ? "WORKOUT" : "EMPTY";
+      }
+      return R.classifyDay(iso, recCtx);
+    };
     const map = St().monthDayMap(all, year, month);
     const weekStartsOn = Store().settings.weekStartsOn;
     const firstWeekday = St().weekStartOffset(St().isoDate(year, month, 1), weekStartsOn);
@@ -132,6 +151,9 @@
     for (let d = 1; d <= dim; d++) {
       const iso = St().isoDate(year, month, d);
       const info = map.get(d);
+      const dayState = stateOf(iso);
+      const isRest = dayState === "REST";
+      const isMissed = dayState === "MISSED";
       const isToday = iso === today;
       const isSel = selectable && iso === selected;
       const hits = gs.get(iso);
@@ -147,14 +169,16 @@
       }
       const badgesHTML = badges.length ? `<span class="goal-badges">${badges.join("")}</span>` : "";
       const hooks = selectable
-        ? ` data-day="${iso}" data-calday="1" role="button" tabindex="0" aria-label="${iso}${info ? ", " + info.count + " workouts" : ""}"`
+        ? ` data-day="${iso}" data-calday="1" role="button" tabindex="0" aria-label="${iso}${info ? ", " + info.count + " workouts" : isRest ? ", rest day" : isMissed ? ", missed" : ""}"`
         : linkDays
-          ? ` data-day="${iso}" data-calinfo="1" role="button" tabindex="0" aria-label="Open ${iso}${info ? ", " + info.count + " workouts" : ""}" title="Open ${iso}"`
+          ? ` data-day="${iso}" data-calinfo="1" role="button" tabindex="0" aria-label="Open ${iso}${info ? ", " + info.count + " workouts" : isRest ? ", rest day" : isMissed ? ", missed" : ""}" title="Open ${iso}${isRest ? " · rest day" : isMissed ? " · missed — log a workout or rest day" : ""}"`
           : "";
+      const restMark = isRest ? `<span class="rest-mark" aria-hidden="true">🛌</span>` : "";
       cells += `
-        <div class="day-cell ${info ? "has-wk lvl-" + info.level : ""} ${isToday ? "today" : ""} ${isSel ? "selected" : ""} ${goalHit ? "goal-hit" : ""} ${d === bestD ? "best-day" : ""}"${hooks}>
+        <div class="day-cell ${info ? "has-wk lvl-" + info.level : ""} ${isRest ? "has-rest" : ""} ${isMissed ? "is-missed" : ""} ${isToday ? "today" : ""} ${isSel ? "selected" : ""} ${goalHit ? "goal-hit" : ""} ${d === bestD ? "best-day" : ""}"${hooks}>
           <span class="dnum">${d}</span>
           ${badgesHTML}
+          ${restMark}
           ${info ? `<span class="kcal">${St().fmtNum(info.calories)} kcal</span><span class="mini-bar" style="background:var(--heat-${info.level});width:${20 + info.level * 20}%"></span>` : ""}
         </div>`;
     }
@@ -202,7 +226,7 @@
         <div class="day-total" style="margin:12px 0">
           <div class="t"><b>${St().fmtNum(mStats.workouts)}</b><span>workouts</span></div>
           <div class="t"><b>${St().fmtNum(mStats.days)}</b><span>workout days</span></div>
-          <div class="t"><b>${(() => { const r = St().trainingRecoveryMonthStats(all, year, month, today); return r.elapsedDays ? St().fmtNum(r.restDays) : "—"; })()}</b><span>rest days · elapsed</span></div>
+          <div class="t"><b>${monthRecoveryCounts(year, month)}</b><span>rest · missed</span></div>
         </div>
         <div class="day-total">
           <div class="t"><b>${St().fmtNum(mStats.calories)}</b><span>kcal</span></div>
@@ -236,6 +260,27 @@
 
     body.querySelector("#calMonthPrev").onclick = () => { state.calMonth = prevM; if (month === 1) Focus.App.setYear(prevY); state.calDay = null; renderCalendar(); };
     body.querySelector("#calMonthNext").onclick = () => { state.calMonth = nextM; if (month === 12) Focus.App.setYear(nextY); state.calDay = null; renderCalendar(); };
+  }
+
+
+  /** Month recovery counts: valid REST days and missed days (tracking period
+   *  only). Falls back to the legacy elapsed rest-day count when the
+   *  recovery engine is unavailable. */
+  function monthRecoveryCounts(year, month) {
+    const R = window.Focus && window.Focus.Recovery;
+    if (!R || !Store().recoveryCtx) {
+      const r = St().trainingRecoveryMonthStats(Store().workouts, year, month, St().todayISO());
+      return r.elapsedDays ? St().fmtNum(r.restDays) : "—";
+    }
+    const ctx = Store().recoveryCtx();
+    const range = St().monthRange(year, month);
+    let rest = 0, missed = 0;
+    for (let d = range.start; d <= range.end; d = R.addDays(d, 1)) {
+      const s = R.classifyDay(d, ctx);
+      if (s === "REST") rest++;
+      else if (s === "MISSED") missed++;
+    }
+    return `${St().fmtNum(rest)} · ${St().fmtNum(missed)}`;
   }
 
 
