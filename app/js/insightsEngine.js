@@ -78,19 +78,15 @@
     return S().dayOfYear(year + "-12-31");
   }
 
-  /** Map weekStart -> {start,end,duration,days:Set} for all valid workouts. */
+  /** Map weekStart -> {start,end,duration} for all valid workouts. */
   function weekMap(workouts, weekStartsOn) {
     const map = new Map();
     for (const w of validWorkouts(workouts)) {
       const ws = weekStartOf(w.date, weekStartsOn);
       let e = map.get(ws);
-      if (!e) { e = { start: ws, end: weekEndOf(ws), duration: 0, days: new Set(), hasDur: false, hasCal: false }; map.set(ws, e); }
-      e.days.add(w.date);
+      if (!e) { e = { start: ws, end: weekEndOf(ws), duration: 0, hasDur: false }; map.set(ws, e); }
       const d = validDuration(w.duration);
       if (d != null && d > 0) { e.duration += d; e.hasDur = true; }
-      else if (d != null && d === 0) { e.hasDur = e.hasDur || false; }
-      const c = validCalories(w.calories);
-      if (c != null && c > 0) e.hasCal = true;
     }
     return map;
   }
@@ -104,6 +100,7 @@
 
     let longest = null;
     let bestCal = null;
+    let bestIntensity = null;
     for (const w of rows) {
       const d = validDuration(w.duration);
       if (d != null && d > 0) {
@@ -120,29 +117,31 @@
               (w.date === bestCal.date && String(w.id) < String(bestCal.id))))) {
           bestCal = { calories: c, date: w.date, id: w.id };
         }
+        // Peak intensity needs calories AND duration together; missing either
+        // side never counts (never zero, never a division by zero).
+        if (d != null && d > 0) {
+          const rate = c / d;
+          if (!bestIntensity || rate > bestIntensity.rate ||
+              (rate === bestIntensity.rate && (w.date < bestIntensity.date ||
+                (w.date === bestIntensity.date && String(w.id) < String(bestIntensity.id))))) {
+            bestIntensity = { rate, calories: c, duration: d, date: w.date, id: w.id };
+          }
+        }
       }
     }
 
     const wm = weekMap(rows, weekStartsOn);
     let bestWeekDur = null;
-    let bestWeekDays = null;
     wm.forEach((e) => {
       if (e.hasDur && e.duration > 0) {
         if (!bestWeekDur || e.duration > bestWeekDur.duration ||
             (e.duration === bestWeekDur.duration && e.start < bestWeekDur.start)) {
-          bestWeekDur = { duration: e.duration, start: e.start, end: e.end, days: e.days.size };
-        }
-      }
-      const n = e.days.size;
-      if (n > 0) {
-        if (!bestWeekDays || n > bestWeekDays.days ||
-            (n === bestWeekDays.days && e.start < bestWeekDays.start)) {
-          bestWeekDays = { days: n, start: e.start, end: e.end, duration: e.duration };
+          bestWeekDur = { duration: e.duration, start: e.start, end: e.end };
         }
       }
     });
 
-    return { longest, bestWeekDur, bestWeekDays, bestCal };
+    return { longest, bestWeekDur, bestIntensity, bestCal };
   }
 
   /* ---------------- Annual base values ---------------- */

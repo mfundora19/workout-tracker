@@ -44,6 +44,12 @@
     return (Number.isInteger(r) ? String(r) : r.toFixed(1)) + (r === 1 ? " hour" : " hours");
   }
 
+  function fmtRate(r) {
+    if (r == null || !isFinite(r)) return "—";
+    const v = Math.round(r * 10) / 10;
+    return Number.isInteger(v) ? String(v) : v.toFixed(1);
+  }
+
   /**
    * Full-width Personal Records & Dynamic Annual Milestones card.
    * Single card, two sections. Records use full history; milestones use
@@ -65,9 +71,9 @@
       rec.bestWeekDur
         ? recItem("Best week · time", St().fmtDuration(rec.bestWeekDur.duration), formatWeekRange(rec.bestWeekDur.start, rec.bestWeekDur.end))
         : recItem("Best week · time", null, "No duration recorded yet."),
-      rec.bestWeekDays
-        ? recItem("Best week · days", rec.bestWeekDays.days + (rec.bestWeekDays.days === 1 ? " active day" : " active days"), formatWeekRange(rec.bestWeekDays.start, rec.bestWeekDays.end))
-        : recItem("Best week · days", null, "No workouts recorded yet."),
+      rec.bestIntensity
+        ? recItem("Peak intensity", fmtRate(rec.bestIntensity.rate) + " kcal/min", St().prettyDate(rec.bestIntensity.date) + " · " + St().fmtNum(rec.bestIntensity.calories) + " kcal / " + St().fmtDuration(rec.bestIntensity.duration))
+        : recItem("Peak intensity", null, "Needs calories + duration."),
       rec.bestCal
         ? recItem("Best session · calories", St().fmtNum(rec.bestCal.calories) + " kcal", St().prettyDate(rec.bestCal.date))
         : recItem("Best session · calories", null, "No calorie data recorded yet.")

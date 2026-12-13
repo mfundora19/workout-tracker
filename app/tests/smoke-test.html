@@ -14,7 +14,7 @@
 <script src="../js/version.js"></script>
 <script src="../js/store.js?v=13"></script>
 <script src="../js/stats.js?v=17"></script>
-<script src="../js/insightsEngine.js?v=1"></script>
+<script src="../js/insightsEngine.js?v=2"></script>
 <script src="../js/progressEngine.js?v=7"></script>
 <script src="../js/tdeeEngine.js?v=1"></script>
 <script src="../js/charts.js?v=22"></script>
@@ -24,7 +24,7 @@
 <script src="../js/ui/shared/components.js?v=1"></script>
 <script src="../js/ui/shared/dialogs.js?v=1"></script>
 <script src="../js/ui/shared/forms.js?v=1"></script>
-<script src="../js/ui/views/dashboard.js?v=2"></script>
+<script src="../js/ui/views/dashboard.js?v=3"></script>
 <script src="../js/ui/views/calendar.js?v=1"></script>
 <script src="../js/ui/views/tools.js?v=2"></script>
 <script src="../js/ui/views/settings.js?v=1"></script>
@@ -983,7 +983,7 @@ function dump() {
     ok("insights engine loaded", !!IN && Array.isArray(IN.DAYS_SEQ) && IN.DAYS_SEQ[0] === 10, typeof IN);
     // empty history -> all records null, milestones start at first step
     const emptyRec = IN.personalRecords([], { weekStartsOn: "monday" });
-    ok("records empty -> nulls", !emptyRec.longest && !emptyRec.bestWeekDur && !emptyRec.bestWeekDays && !emptyRec.bestCal, JSON.stringify(emptyRec));
+    ok("records empty -> nulls", !emptyRec.longest && !emptyRec.bestWeekDur && !emptyRec.bestIntensity && !emptyRec.bestCal, JSON.stringify(emptyRec));
     const emptyMS = IN.annualMilestones([], 2026, { weekStartsOn: "monday", refISO: "2026-08-12" });
     ok("empty year milestones start at first step", emptyMS.days.target === 10 && emptyMS.hours.target === 8 && emptyMS.weeks.target === 2, JSON.stringify({d: emptyMS.days.target, h: emptyMS.hours.target, w: emptyMS.weeks.target}));
     // one session -> counts once even with multi-type
@@ -994,19 +994,22 @@ function dump() {
     // duplicate date (legacy/import) counts once
     const dupDay = [{ id: "a", date: "2026-03-10", duration: 30 }, { id: "b", date: "2026-03-10", duration: 20 }];
     ok("duplicate date counts once", IN.activeDaySet(dupDay, 2026).size === 1, String(IN.activeDaySet(dupDay, 2026).size));
-    // seven days in one week -> best week days = 7 capped
-    const week7 = ["2026-04-06","2026-04-07","2026-04-08","2026-04-09","2026-04-10","2026-04-11","2026-04-12"].map((d,i)=>({id:"w"+i,date:d,duration:30,calories:200}));
-    const rec7 = IN.personalRecords(week7, { weekStartsOn: "monday" });
-    ok("best week days caps at 7", rec7.bestWeekDays && rec7.bestWeekDays.days === 7, JSON.stringify(rec7.bestWeekDays));
+    // peak intensity = highest kcal/min among sessions with calories + duration
+    const intSet = [{ id: "a", date: "2026-01-01", duration: 60, calories: 600 }, { id: "b", date: "2026-02-01", duration: 30, calories: 450 }];
+    const recInt = IN.personalRecords(intSet, { weekStartsOn: "monday" });
+    ok("peak intensity picks highest kcal/min", recInt.bestIntensity && Math.abs(recInt.bestIntensity.rate - 15) < 1e-9 && recInt.bestIntensity.date === "2026-02-01", JSON.stringify(recInt.bestIntensity));
     // ties break by earliest date
     const tie = [{ id: "b", date: "2026-02-02", duration: 60, calories: 100 }, { id: "a", date: "2026-01-01", duration: 60, calories: 100 }];
     const recTie = IN.personalRecords(tie, { weekStartsOn: "monday" });
-    ok("ties break by earliest date", recTie.longest && recTie.longest.date === "2026-01-01", JSON.stringify(recTie.longest));
+    ok("ties break by earliest date", recTie.longest && recTie.longest.date === "2026-01-01" && recTie.bestIntensity && recTie.bestIntensity.date === "2026-01-01", JSON.stringify({ l: recTie.longest, i: recTie.bestIntensity }));
     // missing calories never treated as zero
     const noCal = [{ id: "a", date: "2026-01-01", duration: 30 }];
     ok("missing calories -> null record", IN.personalRecords(noCal, {}).bestCal === null, "got record");
     const zeroCal = [{ id: "a", date: "2026-01-01", duration: 30, calories: 0 }];
     ok("zero calories not a record", IN.personalRecords(zeroCal, {}).bestCal === null, "got record");
+    // intensity needs calories AND duration; zero duration never divides
+    ok("intensity needs calories and duration together", IN.personalRecords(noCal, {}).bestIntensity === null && IN.personalRecords([{ id: "a", date: "2026-01-01", calories: 300 }], {}).bestIntensity === null, "needs both");
+    ok("zero duration never an intensity record", IN.personalRecords([{ id: "a", date: "2026-01-01", duration: 0, calories: 300 }], {}).bestIntensity === null, "got record");
     // December cap: 100 days on Dec 10, today counted -> max 121, target capped
     const decDays = [];
     for (let d = 1; d <= 100; d++) { const iso = S.addDays("2026-01-01", d - 1); decDays.push({ id: "d"+d, date: iso, duration: 30, calories: 200 }); }

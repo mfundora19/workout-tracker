@@ -163,7 +163,7 @@ Uses every valid workout ever stored, not only the selected year.
 |---|---|---|---|
 | Longest session | max valid `duration > 0`; tie = earliest date, then smallest id | `fmtDuration()` + `prettyDate()` | `Not available` + `No duration recorded yet.` |
 | Best week · time | max weekly `sum(duration)` grouped by `weekStartOf(date)`; tie = earliest week | `fmtDuration()` + week range | `Not available` + `No duration recorded yet.` |
-| Best week · days | max distinct dates per week (max 7); tie = earliest week | `N active days` + week range | `Not available` + `No workouts recorded yet.` |
+| Peak intensity | max `calories / duration` (kcal/min) over sessions with both values valid; tie = earliest date, then smallest id | `12.4 kcal/min` + date + `kcal / duration` | `Not available` + `Needs calories + duration.` |
 | Best session · calories | max valid `calories > 0`; missing never zero; tie = earliest | `850 kcal` + `prettyDate()` | `Not available` + `No calorie data recorded yet.` |
 
 Week grouping respects `weekStartsOn` (Monday default, Sunday optional).
@@ -343,7 +343,7 @@ In `app/js/insightsEngine.js`:
 | CSS manifest + `?v=` | `app/css/app.css` | `@import` chain |
 | Contract tests (engine + 9 tiles + order + responsive hooks) | `app/tests/smoke-test.html` | `Focus.Insights` asserts, `records-card`, `period-card` |
 
-Scripts use manual `?v=` (e.g. `insightsEngine.js?v=1`, `dashboard.js?v=2`,
+Scripts use manual `?v=` (e.g. `insightsEngine.js?v=2`, `dashboard.js?v=3`,
 `app.css?v=32`); bump in `Focus-Workout-Tracker.html` and `smoke-test.html`
 when Dashboard changes. App version via `python app/tools/bump-version.py`.
 
