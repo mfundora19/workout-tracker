@@ -108,8 +108,8 @@
 
   /**
    * Body Measurements for the dashboard: Weight and Waist, last 3 valid
-   * readings of each as dots on their own scale (oldest left, latest right
-   * in accent). A quick visual overview only — the full analysis lives in
+   * readings of each as dots in chronological order (oldest left, latest
+   * right in accent). A quick visual overview only — the full analysis lives in
    * Body Progress. Returns { sub, rows } where rows feed Charts.dumbbellChart.
    */
   function bodyMeasCompare(year, month, meas) {

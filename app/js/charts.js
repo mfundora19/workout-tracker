@@ -505,12 +505,11 @@
   /* ---------------- paired-dot comparison (dumbbell) ---------------- */
 
   /**
-   * One row per metric: up to 3 readings as dots on their own scale —
+   * One row per metric: up to 3 readings as dots in chronological order —
    * oldest muted on the left, latest in accent on the right — joined by a
-   * subtle line. Each row scales independently, so metrics with different
-   * units never share an axis. The numeric change is carried by `delta`
-   * text — the graphic only shows direction, so small variations are
-   * padded rather than stretched edge to edge.
+   * subtle line. Position encodes time order (even slots), never value, so
+   * a falling metric still reads oldest -> latest; the numeric change is
+   * carried by `delta` text and each dot's hover tip (date · value).
    * rows: [{ label, icon, points: [{ value, note }] (oldest first),
    *          delta: string | null, empty: string }]
    * opts: { height (svg row height, default 44) }
@@ -535,19 +534,16 @@
         (row.delta != null ? `<span class="delta flat">${row.delta}</span>` : "");
       box.appendChild(head);
       if (row.points && row.points.length >= 2) {
-        const vals = row.points.map((p) => p.value);
-        const lo = Math.min(...vals);
-        const hi = Math.max(...vals);
-        const mid = (hi + lo) / 2;
-        let half = (hi - lo) * 0.8;
-        if (half < Math.abs(mid) * 0.01) half = Math.abs(mid) * 0.01;
-        if (!(half > 0)) half = 1;
-        const x = (v) => pad.l + ((v - (mid - half)) / (2 * half)) * plotW;
+        // Chronological slots: dot i sits at an even position left to right,
+        // so oldest is always first and the latest (accent) always last —
+        // no matter which way the values move.
+        const n = row.points.length;
+        const x = (i) => pad.l + (i / (n - 1)) * plotW;
         const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": row.label });
-        svg.appendChild(el("line", { x1: x(vals[0]), y1: H / 2, x2: x(vals[vals.length - 1]), y2: H / 2, stroke: track, "stroke-width": 4, "stroke-linecap": "round" }));
+        svg.appendChild(el("line", { x1: x(0), y1: H / 2, x2: x(n - 1), y2: H / 2, stroke: track, "stroke-width": 4, "stroke-linecap": "round" }));
         row.points.forEach((p, i) => {
-          const last = i === row.points.length - 1;
-          const dot = el("circle", { cx: x(p.value), cy: H / 2, r: last ? 8 : 7, fill: last ? accent : muted, opacity: last ? 1 : 0.55 + (0.25 * i) / Math.max(1, row.points.length - 1) });
+          const last = i === n - 1;
+          const dot = el("circle", { cx: x(i), cy: H / 2, r: last ? 8 : 7, fill: last ? accent : muted, opacity: last ? 1 : 0.55 + (0.25 * i) / Math.max(1, n - 1) });
           bindTip(dot, `<b>${row.label}</b><div class="row">${p.note}</div>`);
           svg.appendChild(dot);
         });

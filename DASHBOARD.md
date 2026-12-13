@@ -304,7 +304,9 @@ renderer, so heat, goal badges and best-day ring always match.
 ### 3.10. Body Measurements
 
 `Weight` + `Waist`, last 3 valid readings each (`latestNOfType(...,3)`),
-`dumbbellChart()` below. Full analysis lives in Body Progress.
+drawn by `dumbbellChart()` as dots in chronological order (oldest left,
+latest right in accent; position encodes time, values live in the hover
+tips). Full analysis lives in Body Progress.
 
 ### 3.11. Recent activity
 
