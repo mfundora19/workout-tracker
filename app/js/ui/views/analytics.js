@@ -108,11 +108,10 @@
     const recPer = (recBd ? recBd.order : []).map((d) => recBd.per[d]);
     const recEligible = recPer.reduce((a, p) => a + p.eligible, 0);
     const REC_COLORS = { workout: "#f97316", rest: "#0ea5e9", missed: "#94a3b8" };
-    const recStartLabel = recCtx && recCtx.activationDate ? St().shortDate(recCtx.activationDate) : null;
     const recoveryDowCardHTML = (!recBd || !recEligible)
       ? `<div class="card">
           <div class="card-title"><h3>Workout, Rest &amp; Missed days by day of week</h3><span class="sub">${year}</span></div>
-          <div class="chart-empty">No recovery data in ${year} yet.${recStartLabel ? ` Recovery tracking started ${recStartLabel}.` : ""}</div>
+          <div class="chart-empty">No recovery data in ${year} yet.</div>
         </div>`
       : `<div class="card">
           <div class="card-title"><h3>Workout, Rest &amp; Missed days by day of week</h3><span class="sub">${recEligible} eligible day${recEligible === 1 ? "" : "s"}</span></div>

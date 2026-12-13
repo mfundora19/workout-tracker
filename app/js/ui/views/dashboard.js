@@ -204,8 +204,8 @@
           { label: "Duration", value: yStats.duration ? St().fmtDuration(yStats.duration) : "—" },
           { label: "Avg active days / month", value: St().fmtNum(yStats.days / 12, 1) },
           { label: "Best month", value: best ? best.label + " (" + St().fmtNum(best.days) + "d)" : "—" },
-          { label: "Rest days", value: St().fmtNum(yearRec.restDays), tip: `Valid rest days in ${year} since recovery tracking began${recActivation ? " (" + recActivation + ")" : ""}.` },
-          { label: "Missed days", value: St().fmtNum(yearRec.missedDays), tip: `Completed days in ${year} with no workout or rest, counted since tracking began. Today never counts as missed.` },
+                    { label: "Rest days", value: St().fmtNum(yearRec.restDays), tip: `Valid rest days in ${year}.` },
+          { label: "Missed days", value: St().fmtNum(yearRec.missedDays), tip: `Completed days in ${year} with no workout or rest. Today never counts as missed.` },
         ]
       })}
       ${statCard({
@@ -213,8 +213,8 @@
         rows: [
           { label: "Current streak", value: streak ? streak + " days" : "0 days", emoji: streak ? "🔥" : "", tip: "Consecutive training days up to today. The streak stays alive when today has no workout yet." },
           { label: "Longest streak", value: longest ? longest + " days" : "—", tip: "Longest run of consecutive training days in your whole history." },
-          { label: "Consistency rate", value: (yStats.days || yearRec.restDays) && consistency ? consistency.pct + "%" : "—", tip: "Percentage of elapsed weeks in the selected year with at least one workout or valid rest day, since recovery tracking began." },
-          { label: "Frequency (YTD)", value: freq != null ? freq + "% of days" : "—", tip: "Share of elapsed days this year with training or planned recovery: activity days (workout + rest) divided by elapsed days since Jan 1 (or since tracking began)." }
+          { label: "Consistency rate", value: (yStats.days || yearRec.restDays) && consistency ? consistency.pct + "%" : "—", tip: "Percentage of elapsed weeks in the selected year with at least one workout or valid rest day." },
+          { label: "Frequency (YTD)", value: freq != null ? freq + "% of days" : "—", tip: "Share of elapsed days this year with training or planned recovery: activity days (workout + rest) divided by elapsed days." }
         ]
       })}
       ${hasPrev ? statCard({
