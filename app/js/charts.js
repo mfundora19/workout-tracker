@@ -513,6 +513,8 @@
    * rows: [{ label, icon, points: [{ value, note }] (oldest first),
    *          delta: string | null, empty: string }]
    * opts: { height (svg row height, default 44) }
+   * The joining line is inset from both edges so the end dots never touch
+   * the card border.
    */
   function dumbbellChart(container, rows, opts = {}) {
     if (!container) return;
@@ -538,7 +540,8 @@
         // so oldest is always first and the latest (accent) always last —
         // no matter which way the values move.
         const n = row.points.length;
-        const x = (i) => pad.l + (i / (n - 1)) * plotW;
+        const inset = 28;
+        const x = (i) => pad.l + inset + (i / (n - 1)) * (plotW - inset * 2);
         const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": row.label });
         svg.appendChild(el("line", { x1: x(0), y1: H / 2, x2: x(n - 1), y2: H / 2, stroke: track, "stroke-width": 4, "stroke-linecap": "round" }));
         row.points.forEach((p, i) => {
