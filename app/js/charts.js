@@ -92,7 +92,10 @@
    *         stacked: bool — stack the series bottom-up per label (one bar
    *           per label, segments in series order) with the axis scaled to
    *           the tallest stack; stackTotals: bool — print the stack total
-   *           above each bar }
+   *           above each bar; stackTip(i, label, series, colors) — custom
+   *           hover HTML for a whole stacked column (e.g. counts +
+   *           percentages for every segment); without it each segment
+   *           shows only its own value }
    */
   function barChart(container, labels, series, opts = {}) {
     if (!labels.length) { emptyChart(container); return; }
@@ -158,7 +161,7 @@
               fill: colors[si], opacity: dim, style: delay
             })
             : el("rect", { x, y, width: bw, height: bh, fill: colors[si], opacity: dim, style: delay });
-          bindTip(bar, tipForSeries(s, lb, v, opts));
+          bindTip(bar, opts.stackTip ? opts.stackTip(i, lb, series, colors) : tipForSeries(s, lb, v, opts));
           svg.appendChild(bar);
         });
         if (opts.stackTotals && total > 0) {

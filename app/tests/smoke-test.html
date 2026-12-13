@@ -18,7 +18,7 @@
 <script src="../js/insightsEngine.js?v=3"></script>
 <script src="../js/progressEngine.js?v=7"></script>
 <script src="../js/tdeeEngine.js?v=1"></script>
-<script src="../js/charts.js?v=25"></script>
+<script src="../js/charts.js?v=26"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
 <script src="../js/ui/core.js?v=1"></script>
@@ -31,7 +31,7 @@
 <script src="../js/ui/views/settings.js?v=2"></script>
 <script src="../js/ui/views/progress.js?v=4"></script>
 <script src="../js/ui/views/data.js?v=1"></script>
-<script src="../js/ui/views/analytics.js?v=2"></script>
+<script src="../js/ui/views/analytics.js?v=3"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -800,7 +800,7 @@ function dump() {
     ok("cleanup back to 92 after comparison tests", Focus.Store.workouts.length === 92, "len=" + Focus.Store.workouts.length);
     ok("month-by-month has no [object Object]", !document.getElementById("analyticsCharts").textContent.includes("[object Object]"));
     const gridA = document.querySelector("#analyticsCharts .ana-cols");
-    ok("analytics columns hold the 6 chart cards", gridA && gridA.querySelectorAll(".card").length === 6, "cards=" + (gridA ? gridA.querySelectorAll(".card").length : 0));
+    ok("analytics columns hold the 7 chart cards", gridA && gridA.querySelectorAll(".card").length === 7, "cards=" + (gridA ? gridA.querySelectorAll(".card").length : 0));
     ok("analytics splits into two independent card columns", !!gridA && gridA.querySelectorAll(":scope > .ana-col").length === 2, "cols=" + (gridA ? gridA.querySelectorAll(":scope > .ana-col").length : 0));
     ok("workout types render as horizontal bars", document.querySelectorAll("#acTypeBars .type-bar-row").length > 0, "rows=" + document.querySelectorAll("#acTypeBars .type-bar-row").length);
     ok("columns have day-of-week + avg-duration, no Active days or Cumulative workouts", gridA && gridA.textContent.includes("Workouts by day of week") && gridA.textContent.includes("Average workout duration") && !gridA.textContent.includes("Active days") && !gridA.textContent.includes("Cumulative workouts"), gridA && gridA.textContent.slice(0, 160));
@@ -822,6 +822,33 @@ function dump() {
     ok("avg-duration draws one lollipop dot for March only", document.querySelectorAll("#acAvgDur svg circle.pop").length === 1, "dots=" + document.querySelectorAll("#acAvgDur svg circle.pop").length);
     ok("type-breakdown share never shows 0% for a trained type", Focus.UI.fmtTypePct(0.33, 1) === "0.3%" && Focus.UI.fmtTypePct(0.01, 1) === "<0.1%" && Focus.UI.fmtTypePct(0, 0) === "0%" && Focus.UI.fmtTypePct(50, 46) === "50%");
     ok("day-of-week has no legend, only an info icon hint", !document.querySelector("#acDayOfWeek .stack-legend") && !!document.querySelector("#analyticsCharts .type-hint[title*=\"Workout types\"]") && document.querySelector("#analyticsCharts .type-hint").textContent.trim() === "ℹ️" && !document.getElementById("analyticsCharts").textContent.includes("sessions per weekday"));
+    // --- recovery breakdown chart: Workout / Rest / Missed by day of week ---
+    const anaActPrev = Focus.Store.settings.recovery.activationDate;
+    Focus.Store.settings.recovery.activationDate = "2026-08-01";
+    await Focus.Store.addRest({ date: "2026-08-08", notes: "analytics probe" });
+    Focus.UI.renderAnalytics();
+    const anaText = document.getElementById("analyticsCharts").textContent;
+    const recCards = [...document.querySelectorAll("#analyticsCharts .card")].filter((c) => c.textContent.includes("Workout, Rest & Missed"));
+    ok("recovery chart sits below the goals/day-of-week cards", recCards.length === 1 && anaText.indexOf("Workouts by day of week") < anaText.indexOf("Workout, Rest & Missed"), "order ok=" + (anaText.indexOf("Workouts by day of week") < anaText.indexOf("Workout, Rest & Missed")));
+    const recCard = [...document.querySelectorAll("#analyticsCharts .card")].find((c) => c.textContent.includes("Workout, Rest & Missed"));
+    const recSvg = recCard && recCard.querySelector("#acRecoveryDow svg");
+    ok("recovery chart stacks orange workout, blue rest, gray missed", !!recSvg && ["#f97316", "#0ea5e9", "#94a3b8"].every((c) => recSvg.querySelector(`[fill="${c}"]`)), recSvg ? recSvg.innerHTML.length + " chars" : "no svg");
+    ok("recovery legend names all three states", !!recCard && ["Workout", "Rest", "Missed"].every((t) => recCard.querySelector(".stack-legend").textContent.includes(t)), recCard && recCard.querySelector(".stack-legend").textContent.trim());
+    ok("recovery stacks print eligible-day totals", !!recSvg && [...recSvg.querySelectorAll("text")].filter((t) => /^\d+$/.test(t.textContent.trim())).length >= 7, "totals present");
+    const recSeg = recSvg && recSvg.querySelector("rect[fill], path[fill]");
+    recSeg.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 120, clientY: 120 }));
+    await new Promise((r) => setTimeout(r, 50));
+    const recTip = document.getElementById("chartTooltip");
+    ok("recovery tooltip shows counts, rates and eligible denominator", recTip.hidden === false && recTip.textContent.includes("Workout:") && recTip.textContent.includes("Rest:") && recTip.textContent.includes("Missed:") && recTip.textContent.includes("Eligible") && recTip.textContent.includes("%"), recTip.textContent.replace(/\s+/g, " ").slice(0, 140));
+    recSeg.dispatchEvent(new MouseEvent("mouseleave", { bubbles: true }));
+    const appPrev = Focus.App;
+    Focus.App = Object.assign({}, appPrev, { year: () => 2020 });
+    Focus.UI.renderAnalytics();
+    ok("pre-activation year shows a recovery empty state", document.getElementById("analyticsCharts").textContent.includes("No recovery data in 2020 yet"), document.getElementById("analyticsCharts").textContent.slice(0, 120));
+    Focus.App = appPrev;
+    await Focus.Store.deleteRest("2026-08-08");
+    Focus.Store.settings.recovery.activationDate = anaActPrev;
+    Focus.UI.renderAnalytics();
     // --- color theme system ---
     ok("six curated color themes, ember default", Focus.UI.COLOR_THEMES.length === 6 && Focus.UI.currentCtheme() === "ember" && Focus.Store.settings.ctheme === "ember", Focus.UI.COLOR_THEMES.map((t) => t.id).join(","));
     ok("theme tokens resolve from CSS", ["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5", "--accent-contrast", "--overlay"].every((v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() !== ""));
@@ -1070,9 +1097,9 @@ function dump() {
     // dashboard integration: card below Quick Add, full width, order preserved
     Focus.UI.renderDashboard();
     const recGrid = document.getElementById("dashGrid");
-    const recCards = [...recGrid.children];
-    ok("records card directly below Quick Add", recCards.length >= 2 && recCards[0].classList.contains("quick-add") && recCards[1].classList.contains("records-card"), recCards.map((c)=>c.className).join(" | "));
-    ok("records card full width like Recent", recCards[1].classList.contains("big-card"), recCards[1].className);
+    const dashCards = [...recGrid.children];
+    ok("records card directly below Quick Add", dashCards.length >= 2 && dashCards[0].classList.contains("quick-add") && dashCards[1].classList.contains("records-card"), dashCards.map((c)=>c.className).join(" | "));
+    ok("records card full width like Recent", dashCards[1].classList.contains("big-card"), dashCards[1].className);
     const recOrder = recGrid.textContent;
     ok("dashboard order preserved", recOrder.indexOf("Quick add") < recOrder.indexOf("Personal Records") && recOrder.indexOf("Personal Records") < recOrder.indexOf("This week") && recOrder.indexOf("This month") < recOrder.indexOf("Body Measurements") && recOrder.indexOf("Recent activity") > recOrder.indexOf("Body Measurements"), "order ok");
     ok("records card has 4 records + 3 milestones", document.querySelectorAll(".records-card .rec-item").length === 4 && document.querySelectorAll(".records-card .mile-item").length === 3, "rec=" + document.querySelectorAll(".records-card .rec-item").length + " mile=" + document.querySelectorAll(".records-card .mile-item").length);

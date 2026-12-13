@@ -97,6 +97,33 @@
         </div>`
       : "";
 
+    // Workout / Rest / Missed by day of week — stacked recovery breakdown in
+    // the configured week order. Semantic colors are fixed (orange = workout,
+    // blue = rest, gray = missed) so the meaning never flips with the theme.
+    // Only eligible dates count: no pre-activation days, no future days, no
+    // unfinished today. A year with no eligible days gets an empty state.
+    const R = window.Focus && window.Focus.Recovery;
+    const recCtx = (R && Store().recoveryCtx) ? Store().recoveryCtx() : null;
+    const recBd = (R && recCtx) ? R.weekdayBreakdown(year, recCtx, Store().settings.weekStartsOn) : null;
+    const recPer = (recBd ? recBd.order : []).map((d) => recBd.per[d]);
+    const recEligible = recPer.reduce((a, p) => a + p.eligible, 0);
+    const REC_COLORS = { workout: "#f97316", rest: "#0ea5e9", missed: "#94a3b8" };
+    const recStartLabel = recCtx && recCtx.activationDate ? St().shortDate(recCtx.activationDate) : null;
+    const recoveryDowCardHTML = (!recBd || !recEligible)
+      ? `<div class="card">
+          <div class="card-title"><h3>Workout, Rest &amp; Missed days by day of week</h3><span class="sub">${year}</span></div>
+          <div class="chart-empty">No recovery data in ${year} yet.${recStartLabel ? ` Recovery tracking started ${recStartLabel}.` : ""}</div>
+        </div>`
+      : `<div class="card">
+          <div class="card-title"><h3>Workout, Rest &amp; Missed days by day of week</h3><span class="sub">${recEligible} eligible day${recEligible === 1 ? "" : "s"}</span></div>
+          <div class="stack-legend">
+            <span class="stk"><span class="sw" style="background:${REC_COLORS.workout}"></span>Workout</span>
+            <span class="stk"><span class="sw" style="background:${REC_COLORS.rest}"></span>Rest</span>
+            <span class="stk"><span class="sw" style="background:${REC_COLORS.missed}"></span>Missed</span>
+          </div>
+          <div class="chart-wrap" id="acRecoveryDow"></div>
+        </div>`;
+
     // Workout types lives in the right column so it follows the card above it
     // with the usual 16px gap; without goal cards it spans the full width
     // instead of leaving a half-empty row.
@@ -125,6 +152,7 @@
             <div class="chart-wrap" id="acDayOfWeek"></div>
           </div>
           ${goalCardHTML}
+          ${recoveryDowCardHTML}
         </div>
         <div class="ana-col">
           <div class="card">
@@ -210,6 +238,30 @@
           const plural = m.count === 1 ? "duration" : "durations";
           return `<div class="row"><span class="sw" style="background:var(--info)"></span>Avg minutes: <strong>${fmt(v)}</strong></div>` +
             `<div class="row tip-sub">Based on ${m.count} recorded ${plural}</div>`;
+        }
+      });
+    }
+
+    // recovery breakdown chart (below the goals card in the left column)
+    const recEl = document.getElementById("acRecoveryDow");
+    if (recEl && recBd && recEligible) {
+      C().barChart(recEl, recBd.days, [
+        { name: "Workout", values: recPer.map((p) => p.workout), color: REC_COLORS.workout },
+        { name: "Rest", values: recPer.map((p) => p.rest), color: REC_COLORS.rest },
+        { name: "Missed", values: recPer.map((p) => p.missed), color: REC_COLORS.missed }
+      ], {
+        height: 280,
+        stacked: true,
+        stackTotals: true,
+        stackTip: (i, label, series, colors) => {
+          const p = recPer[i];
+          const pct1 = (v) => p.eligible ? (Math.round((v / p.eligible) * 1000) / 10) + "%" : "—";
+          const row = (name, v, c) => `<div class="row"><span class="sw" style="background:${c}"></span>${name}: <strong>${v}</strong><span class="tip-sub">${pct1(v)}</span></div>`;
+          return `<b>${label}</b>`
+            + row("Workout", p.workout, colors[0])
+            + row("Rest", p.rest, colors[1])
+            + row("Missed", p.missed, colors[2])
+            + `<div class="row tip-sub">Eligible ${label}s: ${p.eligible}</div>`;
         }
       });
     }
