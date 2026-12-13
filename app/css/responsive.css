@@ -2,7 +2,7 @@
 @media (max-width: 1200px) {
   .grid-2, .grid-3, .ana-cols { grid-template-columns: 1fr; }
   .dash-compare, .dash-charts { grid-template-columns: 1fr; }
-  .month-detail { grid-template-columns: 1fr; }
+  .month-detail { grid-template-columns: minmax(0, 1fr); }
   .progress-grid { flex-direction: column; }
   .journey-hero { flex-direction: column; gap: 12px; }
   .jh-current { border-right: 0; border-bottom: 1px solid var(--border); padding-right: 0; padding-bottom: 12px; }

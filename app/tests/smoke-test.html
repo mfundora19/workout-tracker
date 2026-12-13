@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=34">
+<link rel="stylesheet" href="../css/app.css?v=35">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -1188,6 +1188,22 @@ function dump() {
     ok("rest day panel offers one train path, no duplicate button", restPanel.includes('data-action="quick-add" data-date="2026-08-05"') && !restPanel.includes("convert-rest-workout") && !restPanel.includes("Log workout instead"), restPanel.slice(0, 200));
     await Focus.Store.deleteRest("2026-08-05");
     Focus.Store.settings.recovery.activationDate = restPanelActPrev;
+    // Day panels never scroll sideways, even with long unbroken notes.
+    const ovActPrev = Focus.Store.settings.recovery.activationDate;
+    Focus.Store.settings.recovery.activationDate = "2026-08-01";
+    await Focus.Store.addRest({ date: "2026-08-05", notes: "averyveryverylongunbrokenrestnotewithoutanyspacesatall" });
+    const ovCalDayPrev = Focus.UI.state.calDay;
+    for (const od of ["2026-08-04", "2026-08-05"]) {
+      Focus.UI.state.calMode = "month";
+      Focus.UI.state.calMonth = 8;
+      Focus.UI.state.calDay = od;
+      Focus.UI.renderCalendar();
+      const overflowing = [...document.querySelectorAll("#calendarBody *")].filter((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1).map((el) => el.tagName + "." + String(typeof el.className === "string" ? el.className : "").slice(0, 30));
+      ok("day panel never overflows horizontally (" + od + ", long notes)", overflowing.length === 0, overflowing.slice(0, 4).join(" | "));
+    }
+    Focus.UI.state.calDay = ovCalDayPrev;
+    await Focus.Store.deleteRest("2026-08-05");
+    Focus.Store.settings.recovery.activationDate = ovActPrev;
 
     // --- week-start setting defaults to Monday and renders both choices ---
     Focus.Store.settings.weekStartsOn = "monday";
