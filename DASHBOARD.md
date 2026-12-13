@@ -142,6 +142,9 @@ Code: `renderDashboard()` in `app/js/ui/views/dashboard.js`.
 
 Code: `quickAddCardHTML()` + wiring in `app/js/app.js` (`initQuickAdd()`).
 UI state: `state.qaMode` (`"workout"` | `"measurement"`), `state.qaMeasTypes` (e.g. `["Weight"]`).
+REST is the first Quick Add activity (`openRestForm()` in `forms.js`, validated by
+`Recovery.canRegisterRest` at the store layer; duration/calories hidden and
+ignored, optional notes kept). Full rules: `docs/RECOVERY-SYSTEM.md`.
 
 ### 3.3. Personal Records & Milestones — `.card.big-card.records-card`
 
@@ -249,13 +252,17 @@ not log counts (one-session-per-day rule).
 | Duration | annual minutes (`fmtDuration()`) |
 | Avg active days / month | `days / 12`, 1 decimal |
 | Best month | month with most `days`, `"Jan (12d)"`, `—` when empty |
+| Rest days | valid REST dates in year within the recovery tracking period · ⓘ planned recovery, starts at activation |
+| Missed days | completed eligible dates with no workout or rest · ⓘ tracking starts at activation, today/future excluded |
 
 ### 3.5. Card `Streaks`
 
 Source: `Stats.streaks(all)` (full history) + `Insights.consistencyRate(all, year)` + YTD frequency.
 Current streak ends today (or yesterday when today is still open).
-Frequency = `round(yearDays / dayOfYear(today) * 100)` — share of elapsed days with training.
-Consistency rate = `round(activeWeeks / elapsedWeeks * 100)` — share of elapsed weeks with ≥1 active day.
+Frequency = activity-day (workout + valid rest) share of elapsed days since
+Jan 1 or the recovery activation date (see `docs/RECOVERY-SYSTEM.md`).
+Consistency rate = consistent weeks (≥1 workout or valid rest) over eligible
+elapsed weeks. Training-only metrics (records, milestones, hours) never count rest.
 Rows with ⓘ open the shared info popover (click, hover, keyboard focus; Esc/outside-click/blur closes).
 
 ### 3.6. Card `{YEAR} vs {PREV}` — only when `prev.workouts > 0`
@@ -271,6 +278,8 @@ Only configured rows (non-null). Daily calories/duration come from
 `dayAggregates(today)` + `dailyGoalStatus()`. Weekly target uses active days:
 
 - `Active days (this week)` = `weeklyStats(...).cur.days` vs `goals.workoutsPerWeek`.
+- `Rest days (this week)` = valid rests used vs the current weekly allowance
+  (`weeklyRestRow()`), always shown — a quota, not a requirement.
 
 ### 3.8. Large cards `This week` / `This month` — `.period-card`
 
@@ -283,7 +292,7 @@ Hero shows active days (not log counts):
 
 Nine tiles each (same order):
 
-1. `Rest streak` (lower is better, `0 days` stays visible)
+1. `Missed days streak` (centralized engine value, no pill, tooltip explains the reset rule)
 2. `Calories`
 3. `Duration`
 4. `Avg kcal / active day` (`calories/days`, null → `—`)
@@ -368,12 +377,12 @@ when Dashboard changes. App version via `python app/tools/bump-version.py`.
 
 1. Empty year → greeting empty, records `Not available`, milestones at first step (10 / 8h / 2w), heroes `0`, tiles `—`.
 2. No prior year → no vs card, `.dash-stats.cols-3`.
-3. No goals → Goals card message + 🎯.
-4. `Rest streak = 0` stays (`trained daily`), never `—`.
+3. No goals → Goals card shows the rest-days quota row (or the no-goals message before recovery existed).
+4. `Missed days streak = 0` stays visible (`no missed days right now`), never `—`.
 5. Averages with no active days → `—` without pill.
 6. Best day with no data → `—`; single side → no pill.
 7. Jan/Dec cross-year weeks/months use `addDays()` + `monthRange(prevYear,12)`.
-8. Today/future never count as rest.
+8. Future dates never count as rest or missed; today stays pending until recorded.
 9. Multi-type `"Back, Biceps"` counts once for active days/weeks, once per type for badges.
 10. Invalid measurements/durations/calories ignored, never zero.
 11. Duplicate dates (legacy/import) count once for active days.

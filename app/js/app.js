@@ -108,6 +108,18 @@
       if (!document.getElementById("modalBackdrop").hidden) return;
       renderCurrent();
     });
+    // Recovery reconciliation: MISSED days are derived at render time, so
+    // when the app regains visibility after days away (or midnight passes
+    // while it is open) a re-render picks up newly finished days. Skipped
+    // while a modal is open, like store-driven refreshes.
+    let lastSeenDay = S().todayISO();
+    const refocus = () => {
+      if (document.hidden || !document.getElementById("modalBackdrop").hidden) return;
+      const now = S().todayISO();
+      if (now !== lastSeenDay) { lastSeenDay = now; renderCurrent(); }
+    };
+    document.addEventListener("visibilitychange", refocus);
+    window.addEventListener("focus", refocus);
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !document.getElementById("modalBackdrop").hidden) Focus.UI.closeModal();

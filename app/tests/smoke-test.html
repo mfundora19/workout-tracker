@@ -1847,6 +1847,9 @@ function dump() {
     Focus.Store.settings.recovery.activationDate = origActivation;
     Focus.UI.renderDashboard();
     ok("dashboard cleanup restores state", !Focus.Store.restDateSet().has("2026-08-08"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+    ok("focus/visibility refocus runs without errors", document.getElementById("dashGrid").textContent.includes("Missed days streak"));
 
     ok("progress returns to BMI-missing state without height source", /weight and height for BMI/i.test(document.getElementById("progressCompCard").textContent));
 
