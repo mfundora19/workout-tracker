@@ -509,7 +509,9 @@
    * oldest muted on the left, latest in accent on the right — joined by a
    * subtle line. Position encodes time order (even slots), never value, so
    * a falling metric still reads oldest -> latest; the numeric change is
-   * carried by `delta` text and each dot's hover tip (date · value).
+   * carried by `delta` text and each dot's hover tip (date · value). The
+   * caption under the line names the first, middle (when 3 readings), and
+   * latest reading, so the middle date is visible without hovering.
    * rows: [{ label, icon, points: [{ value, note }] (oldest first),
    *          delta: string | null, empty: string }]
    * opts: { height (svg row height, default 44) }
@@ -562,11 +564,13 @@
       meta.className = "db-meta";
       const side = (r, cls, fallback) => `<span class="${cls}">${r ? r.note : fallback}</span>`;
       const pts = row.points || [];
-      meta.innerHTML = pts.length >= 2
-        ? side(pts[0], "db-prev", row.empty) + side(pts[pts.length - 1], "db-cur", row.empty)
-        : pts.length === 1
-          ? `<span class="db-cur">${pts[0].note}</span>`
-          : `<span class="db-empty">${row.empty}</span>`;
+      meta.innerHTML = pts.length >= 3
+        ? side(pts[0], "db-prev", row.empty) + side(pts[1], "db-mid", row.empty) + side(pts[pts.length - 1], "db-cur", row.empty)
+        : pts.length >= 2
+          ? side(pts[0], "db-prev", row.empty) + side(pts[pts.length - 1], "db-cur", row.empty)
+          : pts.length === 1
+            ? `<span class="db-cur">${pts[0].note}</span>`
+            : `<span class="db-empty">${row.empty}</span>`;
       box.appendChild(meta);
       wrap.appendChild(box);
     });
