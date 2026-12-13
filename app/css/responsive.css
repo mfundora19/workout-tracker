@@ -1,6 +1,6 @@
 /* ---------- Responsive ---------- */
 @media (max-width: 1200px) {
-  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .grid-2, .grid-3, .ana-cols { grid-template-columns: 1fr; }
   .dash-compare, .dash-charts { grid-template-columns: 1fr; }
   .month-detail { grid-template-columns: 1fr; }
   .progress-grid { flex-direction: column; }

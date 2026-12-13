@@ -97,41 +97,52 @@
         </div>`
       : "";
 
-    wrap.innerHTML = `
-      <div class="grid-2">
-        <div class="card">
-          <div class="card-title"><h3>Workouts per month · ${year}</h3><span class="sub">frequency</span></div>
-          <div class="chart-wrap" id="acMonthly"></div>
-        </div>
-        <div class="card">
-          <div class="card-title"><h3>Calories per month · ${year}</h3><span class="sub">kcal</span></div>
-          <div class="chart-wrap" id="acCalories"></div>
-        </div>
-        <div class="card">
-          <div class="card-title"><h3>Workout duration · ${year}</h3><span class="sub">minutes</span></div>
-          <div class="chart-wrap" id="acDuration"></div>
-        </div>
-        <div class="card">
-          <div class="card-title"><h3>Average calories / workout · ${year}</h3><span class="sub">intensity trend</span></div>
-          <div class="chart-wrap" id="acAvgCal"></div>
-        </div>
-        <div class="card">
-          <div class="card-title"><h3>Workouts by day of week · ${year}</h3><span class="sub"><span class="type-hint" title="Bar colors match the Workout types card below">ℹ️</span></span></div>
-          <div class="chart-wrap" id="acDayOfWeek"></div>
-        </div>
-        <div class="card">
-          <div class="card-title"><h3>Average workout duration · ${year}</h3><span class="sub">minutes per session</span></div>
-          <div class="chart-wrap" id="acAvgDur"></div>
-        </div>
-      </div>
-
-      <div class="grid-2" style="margin-top:16px">
-        <div class="card"${goalRows.length ? "" : ` style="grid-column:1 / -1"`}>
+    // Workout types lives in the right column so it follows the card above it
+    // with the usual 16px gap; without goal cards it spans the full width
+    // instead of leaving a half-empty row.
+    const typesBody = `
           <div class="card-title"><h3>Workout types · ${year}</h3><span class="sub">${tbWorkouts} workouts</span></div>
-          <div id="acTypeBars"></div>
+          <div id="acTypeBars"></div>`;
+    const typesCard = goalRows.length ? `<div class="card">${typesBody}</div>` : "";
+    const typesWide = goalRows.length ? "" : `
+      <div class="grid-2" style="margin-top:16px">
+        <div class="card" style="grid-column:1 / -1">${typesBody}</div>
+      </div>`;
+
+    wrap.innerHTML = `
+      <div class="ana-cols">
+        <div class="ana-col">
+          <div class="card">
+            <div class="card-title"><h3>Workouts per month · ${year}</h3><span class="sub">frequency</span></div>
+            <div class="chart-wrap" id="acMonthly"></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><h3>Workout duration · ${year}</h3><span class="sub">minutes</span></div>
+            <div class="chart-wrap" id="acDuration"></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><h3>Workouts by day of week · ${year}</h3><span class="sub"><span class="type-hint" title="Bar colors match the Workout types card">ℹ️</span></span></div>
+            <div class="chart-wrap" id="acDayOfWeek"></div>
+          </div>
+          ${goalCardHTML}
         </div>
-        ${goalCardHTML}
+        <div class="ana-col">
+          <div class="card">
+            <div class="card-title"><h3>Calories per month · ${year}</h3><span class="sub">kcal</span></div>
+            <div class="chart-wrap" id="acCalories"></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><h3>Average calories / workout · ${year}</h3><span class="sub">intensity trend</span></div>
+            <div class="chart-wrap" id="acAvgCal"></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><h3>Average workout duration · ${year}</h3><span class="sub">minutes per session</span></div>
+            <div class="chart-wrap" id="acAvgDur"></div>
+          </div>
+          ${typesCard}
+        </div>
       </div>
+      ${typesWide}
 
 
       ${hasCmp ? `
@@ -166,11 +177,11 @@
       : `<div class="chart-empty">No workouts in ${year}.</div>`;
 
     // workouts by day of week (session counts, in the configured week order)
-    // workouts by day of week — stacked bars: the year's top 4 types per
+    // workouts by day of week — stacked bars: the year's top 5 types per
     // weekday (type colors match the Workout types card) plus an "Other"
     // remainder, with the day total on top. Mentions count like the types
     // card, so a "Back, Biceps" session counts once for each type.
-    const dws = St().weekdayTypeStacks(all, year, Store().settings.weekStartsOn, 4);
+    const dws = St().weekdayTypeStacks(all, year, Store().settings.weekStartsOn, 5);
     const dowEl = document.getElementById("acDayOfWeek");
     if (!all.some((w) => St().yearOf(w.date) === year)) {
       dowEl.innerHTML = `<div class="chart-empty">No workouts in ${year}.</div>`;
@@ -179,7 +190,7 @@
       dowEl.innerHTML = `<div id="acDayOfWeekChart"></div>`;
       C().barChart(document.getElementById("acDayOfWeekChart"), dws.days, stackSeries.map((s) => ({
         name: s.type, values: s.counts, color: s.style.color
-      })), { height: 250, stacked: true, stackTotals: true, valueFmt: (v) => v + (v === 1 ? " workout" : " workouts") });
+      })), { height: 280, stacked: true, stackTotals: true, valueFmt: (v) => v + (v === 1 ? " workout" : " workouts") });
     }
 
     // average session duration (valid recorded durations only — months without
