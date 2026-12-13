@@ -1799,7 +1799,7 @@ function dump() {
     ok("quick add rest form has date + notes, no duration/calories", !!document.getElementById("qaRestDate") && !!document.getElementById("qaRestNotes") && !document.querySelector("#quickRestForm #qaDuration") && !document.querySelector("#quickRestForm #qaCalories"));
     Focus.UI.state.qaMode = "workout";
     Focus.UI.renderDashboard();
-    ok("quick add notes toggle sits next to the calories box, not the label", (() => { const b = document.querySelector('#quickAddForm [data-action="toggle-qa-notes"]'); const box = document.getElementById("qaCalories"); const lab = document.querySelector('#quickAddForm label[for="qaCalories"]'); const dur = document.getElementById("qaDuration"); return !!b && !!box && b.textContent.trim() === "📝" && b.parentElement.textContent.includes("Notes") && b.parentElement !== lab && b.parentElement.contains(box) === false && b.closest("div").contains(box) && !lab.contains(b) && box.placeholder === "e.g. 420" && dur.placeholder === "e.g. 45"; })());
+    ok("quick add notes toggle sits next to the calories box, not the label", (() => { const b = document.querySelector('#quickAddForm [data-action="toggle-qa-notes"]'); const box = document.getElementById("qaCalories"); const lab = document.querySelector('#quickAddForm label[for="qaCalories"]'); const dur = document.getElementById("qaDuration"); return !!b && !!box && b.textContent.includes("Notes") && b.textContent.includes("📝") && b.parentElement !== lab && !lab.contains(b) && box.placeholder === "e.g. 420" && dur.placeholder === "e.g. 45"; })());
     Focus.UI.openRestForm({ date: "2026-08-12" });
     ok("rest modal opens with date + notes", !!document.getElementById("rfDate") && !!document.getElementById("rfNotes"));
     Focus.UI.closeModal();

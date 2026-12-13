@@ -459,10 +459,7 @@
               <label for="qaCalories">Calories</label>
               <div style="display:flex;gap:8px;align-items:stretch">
                 <input class="input" id="qaCalories" name="calories" type="number" min="0" step="1" placeholder="e.g. 420" style="flex:1;min-width:0">
-                <span style="flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:2px">
-                  <span style="font-size:10.5px;font-weight:600;color:var(--text-dim);line-height:1">Notes</span>
-                  <button type="button" class="mini-btn" data-action="toggle-qa-notes" title="Add notes" aria-label="Add notes" style="width:40px;flex:1;min-height:26px">📝</button>
-                </span>
+                <button type="button" class="mini-btn" data-action="toggle-qa-notes" title="Add notes" aria-label="Add notes" style="flex:0 0 auto;padding:0 12px;height:auto;font-size:13px;font-weight:600;gap:6px">Notes 📝</button>
               </div>
             </div>
             <div class="field" id="qaNotesWrap" hidden style="grid-column:1/-1">
