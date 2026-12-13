@@ -178,6 +178,54 @@
     return map;
   }
 
+  /* ---------------- Dashboard summary metrics (totals + streaks cards) ---------------- */
+
+  /**
+   * Average session duration for the selected year: total valid training
+   * minutes divided by the number of Active Training Days. Missing,
+   * non-finite and negative durations are excluded from the sum, never
+   * treated as zero. Returns { minutes, days } or null when there is no
+   * meaningful data (no active days or no valid duration).
+   */
+  function avgSessionDuration(workouts, year) {
+    const daySet = new Set();
+    let sum = 0, n = 0;
+    for (const w of validWorkouts(workouts)) {
+      if (S().yearOf(w.date) !== year) continue;
+      daySet.add(w.date);
+      const d = validDuration(w.duration);
+      if (d == null) continue;
+      sum += d; n++;
+    }
+    if (!daySet.size || !n) return null;
+    return { minutes: sum, days: daySet.size };
+  }
+
+  /**
+   * Consistency rate for the selected year: active weeks / elapsed weeks.
+   * Elapsed weeks are calendar-week buckets intersecting the year whose
+   * start is not in the future (today for the current year, Dec 31 for a
+   * completed year). Future years have no elapsed weeks and return null.
+   * Returns { activeWeeks, elapsedWeeks, pct } (pct rounded) or null.
+   */
+  function consistencyRate(workouts, year, opts) {
+    const o = opts || {};
+    const weekStartsOn = o.weekStartsOn || "monday";
+    const ref = o.refISO && S().validISODate(o.refISO) ? o.refISO : S().todayISO();
+    const endRef = S().yearOf(ref) > year ? year + "-12-31" : ref;
+    if (endRef < year + "-01-01") return null;
+    const buckets = weeksInYear(year, weekStartsOn);
+    const wmap = activeWeekMapForYear(workouts, year, weekStartsOn);
+    let elapsed = 0, active = 0;
+    for (const b of buckets) {
+      if (b.start > endRef) continue;
+      elapsed++;
+      if (wmap.has(b.start)) active++;
+    }
+    if (!elapsed) return null;
+    return { activeWeeks: active, elapsedWeeks: elapsed, pct: Math.round((active / elapsed) * 100) };
+  }
+
   /* ---------------- Milestone selection ---------------- */
 
   function nextInSeq(current, seq) {
@@ -323,6 +371,7 @@
   window.Focus.Insights = {
     DAYS_SEQ, HOURS_SEQ, WEEKS_SEQ,
     personalRecords, activeDaySet, trainingHours, activeWeekMapForYear,
+    avgSessionDuration, consistencyRate,
     weeksInYear, weekStartOf, weekEndOf, daysInYearCount,
     maxReachableDays, maxReachableWeeks,
     nextInSeq, progressFor,

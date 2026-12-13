@@ -14,7 +14,7 @@
 <script src="../js/version.js"></script>
 <script src="../js/store.js?v=13"></script>
 <script src="../js/stats.js?v=17"></script>
-<script src="../js/insightsEngine.js?v=2"></script>
+<script src="../js/insightsEngine.js?v=3"></script>
 <script src="../js/progressEngine.js?v=7"></script>
 <script src="../js/tdeeEngine.js?v=1"></script>
 <script src="../js/charts.js?v=22"></script>
@@ -24,7 +24,7 @@
 <script src="../js/ui/shared/components.js?v=1"></script>
 <script src="../js/ui/shared/dialogs.js?v=1"></script>
 <script src="../js/ui/shared/forms.js?v=1"></script>
-<script src="../js/ui/views/dashboard.js?v=3"></script>
+<script src="../js/ui/views/dashboard.js?v=4"></script>
 <script src="../js/ui/views/calendar.js?v=1"></script>
 <script src="../js/ui/views/tools.js?v=2"></script>
 <script src="../js/ui/views/settings.js?v=1"></script>
@@ -1010,6 +1010,32 @@ function dump() {
     // intensity needs calories AND duration; zero duration never divides
     ok("intensity needs calories and duration together", IN.personalRecords(noCal, {}).bestIntensity === null && IN.personalRecords([{ id: "a", date: "2026-01-01", calories: 300 }], {}).bestIntensity === null, "needs both");
     ok("zero duration never an intensity record", IN.personalRecords([{ id: "a", date: "2026-01-01", duration: 0, calories: 300 }], {}).bestIntensity === null, "got record");
+    // --- average session duration (totals card) ---
+    const avg1 = IN.avgSessionDuration([{ id: "a", date: "2026-03-10", duration: 60 }, { id: "b", date: "2026-03-11", duration: 30 }], 2026);
+    ok("avg session duration = valid minutes / active days", avg1 && avg1.minutes === 90 && avg1.days === 2, JSON.stringify(avg1));
+    ok("avg empty or no valid duration -> null", IN.avgSessionDuration([], 2026) === null && IN.avgSessionDuration([{ id: "a", date: "2026-03-10" }], 2026) === null, "needs data");
+    ok("avg skips invalid durations but keeps the day count", (() => { const r = IN.avgSessionDuration([{ id: "a", date: "2026-03-10", duration: 60 }, { id: "b", date: "2026-03-11", duration: -5 }, { id: "c", date: "2026-03-12" }], 2026); return r && r.minutes === 60 && r.days === 3; })(), "invalid excluded from sum");
+    ok("avg same-day logs count as one day", (() => { const r = IN.avgSessionDuration([{ id: "a", date: "2026-03-10", duration: 60 }, { id: "b", date: "2026-03-10", duration: 30 }], 2026); return r && r.minutes === 90 && r.days === 1; })(), "one day");
+    ok("avg respects the selected year", IN.avgSessionDuration([{ id: "a", date: "2025-03-10", duration: 60 }], 2026) === null && IN.avgSessionDuration([{ id: "a", date: "2025-03-10", duration: 60 }], 2025) != null, "year filter");
+    // store round-trip: add + delete a session updates the average
+    const durW = await Focus.Store.addWorkout({ date: "2026-09-10", type: "Walk", duration: 60, calories: 100 });
+    const avgAfter = IN.avgSessionDuration(Focus.Store.workouts, 2026);
+    ok("adding a session updates the average", avgAfter && avgAfter.minutes === 60 && avgAfter.days === 93, JSON.stringify(avgAfter));
+    await Focus.Store.deleteWorkout(durW.id);
+    ok("deleting restores the previous average", IN.avgSessionDuration(Focus.Store.workouts, 2026) === null, "seed has no durations");
+    // --- consistency rate (streaks card) ---
+    const crEmpty = IN.consistencyRate([], 2026, { weekStartsOn: "monday", refISO: "2026-08-12" });
+    ok("consistency empty history -> 0 active, pct 0", crEmpty && crEmpty.activeWeeks === 0 && crEmpty.pct === 0 && crEmpty.elapsedWeeks > 0, JSON.stringify(crEmpty));
+    const crOne = IN.consistencyRate([{ id: "a", date: "2026-03-10" }], 2026, { weekStartsOn: "monday", refISO: "2026-08-12" });
+    ok("consistency one active week", crOne && crOne.activeWeeks === 1, JSON.stringify(crOne));
+    const crSame = IN.consistencyRate([{ id: "a", date: "2026-03-10" }, { id: "b", date: "2026-03-11" }, { id: "c", date: "2026-03-12" }], 2026, { weekStartsOn: "monday", refISO: "2026-08-12" });
+    ok("consistency same-week days count once", crSame && crSame.activeWeeks === 1, JSON.stringify(crSame));
+    ok("consistency future weeks excluded", (() => { const full = IN.consistencyRate([{ id: "a", date: "2026-01-05" }], 2026, { weekStartsOn: "monday", refISO: "2026-12-31" }); const part = IN.consistencyRate([{ id: "a", date: "2026-01-05" }], 2026, { weekStartsOn: "monday", refISO: "2026-02-01" }); return full && part && part.elapsedWeeks < full.elapsedWeeks; })(), "elapsed grows with time");
+    ok("consistency completed year uses the full calendar", (() => { const r = IN.consistencyRate([], 2025, { weekStartsOn: "monday", refISO: "2026-08-12" }); return r && r.elapsedWeeks === IN.weeksInYear(2025, "monday").length; })(), "full year");
+    ok("consistency leap year counts real weeks", (() => { const r = IN.consistencyRate([], 2024, { weekStartsOn: "monday", refISO: "2025-06-01" }); return r && r.elapsedWeeks === IN.weeksInYear(2024, "monday").length; })(), "2024 weeks");
+    ok("consistency first week of january", (() => { const r = IN.consistencyRate([], 2026, { weekStartsOn: "monday", refISO: "2026-01-01" }); return r && r.elapsedWeeks === 1; })(), "one elapsed week");
+    ok("consistency future year -> null", IN.consistencyRate([], 2027, { weekStartsOn: "monday", refISO: "2026-08-12" }) === null, "no elapsed weeks");
+    ok("consistency sunday convention works", (() => { const r = IN.consistencyRate([{ id: "a", date: "2026-03-10" }], 2026, { weekStartsOn: "sunday", refISO: "2026-08-12" }); return r && r.activeWeeks === 1 && r.elapsedWeeks > 0; })(), JSON.stringify(IN.consistencyRate([{ id: "a", date: "2026-03-10" }], 2026, { weekStartsOn: "sunday", refISO: "2026-08-12" })));
     // December cap: 100 days on Dec 10, today counted -> max 121, target capped
     const decDays = [];
     for (let d = 1; d <= 100; d++) { const iso = S.addDays("2026-01-01", d - 1); decDays.push({ id: "d"+d, date: iso, duration: 30, calories: 200 }); }
@@ -1059,6 +1085,19 @@ function dump() {
     const recOrder = recGrid.textContent;
     ok("dashboard order preserved", recOrder.indexOf("Quick add") < recOrder.indexOf("Personal Records") && recOrder.indexOf("Personal Records") < recOrder.indexOf("This week") && recOrder.indexOf("This month") < recOrder.indexOf("Body Measurements") && recOrder.indexOf("Recent activity") > recOrder.indexOf("Body Measurements"), "order ok");
     ok("records card has 4 records + 3 milestones", document.querySelectorAll(".records-card .rec-item").length === 4 && document.querySelectorAll(".records-card .mile-item").length === 3, "rec=" + document.querySelectorAll(".records-card .rec-item").length + " mile=" + document.querySelectorAll(".records-card .mile-item").length);
+    // --- totals + streaks card improvements ---
+    const statCards = [...document.querySelectorAll("#dashGrid .dash-stats .card")];
+    const totalsText = statCards[0] ? statCards[0].textContent : "";
+    ok("totals card swaps calories for avg session duration", totalsText.includes("Avg session duration") && !totalsText.includes("Calories"), totalsText.replace(/\s+/g, " ").slice(0, 220));
+    const streaksText = statCards[1] ? statCards[1].textContent : "";
+    ok("streaks card swaps year best for consistency rate", streaksText.includes("Consistency rate") && !streaksText.includes("Year best"), streaksText.replace(/\s+/g, " ").slice(0, 220));
+    const tipBtn = document.querySelector('#dashGrid [data-stat-tip]');
+    ok("stat rows carry accessible info buttons", !!tipBtn && (tipBtn.getAttribute("aria-label") || "").length > 0, tipBtn ? tipBtn.outerHTML.slice(0, 200) : "none");
+    ok("info button explains consistency rate", document.querySelector('#dashGrid [data-stat-title="Consistency rate"]') != null && (document.querySelector('#dashGrid [data-stat-title="Consistency rate"]').dataset.statText || "").includes("elapsed weeks"), "tip present");
+    tipBtn.dispatchEvent(new FocusEvent("focus"));
+    ok("keyboard focus opens the explanation popover", !!document.querySelector(".info-pop[role='tooltip']"), document.querySelector(".info-pop") ? document.querySelector(".info-pop").textContent.slice(0, 140) : "none");
+    tipBtn.dispatchEvent(new FocusEvent("blur"));
+    ok("popover closes on blur", !document.querySelector(".info-pop"), "closed");
     ok("milestone bars have no overflow", [...document.querySelectorAll(".records-card .mile-fill")].every((el)=>parseFloat(el.style.width) <= 100), "widths ok");
 
         ok("month card footer row is gone", !dashMonthCard.querySelector(".dash-month-foot"));

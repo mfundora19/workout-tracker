@@ -244,17 +244,19 @@ not log counts (one-session-per-day rule).
 
 | Row | Definition |
 |---|---|
-| Active days | distinct dates in year |
-| Calories | annual sum |
+| Active days | distinct dates in year · ⓘ one day counts once, no matter how many exercises or types it holds |
+| Avg session duration | `sum(valid minutes) / active days`, `fmtDuration()` rounded to the minute, `—` when no valid duration · ⓘ average time per active training day |
 | Duration | annual minutes (`fmtDuration()`) |
 | Avg active days / month | `days / 12`, 1 decimal |
 | Best month | month with most `days`, `"Jan (12d)"`, `—` when empty |
 
 ### 3.5. Card `Streaks`
 
-Source: `Stats.streaks(all)` (full history) + `yearlyStats.longestStreak` + YTD frequency.
+Source: `Stats.streaks(all)` (full history) + `Insights.consistencyRate(all, year)` + YTD frequency.
 Current streak ends today (or yesterday when today is still open).
-Frequency = `round(yearDays / dayOfYear(today) * 100)`.
+Frequency = `round(yearDays / dayOfYear(today) * 100)` — share of elapsed days with training.
+Consistency rate = `round(activeWeeks / elapsedWeeks * 100)` — share of elapsed weeks with ≥1 active day.
+Rows with ⓘ open the shared info popover (click, hover, keyboard focus; Esc/outside-click/blur closes).
 
 ### 3.6. Card `{YEAR} vs {PREV}` — only when `prev.workouts > 0`
 
@@ -383,7 +385,7 @@ when Dashboard changes. App version via `python app/tools/bump-version.py`.
 
 - Greeting: `"You've logged 92 active days in 2026 — 61,005 kcal burned so far."`
 - Totals: `92 active days / 61,005 / Best month Apr (24d)`.
-- Records (seed has no durations): longest `Not available`, best week days from April run, best calories from max day.
+- Records (seed has no durations): longest `Not available`, peak intensity `Not available` (needs calories + duration), best calories from max day.
 - Milestones on Aug 12: days `92 / 100`, hours adapted, weeks from distinct weeks.
 - This week hero: `N active days ▲/▼ % vs last week`.
 

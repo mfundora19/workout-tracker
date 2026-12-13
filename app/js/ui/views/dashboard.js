@@ -176,6 +176,8 @@
     const prevYear = year - 1;
     const prev = St().yearlyStats(all, prevYear);
     const cmpDelta = yStats.days - prev.days;
+    const avgDur = In().avgSessionDuration(all, year);
+    const consistency = In().consistencyRate(all, year, { weekStartsOn, refISO: today });
     // The year-vs-year card only makes sense when the previous year has
     // workouts; otherwise it would show a wall of zeros.
     const hasPrev = prev.workouts > 0;
@@ -184,8 +186,8 @@
       ${statCard({
         title: year + " totals", icon: "trophy", cls: "",
         rows: [
-          { label: "Active days", value: St().fmtNum(yStats.days) },
-          { label: "Calories", value: yStats.calories ? St().fmtNum(yStats.calories) : "0" },
+          { label: "Active days", value: St().fmtNum(yStats.days), tip: "Distinct calendar dates with a workout this year. One day counts once, no matter how many exercises or types it holds." },
+          { label: "Avg session duration", value: avgDur ? St().fmtDuration(Math.round(avgDur.minutes / avgDur.days)) : "—", tip: "Average time spent training per active training day during the selected year." },
           { label: "Duration", value: yStats.duration ? St().fmtDuration(yStats.duration) : "—" },
           { label: "Avg active days / month", value: St().fmtNum(yStats.days / 12, 1) },
           { label: "Best month", value: best ? best.label + " (" + St().fmtNum(best.days) + "d)" : "—" },
@@ -194,10 +196,10 @@
       ${statCard({
         title: "Streaks", icon: "flame", cls: "amber",
         rows: [
-          { label: "Current streak", value: streak ? streak + " days" : "0 days", emoji: streak ? "🔥" : "" },
-          { label: "Longest streak", value: longest ? longest + " days" : "—" },
-          { label: "Year best", value: yStats.longestStreak ? yStats.longestStreak + " days" : "—" },
-          { label: "Frequency (YTD)", value: yStats.days ? Math.round((yStats.days / St().dayOfYear(today)) * 100) + "% of days" : "—" }
+          { label: "Current streak", value: streak ? streak + " days" : "0 days", emoji: streak ? "🔥" : "", tip: "Consecutive training days up to today. The streak stays alive when today has no workout yet." },
+          { label: "Longest streak", value: longest ? longest + " days" : "—", tip: "Longest run of consecutive training days in your whole history." },
+          { label: "Consistency rate", value: yStats.days && consistency ? consistency.pct + "%" : "—", tip: "Percentage of elapsed weeks in the selected year with at least one active training day." },
+          { label: "Frequency (YTD)", value: yStats.days ? Math.round((yStats.days / St().dayOfYear(today)) * 100) + "% of days" : "—", tip: "Share of elapsed days this year with training: active days divided by days since Jan 1." }
         ]
       })}
       ${hasPrev ? statCard({
@@ -319,6 +321,9 @@
       </div>`);
 
     grid.innerHTML = parts.join("");
+
+    // Explanatory popovers for the totals + streaks info buttons.
+    bindStatTips(grid);
 
     // Staggered entrance plays only when the view was just shown. The class is
     // also removed on plain re-renders so freshly-created children never re-play it.
@@ -447,10 +452,26 @@
         </div>
         ${rows.map((r) => `
           <div class="stat-row">
-            <span class="l">${r.emoji || ""} ${esc(r.label)}</span>
+            <span class="l">${r.emoji || ""} ${esc(r.label)}${r.tip ? ` <button type="button" class="info-btn" data-stat-tip data-stat-title="${esc(r.label)}" data-stat-text="${esc(r.tip)}" aria-label="About ${esc(r.label)}">${ICONS.info}</button>` : ""}</span>
             <span class="v">${esc(r.value)} ${r.delta != null ? deltaPill(r.delta) : ""}</span>
           </div>`).join("")}
       </div>`;
+  }
+
+  /** Explanatory popovers for stat-row info buttons (totals + streaks).
+   *  Click, hover, and keyboard focus all open the shared info popover;
+   *  leaving, blurring, outside click, or Escape closes it. Bound after
+   *  every render because the rows are recreated each time. */
+  function bindStatTips(root) {
+    let hoverOpen = false;
+    root.querySelectorAll("[data-stat-tip]").forEach((btn) => {
+      const html = `<b>${esc(btn.dataset.statTitle || "About this metric")}</b><p>${esc(btn.dataset.statText || "")}</p>`;
+      btn.addEventListener("click", (e) => { e.stopPropagation(); hoverOpen = false; UI().openInfoPop(btn, html); });
+      btn.addEventListener("mouseenter", () => { hoverOpen = true; UI().openInfoPop(btn, html); });
+      btn.addEventListener("mouseleave", () => { if (hoverOpen) { UI().closeInfoPopover(); hoverOpen = false; } });
+      btn.addEventListener("focus", () => { hoverOpen = false; UI().openInfoPop(btn, html); });
+      btn.addEventListener("blur", () => { UI().closeInfoPopover(); });
+    });
   }
 
   function deltaPill(v) {

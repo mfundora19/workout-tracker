@@ -12,6 +12,9 @@
    repeating the same inline styles on every row. */
 .stat-row { display: flex; justify-content: space-between; align-items: baseline; padding: 5px 0; border-bottom: 1px dashed var(--border); }
 .stat-row .l { font-size: 12.5px; color: var(--text-dim); }
+/* Smaller info buttons inside stat-row labels; mirror the stat-mini sizing. */
+.stat-row .l .info-btn { width: 18px; height: 18px; margin-left: 4px; vertical-align: -4px; }
+.stat-row .l .info-btn svg { width: 11px; height: 11px; }
 .stat-row .v { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 13.5px; }
 .data-table td.meas-note { color: var(--text-dim); }
 .dash-stats .stat { padding: 16px; }
