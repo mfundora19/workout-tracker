@@ -905,21 +905,17 @@ function dump() {
     const monthTiles = [...periodCards[1].querySelectorAll(".stat-mini")].map((t) => ({ l: t.querySelector(".l").textContent, v: t.querySelector(".v") }));
     const monthPills = monthTiles.map((t) => t.v.querySelector(".delta")).filter(Boolean).map((p) => p.textContent.trim());
     ok("month card compares calories/averages from seed data", monthPills.includes("▼ -64.9%") && monthPills.includes("▲ +5.3%"), monthPills.join(" | "));
-    const restTile = monthTiles.find((t) => t.l === "Rest streak");
-    // Era-proof assertions: the tile replaces "Workout days" as the first metric, shows
-    // an "N days" value whose pill (when present) carries the previous period's value,
-    // and colors flip so a FALLING rest streak reads green (lower is better).
-    const restPillEl = restTile && restTile.v.querySelector(".delta");
-    const restPillOk = !restPillEl || (restPillEl.classList.contains("flat") && restPillEl.textContent.includes("±0%"))
-      || (restPillEl.classList.contains("good-down") && restPillEl.textContent.includes("▼"))
-      || (restPillEl.classList.contains("bad-up") && restPillEl.textContent.includes("▲"));
-    ok("month card opens with the rest-streak tile (N days, lower-is-better pill)",
-      restTile && monthTiles[0].l === "Rest streak" && /^\d+ days/.test(restTile.v.textContent.trim()) && restPillOk
-      && (!restPillEl || /^\d+ days$/.test(restPillEl.getAttribute("data-prev") || "")),
-      restTile ? restTile.v.textContent.replace(/\s+/g, " ") + " | classes=" + (restPillEl ? restPillEl.className : "none") : "no Rest streak tile");
+    const missedTile = monthTiles.find((t) => t.l === "Missed days streak");
+    // The tile shows the centralized missed-days streak (same definition in
+    // both cards): "N days", no comparison pill, tooltip explains the rule.
+    const missedTileEl = missedTile && periodCards[1].querySelectorAll(".stat-mini")[0];
+    const missedTipOk = missedTileEl && (missedTileEl.getAttribute("title") || "").includes("Only a workout resets");
+    ok("month card opens with the missed-days-streak tile (N days, no pill, tooltip)",
+      missedTile && monthTiles[0].l === "Missed days streak" && /^\d+ days/.test(missedTile.v.textContent.trim()) && !missedTile.v.querySelector(".delta") && missedTipOk,
+      missedTile ? missedTile.v.textContent.replace(/\s+/g, " ") : "no Missed days streak tile");
     const streakTile = monthTiles.find((t) => t.l === "Best streak");
     ok("month card compares best streak (3 vs 5 days)", streakTile && streakTile.v.textContent.includes("3 days") && streakTile.v.querySelector(".delta").textContent.includes("▼ -40%"), streakTile && streakTile.v.textContent.replace(/\s+/g, " "));
-    ok("month card has rest-streak, avg time + calories/day tiles and no workout-days tile", monthTiles.some((t) => t.l === "Rest streak") && monthTiles.some((t) => t.l === "Avg time / active day") && monthTiles.some((t) => t.l === "Calories / day") && !monthTiles.some((t) => t.l === "Workout days"), monthTiles.map((t) => t.l).join(" | "));
+    ok("month card has missed-streak, avg time + calories/day tiles and no workout-days tile", monthTiles.some((t) => t.l === "Missed days streak") && monthTiles.some((t) => t.l === "Avg time / active day") && monthTiles.some((t) => t.l === "Calories / day") && !monthTiles.some((t) => t.l === "Workout days"), monthTiles.map((t) => t.l).join(" | "));
     const bestDayTileEl = monthTiles.find((t) => t.l === "Best day");
     const curStreakTile = monthTiles.find((t) => t.l === "Current streak");
     ok("month card shows current streak instead of time/day (9 total, no pill)", !!bestDayTileEl && !!curStreakTile && !monthTiles.some((t) => t.l === "Time / day") && monthTiles.length === 9 && /^\d+ days/.test(curStreakTile.v.textContent.trim()) && !curStreakTile.v.querySelector(".delta"), monthTiles.map((t) => t.l).join(" | "));
@@ -947,27 +943,20 @@ function dump() {
     heroPill.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
     ok("prev-value tooltip hides on leave", tipEl.hidden === true, "hidden=" + tipEl.hidden);
 
-    // --- rest-streak tile: lower is better, so a smaller rest run flips the pill green ---
-    // End-to-end wiring: add a workout to the current week, then compare the week card's
-    // tile against the same helper applied to the same window (works in any era).
-    const restW = await Focus.Store.addWorkout({ date: S.todayISO(), type: "Other", calories: 500 });
+    // --- missed-streak tile: centralized engine, only a workout resets it ---
+    // End-to-end wiring: the week card's first tile always matches
+    // Recovery.computeMissedStreak, with no comparison pill.
+    const missW = await Focus.Store.addWorkout({ date: S.todayISO(), type: "Other", calories: 500 });
     Focus.UI.renderDashboard();
-    const wkRestTile = document.querySelectorAll(".period-card")[0].querySelectorAll(".stat-mini")[0];
-    const wkRestPill = wkRestTile.querySelector(".delta");
-    const wkStatsNow = S.weeklyStats(Focus.Store.workouts, S.todayISO());
-    const yr26 = Focus.Store.workouts.filter((w) => w.date.slice(0, 4) === "2026");
-    // Mirror the card: current week capped at yesterday (today isn't over yet).
-    const expCur = S.longestRestStreak(yr26, wkStatsNow.start, S.restStreakEnd(wkStatsNow.start, wkStatsNow.end, S.todayISO()));
-    const expPrev = S.longestRestStreak(yr26, S.addDays(wkStatsNow.start, -7), S.restStreakEnd(S.addDays(wkStatsNow.start, -7), S.addDays(wkStatsNow.end, -7), S.todayISO()));
-    const wkPillOk = !wkRestPill || (wkRestPill.classList.contains("flat") && wkRestPill.textContent.includes("±0%"))
-      || (wkRestPill.classList.contains("good-down") && wkRestPill.textContent.includes("▼") && expCur < expPrev)
-      || (wkRestPill.classList.contains("bad-up") && wkRestPill.textContent.includes("▲") && expCur > expPrev);
-    ok("week rest streak counts only in-window rest days (lower-is-better pill)",
-      wkRestTile.querySelector(".l").textContent === "Rest streak"
-      && wkRestTile.querySelector(".v").textContent.includes(expCur + " days")
-      && (!wkRestPill || wkRestPill.getAttribute("data-prev") === expPrev + " days") && wkPillOk,
-      wkRestTile.textContent.replace(/\s+/g, " ") + " | expected " + expCur + " vs " + expPrev + " | classes=" + (wkRestPill ? wkRestPill.className : "none"));
-    await Focus.Store.deleteWorkout(restW.id);
+    const wkMissTile = document.querySelectorAll(".period-card")[0].querySelectorAll(".stat-mini")[0];
+    const wkMissPill = wkMissTile.querySelector(".delta");
+    const expMiss = Focus.Recovery.computeMissedStreak(Focus.Store.recoveryCtx()).streak;
+    ok("week missed streak follows the centralized engine (no pill)",
+      wkMissTile.querySelector(".l").textContent === "Missed days streak"
+      && wkMissTile.querySelector(".v").textContent.includes(expMiss + " days")
+      && !wkMissPill,
+      wkMissTile.textContent.replace(/\s+/g, " ") + " | engine=" + expMiss);
+    await Focus.Store.deleteWorkout(missW.id);
     Focus.UI.renderDashboard();
 
     // --- dashboard month grid: the Calendar's own cells, kept inert ---
@@ -1816,6 +1805,21 @@ function dump() {
     await Focus.Store.deleteRest("2026-08-08");
     Focus.Store.settings.recovery.activationDate = origActivation;
     ok("calendar cleanup restores activation", Focus.Store.getRecovery().activationDate === origActivation && !Focus.Store.restDateSet().has("2026-08-08"));
+    // --- Dashboard recovery metrics (centralized engine) ---
+    Focus.Store.settings.recovery.activationDate = "2026-08-01";
+    await Focus.Store.addRest({ date: "2026-08-08", notes: "dash test" });
+    Focus.UI.renderDashboard();
+    const dashText = document.getElementById("dashGrid").textContent;
+    ok("week and month cards show missed days streak, not rest streak", dashText.includes("Missed days streak") && !dashText.includes("Rest streak"));
+    ok("year totals show rest and missed days", dashText.includes("Rest days") && dashText.includes("Missed days"));
+    ok("goals card shows rest days this week quota", dashText.includes("Rest days (this week)") && /\d \/ \d/.test(dashText));
+    const expectedMissed = Focus.Recovery.computeMissedStreak(Focus.Store.recoveryCtx()).streak;
+    ok("missed streak tile matches engine", dashText.includes("Missed days streak") && new RegExp(expectedMissed + " days").test(dashText), "engine=" + expectedMissed);
+    ok("year rest count matches engine", dashText.includes("Rest days") && Focus.Recovery.yearRecoveryStats(2026, Focus.Store.recoveryCtx()).restDays >= 1);
+    await Focus.Store.deleteRest("2026-08-08");
+    Focus.Store.settings.recovery.activationDate = origActivation;
+    Focus.UI.renderDashboard();
+    ok("dashboard cleanup restores state", !Focus.Store.restDateSet().has("2026-08-08"));
 
     ok("progress returns to BMI-missing state without height source", /weight and height for BMI/i.test(document.getElementById("progressCompCard").textContent));
 

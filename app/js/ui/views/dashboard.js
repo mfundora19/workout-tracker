@@ -151,6 +151,18 @@
     const months = St().monthlyStats(all, year);
     const mStats = months[month - 1];
     const { current: streak, longest } = St().streaks(all);
+    // Centralized recovery figures (one source of truth). Missed Days Streak
+    // is the current uninterrupted MISSED run after the latest workout —
+    // REST never clears it, week/month boundaries never reset it, and today
+    // is never counted. Falls back to workout-only numbers without the engine.
+    const R = window.Focus && window.Focus.Recovery;
+    const recCtx = (R && Store().recoveryCtx) ? Store().recoveryCtx() : null;
+    const missedNow = (R && recCtx) ? R.computeMissedStreak(recCtx) : { streak: 0 };
+    const yearRec = (R && recCtx) ? R.yearRecoveryStats(year, recCtx) : { restDays: 0, missedDays: 0 };
+    const recActivation = recCtx ? recCtx.activationDate : null;
+    const restSetNow = (Store().restDateSet) ? Store().restDateSet() : new Set();
+    const recWeekStartsOn = Store().settings.weekStartsOn;
+    const consistencyR = (R && recCtx) ? R.consistentWeeks(all, restSetNow, year, { weekStartsOn: recWeekStartsOn, refISO: today, activationDate: recActivation }) : null;
 
     const greeting = document.getElementById("dashGreeting");
     const h = new Date().getHours();
@@ -177,7 +189,8 @@
     const prev = St().yearlyStats(all, prevYear);
     const cmpDelta = yStats.days - prev.days;
     const avgDur = In().avgSessionDuration(all, year);
-    const consistency = In().consistencyRate(all, year, { weekStartsOn, refISO: today });
+    const consistency = consistencyR || In().consistencyRate(all, year, { weekStartsOn: recWeekStartsOn, refISO: today });
+    const freq = recoveryFrequency(all, restSetNow, year, today, recActivation);
     // The year-vs-year card only makes sense when the previous year has
     // workouts; otherwise it would show a wall of zeros.
     const hasPrev = prev.workouts > 0;
@@ -191,6 +204,8 @@
           { label: "Duration", value: yStats.duration ? St().fmtDuration(yStats.duration) : "—" },
           { label: "Avg active days / month", value: St().fmtNum(yStats.days / 12, 1) },
           { label: "Best month", value: best ? best.label + " (" + St().fmtNum(best.days) + "d)" : "—" },
+          { label: "Rest days", value: St().fmtNum(yearRec.restDays), tip: `Valid rest days in ${year} since recovery tracking began${recActivation ? " (" + recActivation + ")" : ""}.` },
+          { label: "Missed days", value: St().fmtNum(yearRec.missedDays), tip: `Completed days in ${year} with no workout or rest, counted since tracking began. Today never counts as missed.` },
         ]
       })}
       ${statCard({
@@ -198,8 +213,8 @@
         rows: [
           { label: "Current streak", value: streak ? streak + " days" : "0 days", emoji: streak ? "🔥" : "", tip: "Consecutive training days up to today. The streak stays alive when today has no workout yet." },
           { label: "Longest streak", value: longest ? longest + " days" : "—", tip: "Longest run of consecutive training days in your whole history." },
-          { label: "Consistency rate", value: yStats.days && consistency ? consistency.pct + "%" : "—", tip: "Percentage of elapsed weeks in the selected year with at least one active training day." },
-          { label: "Frequency (YTD)", value: yStats.days ? Math.round((yStats.days / St().dayOfYear(today)) * 100) + "% of days" : "—", tip: "Share of elapsed days this year with training: active days divided by days since Jan 1." }
+          { label: "Consistency rate", value: (yStats.days || yearRec.restDays) && consistency ? consistency.pct + "%" : "—", tip: "Percentage of elapsed weeks in the selected year with at least one workout or valid rest day, since recovery tracking began." },
+          { label: "Frequency (YTD)", value: freq != null ? freq + "% of days" : "—", tip: "Share of elapsed days this year with training or planned recovery: activity days (workout + rest) divided by elapsed days since Jan 1 (or since tracking began)." }
         ]
       })}
       ${hasPrev ? statCard({
@@ -225,13 +240,6 @@
       cur: wkStreak(wk.start, wk.end),
       prev: wkStreak(St().addDays(wk.start, -7), St().addDays(wk.end, -7))
     };
-    // Longest run of consecutive rest days (no workout) inside each week window.
-    // The still-running current week only counts days up to yesterday — today is
-    // not over and future days don't exist yet. Lower is better: 0 = trained daily.
-    const wkRest = {
-      cur: St().longestRestStreak(yearWk, wk.start, wk.end, today),
-      prev: St().longestRestStreak(yearWk, St().addDays(wk.start, -7), St().addDays(wk.end, -7), today)
-    };
     // Best day = the single day with the most calories in the period (date + kcal).
     const bestDayOf = (rows) => {
       let best = null;
@@ -244,7 +252,6 @@
       cur: bestDayOf(yearWk.filter((w) => w.date >= wk.start && w.date <= wk.end)),
       prev: bestDayOf(yearWk.filter((w) => w.date >= St().addDays(wk.start, -7) && w.date <= St().addDays(wk.end, -7)))
     };
-    // Previous calendar month (December of the previous year when in January).
     const prevMonth = month > 1 ? months[month - 2] : St().monthlyStats(all, year - 1)[11];
     const curDaysInPeriod = St().daysInMonth(year, month);
     const prevDaysInPeriod = month > 1 ? St().daysInMonth(year, month - 1) : St().daysInMonth(year - 1, 12);
@@ -253,14 +260,6 @@
     const moBest = {
       cur: bestDayOf(all.filter((w) => St().yearOf(w.date) === year && St().monthOf(w.date) === month)),
       prev: bestDayOf(all.filter((w) => St().yearOf(w.date) === prevMonthYear && St().monthOf(w.date) === prevMonthNum))
-    };
-    const moRestCurRange = St().monthRange(year, month);
-    const moRestPrevRange = St().monthRange(prevMonthYear, prevMonthNum);
-    // Longest run of consecutive rest days in the current and previous month,
-    // capped at yesterday for the still-running current month.
-    const moRest = {
-      cur: St().longestRestStreak(all, moRestCurRange.start, moRestCurRange.end, today),
-      prev: St().longestRestStreak(all, moRestPrevRange.start, moRestPrevRange.end, today)
     };
 
         parts.push(`<div class="dash-compare">
@@ -271,9 +270,10 @@
         pct: St().pctVsPrev(wk.cur.days, wk.prev.days),
         vs: "last week",
         period: "week",
-        cur: periodMetrics(wk.cur, { daysInPeriod: 7, bestStreak: wkStreaks.cur, bestDay: wkBest.cur, restStreak: wkRest.cur, currentStreak: wkStreaks.cur }),
+        cur: periodMetrics(wk.cur, { daysInPeriod: 7, bestStreak: wkStreaks.cur, bestDay: wkBest.cur, currentStreak: wkStreaks.cur }),
         streakLabel: "Week streak",
-        prev: periodMetrics(wk.prev, { daysInPeriod: 7, bestStreak: wkStreaks.prev, bestDay: wkBest.prev, restStreak: wkRest.prev })
+        missedStreak: missedNow.streak,
+        prev: periodMetrics(wk.prev, { daysInPeriod: 7, bestStreak: wkStreaks.prev, bestDay: wkBest.prev })
       })}
       ${periodCard({
         title: "This month",
@@ -282,8 +282,9 @@
         pct: St().pctVsPrev(mStats.days, prevMonth.days),
         vs: "last month",
         period: "month",
-        cur: periodMetrics(mStats, { daysInPeriod: curDaysInPeriod, bestDay: moBest.cur, restStreak: moRest.cur, currentStreak: streak }),
-        prev: periodMetrics(prevMonth, { daysInPeriod: prevDaysInPeriod, bestDay: moBest.prev, restStreak: moRest.prev })
+        cur: periodMetrics(mStats, { daysInPeriod: curDaysInPeriod, bestDay: moBest.cur, currentStreak: streak }),
+        missedStreak: missedNow.streak,
+        prev: periodMetrics(prevMonth, { daysInPeriod: prevDaysInPeriod, bestDay: moBest.prev })
       })}
     </div>`);
 
@@ -527,7 +528,7 @@
    * own delta pill. Shares the large-card tier (title + sub) with the chart
    * cards below it.
    */
-  function periodCard({ title, sub, value, pct, vs, period, cur, prev, streakLabel }) {
+  function periodCard({ title, sub, value, pct, vs, period, cur, prev, streakLabel, missedStreak }) {
     // Hover tip (revealed after 2s on a pill): the previous period's actual value.
     const tip = prev.days
       ? { label: "Last " + period + ":", value: St().fmtNum(prev.days) + (prev.days === 1 ? " active day" : " active days") }
@@ -544,7 +545,7 @@
             ${pctPill(pct, vs, tip)}
           </div>
           <div class="stat-mini-grid">
-            ${metricTile("Rest streak", cur.restStreak, prev.restStreak, (v) => v + " days", period, "", { lowerIsBetter: true, emptyWhenZero: false })}
+            ${metricTile("Missed days streak", missedStreak != null ? missedStreak : cur.missedStreak, null, (v) => v + " days", period, "", { emptyWhenZero: false, tip: "Consecutive completed days classified as Missed since the most recent workout. Only a workout resets it; rest days do not count as missed." })}
             ${metricTile("Calories", cur.calories, prev.calories, (v) => St().fmtNum(v), period, "kcal")}
             ${metricTile("Duration", cur.duration, prev.duration, (v) => St().fmtDuration(v), period)}
             ${metricTile("Avg kcal / active day", cur.avgCal, prev.avgCal, (v) => St().fmtNum(v), period, "kcal")}
@@ -561,7 +562,7 @@
   /**
    * Normalize a week/month stats object for the metric tiles. Computes the
    * per-workout averages from the raw aggregates so both periods behave
-   * identically; opts: { daysInPeriod, bestStreak, restStreak, bestDay } for
+   * identically; opts: { daysInPeriod, bestStreak, bestDay } for
    * metrics that need the period length or a run-of-days computation the
    * stats object lacks.
    */
@@ -577,17 +578,17 @@
       calPerDay: o.daysInPeriod ? s.calories / o.daysInPeriod : null,
       curStreak: o.currentStreak != null ? o.currentStreak : null,
       bestDay: o.bestDay != null ? o.bestDay : null,
-      bestStreak: o.bestStreak != null ? o.bestStreak : (s.bestStreak != null ? s.bestStreak : null),
-      restStreak: o.restStreak != null ? o.restStreak : (s.restStreak != null ? s.restStreak : null)
+      bestStreak: o.bestStreak != null ? o.bestStreak : (s.bestStreak != null ? s.bestStreak : null)
     };
   }
 
   /**
    * Compact stat tile: label + current value + signed % pill vs the previous
    * period. opts: { lowerIsBetter } flips the pill colors so a drop reads
-   * green (used for rest days, where less is good); { emptyWhenZero: false }
-   * keeps 0 meaningful instead of collapsing the tile to an em dash (a rest
-   * streak of 0 days means "trained every single day in the period").
+   * green (used for missed streaks, where less is good); { emptyWhenZero: false }
+   * keeps 0 meaningful instead of collapsing the tile to an em dash (a
+   * missed streak of 0 days means "no missed days right now"); { tip }
+   * adds a title tooltip explaining the metric.
    */
   function metricTile(label, cur, prev, fmt, period, unit, opts) {
     const o = opts || {};
@@ -599,7 +600,8 @@
     const val = cur > 0 ? fmt(cur) : (o.emptyWhenZero === false ? fmt(cur) : "0");
     const tip = hasPrev ? { label: "Last " + period + ":", value: fmt(prev) + (unit ? " " + unit : "") } : null;
     const pill = hasPrev ? pctPill(St().pctVsPrev(cur > 0 ? cur : 0, prev), "", tip, o.lowerIsBetter) : "";
-    return `<div class="stat-mini"><div class="l">${esc(label)}</div><div class="v">${val} ${pill}</div></div>`;
+    const title = o.tip ? ` title="${esc(o.tip)}"` : "";
+    return `<div class="stat-mini"${title}><div class="l">${esc(label)}</div><div class="v">${val} ${pill}</div></div>`;
   }
 
   /** Best-day tile: shows only the best day's date; the kcal metrics of both periods
@@ -667,11 +669,32 @@
     });
   }
 
+  /** Weekly recovery quota row for the Goals card: used vs allowed rest
+   *  days this week. A quota indicator, not a requirement — unused days are
+   *  fine. Returns null when the recovery engine is unavailable. */
+  function weeklyRestRow() {
+    try {
+      const R = window.Focus && window.Focus.Recovery;
+      if (!R || !Store().recoveryCtx) return null;
+      const ctx = Store().recoveryCtx();
+      const today = St().todayISO();
+      const limit = R.getPolicyForWeek(today, ctx.recovery, ctx.weekStartsOn);
+      const used = R.getWeeklyRestUsed(ctx.restSet, R.weekIdOf(today, ctx.weekStartsOn), ctx.weekStartsOn);
+      const remaining = Math.max(0, limit - used);
+      return {
+        label: "Rest days (this week)",
+        value: `${St().fmtNum(used)} / ${St().fmtNum(limit)}`,
+        emoji: "🛌",
+        tip: `Planned rest days used this week of ${limit} allowed · ${remaining} remaining. Unused days are fine — this is an allowance, not a requirement.${limit === 0 ? " Rest days are disabled (limit 0)." : ""}`
+      };
+    } catch (e) { return null; }
+  }
+
   /** Progress toward the user's goals (set in Settings). Shown as a stat card. */
   function goalsCardHTML() {
     const g = Store().settings.goals || {};
     const has = g.calPerDay != null || g.durPerDay != null || g.workoutsPerWeek != null;
-    if (!has) {
+    if (!has && !weeklyRestRow()) {
       return statCard({
         title: "Goals", icon: "target", cls: "amber",
         rows: [{ label: "No goals set — add them in Settings", value: "🎯", emoji: "" }]
@@ -689,14 +712,44 @@
       if (goal == null) return null;
       return { label, value: `${St().fmtNum(cur)} / ${St().fmtNum(goal)} ${unit} ${met ? "✅" : "⏳"}`, emoji: icon };
     };
+    // Weekly recovery quota: used vs allowed rest days this week. A quota
+    // indicator, not a requirement — unused days are fine, so no ✅/⏳.
+    // Shown even when no training goals are set.
+    const restRow = weeklyRestRow();
     return statCard({
       title: "Goals", icon: "target", cls: "amber",
       rows: [
         row("Calories (today)", "🔥", cal, g.calPerDay, "kcal", !!(hits && hits.calHit)),
         row("Duration (today)", "⏱️", dur, g.durPerDay, "min", !!(hits && hits.timeHit)),
-        row("Active days (this week)", "🎯", wk, g.workoutsPerWeek, "", wk >= g.workoutsPerWeek)
+        row("Active days (this week)", "🎯", wk, g.workoutsPerWeek, "", wk >= g.workoutsPerWeek),
+        restRow
       ].filter(Boolean)
     });
+  }
+
+  /** Activity-day (workout + valid rest) share of elapsed days this year.
+   *  Elapsed window runs from Jan 1 (or the activation date when tracking
+   *  began later) through today. Returns a rounded percent or null when
+   *  there is nothing to measure. Training-only metrics stay workout-only;
+   *  this general frequency counts planned recovery as activity. */
+  function recoveryFrequency(workouts, restSet, year, today, activation) {
+    const jan1 = year + "-01-01", dec31 = year + "-12-31";
+    let start = jan1;
+    if (activation && /^\d{4}-\d{2}-\d{2}$/.test(activation)) {
+      if (activation > dec31) return null;
+      if (activation > start) start = activation;
+    }
+    let end = today < dec31 ? today : dec31;
+    if (end < start) return null;
+    const days = new Set();
+    for (const w of workouts || []) {
+      if (w && typeof w.date === "string" && w.date >= start && w.date <= end) days.add(w.date);
+    }
+    if (restSet) restSet.forEach((d) => { if (d >= start && d <= end) days.add(d); });
+    if (!days.size) return null;
+    let elapsed = 0;
+    for (let d = start; d <= end; d = St().addDays(d, 1)) elapsed++;
+    return elapsed ? Math.round((days.size / elapsed) * 100) : null;
   }
 
   /** Workouts from the most recent N distinct workout days (all workouts on those days). */
