@@ -12,7 +12,8 @@
 <script src="../lib/fonts/fonts.js"></script>
 <script src="../js/seed-data.js"></script>
 <script src="../js/version.js"></script>
-<script src="../js/store.js?v=13"></script>
+<script src="../js/recoveryEngine.js?v=1"></script>
+<script src="../js/store.js?v=14"></script>
 <script src="../js/stats.js?v=17"></script>
 <script src="../js/insightsEngine.js?v=3"></script>
 <script src="../js/progressEngine.js?v=7"></script>
@@ -58,6 +59,7 @@ function ok(name, cond, extra) {
 }
 function dump() {
   out.textContent = "PULSE-SMOKE-RESULT pass=" + pass + " fail=" + fail + "\n" + lines.join("\n");
+  try { fetch("/__result", { method: "POST", body: out.textContent }); } catch (e) {}
 }
 
 (async function run() {
@@ -1706,6 +1708,58 @@ function dump() {
     ok("valid reminder time persists", Focus.Store.settings.workoutReminderTime === "07:30", "got " + Focus.Store.settings.workoutReminderTime);
     await Focus.Store.setSettings({ workoutReminderTime: origRemTime });
     Focus.UI.renderProgress();
+    // --- Weekly Recovery System: settings, classification, streaks ---
+    const R = Focus.Recovery;
+    ok("recovery engine loaded", !!R && R.DEFAULT_ALLOWED === 1);
+    ok("recovery sanitize 0..6, reject 7/-1/abc", R.sanitizeAllowed(0) === 0 && R.sanitizeAllowed(6) === 6 && R.sanitizeAllowed(7) === null && R.sanitizeAllowed(-1) === null && R.sanitizeAllowed("abc") === null);
+    ok("recovery clamp falls back to 1", R.clampAllowed("x") === 1 && R.clampAllowed(3) === 3);
+    const rec0 = Focus.Store.getRecovery();
+    ok("recovery activation date persisted", typeof rec0.activationDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rec0.activationDate), JSON.stringify(rec0.activationDate));
+    ok("recovery default limit is 1", rec0.allowedPerWeek === 1, "got " + rec0.allowedPerWeek);
+    ok("recovery history has an entry", Array.isArray(rec0.history) && rec0.history.length >= 1);
+    const clsCtx = { workoutSet: new Set(["2026-08-10"]), restSet: new Set(["2026-08-11"]), activationDate: "2026-08-01", today: "2026-08-12" };
+    ok("classify PRE before activation", R.classifyDay("2026-07-31", clsCtx) === "PRE");
+    ok("classify FUTURE", R.classifyDay("2026-08-13", clsCtx) === "FUTURE");
+    ok("classify today without record is PENDING", R.classifyDay("2026-08-12", clsCtx) === "PENDING");
+    ok("classify WORKOUT/REST/MISSED", R.classifyDay("2026-08-10", clsCtx) === "WORKOUT" && R.classifyDay("2026-08-11", clsCtx) === "REST" && R.classifyDay("2026-08-09", clsCtx) === "MISSED");
+    const limCtx = (used, limit) => ({ workoutSet: new Set(["2026-08-10"]), restSet: new Set(), activationDate: "2026-08-01", today: "2026-08-12", weekStartsOn: "monday", recovery: { allowedPerWeek: limit, history: [{ weekId: R.weekIdOf("2026-08-10", "monday"), limit }], activationDate: "2026-08-01" } });
+    ok("zero rest days blocks everything", R.canRegisterRest("2026-08-11", limCtx(0, 0)).code === "WEEKLY_LIMIT_REACHED");
+    const ctxA = { workoutSet: new Set(["2026-08-03"]), restSet: new Set(["2026-08-04", "2026-08-05"]), activationDate: "2026-08-01", today: "2026-08-07", weekStartsOn: "monday", recovery: { allowedPerWeek: 2, history: [{ weekId: "2026-08-03", limit: 2 }], activationDate: "2026-08-01" } };
+    ok("scenario A: Thu MISSED starts streak=1", R.computeMissedStreak(ctxA).streak === 1, JSON.stringify(R.computeMissedStreak(ctxA)));
+    ok("scenario A: REST before first MISSED allowed", R.canRegisterRest("2026-08-04", { workoutSet: new Set(["2026-08-03"]), restSet: new Set(), activationDate: "2026-08-01", today: "2026-08-08", weekStartsOn: "monday", recovery: ctxA.recovery }).ok === true);
+    const ctxB = { workoutSet: new Set(), restSet: new Set(), activationDate: "2026-08-03", today: "2026-08-09", weekStartsOn: "monday", recovery: { allowedPerWeek: 2, history: [{ weekId: "2026-08-03", limit: 2 }], activationDate: "2026-08-03" } };
+    const vB = R.canRegisterRest("2026-08-08", ctxB);
+    ok("scenario B: REST blocked during missed streak", vB.ok === false && vB.code === "MISSED_STREAK_ACTIVE", JSON.stringify(vB));
+    const ctxC = { workoutSet: new Set(["2026-08-03"]), restSet: new Set(["2026-08-04"]), activationDate: "2026-08-01", today: "2026-08-08", weekStartsOn: "monday", recovery: { allowedPerWeek: 2, history: [{ weekId: "2026-08-03", limit: 2 }], activationDate: "2026-08-01" } };
+    ok("scenario C: REST blocked after MISSED", R.canRegisterRest("2026-08-06", ctxC).code === "MISSED_STREAK_ACTIVE");
+    const ctxD = { workoutSet: new Set(), restSet: new Set(), activationDate: "2026-07-27", today: "2026-08-12", weekStartsOn: "monday", recovery: { allowedPerWeek: 2, history: [{ weekId: "2026-08-10", limit: 2 }], activationDate: "2026-07-27" } };
+    ok("scenario D: week boundary never resets streak", R.canRegisterRest("2026-08-10", ctxD).code === "MISSED_STREAK_ACTIVE");
+    const ctxE = { workoutSet: new Set(["2026-08-11"]), restSet: new Set(), activationDate: "2026-08-01", today: "2026-08-12", weekStartsOn: "monday", recovery: { allowedPerWeek: 2, history: [{ weekId: "2026-08-10", limit: 2 }], activationDate: "2026-08-01" } };
+    ok("scenario E: workout resets streak, REST allowed", R.computeMissedStreak(ctxE).streak === 0 && R.canRegisterRest("2026-08-12", ctxE).ok === true);
+    ok("REST does not increment or clear streak (stays 1)", R.computeMissedStreak({ workoutSet: new Set(["2026-08-03"]), restSet: new Set(["2026-08-04"]), activationDate: "2026-08-01", today: "2026-08-06" }).streak === 1);
+    const retroBase = { workoutSet: new Set(["2026-08-03"]), restSet: new Set(), activationDate: "2026-08-01", today: "2026-08-08", weekStartsOn: "monday", recovery: { allowedPerWeek: 2, history: [{ weekId: "2026-08-03", limit: 2 }], activationDate: "2026-08-01" } };
+    ok("retro: first MISSED Tue->REST valid", R.canRegisterRest("2026-08-04", retroBase).ok === true);
+    const retro2 = Object.assign({}, retroBase, { restSet: new Set(["2026-08-04"]) });
+    ok("retro: second consecutive Wed->REST blocked when Tue still missed", R.canRegisterRest("2026-08-05", retroBase).code === "MISSED_STREAK_ACTIVE");
+    ok("weekly usage counts dates in week", R.getWeeklyRestUsed(new Set(["2026-08-04", "2026-08-05", "2026-08-11"]), "2026-08-03", "monday") === 2);
+    ok("remaining = max(0, limit-used)", R.getRemaining(1, 2) === 0 && R.getRemaining(2, 1) === 1);
+    const histRec = { allowedPerWeek: 1, history: [{ weekId: "2026-07-27", limit: 2 }, { weekId: "2026-08-03", limit: 1 }], activationDate: "2026-07-01" };
+    ok("historical weeks keep old limits", R.getPolicyForWeek("2026-07-28", histRec, "monday") === 2 && R.getPolicyForWeek("2026-08-04", histRec, "monday") === 1);
+    const yctx = { workoutSet: new Set(["2026-08-10"]), restSet: new Set(["2026-08-11"]), activationDate: "2026-08-01", today: "2026-08-12" };
+    const yrs = R.yearRecoveryStats(2026, yctx);
+    ok("year stats count rest=1 and missed excludes today", yrs.restDays === 1 && yrs.missedDays === 9, JSON.stringify(yrs));
+    const bd = R.weekdayBreakdown(2026, yctx, "monday");
+    ok("weekday breakdown has Mon..Sun and eligible denominators", bd.days[0] === "Monday" && bd.days.length === 7, JSON.stringify(bd.days));
+    await Focus.Store.setAllowedRest(2);
+    ok("store setAllowedRest(2) persists", Focus.Store.getRecovery().allowedPerWeek === 2);
+    const addR = await Focus.Store.addRest({ date: "2026-08-12", notes: "recovery test" });
+    ok("store addRest validates and saves", addR.ok === true && Focus.Store.restDateSet().has("2026-08-12"), JSON.stringify(addR.code));
+    await Focus.Store.setAllowedRest(1);
+    ok("lowering limit grandfathers existing rests", Focus.Store.restDateSet().has("2026-08-12") && Focus.Store.getRecovery().allowedPerWeek === 1);
+    await Focus.Store.deleteRest("2026-08-12");
+    await Focus.Store.setAllowedRest(1);
+    ok("store rest cleanup + limit back to 1", !Focus.Store.restDateSet().has("2026-08-12") && Focus.Store.getRecovery().allowedPerWeek === 1);
+
     ok("progress returns to BMI-missing state without height source", /weight and height for BMI/i.test(document.getElementById("progressCompCard").textContent));
 
   } catch (e) {

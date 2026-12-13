@@ -9,7 +9,7 @@
   "use strict";
 
   const DB_NAME = "focus-tracker";
-  const DB_VERSION = 2;
+  const DB_VERSION = 3;
 
   /* Curated color-theme ids (mirrors Focus.UI.COLOR_THEMES). */
   const CTHEMES = ["focus-classic", "dracula", "monokai", "ember", "nord", "forest"];
@@ -18,6 +18,7 @@
   const state = {
     workouts: [],
     measurements: [],
+    rests: [],               // [{ date:"YYYY-MM-DD", notes, createdAt, updatedAt }]
     settings: {},          // plain object persisted under key 'app'
     ready: false
   };
@@ -69,6 +70,16 @@
     };
   }
 
+  function makeRest(data) {
+    const t = nowIso();
+    return {
+      date: data.date,
+      notes: data.notes != null ? String(data.notes).slice(0, 500) : "",
+      createdAt: data.createdAt || t,
+      updatedAt: data.updatedAt || t
+    };
+  }
+
   /* ---------------- IndexedDB plumbing ---------------- */
 
   function openDB() {
@@ -88,6 +99,10 @@
         }
         if (!d.objectStoreNames.contains("settings")) {
           d.createObjectStore("settings", { keyPath: "k" });
+        }
+        // v3: one canonical Rest Day per local calendar date (keyPath date).
+        if (!d.objectStoreNames.contains("rests")) {
+          d.createObjectStore("rests", { keyPath: "date" });
         }
       };
       req.onsuccess = () => { db = req.result; resolve(db); };
@@ -162,15 +177,19 @@
 
     get workouts() { return state.workouts; },
     get measurements() { return state.measurements; },
+    get rests() { return state.rests; },
     get settings() { return state.settings; },
     get ready() { return state.ready; },
 
     /** Boot: open DB, load everything into memory. */
     async init() {
       await openDB();
+      let rests = [];
+      try { rests = await getAll("rests"); } catch (e) { rests = []; /* pre-v3 database: store created on upgrade */ }
       const [w, m, s] = await Promise.all([getAll("workouts"), getAll("measurements"), loadSettings()]);
       state.workouts = w.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.measurements = m.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
+      state.rests = (rests || []).filter((r) => r && typeof r.date === "string").sort((a, b) => a.date < b.date ? -1 : 1);
       const defaults = { theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null, seedVersion: 0, weightUnit: "lb", sex: "male", height: null, heightUnit: "cm", age: null, neck: null, neckUnit: "cm", ctheme: "ember", accent: "violet", animations: true, backupReminder: true, backupReminderDays: 10, workoutReminder: false, workoutReminderTime: "18:00", weekStartsOn: "monday", customTypes: [], removedTypes: [], goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } };
       state.settings = Object.assign({}, defaults, s);
       // Color theme: installs with no ctheme (or a stale value) fall back to
@@ -179,6 +198,44 @@
       if (!CTHEMES.includes(state.settings.ctheme)) state.settings.ctheme = "ember";
       if (state.settings.weekStartsOn !== "sunday" && state.settings.weekStartsOn !== "monday") state.settings.weekStartsOn = "monday";
       state.settings.goals = Object.assign({}, defaults.goals, s.goals || {});
+
+      // ----- Weekly Recovery activation (v3, idempotent) -----
+      // The recovery system begins the first time the app boots after this
+      // implementation. The activation local date is generated once and
+      // preserved; dates before it are outside recovery tracking (PRE).
+      const R = (window.Focus && window.Focus.Recovery) || null;
+      const localToday = toISODate(new Date());
+      let recoveryTouched = false;
+      if (!state.settings.recovery || typeof state.settings.recovery !== "object" || !state.settings.recovery.activationDate) {
+        const fresh = R ? R.defaultRecovery(localToday) : { enabled: true, activationDate: localToday, allowedPerWeek: 1, history: [], version: 1 };
+        // Preserve a user-set limit if one somehow exists without activation.
+        if (state.settings.recovery && state.settings.recovery.allowedPerWeek != null && R) {
+          const lim = R.clampAllowed(state.settings.recovery.allowedPerWeek);
+          fresh.allowedPerWeek = lim;
+          fresh.history = [{ weekId: R.weekIdOf(localToday, state.settings.weekStartsOn || "monday"), limit: lim, changedAt: nowIso() }];
+        }
+        state.settings.recovery = fresh;
+        recoveryTouched = true;
+      } else if (R) {
+        const norm = R.normalizeRecovery(state.settings.recovery, state.settings.weekStartsOn || "monday", localToday);
+        if (JSON.stringify(norm) !== JSON.stringify(state.settings.recovery)) {
+          state.settings.recovery = norm;
+          recoveryTouched = true;
+        }
+      }
+      // Deduplicate rest records by date (one canonical state per day).
+      const rSeen = new Set();
+      const cleanRests = [];
+      for (const r of state.rests) {
+        if (!r || !/^\d{4}-\d{2}-\d{2}$/.test(r.date) || rSeen.has(r.date)) continue;
+        rSeen.add(r.date);
+        cleanRests.push({ date: r.date, notes: r.notes != null ? String(r.notes).slice(0, 500) : "", createdAt: r.createdAt || nowIso(), updatedAt: r.updatedAt || nowIso() });
+      }
+      if (cleanRests.length !== state.rests.length) {
+        state.rests = cleanRests;
+        try { await bulkPut("rests", state.rests); } catch (e) { /* read-only context */ }
+        recoveryTouched = true;
+      }
 
       // ----- one-time integrity pass over stored data -----
       // IDs are structurally unique in IndexedDB (keyPath "id"), but this
@@ -217,7 +274,7 @@
         state.settings.removedTypes = removedTypes;
         touched++;
       }
-      if (touched) {
+      if (touched || recoveryTouched) {
         await bulkPut("workouts", state.workouts);
         await bulkPut("measurements", state.measurements);
         await saveSettings();
@@ -288,6 +345,114 @@
       await del("workouts", id);
       state.workouts = state.workouts.filter((x) => x.id !== id);
       this.notify();
+    },
+
+    /* ----- recovery: rests + policy (centralized validation) ----- */
+    get rests2() { return state.rests; },
+    workoutDateSet() { return new Set(state.workouts.map((w) => w.date)); },
+    restDateSet() { return new Set(state.rests.map((r) => r.date)); },
+    getRecovery() {
+      const R = (window.Focus && window.Focus.Recovery) || null;
+      if (!R) return state.settings.recovery;
+      const localToday = toISODate(new Date());
+      return R.normalizeRecovery(state.settings.recovery, state.settings.weekStartsOn || "monday", localToday);
+    },
+    recoveryCtx(extra) {
+      const R = (window.Focus && window.Focus.Recovery) || null;
+      const localToday = toISODate(new Date());
+      return Object.assign({
+        workoutSet: this.workoutDateSet(),
+        restSet: this.restDateSet(),
+        activationDate: this.getRecovery().activationDate,
+        today: localToday,
+        weekStartsOn: state.settings.weekStartsOn || "monday",
+        recovery: this.getRecovery()
+      }, extra || {});
+    },
+    /** Set weekly allowance 0-6. Affects current + future weeks; completed
+     *  weeks keep their historical limit. Existing rests are grandfathered. */
+    async setAllowedRest(limit) {
+      const R = (window.Focus && window.Focus.Recovery) || null;
+      if (!R) throw new Error("Recovery engine unavailable.");
+      const n = R.sanitizeAllowed(limit);
+      if (n == null) throw new Error("Allowed Rest Days must be a whole number from 0 to 6.");
+      const rec = this.getRecovery();
+      const localToday = toISODate(new Date());
+      const weekStartsOn = state.settings.weekStartsOn || "monday";
+      const wid = R.weekIdOf(localToday, weekStartsOn);
+      rec.allowedPerWeek = n;
+      const hist = (rec.history || []).filter((h) => h && h.weekId !== wid);
+      hist.push({ weekId: wid, limit: n, changedAt: nowIso() });
+      hist.sort((a, b) => a.weekId < b.weekId ? -1 : 1);
+      rec.history = hist;
+      state.settings.recovery = rec;
+      await saveSettings();
+      this.notify();
+      return rec;
+    },
+    /** Validated REST creation. Returns { ok, code, message, ... }. */
+    async addRest(data, opts) {
+      const R = (window.Focus && window.Focus.Recovery) || null;
+      if (!R) throw new Error("Recovery engine unavailable.");
+      const date = (data && data.date) || "";
+      if (!R.validISO(date)) return { ok: false, code: "INVALID_DATE", message: "Pick a valid date." };
+      const notes = data.notes != null ? String(data.notes).slice(0, 500) : "";
+      const verdict = R.canRegisterRest(date, Object.assign(this.recoveryCtx(), opts || {}));
+      if (!verdict.ok) return verdict;
+      const rec = makeRest({ date, notes });
+      await put("rests", rec);
+      state.rests = [...state.rests.filter((r) => r.date !== date), rec].sort((a, b) => a.date < b.date ? -1 : 1);
+      this.notify();
+      return Object.assign({ ok: true, record: rec }, verdict);
+    },
+    async updateRest(date, patch) {
+      const r = state.rests.find((x) => x.date === date);
+      if (!r) return null;
+      const updated = Object.assign({}, r, { notes: patch && patch.notes != null ? String(patch.notes).slice(0, 500) : r.notes, updatedAt: nowIso() });
+      await put("rests", updated);
+      state.rests = state.rests.map((x) => x.date === date ? updated : x);
+      this.notify();
+      return updated;
+    },
+    async deleteRest(date) {
+      await del("rests", date);
+      state.rests = state.rests.filter((x) => x.date !== date);
+      this.notify();
+    },
+    /** REST -> WORKOUT conversion: remove rest, add workout atomically. */
+    async convertRestToWorkout(date, workoutData) {
+      const existing = state.rests.find((x) => x.date === date);
+      const notes = workoutData && workoutData.notes ? workoutData.notes : (existing ? existing.notes : "");
+      const w = makeWorkout(Object.assign({}, workoutData, { date, notes }));
+      await put("workouts", w);
+      if (existing) await del("rests", date);
+      state.workouts.push(w);
+      state.workouts.sort(byDateThenId);
+      if (existing) state.rests = state.rests.filter((x) => x.date !== date);
+      this.notify();
+      return w;
+    },
+    /** WORKOUT -> REST conversion (validated, notes preserved). */
+    async convertWorkoutToRest(date, opts) {
+      const R = (window.Focus && window.Focus.Recovery) || null;
+      if (!R) throw new Error("Recovery engine unavailable.");
+      const verdict = R.canRegisterRest(date, Object.assign(this.recoveryCtx(), { allowConvert: true }, opts || {}));
+      if (!verdict.ok) return verdict;
+      const dayWorkouts = state.workouts.filter((w) => w.date === date);
+      const notes = dayWorkouts.map((w) => w.notes).filter(Boolean).join(" · ").slice(0, 500);
+      const t = db.transaction(["workouts", "rests"], "readwrite");
+      await new Promise((resolve, reject) => {
+        t.oncomplete = () => resolve();
+        t.onerror = () => reject(t.error);
+        const wo = t.objectStore("workouts");
+        const ro = t.objectStore("rests");
+        dayWorkouts.forEach((w) => wo.delete(w.id));
+        ro.put(makeRest({ date, notes }));
+      });
+      state.workouts = state.workouts.filter((w) => w.date !== date);
+      state.rests = [...state.rests.filter((r) => r.date !== date), makeRest({ date, notes })].sort((a, b) => a.date < b.date ? -1 : 1);
+      this.notify();
+      return Object.assign({ ok: true }, verdict);
     },
 
     /* ----- measurements ----- */
@@ -481,10 +646,12 @@
         settings: Object.assign({}, state.settings, {
           goals: Object.assign({}, state.settings.goals),
           customTypes: (state.settings.customTypes || []).slice(),
-          removedTypes: (state.settings.removedTypes || []).slice()
+          removedTypes: (state.settings.removedTypes || []).slice(),
+          recovery: Object.assign({}, state.settings.recovery, { history: ((state.settings.recovery && state.settings.recovery.history) || []).slice() })
         }),
         workouts: state.workouts.map((workout) => Object.assign({}, workout)),
-        measurements: state.measurements.map((measurement) => Object.assign({}, measurement))
+        measurements: state.measurements.map((measurement) => Object.assign({}, measurement)),
+        rests: state.rests.map((r) => Object.assign({}, r))
       };
     },
 
@@ -505,6 +672,16 @@
       }
       const prefs = this.planBackupSettings(obj.settings);
       const result = await this.importRecords(obj.workouts, obj.measurements);
+      if (Array.isArray(obj.rests)) {
+        for (const r of obj.rests) {
+          if (!r || typeof r.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(r.date)) continue;
+          if (state.rests.some((x) => x.date === r.date)) continue;
+          if (state.workouts.some((w) => w.date === r.date)) continue; // never coexist
+          const rec = makeRest(r);
+          try { await put("rests", rec); state.rests.push(rec); } catch (e) { /* keep going */ }
+        }
+        state.rests.sort((a, b) => a.date < b.date ? -1 : 1);
+      }
       if (prefs.changed.length) {
         Object.assign(state.settings, prefs.values);
         await saveSettings();
@@ -516,9 +693,10 @@
 
     /* ----- reset ----- */
     async resetAll() {
-      await Promise.all([clearStore("workouts"), clearStore("measurements")]);
+      await Promise.all([clearStore("workouts"), clearStore("measurements"), clearStore("rests")]);
       state.workouts = [];
       state.measurements = [];
+      state.rests = [];
       this.notify();
     }
   };
@@ -568,6 +746,17 @@
         weight: num(g.weight),
         goalWeightUnit: ["kg", "lb"].includes(g.goalWeightUnit) ? g.goalWeightUnit : null
       };
+    }
+    if (raw.recovery && typeof raw.recovery === "object") {
+      const R = (window.Focus && window.Focus.Recovery) || null;
+      const rec = {};
+      if (typeof raw.recovery.activationDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.recovery.activationDate)) rec.activationDate = raw.recovery.activationDate;
+      if (R && R.sanitizeAllowed(raw.recovery.allowedPerWeek) != null) rec.allowedPerWeek = R.sanitizeAllowed(raw.recovery.allowedPerWeek);
+      if (Array.isArray(raw.recovery.history)) {
+        const h = raw.recovery.history.filter((x) => x && typeof x.weekId === "string" && R && R.sanitizeAllowed(x.limit) != null).map((x) => ({ weekId: x.weekId, limit: R.sanitizeAllowed(x.limit), changedAt: x.changedAt || null }));
+        if (h.length) rec.history = h;
+      }
+      if (Object.keys(rec).length) out.recovery = Object.assign({}, state.settings.recovery || {}, rec);
     }
     return out;
   }
