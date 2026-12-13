@@ -453,13 +453,13 @@
             </div>
             <div class="field">
               <label for="qaDuration">Duration (min)</label>
-              <input class="input" id="qaDuration" name="duration" type="number" min="0" step="1" placeholder="45">
+              <input class="input" id="qaDuration" name="duration" type="number" min="0" step="1" placeholder="e.g. 45">
             </div>
             <div class="field">
               <label for="qaCalories">Calories</label>
               <div style="display:flex;gap:8px;align-items:stretch">
-                <input class="input" id="qaCalories" name="calories" type="number" min="0" step="1" placeholder="420" style="flex:1;min-width:0">
-                <button type="button" class="mini-btn" data-action="toggle-qa-notes" title="Add notes" aria-label="Add notes" style="flex:0 0 auto;width:40px;height:auto">📝</button>
+                <input class="input" id="qaCalories" name="calories" type="number" min="0" step="1" placeholder="e.g. 420" style="flex:1;min-width:0">
+                <button type="button" class="mini-btn" data-action="toggle-qa-notes" title="Add notes" aria-label="Add notes" style="flex:0 0 auto;padding:0 12px;height:auto;font-size:13px;font-weight:600;gap:6px">Notes 📝</button>
               </div>
             </div>
             <div class="field" id="qaNotesWrap" hidden style="grid-column:1/-1">
