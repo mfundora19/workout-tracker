@@ -26,7 +26,7 @@
 <script src="../js/ui/shared/forms.js?v=1"></script>
 <script src="../js/ui/views/dashboard.js?v=5"></script>
 <script src="../js/ui/views/calendar.js?v=1"></script>
-<script src="../js/ui/views/tools.js?v=2"></script>
+<script src="../js/ui/views/tools.js?v=3"></script>
 <script src="../js/ui/views/settings.js?v=1"></script>
 <script src="../js/ui/views/progress.js?v=4"></script>
 <script src="../js/ui/views/data.js?v=1"></script>
@@ -1415,6 +1415,7 @@ function dump() {
     document.getElementById("bfInfoBtn").click();
     const popTxt = (document.querySelector(".info-pop") || {}).textContent || "";
     ok("info popover shows male body-fat ranges", !!document.querySelector(".info-pop") && popTxt.includes("Essential fat") && popTxt.includes("2 – 5%") && popTxt.includes("U.S. Navy"), popTxt.slice(0, 80));
+    ok("body-fat popover marks your range", !!document.querySelector(".info-pop .info-row.is-active"));
     Focus.UI.closeInfoPopover();
     ok("info popover closes", !document.querySelector(".info-pop"));
     document.getElementById("bmiHeight").value = "175";
@@ -1546,6 +1547,7 @@ function dump() {
     document.querySelector('#progressCompCard [data-comp-info="bmi"]').click();
     await new Promise((r) => setTimeout(r, 20));
     ok("BMI popover lists WHO bands with your band highlighted", /Normal weight/.test(document.querySelector(".info-pop").textContent) && !!document.querySelector(".info-pop .info-row.is-active"));
+    ok("BMI popover shows all 8 WHO bands (thinness x3, obesity classes)", document.querySelectorAll(".info-pop .info-row").length === 8 && /Severe thinness/.test(document.querySelector(".info-pop").textContent) && /Obesity class III/.test(document.querySelector(".info-pop").textContent), "rows=" + document.querySelectorAll(".info-pop .info-row").length);
     escClose();
     document.querySelector('#progressCompCard [data-comp-info="waist"]').click();
     await new Promise((r) => setTimeout(r, 20));

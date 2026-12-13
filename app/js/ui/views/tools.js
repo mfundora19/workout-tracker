@@ -121,14 +121,18 @@
     document.addEventListener("keydown", onInfoEsc);
   }
 
-  function openInfoPopover(anchor, sex) {
+  function openInfoPopover(anchor, sex, bf) {
     const ranges = St().bfInfoRanges(sex);
+    // Mark the band the current body-fat value falls in (when known), using
+    // the same ACE cut-offs the app labels you with.
+    const v = Number(bf);
+    const active = !(v > 0) ? -1 : sex === "female"
+      ? (v <= 13 ? 0 : v <= 16 ? 1 : v <= 20 ? 2 : v <= 24 ? 3 : v <= 31 ? 4 : v <= 37 ? 5 : 6)
+      : (v <= 5 ? 0 : v <= 10 ? 1 : v <= 13 ? 2 : v <= 17 ? 3 : v <= 24 ? 4 : v <= 30 ? 5 : 6);
     openInfoPop(anchor, `
       <b>Body-fat reference ranges — ${sex === "female" ? "women" : "men"}</b>
-      <div class="info-rows">
-        ${ranges.map((r) => `<div class="info-row"><span>${esc(r.label)}</span><b>${r.range}</b></div>`).join("")}
-      </div>
-      <p>U.S. Navy circumference method · estimates, not a medical diagnosis.</p>`);
+      ${compInfoRows(ranges, active)}
+      <p>${active >= 0 ? "Your range is marked. " : ""}U.S. Navy circumference method · estimates, not a medical diagnosis.</p>`);
   }
 
   /** Reference-range rows sharing the body-fat popover look; the row matching
@@ -139,17 +143,23 @@
 
   function openBmiPopover(anchor, bmi) {
     const v = Number(bmi);
+    // Full WHO bands — the same 8 categories the app uses to label your BMI,
+    // so the popover explains the exact label you see (not a collapsed set).
     const rows = [
-      { label: "Underweight", range: "below 18.5" },
+      { label: "Severe thinness", range: "below 16" },
+      { label: "Moderate thinness", range: "16 – 17" },
+      { label: "Mild thinness", range: "17 – 18.5" },
       { label: "Normal weight", range: "18.5 – 25" },
       { label: "Overweight", range: "25 – 30" },
-      { label: "Obesity", range: "30 and above" }
+      { label: "Obesity class I", range: "30 – 35" },
+      { label: "Obesity class II", range: "35 – 40" },
+      { label: "Obesity class III", range: "40 and above" }
     ];
-    const active = !(v > 0) ? -1 : v < 18.5 ? 0 : v < 25 ? 1 : v < 30 ? 2 : 3;
+    const active = !(v > 0) ? -1 : v < 16 ? 0 : v < 17 ? 1 : v < 18.5 ? 2 : v < 25 ? 3 : v < 30 ? 4 : v < 35 ? 5 : v < 40 ? 6 : 7;
     openInfoPop(anchor, `
       <b>BMI reference ranges (WHO)</b>
       ${compInfoRows(rows, active)}
-      <p>Your BMI is marked. BMI can't tell muscle from fat — read it with body fat %.</p>`);
+      <p>Your BMI is marked. Underweight splits into three bands and obesity into three classes. BMI can't tell muscle from fat — read it with body fat %.</p>`);
   }
 
   function openMassPopover(anchor, composition, kind) {
@@ -192,7 +202,7 @@
         e.stopPropagation();
         const ctx = getCtx() || {};
         const kind = btn.dataset.compInfo;
-        if (kind === "bf") openInfoPopover(btn, ctx.sex || "male");
+        if (kind === "bf") openInfoPopover(btn, ctx.sex || "male", ctx.composition ? ctx.composition.bodyFat : null);
         else if (kind === "bmi") openBmiPopover(btn, ctx.bmi);
         else if (kind === "lean" || kind === "fat") { if (ctx.composition) openMassPopover(btn, ctx.composition, kind); }
         else if (kind === "waist") { if (ctx.composition) openWaistRatioPopover(btn, ctx.composition.waistHeightRatio); }
@@ -336,7 +346,8 @@
     if (infoBtn) {
       infoBtn.addEventListener("click", (e) => {
         e.stopPropagation();
-        openInfoPopover(infoBtn, Store().settings.sex || "male");
+        const cur = parseFloat((document.getElementById("bfValue") || {}).textContent);
+        openInfoPopover(infoBtn, Store().settings.sex || "male", cur);
       });
     }
   }
