@@ -294,6 +294,21 @@
       });
     });
 
+    // quick add: rest day (validated by the recovery engine, notes optional)
+    document.addEventListener("submit", (e) => {
+      if (e.target.id !== "quickRestForm") return;
+      e.preventDefault();
+      const f = e.target;
+      if (!f.date.value) f.date.value = S().todayISO();
+      const notes = f.notes ? f.notes.value.trim().slice(0, 500) : "";
+      Focus.Store.addRest({ date: f.date.value, notes }).then((res) => {
+        if (!res || !res.ok) { Focus.UI.toast((res && res.message) || "This date cannot be a rest day.", "warn"); return; }
+        Focus.UI.toast("Rest day logged 🛌");
+        if (f.notes) f.notes.value = "";
+        renderCurrent();
+      });
+    });
+
     document.addEventListener("change", (e) => {
       if (e.target.classList.contains("qm-type")) {
         // Each measurement row owns its custom-name input and unit select.
@@ -316,8 +331,10 @@
       document.querySelectorAll("[data-qamode]").forEach((b) => b.classList.toggle("is-active", b.dataset.qamode === Focus.UI.state.qaMode));
       const wf = document.getElementById("quickAddForm");
       const mf = document.getElementById("quickMeasForm");
+      const rf = document.getElementById("quickRestForm");
       if (wf) wf.hidden = Focus.UI.state.qaMode !== "workout";
       if (mf) mf.hidden = Focus.UI.state.qaMode !== "measurement";
+      if (rf) rf.hidden = Focus.UI.state.qaMode !== "rest";
     });
 
     // quick add: append another measurement row (same date, sensible type)
@@ -553,10 +570,24 @@
         case "delete-workout": {
           const w = Focus.Store.workouts.find((x) => x.id === id);
           if (!w) break;
+          // Deleting a workout can invalidate later Rest Days under the
+          // missed-streak rule — surface the impact, never silently delete.
+          const R = window.Focus && window.Focus.Recovery;
+          const sameDay = Focus.Store.workouts.filter((x) => x.date === w.date && x.id !== w.id);
+          const impact = (R && !sameDay.length) ? R.impactOfWorkoutRemoval(w.date, Focus.Store.recoveryCtx()) : { ok: true, affected: [] };
+          const message = impact.ok
+            ? `This will permanently remove the ${w.type} workout on ${S().prettyDate(w.date)}.`
+            : `Removing this workout would invalidate rest day${impact.affected.length === 1 ? "" : "s"} on ${impact.affected.join(", ")}. Delete the workout and ${impact.affected.length === 1 ? "that rest day" : "those rest days"} together?`;
           Focus.UI.confirmDialog({
             title: "Delete workout?",
-            message: `This will permanently remove the ${w.type} workout on ${S().prettyDate(w.date)}.`,
-            onConfirm: () => Focus.Store.deleteWorkout(id).then(() => Focus.UI.toast("Workout deleted")),
+            message,
+            onConfirm: () => Focus.Store.deleteWorkout(id).then(() => {
+              if (!impact.ok && impact.affected.length) {
+                Promise.all(impact.affected.map((d) => Focus.Store.deleteRest(d))).then(() => Focus.UI.toast("Workout and affected rest days removed"));
+              } else {
+                Focus.UI.toast("Workout deleted");
+              }
+            }),
             confirmLabel: "Delete"
           });
           break;
@@ -749,6 +780,45 @@
             Focus.UI.toast("Goals saved 🎯 — check your dashboard and calendar");
             renderCurrent();
           });
+          break;
+        }
+        case "set-allowed-rest": {
+          const n = Number(target.dataset.limit);
+          Focus.Store.setAllowedRest(n).then(() => {
+            Focus.UI.toast(`Recovery: ${n} rest day${n === 1 ? "" : "s"} per week 🛌`);
+            renderCurrent();
+          }).catch((e) => Focus.UI.toast(e.message || "Invalid limit", "warn"));
+          break;
+        }
+        case "toggle-qa-notes": {
+          const wrap = document.getElementById("qaNotesWrap");
+          if (wrap) { wrap.hidden = !wrap.hidden; if (!wrap.hidden) document.getElementById("qaNotes")?.focus(); }
+          break;
+        }
+        case "quick-rest": {
+          Focus.UI.openRestForm({ date: target.dataset.date || S().todayISO() });
+          break;
+        }
+        case "delete-rest": {
+          const date = target.dataset.date;
+          const r = Focus.Store.rests.find((x) => x.date === date);
+          if (!r) break;
+          Focus.UI.confirmDialog({
+            title: "Remove rest day?",
+            message: `This will remove the rest day on ${date}.${r.notes ? ` Notes: "${r.notes}".` : ""}`,
+            confirmLabel: "Remove",
+            onConfirm: () => Focus.Store.deleteRest(date).then(() => Focus.UI.toast("Rest day removed"))
+          });
+          break;
+        }
+        case "convert-rest-workout": {
+          const date = target.dataset.date;
+          const r = Focus.Store.rests.find((x) => x.date === date);
+          Focus.UI.openWorkoutForm({ date, notes: r ? r.notes : "" });
+          break;
+        }
+        case "convert-workout-rest": {
+          Focus.UI.confirmWorkoutToRest(target.dataset.date);
           break;
         }
         case "openmonth":

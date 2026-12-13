@@ -258,8 +258,21 @@
 
   function dayPanelHTML(iso) {
     const all = Store().workouts.filter((w) => w.date === iso);
+    const rest = Store().rests ? Store().rests.find((r) => r.date === iso) : null;
     const cal = all.reduce((s, w) => ({ calories: s.calories + (w.calories || 0), duration: s.duration + (w.duration || 0) }), { calories: 0, duration: 0 });
     const hits = St().dailyGoalStatus(Store().workouts, Store().settings.goals || {}).get(iso);
+    // A date with both records classifies as WORKOUT (workout wins); the
+    // rest entry stays stored but inactive until the workout is removed.
+    const restBlock = rest ? `
+      <div class="goal-block" style="margin-top:8px">
+        <div class="goal-row ok"><span>🛌 Rest Day</span><b>${all.length ? "inactive — workout wins" : "planned recovery"}</b></div>
+        ${rest.notes ? `<div class="goal-row"><span>Notes</span><b>${esc(rest.notes)}</b></div>` : ""}
+      </div>` : "";
+    const restActions = rest
+      ? `<button class="btn btn-ghost" data-action="convert-rest-workout" data-date="${iso}">${ICONS.plus} Log workout instead</button>
+         <button class="btn btn-ghost" data-action="delete-rest" data-date="${iso}">Remove rest</button>`
+      : (!all.length ? `<button class="btn btn-ghost" data-action="quick-rest" data-date="${iso}">🛌 Add rest day</button>` : "");
+    const convertAction = all.length ? `<button class="btn btn-ghost" data-action="convert-workout-rest" data-date="${iso}">🛌 Convert to rest</button>` : "";
     return `
       <div class="card day-panel">
         <div>
@@ -272,6 +285,7 @@
           <div class="t"><b>${cal.duration ? St().fmtDuration(cal.duration) : "—"}</b><span>time</span></div>
         </div>
         ${dayGoalsHTML(cal.calories, cal.duration, hits)}
+        ${restBlock}
         <div class="day-wk-list">
           ${all.map((w) => {
             return `
@@ -288,6 +302,8 @@
         </div>
         <div class="day-actions">
           <button class="btn btn-primary" data-action="quick-add" data-date="${iso}">${ICONS.plus} Add workout</button>
+          ${restActions}
+          ${convertAction}
           <button class="btn btn-ghost" data-action="add-measurement" data-date="${iso}">${ICONS.scale} Add measurement</button>
         </div>
       </div>`;

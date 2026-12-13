@@ -365,6 +365,24 @@
     }
   }
 
+  /** Availability line for the Quick Add rest form (today's week by default).
+   *  Remaining quota never overrides the missed-streak block. */
+  function quickRestInfoHTML() {
+    const R = window.Focus && window.Focus.Recovery;
+    if (!R) return "Rest days pause training without breaking consistency.";
+    try {
+      const today = St().todayISO();
+      const ctx = Store().recoveryCtx ? Store().recoveryCtx() : null;
+      if (!ctx) return "Rest days pause training without breaking consistency.";
+      const verdict = R.canRegisterRest(today, ctx);
+      if (verdict.ok) return `Allowance: ${verdict.used} of ${verdict.limit} rest days used · ${verdict.remaining + 1} available for today.`;
+      if (verdict.code === "WEEKLY_LIMIT_REACHED") return `Weekly rest limit reached — ${verdict.used} of ${verdict.limit} used. Change it in Settings › Recovery.`;
+      return verdict.message;
+    } catch (e) {
+      return "Rest days pause training without breaking consistency.";
+    }
+  }
+
   /** One row of the quick-add measurement form: type + value + unit.
    *  The date is shared above the rows, so every row defaults to it. */
   function quickMeasRowHTML(index, selectedType) {
@@ -394,15 +412,33 @@
   function quickAddCardHTML() {
     const mode = state.qaMode;
     const measTypes = state.qaMeasTypes && state.qaMeasTypes.length ? state.qaMeasTypes : ["Weight"];
+    const restInfo = quickRestInfoHTML();
     return `
       <div class="card quick-add big-card">
         <div class="card-title">
           <h3>⚡ Quick add</h3>
           <div class="seg" role="group" aria-label="Quick add type">
+            <button type="button" class="seg-btn ${mode === "rest" ? "is-active" : ""}" data-qamode="rest">🛌 Rest</button>
             <button type="button" class="seg-btn ${mode === "workout" ? "is-active" : ""}" data-qamode="workout">💪 Workout</button>
             <button type="button" class="seg-btn ${mode === "measurement" ? "is-active" : ""}" data-qamode="measurement">📏 Measurement</button>
           </div>
         </div>
+        <form id="quickRestForm" ${mode === "rest" ? "" : "hidden"}>
+          <div class="form-grid">
+            <div class="field">
+              <label for="qaRestDate">Date</label>
+              <input class="input" id="qaRestDate" name="date" type="date" value="${St().todayISO()}">
+            </div>
+            <div class="field">
+              <label for="qaRestNotes">Notes</label>
+              <input class="input" id="qaRestNotes" name="notes" type="text" maxlength="500" placeholder="Optional — e.g. recovery walk day">
+            </div>
+          </div>
+          <p class="modal-sub" id="qaRestInfo">${restInfo}</p>
+          <div class="quick-actions">
+            <button type="submit" class="btn btn-primary">${ICONS.plus} Add rest day</button>
+          </div>
+        </form>
         <form id="quickAddForm" ${mode === "workout" ? "" : "hidden"}>
           <div class="form-grid">
             <div class="field">
@@ -419,8 +455,12 @@
               <input class="input" id="qaDuration" name="duration" type="number" min="0" step="1" placeholder="45">
             </div>
             <div class="field">
-              <label for="qaCalories">Calories</label>
+              <label for="qaCalories">Calories <button type="button" class="mini-btn" data-action="toggle-qa-notes" title="Add notes" aria-label="Add notes" style="width:22px;height:22px;display:inline-flex;vertical-align:-6px">📝</button></label>
               <input class="input" id="qaCalories" name="calories" type="number" min="0" step="1" placeholder="420">
+            </div>
+            <div class="field" id="qaNotesWrap" hidden style="grid-column:1/-1">
+              <label for="qaNotes">Notes</label>
+              <input class="input" id="qaNotes" name="notes" type="text" maxlength="500" placeholder="Optional — how did it feel?">
             </div>
           </div>
           <div class="quick-actions">

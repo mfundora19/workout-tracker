@@ -144,7 +144,17 @@
           Store().updateWorkout(values.id, data).then(() => UI().toast("Workout updated"));
           close();
         } else {
-          Store().addWorkout(data).then(() => UI().toast("Workout added 💪"));
+          // REST-to-WORKOUT conversion: a workout wins the date — drop the
+          // rest record, keep its notes when the workout has none.
+          Store().addWorkout(data).then((w) => {
+            const rest = Store().rests && Store().rests.find((r) => r.date === data.date);
+            if (rest) {
+              if (!data.notes && rest.notes) Store().updateWorkout(w.id, { notes: rest.notes });
+              Store().deleteRest(data.date).then(() => UI().toast("Rest day converted to workout 💪"));
+            } else {
+              UI().toast("Workout added 💪");
+            }
+          });
           close();
         }
       },
@@ -373,11 +383,99 @@
     });
   }
 
+  /* ---------------- rest form ---------------- */
+
+  /** Modal rest-day entry: date + optional notes. Duration/calories stay
+   *  out of the payload — a REST record never holds training values. */
+  function restFormHTML(values = {}) {
+    const R = window.Focus && window.Focus.Recovery;
+    let hint = "A rest day pauses training without breaking consistency. Only a workout resets a missed-day run.";
+    try {
+      if (R && Store().recoveryCtx) {
+        const v = R.canRegisterRest(values.date || St_todayISO(), Store().recoveryCtx());
+        hint = v.ok
+          ? `This week: ${v.used} of ${v.limit} rest days used.`
+          : v.message;
+      }
+    } catch (e) { /* hint stays generic */ }
+    return `
+      <h2>🛌 Add rest day</h2>
+      <p class="modal-sub">${esc(hint)}</p>
+      <form id="restForm">
+        <div class="form-grid">
+          <div class="field">
+            <label for="rfDate">Date *</label>
+            <input class="input" id="rfDate" name="date" type="date" required value="${esc(values.date || "")}">
+          </div>
+        </div>
+        <div class="field">
+          <label for="rfNotes">Notes</label>
+          <input class="input" id="rfNotes" name="notes" type="text" maxlength="500" placeholder="Optional — e.g. sore legs" value="${esc(values.notes || "")}">
+        </div>
+        <p class="form-error" id="rfError" hidden></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+          <button type="submit" class="btn btn-primary">Add rest day</button>
+        </div>
+      </form>`;
+  }
+
+  function St_todayISO() {
+    try {
+      const d = new Date();
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    } catch (e) { return ""; }
+  }
+
+  function openRestForm(values = {}) {
+    UI().openModal(restFormHTML(values), {
+      onSubmit: (f, { close }) => {
+        const err = f.querySelector("#rfError");
+        const date = f.querySelector("#rfDate").value;
+        const notes = f.querySelector("#rfNotes").value.trim().slice(0, 500);
+        if (!date) { err.textContent = "Please pick a date."; err.hidden = false; return; }
+        err.hidden = true;
+        Store().addRest({ date, notes }).then((res) => {
+          if (!res || !res.ok) {
+            err.textContent = (res && res.message) || "This date cannot be a rest day.";
+            err.hidden = false;
+            return;
+          }
+          UI().toast("Rest day logged 🛌");
+          close();
+        });
+      }
+    });
+  }
+
+  /** WORKOUT-to-REST conversion with explicit confirmation when training
+   *  data (duration/calories/notes) would be replaced. Notes survive. */
+  function confirmWorkoutToRest(date) {
+    const day = Store().workouts.filter((w) => w.date === date);
+    if (!day.length) { UI().toast("No workout on this date", "warn"); return; }
+    const hasData = day.some((w) => w.duration != null || w.calories != null || (w.notes && w.notes.trim()));
+    const doIt = () => Store().convertWorkoutToRest(date).then((res) => {
+      if (!res || !res.ok) UI().toast((res && res.message) || "This date cannot be a rest day.", "warn");
+      else UI().toast("Converted to rest day 🛌");
+    });
+    if (hasData) {
+      UI().confirmDialog({
+        title: "Convert workout to rest?",
+        message: `This will remove ${day.length} workout${day.length === 1 ? "" : "s"} on ${date} (duration, calories and exercises) and register a rest day instead. Notes are kept.`,
+        confirmLabel: "Convert to rest",
+        onConfirm: doIt
+      });
+    } else {
+      doIt();
+    }
+  }
+
   /* ---------------- public ---------------- */
 
   Object.assign(Focus.UI, {
     pickerTypes, typeSummaryHTML, typePickerHTML, typeBadgesHTML,
     openWorkoutForm, readWorkoutForm, openMeasurementForm,
+    openRestForm, confirmWorkoutToRest,
     unitDefault, measurementTypes, unitOptsHTML
   });
 })(window.Focus);

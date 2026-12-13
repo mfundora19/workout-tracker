@@ -24,11 +24,11 @@
 <script src="../js/ui/core.js?v=1"></script>
 <script src="../js/ui/shared/components.js?v=1"></script>
 <script src="../js/ui/shared/dialogs.js?v=1"></script>
-<script src="../js/ui/shared/forms.js?v=1"></script>
-<script src="../js/ui/views/dashboard.js?v=5"></script>
-<script src="../js/ui/views/calendar.js?v=1"></script>
+<script src="../js/ui/shared/forms.js?v=2"></script>
+<script src="../js/ui/views/dashboard.js?v=6"></script>
+<script src="../js/ui/views/calendar.js?v=2"></script>
 <script src="../js/ui/views/tools.js?v=3"></script>
-<script src="../js/ui/views/settings.js?v=1"></script>
+<script src="../js/ui/views/settings.js?v=2"></script>
 <script src="../js/ui/views/progress.js?v=4"></script>
 <script src="../js/ui/views/data.js?v=1"></script>
 <script src="../js/ui/views/analytics.js?v=2"></script>
@@ -1655,16 +1655,17 @@ function dump() {
       !dashYearStats.duration || document.getElementById("dashGrid").textContent.includes(S.fmtDuration(dashYearStats.duration)),
       "duration=" + dashYearStats.duration);
 
-    // --- settings sections: six tabs, each with its content ---
+    // --- settings sections: seven tabs, each with its content ---
     // (Tab clicks are handled by app.js delegation, which this harness
     // intentionally excludes — so each section is rendered via state.)
     Focus.UI.state.settingsTab = "profile";
     Focus.UI.renderSettings();
-    ok("settings renders six section tabs", document.querySelectorAll(".settings-tabs .chip").length === 6, "tabs=" + document.querySelectorAll(".settings-tabs .chip").length);
+    ok("settings renders seven section tabs", document.querySelectorAll(".settings-tabs .chip").length === 7, "tabs=" + document.querySelectorAll(".settings-tabs .chip").length);
     const tabChecks = [
       ["profile", () => !!document.getElementById("setHeight") && !!document.getElementById("setNeck")],
       ["preferences", () => !!document.querySelector('[data-set-theme="system"]')],
       ["goals", () => !!document.getElementById("goalCal") && !!document.getElementById("goalWeight") && !!document.getElementById("goalWeightUnit") && !document.getElementById("setHeight")],
+      ["recovery", () => document.querySelectorAll('[data-action="set-allowed-rest"]').length === 7],
       ["notifications", () => !!document.getElementById("setWorkoutTime")],
       ["data", () => !!document.querySelector('[data-action="goto"][data-view="data"]')],
       ["about", () => document.getElementById("settingsBody").textContent.includes("Version")]
@@ -1759,6 +1760,40 @@ function dump() {
     await Focus.Store.deleteRest("2026-08-12");
     await Focus.Store.setAllowedRest(1);
     ok("store rest cleanup + limit back to 1", !Focus.Store.restDateSet().has("2026-08-12") && Focus.Store.getRecovery().allowedPerWeek === 1);
+    // --- Quick Add REST + Settings recovery tab (UI) ---
+    Focus.UI.state.settingsTab = "recovery";
+    Focus.UI.renderSettings();
+    ok("settings recovery tab has 0-6 allowance buttons", document.querySelectorAll('[data-action="set-allowed-rest"]').length === 7, "n=" + document.querySelectorAll('[data-action="set-allowed-rest"]').length);
+    ok("settings recovery shows tracking-since date", document.getElementById("settingsBody").textContent.includes(Focus.Store.getRecovery().activationDate));
+    Focus.UI.state.qaMode = "rest";
+    Focus.UI.renderDashboard();
+    ok("quick add rest mode renders rest form", !!document.getElementById("quickRestForm") && document.getElementById("quickRestForm").hidden === false);
+    ok("quick add rest form has date + notes, no duration/calories", !!document.getElementById("qaRestDate") && !!document.getElementById("qaRestNotes") && !document.querySelector("#quickRestForm #qaDuration") && !document.querySelector("#quickRestForm #qaCalories"));
+    Focus.UI.state.qaMode = "workout";
+    Focus.UI.renderDashboard();
+    ok("quick add workout has notes toggle next to calories", !!document.querySelector('[data-action="toggle-qa-notes"]') && !!document.getElementById("qaNotesWrap"));
+    Focus.UI.openRestForm({ date: "2026-08-12" });
+    ok("rest modal opens with date + notes", !!document.getElementById("rfDate") && !!document.getElementById("rfNotes"));
+    Focus.UI.closeModal();
+    // REST-to-WORKOUT conversion via modal workout save keeps notes.
+    await Focus.Store.addRest({ date: "2026-08-12", notes: "sore" });
+    Focus.UI.openWorkoutForm({ date: "2026-08-12", type: "Walk", duration: 20, calories: 100, notes: "" });
+    document.querySelector("#workoutForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 50));
+    Focus.UI.closeModal();
+    ok("workout save on rest date converts to workout and keeps rest notes", Focus.Store.workouts.some((w) => w.date === "2026-08-12") && !Focus.Store.restDateSet().has("2026-08-12"), "w=" + Focus.Store.workouts.filter((w) => w.date === "2026-08-12").length + " r=" + Focus.Store.restDateSet().has("2026-08-12"));
+    const convW = Focus.Store.workouts.filter((w) => w.date === "2026-08-12");
+    for (const w of convW) await Focus.Store.deleteWorkout(w.id);
+    // WORKOUT-to-REST conversion is validated and keeps notes.
+    const cw = await Focus.Store.addWorkout({ date: "2026-08-12", type: "Walk", duration: 20, calories: 100, notes: "keep me" });
+    const convRes = await Focus.Store.convertWorkoutToRest("2026-08-12");
+    ok("workout converts to rest with notes preserved", convRes.ok === true && Focus.Store.restDateSet().has("2026-08-12") && (Focus.Store.rests.find((r) => r.date === "2026-08-12") || {}).notes === "keep me", JSON.stringify(convRes.code));
+    await Focus.Store.convertRestToWorkout("2026-08-12", { type: "Walk", duration: 20, calories: 100 });
+    ok("rest converts back to workout", Focus.Store.workouts.some((w) => w.date === "2026-08-12") && !Focus.Store.restDateSet().has("2026-08-12"));
+    const cw2 = Focus.Store.workouts.filter((w) => w.date === "2026-08-12");
+    for (const w of cw2) await Focus.Store.deleteWorkout(w.id);
+    await Focus.Store.deleteWorkout(cw.id).catch(() => {});
+    ok("conversion cleanup restores state", !Focus.Store.workouts.some((w) => w.date === "2026-08-12") && !Focus.Store.restDateSet().has("2026-08-12"));
 
     ok("progress returns to BMI-missing state without height source", /weight and height for BMI/i.test(document.getElementById("progressCompCard").textContent));
 

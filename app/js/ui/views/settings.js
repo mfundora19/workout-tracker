@@ -47,6 +47,7 @@
     ["profile", "👤 Profile"],
     ["preferences", "🎨 Preferences"],
     ["goals", "🎯 Goals"],
+    ["recovery", "🛌 Recovery"],
     ["notifications", "🔔 Notifications"],
     ["data", "🔒 Data & Privacy"],
     ["about", "ℹ️ About"]
@@ -72,6 +73,39 @@
         input.value = unit.value === "in" ? Math.round(v / 2.54 * 10) / 10 : Math.round(v * 2.54 * 10) / 10;
       }
     });
+  }
+
+  /** Weekly Recovery card: allowance 0-6, current-week usage, activation.
+   *  Completed weeks keep their historical limit; lowering the limit never
+   *  invalidates existing Rest Days, it only blocks new ones. */
+  function recoveryCardHTML() {
+    const R = window.Focus && window.Focus.Recovery;
+    const rec = (Store().getRecovery ? Store().getRecovery() : null) || { activationDate: null, allowedPerWeek: 1, history: [] };
+    const weekStartsOn = Store().settings.weekStartsOn === "sunday" ? "sunday" : "monday";
+    const today = St().todayISO();
+    const limit = R ? R.getPolicyForWeek(today, rec, weekStartsOn) : (rec.allowedPerWeek || 1);
+    const wid = R ? R.weekIdOf(today, weekStartsOn) : today;
+    const used = R ? R.getWeeklyRestUsed(Store().restDateSet ? Store().restDateSet() : new Set(), wid, weekStartsOn) : 0;
+    const remaining = Math.max(0, limit - used);
+    const weekEnd = R ? R.addDays(wid, 6) : wid;
+    return `<div class="card data-card">
+      <h3>🛌 Weekly Recovery</h3>
+      <p class="desc">Planned rest days. Only a workout resets a missed-day run — a rest day never hides one.</p>
+      <div class="setting-row">
+        <div class="setting-label"><b>Allowed Rest Days per Week</b><span>Maximum rest days per calendar week. Unused days are fine — an allowance, not a requirement. Affects this week and future weeks; completed weeks keep their old limit.</span></div>
+        <div class="seg" role="group" aria-label="Allowed rest days per week">
+          ${[0, 1, 2, 3, 4, 5, 6].map((n) => `<button type="button" class="seg-btn ${limit === n ? "is-active" : ""}" data-action="set-allowed-rest" data-limit="${n}" aria-pressed="${limit === n}">${n}</button>`).join("")}
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-label"><b>Allowance this week</b><span>Week of ${esc(St().shortDate(wid))} – ${esc(St().shortDate(weekEnd))} · ${used} of ${limit} used · ${remaining} remaining.</span></div>
+        <span class="stat-pill">🛌 ${used} / ${limit}</span>
+      </div>
+      <div class="setting-row">
+        <div class="setting-label"><b>Tracking since</b><span>Recovery tracking began on this date. Earlier days are never reclassified as missed.</span></div>
+        <span class="stat-pill">${esc(rec.activationDate || "—")}</span>
+      </div>
+    </div>`;
   }
 
   function renderSettings() {
@@ -237,6 +271,8 @@
             </div>
           </div>
         </div>` : ""}
+
+        ${tab === "recovery" ? recoveryCardHTML() : ""}
 
         ${tab === "notifications" ? `<div class="card data-card">
           <h3>Notifications</h3>
