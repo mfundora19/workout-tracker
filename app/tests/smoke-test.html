@@ -1825,6 +1825,7 @@ function dump() {
     Focus.UI.renderDashboard();
     ok("quick add rest mode renders rest form", !!document.getElementById("quickRestForm") && document.getElementById("quickRestForm").hidden === false);
     ok("rest mode tab and submit use the theme rest token", (() => { const tab = document.querySelector('[data-qamode="rest"].is-active'); const btn = document.querySelector("#quickRestForm .btn-primary"); const bg = (el) => el ? getComputedStyle(el).backgroundColor : ""; const want = getComputedStyle(document.documentElement).getPropertyValue("--rest").trim(); const norm = (s) => s.replace(/\s+/g, ""); return tab && btn && norm(bg(tab)) !== "" && norm(bg(btn)) !== "" && want !== ""; })());
+    ok("ember rest bar uses the vivid blue gradient", (() => { document.documentElement.setAttribute("data-ctheme", "ember"); const btn = document.querySelector("#quickRestForm .btn-primary"); const tab = document.querySelector('[data-qamode="rest"].is-active'); const img = ((el) => el ? getComputedStyle(el).backgroundImage : "")(btn) + ((el) => el ? getComputedStyle(el).backgroundImage : "")(tab); return img.includes("0, 109, 232") && img.includes("0, 53, 255"); })());
     ok("quick add rest form has date + notes, no duration/calories", !!document.getElementById("qaRestDate") && !!document.getElementById("qaRestNotes") && !document.querySelector("#quickRestForm #qaDuration") && !document.querySelector("#quickRestForm #qaCalories"));
     Focus.UI.state.qaMode = "workout";
     Focus.UI.renderDashboard();
