@@ -150,8 +150,15 @@
     return COLOR_THEME_IDS.includes(id) ? id : "ember";
   }
 
+  /** Apply a color theme. Custom adds its saved palette as inline overrides
+   *  on top of the base block; every other theme clears them first, so the
+   *  stylesheet value shows through again. */
   function applyCtheme(id) {
     document.documentElement.setAttribute("data-ctheme", id);
+    const C = window.Focus && window.Focus.Custom;
+    if (!C) return;
+    C.clearCustomPalette();
+    if (id === "custom") C.applyCustomPalette(C.resolveCustomPalette(Focus.Store.settings.customPalette));
   }
 
   function applyMotionPref() {

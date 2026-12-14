@@ -190,7 +190,7 @@
       state.workouts = w.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.measurements = m.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.rests = (rests || []).filter((r) => r && typeof r.date === "string").sort((a, b) => a.date < b.date ? -1 : 1);
-      const defaults = { theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null, seedVersion: 0, weightUnit: "lb", sex: "male", height: null, heightUnit: "cm", age: null, neck: null, neckUnit: "cm", ctheme: "ember", accent: "violet", animations: true, backupReminder: true, backupReminderDays: 10, workoutReminder: false, workoutReminderTime: "18:00", weekStartsOn: "monday", customTypes: [], removedTypes: [], goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } };
+      const defaults = { theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null, seedVersion: 0, weightUnit: "lb", sex: "male", height: null, heightUnit: "cm", age: null, neck: null, neckUnit: "cm", ctheme: "ember", accent: "violet", customPalette: null, animations: true, backupReminder: true, backupReminderDays: 10, workoutReminder: false, workoutReminderTime: "18:00", weekStartsOn: "monday", customTypes: [], removedTypes: [], goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } };
       state.settings = Object.assign({}, defaults, s);
       // Color theme: the retired Blaze id migrates to Custom (same palette,
       // new name). Installs with no ctheme (or a stale value) fall back to
@@ -198,6 +198,14 @@
       // The legacy `accent` key is left untouched (harmless) but no longer read.
       if (state.settings.ctheme === "blaze") state.settings.ctheme = "custom";
       if (!CTHEMES.includes(state.settings.ctheme)) state.settings.ctheme = "ember";
+      // Custom palette: keep only known sections/fields with valid colors.
+      // Anything corrupt falls back to the defaults instead of breaking CSS.
+      const CustomColors = (window.Focus && window.Focus.Custom) || null;
+      if (CustomColors && state.settings.customPalette) {
+        state.settings.customPalette = CustomColors.resolveCustomPalette(state.settings.customPalette);
+      } else if (!CustomColors) {
+        state.settings.customPalette = null;
+      }
       if (state.settings.weekStartsOn !== "sunday" && state.settings.weekStartsOn !== "monday") state.settings.weekStartsOn = "monday";
       state.settings.goals = Object.assign({}, defaults.goals, s.goals || {});
 
@@ -753,6 +761,13 @@
     ["animations", "backupReminder", "workoutReminder"].forEach((k) => {
       if (typeof raw[k] === "boolean") put(k, raw[k]);
     });
+    // Custom palette: validated through the color module, so an old or
+    // hand-edited backup can never write a bad color into the CSS layer.
+    // Backups without the key keep the local palette.
+    if (raw.customPalette && typeof raw.customPalette === "object") {
+      const CustomColors = (window.Focus && window.Focus.Custom) || null;
+      if (CustomColors) put("customPalette", CustomColors.resolveCustomPalette(raw.customPalette));
+    }
     if (Array.isArray(raw.customTypes)) put("customTypes", raw.customTypes.map(stripTypeEmoji).filter(Boolean));
     if (Array.isArray(raw.removedTypes)) put("removedTypes", raw.removedTypes.map(stripTypeEmoji).filter(Boolean));
     if (raw.goals && typeof raw.goals === "object") {

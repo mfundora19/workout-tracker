@@ -1007,6 +1007,18 @@ function dump() {
     Focus.UI.state.customDraft = null;
     Focus.UI.renderSettings();
     ok("editor tests leave the saved palette untouched", JSON.stringify(Focus.Store.settings.customPalette) === editorBefore);
+    // --- Custom palette persistence, backup and switching ---
+    const customSavedPrev = Focus.Store.settings.customPalette;
+    const testPalette = Focus.Custom.resolveCustomPalette({ interface: { primary: "#0A0B0C" }, charts: { workouts: "#0D0E0F" } });
+    await Focus.Store.setSetting("customPalette", testPalette);
+    ok("custom palette persists in settings", Focus.Store.settings.customPalette.interface.primary === "#0A0B0C" && Focus.Store.settings.customPalette.charts.workouts === "#0D0E0F");
+    ok("JSON backup carries the custom palette", (() => { const exp = Focus.Store.exportBackup(); return exp.settings.customPalette && exp.settings.customPalette.interface.primary === "#0A0B0C"; })());
+    ok("backup restore keeps a valid custom palette", (() => { const plan = Focus.Store.planBackupSettings(Focus.Store.exportBackup().settings); return plan.values.customPalette && plan.values.customPalette.interface.primary === "#0A0B0C"; })());
+    ok("restored palette fills missing fields from the defaults", (() => { const plan = Focus.Store.planBackupSettings({ customPalette: { interface: { primary: "#102030" } } }); const p = plan.values.customPalette; return p.interface.primary === "#102030" && p.interface.secondary === Focus.Custom.DEFAULT_CUSTOM_PALETTE.interface.secondary && p.charts.recoveryMissed === Focus.Custom.DEFAULT_CUSTOM_PALETTE.charts.recoveryMissed; })());
+    ok("an old backup without a palette leaves the local one alone", (() => { const plan = Focus.Store.planBackupSettings({ ctheme: "ember" }); return !("customPalette" in plan.values); })());
+    ok("an invalid palette in a backup falls back to defaults", (() => { const plan = Focus.Store.planBackupSettings({ customPalette: { interface: { primary: "#zzzzzz" }, charts: { workouts: "not a color" } } }); const p = plan.values.customPalette; return p.interface.primary === Focus.Custom.DEFAULT_CUSTOM_PALETTE.interface.primary && p.charts.workouts === Focus.Custom.DEFAULT_CUSTOM_PALETTE.charts.workouts; })());
+    ok("switching to Custom applies the saved palette, switching away clears it", (() => { const r = document.documentElement; const prev = r.getAttribute("data-ctheme"); r.setAttribute("data-ctheme", "custom"); Focus.Custom.applyCustomPalette(Focus.Custom.resolveCustomPalette(Focus.Store.settings.customPalette)); const on = getComputedStyle(r).getPropertyValue("--color-primary").trim().toLowerCase(); Focus.Custom.clearCustomPalette(); r.setAttribute("data-ctheme", "ember"); const off = getComputedStyle(r).getPropertyValue("--color-primary").trim().toLowerCase(); const kept = Focus.Store.settings.customPalette.interface.primary === "#0A0B0C"; if (prev) r.setAttribute("data-ctheme", prev); else r.removeAttribute("data-ctheme"); return on === "#0a0b0c" && (off === "#e6a04b" || off === "#b06a1f") && kept; })());
+    await Focus.Store.setSetting("customPalette", customSavedPrev);
     ok("backup carries ctheme and a self-import keeps it", Focus.Store.exportBackup().settings.ctheme === "ember" && await Focus.Store.importBackup(Focus.Store.exportBackup()).then((r) => r.added === 0 && Focus.Store.settings.ctheme === "ember"));
     Focus.UI.state.settingsTab = "preferences";
     Focus.UI.state.cthemeOpen = false;
