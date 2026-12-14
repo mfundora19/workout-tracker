@@ -139,12 +139,12 @@
   /* Curated color themes (Settings > Appearance). `preview` colors paint the
    * mini mock inside each theme card; the live palette comes from CSS tokens. */
   const COLOR_THEMES = [
-    { id: "focus-classic", name: "Focus Classic", tag: "Balanced · Original", preview: { bg: "#0e1017", surface: "#171a24", text: "#e8eaf2", accent: "#818cf8", accent2: "#a78bfa" } },
-    { id: "dracula", name: "Dracula", tag: "Expressive · Purple", preview: { bg: "#282a36", surface: "#353949", text: "#f8f8f2", accent: "#bd93f9", accent2: "#ff79c6" } },
-    { id: "monokai", name: "Monokai", tag: "Warm · Energetic", preview: { bg: "#272822", surface: "#3b3c33", text: "#f8f8f2", accent: "#f92672", accent2: "#fd971f" } },
-    { id: "ember", name: "Ember", tag: "Bold · Orange", preview: { bg: "#14100c", surface: "#26201a", text: "#f7ede3", accent: "#ff8a32", accent2: "#ffbd66" } },
-    { id: "nord", name: "Nord", tag: "Calm · Arctic", preview: { bg: "#2e3440", surface: "#434c5e", text: "#eceff4", accent: "#88c0d0", accent2: "#81a1c1" } },
-    { id: "forest", name: "Forest", tag: "Natural · Green", preview: { bg: "#0f1712", surface: "#1c2a21", text: "#edf2e9", accent: "#34d399", accent2: "#a3b18a" } }
+    { id: "ember", name: "Ember", tag: "Warm · Default", preview: { bg: "#171411", surface: "#29231D", text: "#F4EBDD", accent: "#E6A04B", accent2: "#C8753D" } },
+    { id: "focus-classic", name: "Focus Classic", tag: "Balanced · Original", preview: { bg: "#0F1720", surface: "#182535", text: "#F3F6FA", accent: "#5B8DEF", accent2: "#7CB7D9" } },
+    { id: "dracula", name: "Dracula", tag: "Expressive · Purple", preview: { bg: "#282A36", surface: "#343746", text: "#F8F8F2", accent: "#BD93F9", accent2: "#FF79C6" } },
+    { id: "monokai", name: "Monokai", tag: "Green · Classic", preview: { bg: "#272822", surface: "#414339", text: "#F8F8F2", accent: "#A6E22E", accent2: "#AE81FF" } },
+    { id: "nord", name: "Nord", tag: "Calm · Arctic", preview: { bg: "#2E3440", surface: "#434C5E", text: "#ECEFF4", accent: "#88C0D0", accent2: "#81A1C1" } },
+    { id: "forest", name: "Forest", tag: "Natural · Green", preview: { bg: "#101A16", surface: "#1F3027", text: "#E8F1EA", accent: "#78B889", accent2: "#A3BE8C" } }
   ];
 
   /** Stored theme id, falling back to Ember (the default) when missing. */

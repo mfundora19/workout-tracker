@@ -12,7 +12,7 @@
   const DB_VERSION = 3;
 
   /* Curated color-theme ids (mirrors Focus.UI.COLOR_THEMES). */
-  const CTHEMES = ["focus-classic", "dracula", "monokai", "ember", "nord", "forest"];
+  const CTHEMES = ["ember", "focus-classic", "dracula", "monokai", "nord", "forest"];
 
   let db = null;
   const state = {

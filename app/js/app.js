@@ -142,7 +142,7 @@
   }
 
   /* Curated color-theme ids (mirrors Focus.UI.COLOR_THEMES). */
-  const COLOR_THEME_IDS = ["focus-classic", "dracula", "monokai", "ember", "nord", "forest"];
+  const COLOR_THEME_IDS = ["ember", "focus-classic", "dracula", "monokai", "nord", "forest"];
 
   function currentCthemeId() {
     const id = Focus.Store.settings.ctheme;
