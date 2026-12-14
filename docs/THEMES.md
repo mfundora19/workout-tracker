@@ -8,9 +8,9 @@ only hold ids, order and previews — never colors.
 
 1. Ember (default)
 2. Focus Classic
-3. Dracula
+3. Blaze
 4. Monokai
-5. Nord
+5. Pulse
 6. Forest
 
 New installs, missing or invalid saved `ctheme` values fall back to
@@ -22,9 +22,9 @@ Ember. A valid saved choice is never overwritten.
 |---|---|---|---|---|---|---|
 | Ember | `#171411` | `#29231D` | `#F4EBDD` | `#E6A04B` | `#F2B565` | `#C8753D` |
 | Focus Classic | `#0F1720` | `#182535` | `#F3F6FA` | `#5B8DEF` | `#74A3F7` | `#7CB7D9` |
-| Dracula | `#282A36` | `#343746` | `#F8F8F2` | `#BD93F9` | `#C9A6FA` | `#FF79C6` |
+| Blaze | `#1E1315` | `#332026` | `#FBEDEB` | `#D6333C` | `#E5484D` | `#E8845C` |
 | Monokai | `#272822` | `#272822` | `#F8F8F2` | `#A6E22E` | `#B8ED45` | `#AE81FF` |
-| Nord | `#2E3440` | `#434C5E` | `#ECEFF4` | `#88C0D0` | `#9AD1DF` | `#81A1C1` |
+| Pulse | `#201318` | `#352028` | `#FCEBF2` | `#CE3372` | `#E64980` | `#F783AC` |
 | Forest | `#101A16` | `#1F3027` | `#E8F1EA` | `#78B889` | `#8ACA9A` | `#A3BE8C` |
 
 Monokai's main UI accent is green. Pink (`#F92672`),
@@ -50,9 +50,9 @@ values so old code keeps working.
 |---|---|---|
 | Ember | Amber `#E6A04B` | Soft blue `#78A9D6` |
 | Focus Classic | Blue `#5B8DEF` | Muted amber `#D4A04F` |
-| Dracula | Purple `#BD93F9` | Muted yellow `#D4C878` |
+| Blaze | Red `#D6333C` | Muted teal `#4EA8A0` |
 | Monokai | Green `#A6E22E` | Purple `#AE81FF` |
-| Nord | Frost blue `#88C0D0` | Muted orange `#D08770` |
+| Pulse | Rose `#CE3372` | Muted green `#7FB685` |
 | Forest | Green `#78B889` | Muted mauve `#B48EAD` |
 
 Tokens per theme: `--rest` (= accent), `--rest-hover`,

@@ -141,9 +141,9 @@
   const COLOR_THEMES = [
     { id: "ember", name: "Ember", tag: "Warm · Default", preview: { bg: "#171411", surface: "#29231D", text: "#F4EBDD", accent: "#E6A04B", accent2: "#C8753D" } },
     { id: "focus-classic", name: "Focus Classic", tag: "Balanced · Original", preview: { bg: "#0F1720", surface: "#182535", text: "#F3F6FA", accent: "#5B8DEF", accent2: "#7CB7D9" } },
-    { id: "dracula", name: "Dracula", tag: "Expressive · Purple", preview: { bg: "#282A36", surface: "#343746", text: "#F8F8F2", accent: "#BD93F9", accent2: "#FF79C6" } },
+    { id: "blaze", name: "Blaze", tag: "Fiery · Red", preview: { bg: "#1E1315", surface: "#332026", text: "#FBEDEB", accent: "#D6333C", accent2: "#E8845C" } },
     { id: "monokai", name: "Monokai", tag: "Green · Classic", preview: { bg: "#272822", surface: "#414339", text: "#F8F8F2", accent: "#A6E22E", accent2: "#AE81FF" } },
-    { id: "nord", name: "Nord", tag: "Calm · Arctic", preview: { bg: "#2E3440", surface: "#434C5E", text: "#ECEFF4", accent: "#88C0D0", accent2: "#81A1C1" } },
+    { id: "pulse", name: "Pulse", tag: "Bold · Rose", preview: { bg: "#201318", surface: "#352028", text: "#FCEBF2", accent: "#CE3372", accent2: "#F783AC" } },
     { id: "forest", name: "Forest", tag: "Natural · Green", preview: { bg: "#101A16", surface: "#1F3027", text: "#E8F1EA", accent: "#78B889", accent2: "#A3BE8C" } }
   ];
 

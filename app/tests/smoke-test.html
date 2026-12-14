@@ -861,17 +861,17 @@ function dump() {
     Focus.UI.renderAnalytics();
     // --- color theme system ---
     ok("six curated color themes, ember default", Focus.UI.COLOR_THEMES.length === 6 && Focus.UI.currentCtheme() === "ember" && Focus.Store.settings.ctheme === "ember", Focus.UI.COLOR_THEMES.map((t) => t.id).join(","));
-    ok("theme order is ember, focus-classic, dracula, monokai, nord, forest", JSON.stringify(Focus.UI.COLOR_THEMES.map((t) => t.id)) === JSON.stringify(["ember", "focus-classic", "dracula", "monokai", "nord", "forest"]), Focus.UI.COLOR_THEMES.map((t) => t.id).join(","));
+    ok("theme order is ember, focus-classic, blaze, monokai, pulse, forest", JSON.stringify(Focus.UI.COLOR_THEMES.map((t) => t.id)) === JSON.stringify(["ember", "focus-classic", "blaze", "monokai", "pulse", "forest"]), Focus.UI.COLOR_THEMES.map((t) => t.id).join(","));
     ok("theme tokens resolve from CSS", ["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5", "--accent-contrast", "--overlay"].every((v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() !== ""));
     const resolveTok = (name) => { let v = getComputedStyle(document.documentElement).getPropertyValue(name).trim().toLowerCase(); const m = /^var\((--[a-z0-9-]+)\)$/.exec(v); if (m) v = getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim().toLowerCase(); return v; };
-    document.documentElement.setAttribute("data-ctheme", "dracula");
-    const draculaAccent = resolveTok("--accent");
+    document.documentElement.setAttribute("data-ctheme", "blaze");
+    const blazeAccent = resolveTok("--accent");
     document.documentElement.setAttribute("data-ctheme", "ember");
     const emberAccent = resolveTok("--accent");
-    ok("switching ctheme changes the live palette", draculaAccent === "#6d28d9" && emberAccent === "#b06a1f", draculaAccent + " vs " + emberAccent);
+    ok("switching ctheme changes the live palette", blazeAccent === "#b02a31" && emberAccent === "#b06a1f", blazeAccent + " vs " + emberAccent);
     ok("monokai primary is green, not red", (() => { document.documentElement.setAttribute("data-ctheme", "monokai"); const a = resolveTok("--accent"); document.documentElement.setAttribute("data-ctheme", "ember"); return a === "#4d7c0f"; })());
     ok("monokai primary buttons are pure green, no purple mix", (() => { const b = document.createElement("button"); b.className = "btn btn-primary"; b.textContent = "x"; document.body.appendChild(b); document.documentElement.setAttribute("data-ctheme", "monokai"); const bg = getComputedStyle(b).backgroundImage; document.documentElement.setAttribute("data-ctheme", "ember"); b.remove(); return bg.includes("77, 124, 15") && !bg.includes("109, 40, 217") && !bg.includes("174, 129, 255"); })());
-    ok("rest accents are theme-specific (ember blue, monokai purple, nord orange)", (() => { const r = document.documentElement; const out = {}; ["ember", "monokai", "nord", "dracula", "focus-classic", "forest"].forEach((id) => { r.setAttribute("data-ctheme", id); out[id] = resolveTok("--rest"); }); r.setAttribute("data-ctheme", "ember"); return out.ember === "#4a7ba6" && out.monokai === "#6d28d9" && out.nord === "#a35c48" && out.dracula === "#8a7a2e" && out.forest === "#7a5a78" && new Set(Object.values(out)).size === 6; })());
+    ok("rest accents are theme-specific (blaze teal, pulse green, no repeats)", (() => { const r = document.documentElement; const out = {}; ["ember", "monokai", "pulse", "blaze", "focus-classic", "forest"].forEach((id) => { r.setAttribute("data-ctheme", id); out[id] = resolveTok("--rest"); }); r.setAttribute("data-ctheme", "ember"); return out.ember === "#4a7ba6" && out.monokai === "#6d28d9" && out.pulse === "#4e7e53" && out.blaze === "#2e7d77" && out.forest === "#7a5a78" && new Set(Object.values(out)).size === 6; })());
     ok("charts default to the theme chart palette", (() => { const d = document.createElement("div"); document.body.appendChild(d); Focus.Charts.barChart(d, ["Jan", "Feb"], [{ name: "w", values: [3, 5] }], { height: 60 }); const bar = d.querySelector("path"); const want = getComputedStyle(document.documentElement).getPropertyValue("--chart-1").trim(); return bar && bar.getAttribute("fill") === want; })());
     ok("backup carries ctheme and a self-import keeps it", Focus.Store.exportBackup().settings.ctheme === "ember" && await Focus.Store.importBackup(Focus.Store.exportBackup()).then((r) => r.added === 0 && Focus.Store.settings.ctheme === "ember"));
     Focus.UI.state.settingsTab = "preferences";
@@ -881,11 +881,11 @@ function dump() {
     Focus.UI.state.cthemeOpen = true;
     Focus.UI.renderSettings();
     ok("expanding the picker shows all six themes", document.querySelectorAll(".theme-card").length === 6 && !!document.querySelector(".theme-grid"), String(document.querySelectorAll(".theme-card").length));
-    document.documentElement.setAttribute("data-ctheme", "nord");
-    await Focus.Store.setSetting("ctheme", "nord");
+    document.documentElement.setAttribute("data-ctheme", "pulse");
+    await Focus.Store.setSetting("ctheme", "pulse");
     Focus.UI.state.cthemeOpen = false;
     Focus.UI.renderSettings();
-    ok("picking a theme applies it and collapses the picker", Focus.UI.state.cthemeOpen === false && document.querySelectorAll(".theme-card").length === 0 && document.documentElement.getAttribute("data-ctheme") === "nord" && Focus.Store.settings.ctheme === "nord", document.documentElement.getAttribute("data-ctheme") + "/" + String(document.querySelectorAll(".theme-card").length));
+    ok("picking a theme applies it and collapses the picker", Focus.UI.state.cthemeOpen === false && document.querySelectorAll(".theme-card").length === 0 && document.documentElement.getAttribute("data-ctheme") === "pulse" && Focus.Store.settings.ctheme === "pulse", document.documentElement.getAttribute("data-ctheme") + "/" + String(document.querySelectorAll(".theme-card").length));
     await Focus.Store.setSetting("ctheme", "ember");
     document.documentElement.setAttribute("data-ctheme", "ember");
     Focus.UI.renderSettings();
@@ -894,7 +894,7 @@ function dump() {
     const prefsBefore = JSON.parse(JSON.stringify(Focus.Store.settings));
     await Focus.Store.setSettings({
       height: 171, age: 31, neck: 37, heightUnit: "cm", neckUnit: "cm",
-      weightUnit: "kg", weekStartsOn: "sunday", theme: "light", ctheme: "nord",
+      weightUnit: "kg", weekStartsOn: "sunday", theme: "light", ctheme: "pulse",
       animations: false, customTypes: ["Yoga"], removedTypes: ["Bike"],
       goals: { calPerDay: 450, durPerDay: 35, workoutsPerWeek: 4, weight: 70, goalWeightUnit: "kg" }
     });
@@ -910,7 +910,7 @@ function dump() {
     ok("backup settings plan lists the changed preferences", prefsPlan.changed.includes("weightUnit") && prefsPlan.changed.includes("goals") && prefsPlan.changed.includes("ctheme"), prefsPlan.changed.join(","));
     const prefsRes = await Focus.Store.importBackup(prefsBackup);
     const sRestored = Focus.Store.settings;
-    ok("JSON backup restores profile, units, goals and appearance", prefsRes.settingsRestored.length >= 10 && sRestored.height === 171 && sRestored.age === 31 && sRestored.neck === 37 && sRestored.weightUnit === "kg" && sRestored.weekStartsOn === "sunday" && sRestored.goals.calPerDay === 450 && sRestored.goals.durPerDay === 35 && sRestored.goals.workoutsPerWeek === 4 && sRestored.goals.weight === 70 && sRestored.theme === "light" && sRestored.ctheme === "nord" && sRestored.animations === false && sRestored.customTypes.join(",") === "Yoga" && sRestored.removedTypes.join(",") === "Bike", JSON.stringify(prefsRes.settingsRestored));
+    ok("JSON backup restores profile, units, goals and appearance", prefsRes.settingsRestored.length >= 10 && sRestored.height === 171 && sRestored.age === 31 && sRestored.neck === 37 && sRestored.weightUnit === "kg" && sRestored.weekStartsOn === "sunday" && sRestored.goals.calPerDay === 450 && sRestored.goals.durPerDay === 35 && sRestored.goals.workoutsPerWeek === 4 && sRestored.goals.weight === 70 && sRestored.theme === "light" && sRestored.ctheme === "pulse" && sRestored.animations === false && sRestored.customTypes.join(",") === "Yoga" && sRestored.removedTypes.join(",") === "Bike", JSON.stringify(prefsRes.settingsRestored));
     ok("JSON restore keeps local bookkeeping (year, backup stamp, seed)", sRestored.selectedYear === 2025 && sRestored.lastBackupAt === "2026-01-01" && sRestored.seedVersion === prefsBefore.seedVersion, "year=" + sRestored.selectedYear + " backup=" + sRestored.lastBackupAt);
     const badPrefs = Focus.Store.planBackupSettings({ ctheme: "bogus", weightUnit: "stone", goals: "nope" });
     ok("invalid backup settings are ignored, not written", badPrefs.changed.length === 0, JSON.stringify(badPrefs));

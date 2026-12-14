@@ -104,7 +104,7 @@
 
 /* ---------- Recovery states (Weekly Recovery System) ----------
  * REST uses the theme-specific complementary --rest-* tokens (Ember blue,
- * Monokai purple, Nord orange, Dracula muted yellow, Focus Classic amber,
+ * Monokai purple, Blaze teal, Pulse green, Focus Classic amber,
  * Forest mauve). Calendar cells use a tint so the date stays legible;
  * Quick Add uses the solid token. MISSED is a muted dashed treatment. */
 .day-cell.has-rest {
