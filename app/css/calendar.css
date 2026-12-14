@@ -103,25 +103,25 @@
 .goal-row.ok b { color: var(--success); }
 
 /* ---------- Recovery states (Weekly Recovery System) ----------
- * REST uses the theme's own info token (a complementary blue in every
- * palette) as a background tint at roughly half intensity — never a flat
- * opacity on the whole cell, so the date number stays legible. Quick Add
- * uses the solid token, which reads more prominent than the calendar tint.
- * MISSED is a muted dashed treatment, distinct from empty future days and
- * from pre-activation days (which render as plain empty cells). */
+ * REST uses the theme-specific complementary --rest-* tokens (Ember blue,
+ * Monokai purple, Nord orange, Dracula muted yellow, Focus Classic amber,
+ * Forest mauve). Calendar cells use a tint so the date stays legible;
+ * Quick Add uses the solid token. MISSED is a muted dashed treatment. */
 .day-cell.has-rest {
-  background: color-mix(in srgb, var(--info) 42%, var(--surface-2));
-  border-color: color-mix(in srgb, var(--info) 60%, transparent);
+  background: color-mix(in srgb, var(--rest) 42%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--rest) 60%, transparent);
 }
-.day-cell.has-rest .dnum { color: var(--info); font-weight: 800; }
+.day-cell.has-rest .dnum { color: var(--rest); font-weight: 800; }
+html[data-theme="dark"] .day-cell.has-rest .dnum { color: var(--rest-hover); }
 .day-cell.has-rest .rest-mark {
   position: absolute; bottom: 4px; right: 6px; font-size: 12px; line-height: 1;
 }
 .heat .day.has-rest {
-  background: color-mix(in srgb, var(--info) 45%, var(--surface-3));
-  color: var(--info);
+  background: color-mix(in srgb, var(--rest) 45%, var(--surface-3));
+  color: var(--rest);
   font-weight: 700;
 }
+html[data-theme="dark"] .heat .day.has-rest { color: var(--rest-hover); }
 .day-cell.is-missed { border-style: dashed; }
 .day-cell.is-missed .dnum { color: var(--text-faint); font-weight: 600; }
 .day-cell.is-missed::after {
@@ -129,25 +129,30 @@
   width: 4px; height: 4px; border-radius: 50%; background: var(--text-faint); opacity: .7;
 }
 .heat .day.is-missed { border: 1px dashed var(--border-strong); color: var(--text-faint); }
-.legend .lvl-rest { background: color-mix(in srgb, var(--info) 45%, var(--surface-3)); border: 1px solid color-mix(in srgb, var(--info) 60%, transparent); }
+.legend .lvl-rest { background: color-mix(in srgb, var(--rest) 45%, var(--surface-3)); border: 1px solid color-mix(in srgb, var(--rest) 60%, transparent); }
 .legend .lvl-missed { background: transparent; border: 1px dashed var(--border-strong); }
-/* Quick Add rest option carries the rest identity (more prominent than the
-   ~50% calendar tint) as a blue-dominant gradient in the app's 135deg
-   button style, so it sits in tone with Quick Add while staying blue.
-   Both stops are mixed toward black so white text keeps ≥4.5:1 contrast
-   in every theme, light and dark (verified per theme — dracula/monokai
-   dark carry the lightest info tokens). */
+/* Quick Add rest option carries the theme rest identity as a solid
+   theme-aware treatment. Text uses --rest-foreground (light) or the dark
+   ink token (dark mode) for contrast; states use --rest-hover / border. */
 [data-qamode="rest"].is-active {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--info) 52%, black), color-mix(in srgb, color-mix(in srgb, var(--info) 73%, var(--accent-2)) 55%, black));
-  border-color: transparent;
-  color: #fff;
+  background: var(--rest);
+  border-color: var(--rest-border);
+  color: var(--rest-foreground);
 }
-[data-qamode="rest"].is-active:hover { filter: brightness(1.07); }
+html[data-theme="dark"] [data-qamode="rest"].is-active { color: var(--rest-foreground); }
+[data-qamode="rest"].is-active:hover { background: var(--rest-hover); filter: none; }
+[data-qamode="rest"].is-active:active { filter: brightness(.96); }
+[data-qamode="rest"].is-active:focus-visible { outline: 2px solid var(--rest-hover); outline-offset: 2px; }
 #quickRestForm .btn-primary {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--info) 52%, black), color-mix(in srgb, color-mix(in srgb, var(--info) 73%, var(--accent-2)) 55%, black));
-  border-color: transparent;
+  background: var(--rest);
+  border-color: var(--rest-border);
+  color: var(--rest-foreground);
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--rest) 55%, transparent);
 }
-#quickRestForm .btn-primary:hover { filter: brightness(1.07); }
+#quickRestForm .btn-primary:hover { background: var(--rest-hover); filter: none; }
+#quickRestForm .btn-primary:active { filter: brightness(.96); }
+#quickRestForm .btn-primary:focus-visible { outline: 2px solid var(--rest-hover); outline-offset: 2px; }
+#quickRestForm .btn-primary:disabled { background: var(--disabled-bg); border-color: var(--border); color: var(--disabled-text); box-shadow: none; cursor: not-allowed; }
 
 .link-btn { background: none; border: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; }
 .settings-tabs { margin-bottom: 14px; }
