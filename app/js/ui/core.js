@@ -28,6 +28,8 @@
     qaMode: "workout",
     qaMeasTypes: ["Weight"],
     cthemeOpen: false,
+    cthemeEditorOpen: false,
+    customDraft: null,
     dashEnter: false
   };
 
