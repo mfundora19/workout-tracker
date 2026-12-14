@@ -11,6 +11,10 @@
 .btn:active { transform: translateY(1px); }
 .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--accent-contrast); box-shadow: 0 6px 18px -6px var(--accent-shadow); }
 .btn-primary:hover { filter: brightness(1.07); background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+/* Monokai: primary actions stay pure green (accent -> accent-hover),
+   never a green-to-purple mix. Purple remains only the REST identity. */
+html[data-ctheme="monokai"] .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-hover)); }
+html[data-ctheme="monokai"] .btn-primary:hover { background: linear-gradient(135deg, var(--accent), var(--accent-hover)); }
 .btn-danger { background: var(--danger-soft); border-color: transparent; color: var(--danger); }
 .btn-danger:hover { background: var(--danger); color: var(--accent-contrast); }
 .btn-ghost { border-color: transparent; background: transparent; color: var(--text-dim); }
