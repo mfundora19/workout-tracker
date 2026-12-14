@@ -1,8 +1,11 @@
 # Focus Themes — Canonical Palettes & REST Accents
 
-Six color themes. Single source of truth: `app/css/tokens.css`.
-JS registries (`app/js/ui/core.js`, `app/js/store.js`, `app/js/app.js`)
-only hold ids, order and previews — never colors.
+Six color themes. Single source of truth for designed colors:
+`app/css/tokens.css`. The user-editable palette of the Custom theme
+comes from `settings.customPalette` and is applied by
+`app/js/ui/custom.js`. JS registries (`app/js/ui/core.js`,
+`app/js/store.js`, `app/js/app.js`) only hold ids, order and
+previews — never colors.
 
 ## Order & default
 
@@ -86,7 +89,8 @@ recovery triple is `#f97316` / `#0ea5e9` / `#94a3b8` in every theme.
 
 ## Central color module (`Focus.Custom`)
 
-`app/js/ui/custom.js` owns: HEX validation/normalization
+`app/js/ui/custom.js` is the one place that turns color values into
+CSS. It owns: HEX validation/normalization
 (`normalizeHex` accepts `#RGB`/`#RRGGBB`, any case, with or without
 `#`; anything else → `null` and is never written to CSS), color math
 (`mixHex`, `luminance`, `inkFor`, `hoverFor`), the Custom defaults
@@ -120,14 +124,94 @@ Analytics `Workout / Rest / Missed by day of week` keeps
 `#f97316` / `#0ea5e9` / `#94a3b8` so the meaning never flips with
 the theme.
 
+## Custom theme: editor, storage and resolution
+
+Custom is the sixth theme and the only editable one. Its palette
+lives in `settings.customPalette` (same IndexedDB settings record):
+
+```js
+{
+  version: 1,
+  interface: { primary, secondary, tertiary, quaternary },
+  surfaces:  { background, backgroundSecondary, surface, elevated,
+               border, textPrimary, textSecondary, textMuted },
+  charts:    { workouts, calories, duration,
+               recoveryWorkout, recoveryRest, recoveryMissed },
+  rest:      { accent }
+}
+```
+
+Defaults are the retired Blaze values (`DEFAULT_CUSTOM_PALETTE` in
+`app/js/ui/custom.js`), so an upgraded user keeps the same look.
+Stored values are normalized on load and on backup restore: unknown
+sections are dropped, missing fields take the default, invalid HEX
+values are replaced by the default. `version` lets a future shape
+change migrate instead of guessing.
+
+Resolution flow:
+
+1. `applyCtheme(id)` (`app/js/app.js`) sets `data-ctheme`.
+2. It always calls `Focus.Custom.clearCustomPalette()` first, so no
+   override leaks between themes.
+3. For `custom` only, it calls `applyCustomPalette(resolveCustomPalette(
+   settings.customPalette))`, which writes inline CSS variables over
+   the `html[data-ctheme="custom"]` block: accents and their hover/
+   soft/contrast/shadow variants, surfaces, text, heat tints, chart
+   roles and the full `--rest-*` set (hover, tints and ink are derived
+   with `mixHex` / `hoverFor` / `inkFor`).
+4. `renderCurrent()` re-renders the view; charts re-read the tokens.
+
+Switching to any other theme clears the overrides and keeps the
+saved Custom palette intact, so returning to Custom restores it.
+
+### Editor
+
+Settings › Preferences › **Custom colors** opens the editor:
+collapsible sections (main interface, background/surfaces/text,
+chart colors, REST) with one row per color. Each row has a native
+`input[type=color]` swatch, a HEX text field and twelve preset
+swatches across the color families. The HEX field accepts `#RGB`
+and `#RRGGBB` in any case (with or without `#`), shows an inline
+error and never writes an invalid value into the draft. A live
+preview next to the controls shows buttons, a progress bar and the
+chart roles. **Save** persists and applies, **Cancel** discards the
+draft, **Reset to defaults** restores `DEFAULT_CUSTOM_PALETTE` after
+confirmation (and only that palette).
+
+The editor never writes CSS directly: it edits a draft object, and
+only the shared color module turns values into CSS.
+
+## Add a new chart metric
+
+1. Add the role to `CHART_VAR` in `app/js/ui/custom.js`.
+2. Add the CSS variable to **every** theme block in `tokens.css`
+   (both light and dark) with a color that fits that theme.
+3. If it belongs to the Custom palette, add the field to
+   `DEFAULT_CUSTOM_PALETTE.charts` and to the `charts` section of the
+   editor (`CUSTOM_SECTIONS` in `views/settings.js`).
+4. In the rendering code, pass `Focus.Custom.chartVar("<role>")` as
+   the series `color` — never a literal hex value.
+
 ## Add a new theme
 
 1. Append `{ id, name, tag, preview }` to `COLOR_THEMES` in
-   `app/js/ui/core.js` (order = picker order).
+   `app/js/ui/core.js` (order = picker order; Custom stays last).
 2. Add the id to `CTHEMES` (`store.js`) and `COLOR_THEME_IDS`
    (`app.js`).
 3. Add `html[data-ctheme="<id>"]` + `[data-theme="dark"]` blocks in
-   `tokens.css` with the full contract above, including `--rest-*`.
-4. If the theme needs custom chart emphasis, set the `--chart-*`
-   role values explicitly (see the role table above).
-5. Add smoke coverage (order, primary, rest accent).
+   `tokens.css` with the full contract above: accents (primary,
+   secondary, tertiary, quaternary), surfaces/text, status, heat,
+   chart roles (`--chart-workouts`, `--chart-calories`,
+   `--chart-duration`, `--chart-recovery-*`) and `--rest-*`.
+   Do not redefine chart colors inside components.
+4. Add smoke coverage (order, primary, rest accent, chart roles).
+
+## Cache busting
+
+`focus.` scripts and styles carry `?v=N` query strings. When a JS or
+CSS module changes, bump its `?v` in `Focus-Workout-Tracker.html`
+(and the matching `@import` in `app/css/app.css` or the `version`
+numbers in `app/tests/smoke-test.html` if the test depends on them).
+
+The `preview` runner used during development is a temporary helper
+and is not part of the app.
