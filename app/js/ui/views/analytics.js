@@ -56,7 +56,9 @@
       </span>` : "";
 
     const wrap = document.getElementById("analyticsCharts");
-    const colorA = "var(--accent)", colorB = "var(--success)";
+    // Year-over-year comparison: A keeps the Workouts metric color, B stays
+    // success-green so the two years never merge into one hue.
+    const colorA = Focus.Custom.chartVar("workouts"), colorB = "var(--success)";
     // Future months of the current year are dimmed so charts don't end in a
     // wall of empty space — the eye reads only the months that have elapsed.
     // (null means "no dimming" — an empty array would dim everything.)
@@ -98,16 +100,17 @@
       : "";
 
     // Workout / Rest / Missed by day of week — stacked recovery breakdown in
-    // the configured week order. Semantic colors are fixed (orange = workout,
-    // blue = rest, gray = missed) so the meaning never flips with the theme.
-    // Only eligible dates count: no pre-activation days, no future days, no
-    // unfinished today. A year with no eligible days gets an empty state.
+    // the configured week order. Colors come from the centralized recovery
+    // roles: a fixed orange/blue/gray triple in every designed theme (so the
+    // meaning never flips), user-editable in the Custom theme.
+    // Only eligible dates count: no pre-activation days, no future days, and
+    // no unfinished today. Today is included once it has a workout or rest.
     const R = window.Focus && window.Focus.Recovery;
     const recCtx = (R && Store().recoveryCtx) ? Store().recoveryCtx() : null;
     const recBd = (R && recCtx) ? R.weekdayBreakdown(year, recCtx, Store().settings.weekStartsOn) : null;
     const recPer = (recBd ? recBd.order : []).map((d) => recBd.per[d]);
     const recEligible = recPer.reduce((a, p) => a + p.eligible, 0);
-    const REC_COLORS = { workout: "#f97316", rest: "#0ea5e9", missed: "#94a3b8" };
+    const REC_COLORS = { workout: Focus.Custom.chartVar("recoveryWorkout"), rest: Focus.Custom.chartVar("recoveryRest"), missed: Focus.Custom.chartVar("recoveryMissed") };
     const recoveryDowCardHTML = (!recBd || !recEligible)
       ? `<div class="card">
           <div class="card-title"><h3>Workout, Rest &amp; Missed days by day of week</h3><span class="sub">${year}</span></div>
@@ -186,10 +189,12 @@
     `;
 
     const labels = ms.map((m) => m.label);
-    C().barChart(document.getElementById("acMonthly"), labels, [{ name: "Workouts", values: ms.map((m) => m.workouts) }], { height: 180, valueFmt: (v) => v + " workouts", highlight: hl });
-    C().barChart(document.getElementById("acCalories"), labels, [{ name: "kcal", values: ms.map((m) => m.calories), color: "var(--success)" }], { height: 180, valueFmt: (v) => St().fmtNum(v) + " kcal", highlight: hl });
-    C().barChart(document.getElementById("acDuration"), labels, [{ name: "min", values: ms.map((m) => m.duration), color: "var(--info)" }], { height: 180, valueFmt: (v) => St().fmtDuration(v) });
-    C().lineChart(document.getElementById("acAvgCal"), labels, [{ name: "kcal / workout", values: ms.map((m) => (m.avgCal ? Math.round(m.avgCal) : null)), color: "var(--warn)" }], { height: 180, valueFmt: (v) => St().fmtNum(v) + " kcal", hoverSlot: true });
+    // Monthly metric charts reference the centralized chart roles, so one
+    // metric keeps one color everywhere (averages included).
+    C().barChart(document.getElementById("acMonthly"), labels, [{ name: "Workouts", values: ms.map((m) => m.workouts), color: Focus.Custom.chartVar("workouts") }], { height: 180, valueFmt: (v) => v + " workouts", highlight: hl });
+    C().barChart(document.getElementById("acCalories"), labels, [{ name: "kcal", values: ms.map((m) => m.calories), color: Focus.Custom.chartVar("calories") }], { height: 180, valueFmt: (v) => St().fmtNum(v) + " kcal", highlight: hl });
+    C().barChart(document.getElementById("acDuration"), labels, [{ name: "min", values: ms.map((m) => m.duration), color: Focus.Custom.chartVar("duration") }], { height: 180, valueFmt: (v) => St().fmtDuration(v) });
+    C().lineChart(document.getElementById("acAvgCal"), labels, [{ name: "kcal / workout", values: ms.map((m) => (m.avgCal ? Math.round(m.avgCal) : null)), color: Focus.Custom.chartVar("calories") }], { height: 180, valueFmt: (v) => St().fmtNum(v) + " kcal", hoverSlot: true });
 
     // workout types — clean horizontal bars instead of the donut
     document.getElementById("acTypeBars").innerHTML = tb.length
@@ -228,14 +233,14 @@
       avgDurEl.innerHTML = `<div class="chart-empty">${all.some((w) => St().yearOf(w.date) === year) ? `No recorded durations in ${year}.` : `No workouts in ${year}.`}</div>`;
     } else {
       C().lollipopChart(avgDurEl, labels, [{
-        name: "Avg minutes", values: ad.map((m) => m.avg), color: "var(--info)"
+        name: "Avg minutes", values: ad.map((m) => m.avg), color: Focus.Custom.chartVar("duration")
       }], {
         height: 180,
         valueFmt: (v) => Math.round(v) + " min",
         tipFmt: (i, label, v, fmt) => {
           const m = ad[i];
           const plural = m.count === 1 ? "duration" : "durations";
-          return `<div class="row"><span class="sw" style="background:var(--info)"></span>Avg minutes: <strong>${fmt(v)}</strong></div>` +
+          return `<div class="row"><span class="sw" style="background:${Focus.Custom.chartVar("duration")}"></span>Avg minutes: <strong>${fmt(v)}</strong></div>` +
             `<div class="row tip-sub">Based on ${m.count} recorded ${plural}</div>`;
         }
       });
@@ -268,11 +273,11 @@
     // comparison (only rendered when both years actually have workouts)
     if (hasCmp) {
       C().barChart(document.getElementById("acCompareWk"), cmp.months.map((m) => m.label), [
-        { name: String(a), values: cmp.months.map((m) => m.a.workouts) },
+        { name: String(a), values: cmp.months.map((m) => m.a.workouts), color: Focus.Custom.chartVar("workouts") },
         { name: String(b), values: cmp.months.map((m) => m.b.workouts), color: colorB }
       ], { height: 200, valueFmt: (v) => v + " workouts" });
       C().lineChart(document.getElementById("acCompareCum"), cmp.months.map((m) => m.label), [
-        { name: String(a) + " workouts", values: cmp.months.map((m) => m.cumA.workouts) },
+        { name: String(a) + " workouts", values: cmp.months.map((m) => m.cumA.workouts), color: Focus.Custom.chartVar("workouts") },
         { name: String(b) + " workouts", values: cmp.months.map((m) => m.cumB.workouts), color: colorB }
       ], { height: 200, area: false, valueFmt: (v) => v + " workouts", hoverSlot: true });
     }

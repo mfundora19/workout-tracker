@@ -843,7 +843,15 @@ function dump() {
     ok("recovery chart sits below the goals/day-of-week cards", recCards.length === 1 && anaText.indexOf("Workouts by day of week") < anaText.indexOf("Workout, Rest & Missed"), "order ok=" + (anaText.indexOf("Workouts by day of week") < anaText.indexOf("Workout, Rest & Missed")));
     const recCard = [...document.querySelectorAll("#analyticsCharts .card")].find((c) => c.textContent.includes("Workout, Rest & Missed"));
     const recSvg = recCard && recCard.querySelector("#acRecoveryDow svg");
-    ok("recovery chart stacks orange workout, blue rest, gray missed", !!recSvg && ["#f97316", "#0ea5e9", "#94a3b8"].every((c) => recSvg.querySelector(`[fill="${c}"]`)), recSvg ? recSvg.innerHTML.length + " chars" : "no svg");
+    ok("recovery chart stacks orange workout, blue rest, gray missed", (() => {
+      if (!recSvg) return false;
+      const roles = { recoveryWorkout: "#f97316", recoveryRest: "#0ea5e9", recoveryMissed: "#94a3b8" };
+      const cs = getComputedStyle(document.documentElement);
+      return Object.keys(roles).every((k) => {
+        const v = Focus.Custom.CHART_VAR[k];
+        return recSvg.querySelector(`[fill="var(${v})"]`) && cs.getPropertyValue(v).trim().toLowerCase() === roles[k];
+      });
+    })(), recSvg ? recSvg.innerHTML.length + " chars" : "no svg");
     ok("recovery legend names all three states", !!recCard && ["Workout", "Rest", "Missed"].every((t) => recCard.querySelector(".stack-legend").textContent.includes(t)), recCard && recCard.querySelector(".stack-legend").textContent.trim());
     ok("recovery stacks print eligible-day totals", !!recSvg && [...recSvg.querySelectorAll("text")].filter((t) => /^\d+$/.test(t.textContent.trim())).length >= 7, "totals present");
     const recSeg = recSvg && recSvg.querySelector("rect[fill], path[fill]");
@@ -916,6 +924,28 @@ function dump() {
       return got === "#123456" && hov !== "" && hov !== "#123456" && cleared;
     })());
     ok("charts default to the theme chart palette", (() => { const d = document.createElement("div"); document.body.appendChild(d); Focus.Charts.barChart(d, ["Jan", "Feb"], [{ name: "w", values: [3, 5] }], { height: 60 }); const bar = d.querySelector("path"); const want = getComputedStyle(document.documentElement).getPropertyValue("--chart-1").trim(); return bar && bar.getAttribute("fill") === want; })());
+    // --- centralized chart roles: one metric, one color, in every theme ---
+    ok("chart roles resolve centrally through chartVar", ["workouts", "calories", "duration", "recoveryWorkout", "recoveryRest", "recoveryMissed"].every((k) => Focus.Custom.chartVar(k) === "var(" + Focus.Custom.CHART_VAR[k] + ")") && Focus.Custom.chartVar("nope") === null);
+    ok("every theme keeps workouts/calories/duration distinct", (() => {
+      const r = document.documentElement;
+      const prevC = r.getAttribute("data-ctheme");
+      let okAll = true;
+      const detail = [];
+      Focus.UI.COLOR_THEMES.forEach((t) => {
+        r.setAttribute("data-ctheme", t.id);
+        const cs = getComputedStyle(r);
+        const w = cs.getPropertyValue("--chart-workouts").trim().toLowerCase();
+        const c = cs.getPropertyValue("--chart-calories").trim().toLowerCase();
+        const d = cs.getPropertyValue("--chart-duration").trim().toLowerCase();
+        const p = cs.getPropertyValue("--color-primary").trim().toLowerCase();
+        if (!w || !c || !d || new Set([w, c, d]).size !== 3 || w !== p) { okAll = false; detail.push(t.id); }
+      });
+      if (prevC) r.setAttribute("data-ctheme", prevC);
+      return okAll || false;
+    })());
+    ok("workouts role follows the primary accent (ember reference mapping)", (() => { const r = document.documentElement; const prev = r.getAttribute("data-ctheme"); r.setAttribute("data-ctheme", "ember"); const cs = getComputedStyle(r); const w = cs.getPropertyValue("--chart-workouts").trim().toLowerCase(); const c = cs.getPropertyValue("--chart-calories").trim().toLowerCase(); const d = cs.getPropertyValue("--chart-duration").trim().toLowerCase(); if (prev) r.setAttribute("data-ctheme", prev); return (w === "#e6a04b" || w === "#b06a1f") && c !== w && d !== w; })());
+    ok("recovery roles stay orange/blue/gray in designed themes", (() => { const r = document.documentElement; const prev = r.getAttribute("data-ctheme"); let all = true; ["ember", "monokai", "pulse", "forest", "focus-classic", "custom"].forEach((id) => { r.setAttribute("data-ctheme", id); const cs = getComputedStyle(r); if (cs.getPropertyValue("--chart-recovery-workout").trim().toLowerCase() !== "#f97316" || cs.getPropertyValue("--chart-recovery-rest").trim().toLowerCase() !== "#0ea5e9" || cs.getPropertyValue("--chart-recovery-missed").trim().toLowerCase() !== "#94a3b8") all = false; }); if (prev) r.setAttribute("data-ctheme", prev); return all; })());
+    ok("custom chart roles override the theme at runtime", (() => { const r = document.documentElement; const prev = r.getAttribute("data-ctheme"); r.setAttribute("data-ctheme", "custom"); Focus.Custom.applyCustomPalette(Focus.Custom.resolveCustomPalette({ charts: { workouts: "#112233", calories: "#445566", duration: "#778899" } })); const cs = getComputedStyle(r); const got = [cs.getPropertyValue("--chart-workouts").trim(), cs.getPropertyValue("--chart-calories").trim(), cs.getPropertyValue("--chart-duration").trim()]; Focus.Custom.clearCustomPalette(); if (prev) r.setAttribute("data-ctheme", prev); return JSON.stringify(got) === JSON.stringify(["#112233", "#445566", "#778899"]); })());
     ok("backup carries ctheme and a self-import keeps it", Focus.Store.exportBackup().settings.ctheme === "ember" && await Focus.Store.importBackup(Focus.Store.exportBackup()).then((r) => r.added === 0 && Focus.Store.settings.ctheme === "ember"));
     Focus.UI.state.settingsTab = "preferences";
     Focus.UI.state.cthemeOpen = false;
