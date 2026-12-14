@@ -12,7 +12,7 @@
   const DB_VERSION = 3;
 
   /* Curated color-theme ids (mirrors Focus.UI.COLOR_THEMES). */
-  const CTHEMES = ["ember", "focus-classic", "blaze", "monokai", "pulse", "forest"];
+  const CTHEMES = ["ember", "focus-classic", "monokai", "pulse", "forest", "custom"];
 
   let db = null;
   const state = {
@@ -192,9 +192,11 @@
       state.rests = (rests || []).filter((r) => r && typeof r.date === "string").sort((a, b) => a.date < b.date ? -1 : 1);
       const defaults = { theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null, seedVersion: 0, weightUnit: "lb", sex: "male", height: null, heightUnit: "cm", age: null, neck: null, neckUnit: "cm", ctheme: "ember", accent: "violet", animations: true, backupReminder: true, backupReminderDays: 10, workoutReminder: false, workoutReminderTime: "18:00", weekStartsOn: "monday", customTypes: [], removedTypes: [], goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } };
       state.settings = Object.assign({}, defaults, s);
-      // Color theme: installs with no ctheme (or a stale value) fall back to
+      // Color theme: the retired Blaze id migrates to Custom (same palette,
+      // new name). Installs with no ctheme (or a stale value) fall back to
       // Ember, the default theme. A stored Focus Classic is kept as-is.
       // The legacy `accent` key is left untouched (harmless) but no longer read.
+      if (state.settings.ctheme === "blaze") state.settings.ctheme = "custom";
       if (!CTHEMES.includes(state.settings.ctheme)) state.settings.ctheme = "ember";
       if (state.settings.weekStartsOn !== "sunday" && state.settings.weekStartsOn !== "monday") state.settings.weekStartsOn = "monday";
       state.settings.goals = Object.assign({}, defaults.goals, s.goals || {});
@@ -735,6 +737,8 @@
     };
 
     putEnum("theme", ["light", "dark", "system"]);
+    // Retired Blaze backups migrate to Custom (same red palette).
+    if (raw.ctheme === "blaze") out.ctheme = "custom";
     putEnum("ctheme", CTHEMES);
     putEnum("weightUnit", ["kg", "lb"]);
     putEnum("sex", ["male", "female"]);

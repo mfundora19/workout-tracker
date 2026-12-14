@@ -161,7 +161,7 @@
             </div>
           </div>
           <div class="setting-row">
-            <div class="setting-label"><b>Color theme</b><span>Six designed palettes — surfaces, charts and heat follow the theme. Works with dark, light or system mode.</span></div>
+            <div class="setting-label"><b>Color theme</b><span>Six themes — five designed palettes plus your Custom colors. Surfaces, charts and heat follow the theme. Works with dark, light or system mode.</span></div>
             <div class="seg theme-seg" role="group" aria-label="Color theme">
               <span class="seg-btn is-active seg-static"><span class="theme-dot" style="background:${cthemeMeta.preview.accent}"></span>${esc(cthemeMeta.name)}</span>
               <button type="button" class="seg-btn ${state.cthemeOpen ? "is-active" : ""}" data-action="toggle-ctheme" aria-expanded="${state.cthemeOpen ? "true" : "false"}" aria-label="${state.cthemeOpen ? "Collapse" : "Change"} color theme">Change</button>

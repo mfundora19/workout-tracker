@@ -142,10 +142,11 @@
   }
 
   /* Curated color-theme ids (mirrors Focus.UI.COLOR_THEMES). */
-  const COLOR_THEME_IDS = ["ember", "focus-classic", "blaze", "monokai", "pulse", "forest"];
+  const COLOR_THEME_IDS = ["ember", "focus-classic", "monokai", "pulse", "forest", "custom"];
 
   function currentCthemeId() {
-    const id = Focus.Store.settings.ctheme;
+    const raw = Focus.Store.settings.ctheme;
+    const id = raw === "blaze" ? "custom" : raw; // retired Blaze → Custom
     return COLOR_THEME_IDS.includes(id) ? id : "ember";
   }
 

@@ -861,17 +861,19 @@ function dump() {
     Focus.UI.renderAnalytics();
     // --- color theme system ---
     ok("six curated color themes, ember default", Focus.UI.COLOR_THEMES.length === 6 && Focus.UI.currentCtheme() === "ember" && Focus.Store.settings.ctheme === "ember", Focus.UI.COLOR_THEMES.map((t) => t.id).join(","));
-    ok("theme order is ember, focus-classic, blaze, monokai, pulse, forest", JSON.stringify(Focus.UI.COLOR_THEMES.map((t) => t.id)) === JSON.stringify(["ember", "focus-classic", "blaze", "monokai", "pulse", "forest"]), Focus.UI.COLOR_THEMES.map((t) => t.id).join(","));
+    ok("theme order is ember, focus-classic, monokai, pulse, forest, custom", JSON.stringify(Focus.UI.COLOR_THEMES.map((t) => t.id)) === JSON.stringify(["ember", "focus-classic", "monokai", "pulse", "forest", "custom"]), Focus.UI.COLOR_THEMES.map((t) => t.id).join(","));
     ok("theme tokens resolve from CSS", ["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5", "--accent-contrast", "--overlay"].every((v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() !== ""));
     const resolveTok = (name) => { let v = getComputedStyle(document.documentElement).getPropertyValue(name).trim().toLowerCase(); const m = /^var\((--[a-z0-9-]+)\)$/.exec(v); if (m) v = getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim().toLowerCase(); return v; };
-    document.documentElement.setAttribute("data-ctheme", "blaze");
-    const blazeAccent = resolveTok("--accent");
+    document.documentElement.setAttribute("data-ctheme", "custom");
+    const customAccent = resolveTok("--accent");
     document.documentElement.setAttribute("data-ctheme", "ember");
     const emberAccent = resolveTok("--accent");
-    ok("switching ctheme changes the live palette", blazeAccent === "#b02a31" && emberAccent === "#b06a1f", blazeAccent + " vs " + emberAccent);
+    ok("switching ctheme changes the live palette", customAccent === "#b02a31" && emberAccent === "#b06a1f", customAccent + " vs " + emberAccent);
     ok("monokai primary is green, not red", (() => { document.documentElement.setAttribute("data-ctheme", "monokai"); const a = resolveTok("--accent"); document.documentElement.setAttribute("data-ctheme", "ember"); return a === "#4d7c0f"; })());
     ok("monokai primary buttons are pure green, no purple mix", (() => { const b = document.createElement("button"); b.className = "btn btn-primary"; b.textContent = "x"; document.body.appendChild(b); document.documentElement.setAttribute("data-ctheme", "monokai"); const bg = getComputedStyle(b).backgroundImage; document.documentElement.setAttribute("data-ctheme", "ember"); b.remove(); return bg.includes("77, 124, 15") && !bg.includes("109, 40, 217") && !bg.includes("174, 129, 255"); })());
-    ok("rest accents are theme-specific (blaze teal, pulse green, no repeats)", (() => { const r = document.documentElement; const out = {}; ["ember", "monokai", "pulse", "blaze", "focus-classic", "forest"].forEach((id) => { r.setAttribute("data-ctheme", id); out[id] = resolveTok("--rest"); }); r.setAttribute("data-ctheme", "ember"); return out.ember === "#4a7ba6" && out.monokai === "#6d28d9" && out.pulse === "#4e7e53" && out.blaze === "#2e7d77" && out.forest === "#7a5a78" && new Set(Object.values(out)).size === 6; })());
+    ok("rest accents are theme-specific (custom teal, pulse green, no repeats)", (() => { const r = document.documentElement; const out = {}; ["ember", "monokai", "pulse", "custom", "focus-classic", "forest"].forEach((id) => { r.setAttribute("data-ctheme", id); out[id] = resolveTok("--rest"); }); r.setAttribute("data-ctheme", "ember"); return out.ember === "#4a7ba6" && out.monokai === "#6d28d9" && out.pulse === "#4e7e53" && out.custom === "#2e7d77" && out.forest === "#7a5a78" && new Set(Object.values(out)).size === 6; })());
+    ok("retired blaze preference migrates to custom", (() => { const prev = Focus.Store.settings.ctheme; Focus.Store.settings.ctheme = "blaze"; const got = Focus.UI.currentCtheme(); Focus.Store.settings.ctheme = prev; return got === "custom"; })());
+    ok("backup restore maps retired blaze to custom", (() => { const plan = Focus.Store.planBackupSettings({ ctheme: "blaze" }); return plan.values.ctheme === "custom"; })());
     ok("charts default to the theme chart palette", (() => { const d = document.createElement("div"); document.body.appendChild(d); Focus.Charts.barChart(d, ["Jan", "Feb"], [{ name: "w", values: [3, 5] }], { height: 60 }); const bar = d.querySelector("path"); const want = getComputedStyle(document.documentElement).getPropertyValue("--chart-1").trim(); return bar && bar.getAttribute("fill") === want; })());
     ok("backup carries ctheme and a self-import keeps it", Focus.Store.exportBackup().settings.ctheme === "ember" && await Focus.Store.importBackup(Focus.Store.exportBackup()).then((r) => r.added === 0 && Focus.Store.settings.ctheme === "ember"));
     Focus.UI.state.settingsTab = "preferences";

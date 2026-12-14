@@ -131,7 +131,7 @@ REPORT_COLORS = { paper:"#FFFFFF", surface:"#F7F8FC", ink:"#202437",
 ```
 
 White/very light surfaces dominate. Accent sparingly. Never bind to app
-dark themes (Blaze/Monokai/Ember/Pulse). Max one dark band (cover only, slim).
+dark themes (Custom/Monokai/Ember/Pulse). Max one dark band (cover only, slim).
 Contrast over color alone (prints in grayscale).
 
 ### 7.4 Typography (DejaVu Sans bundled, helvetica fallback)

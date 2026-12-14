@@ -167,7 +167,7 @@ html[data-theme="dark"] {
 }
 
 /* ---------- Color themes (Settings > Appearance > Color theme) ----------
- * Order in the picker: Ember, Focus Classic, Blaze, Monokai, Pulse, Forest.
+ * Order in the picker: Ember, Focus Classic, Monokai, Pulse, Forest, Custom.
  * `data-ctheme` always carries the theme id. focus-classic blocks below
  * repeat the canonical values so every theme defines the full contract.
  * Charts read --chart-1..5, heatmaps --heat-1..4, REST uses --rest-*.
@@ -410,154 +410,6 @@ html[data-ctheme="focus-classic"][data-theme="dark"] {
   --rest-muted: var(--color-rest-muted);
   --rest-border: var(--color-rest-border);
   --rest-foreground: #FFF7E6;
-  --rest-soft: var(--color-rest-background);
-}
-
-/* ----- Blaze light (fiery companion) ----- */
-html[data-ctheme="blaze"] {
-  --color-background: #FBF0EF;
-  --color-background-secondary: #F3DCDC;
-  --color-surface: #FFFFFF;
-  --color-surface-elevated: #EACFCB;
-  --color-border: #E3BDB8;
-  --color-text-primary: #2B1416;
-  --color-text-secondary: #7A4A4E;
-  --color-text-muted: #A07D80;
-  --color-primary: #B02A31;
-  --color-primary-hover: #C23338;
-  --color-primary-soft: rgba(176, 42, 49, .14);
-  --color-secondary-accent: #B25A2E;
-  --bg: var(--color-background);
-  --bg-secondary: var(--color-background-secondary);
-  --bg-grad: radial-gradient(1200px 600px at 85% -10%, rgba(176, 42, 49, .10), transparent 60%),
-             radial-gradient(900px 500px at -10% 110%, rgba(178, 90, 46, .08), transparent 55%);
-  --surface: var(--color-surface);
-  --surface-2: var(--color-background-secondary);
-  --surface-3: var(--color-surface-elevated);
-  --surface-elevated: var(--color-surface-elevated);
-  --text: var(--color-text-primary);
-  --text-dim: var(--color-text-secondary);
-  --text-faint: var(--color-text-muted);
-  --border: var(--color-border);
-  --border-strong: #CFA19B;
-  --accent: var(--color-primary);
-  --accent-hover: var(--color-primary-hover);
-  --accent-2: var(--color-secondary-accent);
-  --accent-soft: var(--color-primary-soft);
-  --accent-contrast: #fff;
-  --accent-shadow: rgba(176, 42, 49, .40);
-  --success: #15803d;
-  --success-soft: rgba(21, 128, 61, .12);
-  --danger: #b91c1c;
-  --danger-soft: rgba(185, 28, 28, .12);
-  --warn: #92400e;
-  --warn-soft: rgba(146, 64, 14, .13);
-  --info: #0369a1;
-  --info-soft: rgba(3, 105, 161, .12);
-  --disabled-bg: #F0DCDC;
-  --disabled-text: #A98484;
-  --focus-ring: #B02A31;
-  --glow-a: rgba(176, 42, 49, .32);
-  --glow-b: rgba(178, 90, 46, .24);
-  --heat-1: rgba(176, 42, 49, .16);
-  --heat-2: rgba(176, 42, 49, .38);
-  --heat-3: rgba(176, 42, 49, .62);
-  --heat-4: rgba(176, 42, 49, .88);
-  --chart-grid: #E3BDB8;
-  --chart-1: #B02A31;
-  --chart-2: #B25A2E;
-  --chart-3: #15803d;
-  --chart-4: #0369a1;
-  --chart-5: #92400e;
-  --overlay: rgba(45, 18, 20, .55);
-  --tooltip-bg: #2B1416;
-  --tooltip-text: #FBF0EF;
-  --color-rest-accent: #2E7D77;
-  --color-rest-hover: #378E88;
-  --color-rest-background: #D9ECE9;
-  --color-rest-muted: #C2DED9;
-  --color-rest-border: #9CC4BD;
-  --color-rest-foreground: #0C1E1C;
-  --rest: var(--color-rest-accent);
-  --rest-hover: var(--color-rest-hover);
-  --rest-background: var(--color-rest-background);
-  --rest-muted: var(--color-rest-muted);
-  --rest-border: var(--color-rest-border);
-  --rest-foreground: #fff;
-  --rest-soft: var(--color-rest-background);
-}
-
-/* ----- Blaze dark (canonical) ----- */
-html[data-ctheme="blaze"][data-theme="dark"] {
-  --color-background: #1E1315;
-  --color-background-secondary: #291A1D;
-  --color-surface: #332026;
-  --color-surface-elevated: #422A30;
-  --color-border: #5D3640;
-  --color-text-primary: #FBEDEB;
-  --color-text-secondary: #D8ACA6;
-  --color-text-muted: #99726C;
-  --color-primary: #D6333C;
-  --color-primary-hover: #E5484D;
-  --color-primary-soft: #472227;
-  --color-secondary-accent: #E8845C;
-  --bg: var(--color-background);
-  --bg-secondary: var(--color-background-secondary);
-  --bg-grad: radial-gradient(1200px 600px at 85% -10%, rgba(214, 51, 60, .12), transparent 60%),
-             radial-gradient(900px 500px at -10% 110%, rgba(232, 132, 92, .06), transparent 55%);
-  --surface: var(--color-surface);
-  --surface-2: var(--color-background-secondary);
-  --surface-3: var(--color-surface-elevated);
-  --surface-elevated: var(--color-surface-elevated);
-  --text: var(--color-text-primary);
-  --text-dim: var(--color-text-secondary);
-  --text-faint: var(--color-text-muted);
-  --border: var(--color-border);
-  --border-strong: #75505A;
-  --accent: var(--color-primary);
-  --accent-hover: var(--color-primary-hover);
-  --accent-2: var(--color-secondary-accent);
-  --accent-soft: rgba(214, 51, 60, .16);
-  --accent-contrast: #fff;
-  --accent-shadow: rgba(214, 51, 60, .40);
-  --success: #34D399;
-  --success-soft: rgba(52, 211, 153, .13);
-  --danger: #F87171;
-  --danger-soft: rgba(248, 113, 113, .14);
-  --warn: #FBBF24;
-  --warn-soft: rgba(251, 191, 36, .13);
-  --info: #7CB7D9;
-  --info-soft: rgba(124, 183, 217, .13);
-  --disabled-bg: #2A1E20;
-  --disabled-text: #6E565A;
-  --focus-ring: var(--color-primary-hover);
-  --glow-a: rgba(214, 51, 60, .30);
-  --glow-b: rgba(232, 132, 92, .18);
-  --heat-1: rgba(214, 51, 60, .18);
-  --heat-2: rgba(214, 51, 60, .40);
-  --heat-3: rgba(214, 51, 60, .65);
-  --heat-4: rgba(214, 51, 60, .92);
-  --chart-grid: #372528;
-  --chart-1: #D6333C;
-  --chart-2: #E8845C;
-  --chart-3: #34D399;
-  --chart-4: #7CB7D9;
-  --chart-5: #FBBF24;
-  --overlay: rgba(12, 5, 6, .62);
-  --tooltip-bg: #FBEDEB;
-  --tooltip-text: #2B0E10;
-  --color-rest-accent: #4EA8A0;
-  --color-rest-hover: #63BCB4;
-  --color-rest-background: #1F3533;
-  --color-rest-muted: #172726;
-  --color-rest-border: #37726C;
-  --color-rest-foreground: #0C1E1C;
-  --rest: var(--color-rest-accent);
-  --rest-hover: var(--color-rest-hover);
-  --rest-background: var(--color-rest-background);
-  --rest-muted: var(--color-rest-muted);
-  --rest-border: var(--color-rest-border);
-  --rest-foreground: #0C1E1C;
   --rest-soft: var(--color-rest-background);
 }
 
@@ -1002,5 +854,153 @@ html[data-ctheme="forest"][data-theme="dark"] {
   --rest-muted: var(--color-rest-muted);
   --rest-border: var(--color-rest-border);
   --rest-foreground: #241527;
+  --rest-soft: var(--color-rest-background);
+}
+
+/* ----- Custom light (your palette, Blaze defaults) ----- */
+html[data-ctheme="custom"] {
+  --color-background: #FBF0EF;
+  --color-background-secondary: #F3DCDC;
+  --color-surface: #FFFFFF;
+  --color-surface-elevated: #EACFCB;
+  --color-border: #E3BDB8;
+  --color-text-primary: #2B1416;
+  --color-text-secondary: #7A4A4E;
+  --color-text-muted: #A07D80;
+  --color-primary: #B02A31;
+  --color-primary-hover: #C23338;
+  --color-primary-soft: rgba(176, 42, 49, .14);
+  --color-secondary-accent: #B25A2E;
+  --bg: var(--color-background);
+  --bg-secondary: var(--color-background-secondary);
+  --bg-grad: radial-gradient(1200px 600px at 85% -10%, rgba(176, 42, 49, .10), transparent 60%),
+             radial-gradient(900px 500px at -10% 110%, rgba(178, 90, 46, .08), transparent 55%);
+  --surface: var(--color-surface);
+  --surface-2: var(--color-background-secondary);
+  --surface-3: var(--color-surface-elevated);
+  --surface-elevated: var(--color-surface-elevated);
+  --text: var(--color-text-primary);
+  --text-dim: var(--color-text-secondary);
+  --text-faint: var(--color-text-muted);
+  --border: var(--color-border);
+  --border-strong: #CFA19B;
+  --accent: var(--color-primary);
+  --accent-hover: var(--color-primary-hover);
+  --accent-2: var(--color-secondary-accent);
+  --accent-soft: var(--color-primary-soft);
+  --accent-contrast: #fff;
+  --accent-shadow: rgba(176, 42, 49, .40);
+  --success: #15803d;
+  --success-soft: rgba(21, 128, 61, .12);
+  --danger: #b91c1c;
+  --danger-soft: rgba(185, 28, 28, .12);
+  --warn: #92400e;
+  --warn-soft: rgba(146, 64, 14, .13);
+  --info: #0369a1;
+  --info-soft: rgba(3, 105, 161, .12);
+  --disabled-bg: #F0DCDC;
+  --disabled-text: #A98484;
+  --focus-ring: #B02A31;
+  --glow-a: rgba(176, 42, 49, .32);
+  --glow-b: rgba(178, 90, 46, .24);
+  --heat-1: rgba(176, 42, 49, .16);
+  --heat-2: rgba(176, 42, 49, .38);
+  --heat-3: rgba(176, 42, 49, .62);
+  --heat-4: rgba(176, 42, 49, .88);
+  --chart-grid: #E3BDB8;
+  --chart-1: #B02A31;
+  --chart-2: #B25A2E;
+  --chart-3: #15803d;
+  --chart-4: #0369a1;
+  --chart-5: #92400e;
+  --overlay: rgba(45, 18, 20, .55);
+  --tooltip-bg: #2B1416;
+  --tooltip-text: #FBF0EF;
+  --color-rest-accent: #2E7D77;
+  --color-rest-hover: #378E88;
+  --color-rest-background: #D9ECE9;
+  --color-rest-muted: #C2DED9;
+  --color-rest-border: #9CC4BD;
+  --color-rest-foreground: #0C1E1C;
+  --rest: var(--color-rest-accent);
+  --rest-hover: var(--color-rest-hover);
+  --rest-background: var(--color-rest-background);
+  --rest-muted: var(--color-rest-muted);
+  --rest-border: var(--color-rest-border);
+  --rest-foreground: #fff;
+  --rest-soft: var(--color-rest-background);
+}
+
+/* ----- Custom dark (your palette, Blaze defaults) ----- */
+html[data-ctheme="custom"][data-theme="dark"] {
+  --color-background: #1E1315;
+  --color-background-secondary: #291A1D;
+  --color-surface: #332026;
+  --color-surface-elevated: #422A30;
+  --color-border: #5D3640;
+  --color-text-primary: #FBEDEB;
+  --color-text-secondary: #D8ACA6;
+  --color-text-muted: #99726C;
+  --color-primary: #D6333C;
+  --color-primary-hover: #E5484D;
+  --color-primary-soft: #472227;
+  --color-secondary-accent: #E8845C;
+  --bg: var(--color-background);
+  --bg-secondary: var(--color-background-secondary);
+  --bg-grad: radial-gradient(1200px 600px at 85% -10%, rgba(214, 51, 60, .12), transparent 60%),
+             radial-gradient(900px 500px at -10% 110%, rgba(232, 132, 92, .06), transparent 55%);
+  --surface: var(--color-surface);
+  --surface-2: var(--color-background-secondary);
+  --surface-3: var(--color-surface-elevated);
+  --surface-elevated: var(--color-surface-elevated);
+  --text: var(--color-text-primary);
+  --text-dim: var(--color-text-secondary);
+  --text-faint: var(--color-text-muted);
+  --border: var(--color-border);
+  --border-strong: #75505A;
+  --accent: var(--color-primary);
+  --accent-hover: var(--color-primary-hover);
+  --accent-2: var(--color-secondary-accent);
+  --accent-soft: rgba(214, 51, 60, .16);
+  --accent-contrast: #fff;
+  --accent-shadow: rgba(214, 51, 60, .40);
+  --success: #34D399;
+  --success-soft: rgba(52, 211, 153, .13);
+  --danger: #F87171;
+  --danger-soft: rgba(248, 113, 113, .14);
+  --warn: #FBBF24;
+  --warn-soft: rgba(251, 191, 36, .13);
+  --info: #7CB7D9;
+  --info-soft: rgba(124, 183, 217, .13);
+  --disabled-bg: #2A1E20;
+  --disabled-text: #6E565A;
+  --focus-ring: var(--color-primary-hover);
+  --glow-a: rgba(214, 51, 60, .30);
+  --glow-b: rgba(232, 132, 92, .18);
+  --heat-1: rgba(214, 51, 60, .18);
+  --heat-2: rgba(214, 51, 60, .40);
+  --heat-3: rgba(214, 51, 60, .65);
+  --heat-4: rgba(214, 51, 60, .92);
+  --chart-grid: #372528;
+  --chart-1: #D6333C;
+  --chart-2: #E8845C;
+  --chart-3: #34D399;
+  --chart-4: #7CB7D9;
+  --chart-5: #FBBF24;
+  --overlay: rgba(12, 5, 6, .62);
+  --tooltip-bg: #FBEDEB;
+  --tooltip-text: #2B0E10;
+  --color-rest-accent: #4EA8A0;
+  --color-rest-hover: #63BCB4;
+  --color-rest-background: #1F3533;
+  --color-rest-muted: #172726;
+  --color-rest-border: #37726C;
+  --color-rest-foreground: #0C1E1C;
+  --rest: var(--color-rest-accent);
+  --rest-hover: var(--color-rest-hover);
+  --rest-background: var(--color-rest-background);
+  --rest-muted: var(--color-rest-muted);
+  --rest-border: var(--color-rest-border);
+  --rest-foreground: #0C1E1C;
   --rest-soft: var(--color-rest-background);
 }
