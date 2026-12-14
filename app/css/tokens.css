@@ -24,6 +24,8 @@
   --color-primary-hover: #5B8DEF;
   --color-primary-soft: rgba(91, 141, 239, .14);
   --color-secondary-accent: #4E8FB5;
+  --color-tertiary: #b45309;
+  --color-quaternary: #4E8FB5;
   --bg: var(--color-background);
   --bg-secondary: var(--color-background-secondary);
   --bg-grad: radial-gradient(1200px 600px at 85% -10%, rgba(91, 141, 239, .10), transparent 60%),
@@ -75,6 +77,12 @@
   --chart-3: var(--success);
   --chart-4: var(--info);
   --chart-5: var(--warn);
+  --chart-workouts: #3E6FD1;
+  --chart-calories: #15803d;
+  --chart-duration: #0284c7;
+  --chart-recovery-workout: #f97316;
+  --chart-recovery-rest: #0ea5e9;
+  --chart-recovery-missed: #94a3b8;
   --overlay: rgba(10, 12, 20, .55);
   --tooltip-bg: #16202E;
   --tooltip-text: #fff;
@@ -187,6 +195,8 @@ html[data-ctheme="ember"] {
   --color-primary-hover: #C07A2E;
   --color-primary-soft: rgba(230, 164, 75, .18);
   --color-secondary-accent: #A05A2E;
+  --color-tertiary: #b45309;
+  --color-quaternary: #A05A2E;
   --bg: var(--color-background);
   --bg-secondary: var(--color-background-secondary);
   --bg-grad: radial-gradient(1200px 600px at 85% -10%, rgba(230, 164, 75, .12), transparent 60%),
@@ -229,6 +239,12 @@ html[data-ctheme="ember"] {
   --chart-3: #047857;
   --chart-4: #0369a1;
   --chart-5: #b45309;
+  --chart-workouts: #B06A1F;
+  --chart-calories: #047857;
+  --chart-duration: #0369a1;
+  --chart-recovery-workout: #f97316;
+  --chart-recovery-rest: #0ea5e9;
+  --chart-recovery-missed: #94a3b8;
   --overlay: rgba(45, 28, 12, .55);
   --tooltip-bg: #2C1E10;
   --tooltip-text: #FAF3E9;
@@ -261,6 +277,8 @@ html[data-ctheme="ember"][data-theme="dark"] {
   --color-primary-hover: #F2B565;
   --color-primary-soft: #4A3422;
   --color-secondary-accent: #C8753D;
+  --color-tertiary: #FBBF24;
+  --color-quaternary: #C8753D;
   --bg: var(--color-background);
   --bg-secondary: var(--color-background-secondary);
   --bg-grad: radial-gradient(1200px 600px at 85% -10%, rgba(230, 164, 75, .12), transparent 60%),
@@ -303,6 +321,12 @@ html[data-ctheme="ember"][data-theme="dark"] {
   --chart-3: #34d399;
   --chart-4: #7CB7D9;
   --chart-5: #F2B565;
+  --chart-workouts: #E6A04B;
+  --chart-calories: #34d399;
+  --chart-duration: #7CB7D9;
+  --chart-recovery-workout: #f97316;
+  --chart-recovery-rest: #0ea5e9;
+  --chart-recovery-missed: #94a3b8;
   --overlay: rgba(8, 5, 2, .62);
   --tooltip-bg: #F4EBDD;
   --tooltip-text: #241105;
@@ -335,6 +359,8 @@ html[data-ctheme="focus-classic"] {
   --color-primary-hover: #5B8DEF;
   --color-primary-soft: rgba(91, 141, 239, .14);
   --color-secondary-accent: #4E8FB5;
+  --color-tertiary: #b45309;
+  --color-quaternary: #4E8FB5;
   --accent: var(--color-primary);
   --accent-hover: var(--color-primary-hover);
   --accent-2: var(--color-secondary-accent);
@@ -347,6 +373,15 @@ html[data-ctheme="focus-classic"] {
   --border-strong: #B9C4D4;
   --chart-1: #3E6FD1;
   --chart-2: #4E8FB5;
+  --chart-3: #15803d;
+  --chart-4: #0284c7;
+  --chart-5: #b45309;
+  --chart-workouts: #3E6FD1;
+  --chart-calories: #15803d;
+  --chart-duration: #0284c7;
+  --chart-recovery-workout: #f97316;
+  --chart-recovery-rest: #0ea5e9;
+  --chart-recovery-missed: #94a3b8;
   --color-rest-accent: #B07A24;
   --color-rest-hover: #C08A33;
   --color-rest-background: #F7ECD4;
@@ -376,6 +411,8 @@ html[data-ctheme="focus-classic"][data-theme="dark"] {
   --color-primary-hover: #74A3F7;
   --color-primary-soft: #263F62;
   --color-secondary-accent: #7CB7D9;
+  --color-tertiary: #fbbf24;
+  --color-quaternary: #7CB7D9;
   --bg: var(--color-background);
   --bg-secondary: var(--color-background-secondary);
   --surface: var(--color-surface);
@@ -397,6 +434,15 @@ html[data-ctheme="focus-classic"][data-theme="dark"] {
   --heat-4: rgba(91, 141, 239, .92);
   --chart-1: #5B8DEF;
   --chart-2: #7CB7D9;
+  --chart-3: #34d399;
+  --chart-4: #38bdf8;
+  --chart-5: #fbbf24;
+  --chart-workouts: #5B8DEF;
+  --chart-calories: #34d399;
+  --chart-duration: #38bdf8;
+  --chart-recovery-workout: #f97316;
+  --chart-recovery-rest: #0ea5e9;
+  --chart-recovery-missed: #94a3b8;
   --chart-grid: #22303F;
   --color-rest-accent: #D4A04F;
   --color-rest-hover: #E2B566;
@@ -427,6 +473,8 @@ html[data-ctheme="monokai"] {
   --color-primary-hover: #5D8F18;
   --color-primary-soft: rgba(166, 226, 46, .20);
   --color-secondary-accent: #6D28D9;
+  --color-tertiary: #BE185D;
+  --color-quaternary: #6D28D9;
   --bg: var(--color-background);
   --bg-secondary: var(--color-background-secondary);
   --bg-grad: radial-gradient(1200px 600px at 85% -10%, rgba(77, 124, 15, .10), transparent 60%),
@@ -469,6 +517,12 @@ html[data-ctheme="monokai"] {
   --chart-3: #0369a1;
   --chart-4: #92400e;
   --chart-5: #BE185D;
+  --chart-workouts: #4D7C0F;
+  --chart-calories: #047857;
+  --chart-duration: #0369a1;
+  --chart-recovery-workout: #f97316;
+  --chart-recovery-rest: #0ea5e9;
+  --chart-recovery-missed: #94a3b8;
   --overlay: rgba(40, 32, 18, .55);
   --tooltip-bg: #272822;
   --tooltip-text: #F8F8F2;
@@ -501,6 +555,8 @@ html[data-ctheme="monokai"][data-theme="dark"] {
   --color-primary-hover: #B8ED45;
   --color-primary-soft: #394522;
   --color-secondary-accent: #AE81FF;
+  --color-tertiary: #FD971F;
+  --color-quaternary: #AE81FF;
   --bg: #272822;
   --bg-secondary: #1E1F1C;
   --bg-grad: radial-gradient(1200px 600px at 85% -10%, rgba(166, 226, 46, .10), transparent 60%),
@@ -543,6 +599,12 @@ html[data-ctheme="monokai"][data-theme="dark"] {
   --chart-3: #66D9EF;
   --chart-4: #E6DB74;
   --chart-5: #FD971F;
+  --chart-workouts: #A6E22E;
+  --chart-calories: #34D399;
+  --chart-duration: #66D9EF;
+  --chart-recovery-workout: #f97316;
+  --chart-recovery-rest: #0ea5e9;
+  --chart-recovery-missed: #94a3b8;
   --overlay: rgba(10, 8, 6, .62);
   --tooltip-bg: #F8F8F2;
   --tooltip-text: #272822;
@@ -575,6 +637,8 @@ html[data-ctheme="pulse"] {
   --color-primary-hover: #C92563;
   --color-primary-soft: rgba(184, 30, 91, .13);
   --color-secondary-accent: #A34A78;
+  --color-tertiary: #92400e;
+  --color-quaternary: #A34A78;
   --bg: var(--color-background);
   --bg-secondary: var(--color-background-secondary);
   --bg-grad: radial-gradient(1200px 600px at 85% -10%, rgba(184, 30, 91, .10), transparent 60%),
@@ -617,6 +681,12 @@ html[data-ctheme="pulse"] {
   --chart-3: #15803d;
   --chart-4: #0369a1;
   --chart-5: #92400e;
+  --chart-workouts: #B81E5B;
+  --chart-calories: #15803d;
+  --chart-duration: #0369a1;
+  --chart-recovery-workout: #f97316;
+  --chart-recovery-rest: #0ea5e9;
+  --chart-recovery-missed: #94a3b8;
   --overlay: rgba(45, 16, 28, .55);
   --tooltip-bg: #2B1219;
   --tooltip-text: #FBEEF3;
@@ -649,6 +719,8 @@ html[data-ctheme="pulse"][data-theme="dark"] {
   --color-primary-hover: #E64980;
   --color-primary-soft: #4E2337;
   --color-secondary-accent: #F783AC;
+  --color-tertiary: #FBBF24;
+  --color-quaternary: #F783AC;
   --bg: var(--color-background);
   --bg-secondary: var(--color-background-secondary);
   --bg-grad: radial-gradient(1200px 600px at 85% -10%, rgba(206, 51, 114, .12), transparent 60%),
@@ -691,6 +763,12 @@ html[data-ctheme="pulse"][data-theme="dark"] {
   --chart-3: #34D399;
   --chart-4: #7CB7D9;
   --chart-5: #FBBF24;
+  --chart-workouts: #CE3372;
+  --chart-calories: #34D399;
+  --chart-duration: #7CB7D9;
+  --chart-recovery-workout: #f97316;
+  --chart-recovery-rest: #0ea5e9;
+  --chart-recovery-missed: #94a3b8;
   --overlay: rgba(12, 5, 9, .62);
   --tooltip-bg: #FCEBF2;
   --tooltip-text: #2B0E18;
@@ -723,6 +801,8 @@ html[data-ctheme="forest"] {
   --color-primary-hover: #3A7D52;
   --color-primary-soft: rgba(120, 184, 137, .20);
   --color-secondary-accent: #6B8F5E;
+  --color-tertiary: #92400e;
+  --color-quaternary: #6B8F5E;
   --bg: var(--color-background);
   --bg-secondary: var(--color-background-secondary);
   --bg-grad: radial-gradient(1200px 600px at 85% -10%, rgba(47, 107, 68, .10), transparent 60%),
@@ -765,6 +845,12 @@ html[data-ctheme="forest"] {
   --chart-3: #15803d;
   --chart-4: #0369a1;
   --chart-5: #92400e;
+  --chart-workouts: #2F6B44;
+  --chart-calories: #047857;
+  --chart-duration: #0369a1;
+  --chart-recovery-workout: #f97316;
+  --chart-recovery-rest: #0ea5e9;
+  --chart-recovery-missed: #94a3b8;
   --overlay: rgba(22, 36, 26, .55);
   --tooltip-bg: #1C2A1F;
   --tooltip-text: #F1F5EE;
@@ -797,6 +883,8 @@ html[data-ctheme="forest"][data-theme="dark"] {
   --color-primary-hover: #8ACA9A;
   --color-primary-soft: #263B2D;
   --color-secondary-accent: #A3BE8C;
+  --color-tertiary: #fbbf24;
+  --color-quaternary: #A3BE8C;
   --bg: var(--color-background);
   --bg-secondary: var(--color-background-secondary);
   --bg-grad: radial-gradient(1200px 600px at 85% -10%, rgba(120, 184, 137, .11), transparent 60%),
@@ -839,6 +927,12 @@ html[data-ctheme="forest"][data-theme="dark"] {
   --chart-3: #8ACA9A;
   --chart-4: #7CB7D9;
   --chart-5: #fbbf24;
+  --chart-workouts: #78B889;
+  --chart-calories: #A3E635;
+  --chart-duration: #7CB7D9;
+  --chart-recovery-workout: #f97316;
+  --chart-recovery-rest: #0ea5e9;
+  --chart-recovery-missed: #94a3b8;
   --overlay: rgba(5, 10, 7, .62);
   --tooltip-bg: #E8F1EA;
   --tooltip-text: #0B1510;
@@ -871,6 +965,8 @@ html[data-ctheme="custom"] {
   --color-primary-hover: #C23338;
   --color-primary-soft: rgba(176, 42, 49, .14);
   --color-secondary-accent: #B25A2E;
+  --color-tertiary: #92400e;
+  --color-quaternary: #B25A2E;
   --bg: var(--color-background);
   --bg-secondary: var(--color-background-secondary);
   --bg-grad: radial-gradient(1200px 600px at 85% -10%, rgba(176, 42, 49, .10), transparent 60%),
@@ -913,6 +1009,12 @@ html[data-ctheme="custom"] {
   --chart-3: #15803d;
   --chart-4: #0369a1;
   --chart-5: #92400e;
+  --chart-workouts: #B02A31;
+  --chart-calories: #15803d;
+  --chart-duration: #0369a1;
+  --chart-recovery-workout: #f97316;
+  --chart-recovery-rest: #0ea5e9;
+  --chart-recovery-missed: #94a3b8;
   --overlay: rgba(45, 18, 20, .55);
   --tooltip-bg: #2B1416;
   --tooltip-text: #FBF0EF;
@@ -945,6 +1047,8 @@ html[data-ctheme="custom"][data-theme="dark"] {
   --color-primary-hover: #E5484D;
   --color-primary-soft: #472227;
   --color-secondary-accent: #E8845C;
+  --color-tertiary: #FBBF24;
+  --color-quaternary: #E8845C;
   --bg: var(--color-background);
   --bg-secondary: var(--color-background-secondary);
   --bg-grad: radial-gradient(1200px 600px at 85% -10%, rgba(214, 51, 60, .12), transparent 60%),
@@ -987,6 +1091,12 @@ html[data-ctheme="custom"][data-theme="dark"] {
   --chart-3: #34D399;
   --chart-4: #7CB7D9;
   --chart-5: #FBBF24;
+  --chart-workouts: #D6333C;
+  --chart-calories: #34D399;
+  --chart-duration: #7CB7D9;
+  --chart-recovery-workout: #f97316;
+  --chart-recovery-rest: #0ea5e9;
+  --chart-recovery-missed: #94a3b8;
   --overlay: rgba(12, 5, 6, .62);
   --tooltip-bg: #FBEDEB;
   --tooltip-text: #2B0E10;

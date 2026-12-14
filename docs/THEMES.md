@@ -38,11 +38,64 @@ Every theme defines: `--color-background`,
 `--color-surface-elevated`, `--color-border`, `--color-text-primary`,
 `--color-text-secondary`, `--color-text-muted`, `--color-primary`,
 `--color-primary-hover`, `--color-primary-soft`,
-`--color-secondary-accent`, plus status (`--success`, `--warn`,
-`--danger`, `--info`), `--disabled-*`, `--focus-ring`, heat
-(`--heat-1..4`), charts (`--chart-1..5`) and REST (below).
+`--color-secondary-accent`, `--color-tertiary`, `--color-quaternary`,
+plus status (`--success`, `--warn`, `--danger`, `--info`), `--disabled-*`,
+`--focus-ring`, heat (`--heat-1..4`), charts (below) and REST (below).
 Legacy names (`--bg`, `--surface`, `--accent`, …) map to the same
 values so old code keeps working.
+
+Status colors keep their meaning in every theme: success is never
+red, errors are never green. Components must use status tokens for
+status and accent tokens for emphasis — never swap them.
+
+`--color-tertiary` defaults to a warm supporting tone (each theme's
+chart-5 family); `--color-quaternary` defaults to the secondary hue
+(accents it complements). The Custom editor exposes both so users
+can diverge them into fully independent accents.
+
+## Semantic chart roles (one metric, one color)
+
+Charts never invent colors per component. Every series references a
+role via `Focus.Custom.chartVar(role)`, which resolves to a CSS
+variable defined by every theme:
+
+| Role | Variable | Used for |
+|---|---|---|
+| Workouts | `--chart-workouts` | Workouts per Month, compare series A |
+| Calories | `--chart-calories` | Calories per Month (distinct green) |
+| Duration | `--chart-duration` | Workout Duration (soft blue) |
+| Recovery workout | `--chart-recovery-workout` | Recovery dow: workout (orange) |
+| Recovery rest | `--chart-recovery-rest` | Recovery dow: rest (blue) |
+| Recovery missed | `--chart-recovery-missed` | Recovery dow: missed (gray) |
+
+Per-theme values (dark canonical):
+
+| Theme | Workouts | Calories | Duration |
+|---|---|---|---|
+| Ember | `#E6A04B` (primary) | `#34d399` | `#7CB7D9` |
+| Focus Classic | `#5B8DEF` (primary) | `#34d399` | `#38bdf8` |
+| Custom | `#D6333C` (primary) | `#34D399` | `#7CB7D9` |
+| Monokai | `#A6E22E` (primary) | `#34D399` | `#66D9EF` |
+| Pulse | `#CE3372` (primary) | `#34D399` | `#7CB7D9` |
+| Forest | `#78B889` (primary) | `#A3E635` | `#7CB7D9` |
+
+Workouts always follows the theme primary. Calories is a green that
+stays distinguishable from the primary (Monokai and Forest pick a
+green outside their primary family). Duration is a soft blue. The
+recovery triple is `#f97316` / `#0ea5e9` / `#94a3b8` in every theme.
+
+## Central color module (`Focus.Custom`)
+
+`app/js/ui/custom.js` owns: HEX validation/normalization
+(`normalizeHex` accepts `#RGB`/`#RRGGBB`, any case, with or without
+`#`; anything else → `null` and is never written to CSS), color math
+(`mixHex`, `luminance`, `inkFor`, `hoverFor`), the Custom defaults
+(Blaze values, `DEFAULT_CUSTOM_PALETTE`), palette resolution
+(`resolveCustomPalette` merges stored values over defaults, drops
+invalid entries) and application (`applyCustomPalette` sets inline
+CSS overrides; `clearCustomPalette` removes them). Components read
+live tokens via `Focus.UI.cssColor`; charts reference roles via
+`chartVar`. No component reads `settings.customPalette` directly.
 
 ## REST complementary colors
 
@@ -75,4 +128,6 @@ the theme.
    (`app.js`).
 3. Add `html[data-ctheme="<id>"]` + `[data-theme="dark"]` blocks in
    `tokens.css` with the full contract above, including `--rest-*`.
-4. Add smoke coverage (order, primary, rest accent).
+4. If the theme needs custom chart emphasis, set the `--chart-*`
+   role values explicitly (see the role table above).
+5. Add smoke coverage (order, primary, rest accent).

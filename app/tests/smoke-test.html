@@ -22,6 +22,7 @@
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
 <script src="../js/ui/core.js?v=1"></script>
+<script src="../js/ui/custom.js?v=1"></script>
 <script src="../js/ui/shared/components.js?v=1"></script>
 <script src="../js/ui/shared/dialogs.js?v=2"></script>
 <script src="../js/ui/shared/forms.js?v=3"></script>
@@ -874,6 +875,46 @@ function dump() {
     ok("rest accents are theme-specific (custom teal, pulse green, no repeats)", (() => { const r = document.documentElement; const out = {}; ["ember", "monokai", "pulse", "custom", "focus-classic", "forest"].forEach((id) => { r.setAttribute("data-ctheme", id); out[id] = resolveTok("--rest"); }); r.setAttribute("data-ctheme", "ember"); return out.ember === "#4a7ba6" && out.monokai === "#6d28d9" && out.pulse === "#4e7e53" && out.custom === "#2e7d77" && out.forest === "#7a5a78" && new Set(Object.values(out)).size === 6; })());
     ok("retired blaze preference migrates to custom", (() => { const prev = Focus.Store.settings.ctheme; Focus.Store.settings.ctheme = "blaze"; const got = Focus.UI.currentCtheme(); Focus.Store.settings.ctheme = prev; return got === "custom"; })());
     ok("backup restore maps retired blaze to custom", (() => { const plan = Focus.Store.planBackupSettings({ ctheme: "blaze" }); return plan.values.ctheme === "custom"; })());
+    // --- centralized color system (Focus.Custom) ---
+    ok("every theme defines the semantic color contract", (() => {
+      const r = document.documentElement;
+      const prevC = r.getAttribute("data-ctheme");
+      const prevT = r.getAttribute("data-theme");
+      const vars = ["--color-tertiary", "--color-quaternary", "--chart-workouts", "--chart-calories", "--chart-duration", "--chart-recovery-workout", "--chart-recovery-rest", "--chart-recovery-missed"];
+      let all = true;
+      ["dark", "light"].forEach((mode) => {
+        if (mode === "dark") r.setAttribute("data-theme", "dark"); else r.removeAttribute("data-theme");
+        Focus.UI.COLOR_THEMES.forEach((t) => {
+          r.setAttribute("data-ctheme", t.id);
+          const cs = getComputedStyle(r);
+          vars.forEach((v) => { if (!cs.getPropertyValue(v).trim()) all = false; });
+        });
+      });
+      if (prevC) r.setAttribute("data-ctheme", prevC); else r.removeAttribute("data-ctheme");
+      if (prevT) r.setAttribute("data-theme", prevT); else r.removeAttribute("data-theme");
+      return all;
+    })());
+    ok("normalizeHex accepts #RGB, #RRGGBB and bare hex", Focus.Custom.normalizeHex("#abc") === "#AABBCC" && Focus.Custom.normalizeHex("aBcDeF") === "#ABCDEF" && Focus.Custom.normalizeHex("#123456") === "#123456");
+    ok("normalizeHex rejects junk and injection", ["xyz", "#12", "#12345", "", "red", "#gggggg", "#1234567", "javascript:alert(1)", "#fff;} evil{"].every((v) => Focus.Custom.normalizeHex(v) === null) && Focus.Custom.normalizeHex(null) === null);
+    ok("resolveCustomPalette merges over Blaze defaults and ignores invalid", (() => {
+      const d = Focus.Custom.resolveCustomPalette(null);
+      const m = Focus.Custom.resolveCustomPalette({ version: 99, interface: { primary: "#ffffff", secondary: "nope" }, charts: { workouts: "zzz" }, rest: {} });
+      return d.version === 1 && d.interface.primary === "#D6333C" && d.rest.accent === "#4EA8A0" && d.charts.recoveryRest === "#0EA5E9" &&
+        m.version === 1 && m.interface.primary === "#FFFFFF" && m.interface.secondary === "#E8845C" && m.charts.workouts === "#D6333C";
+    })());
+    ok("mix and ink utilities stay consistent", Focus.Custom.mixHex("#000000", "#FFFFFF", 0.5) === "#808080" && Focus.Custom.inkFor("#000000") === "#FFFFFF" && Focus.Custom.inkFor("#FFFFFF") === "#14181D" && Focus.Custom.hoverFor("#D6333C") !== "#D6333C");
+    ok("applyCustomPalette overrides and clears cleanly", (() => {
+      const r = document.documentElement;
+      const prevC = r.getAttribute("data-ctheme");
+      r.setAttribute("data-ctheme", "custom");
+      Focus.Custom.applyCustomPalette(Focus.Custom.resolveCustomPalette({ interface: { primary: "#123456" } }));
+      const got = getComputedStyle(r).getPropertyValue("--color-primary").trim().toLowerCase();
+      const hov = getComputedStyle(r).getPropertyValue("--color-primary-hover").trim().toLowerCase();
+      Focus.Custom.clearCustomPalette();
+      const cleared = r.style.getPropertyValue("--color-primary") === "";
+      if (prevC) r.setAttribute("data-ctheme", prevC); else r.removeAttribute("data-ctheme");
+      return got === "#123456" && hov !== "" && hov !== "#123456" && cleared;
+    })());
     ok("charts default to the theme chart palette", (() => { const d = document.createElement("div"); document.body.appendChild(d); Focus.Charts.barChart(d, ["Jan", "Feb"], [{ name: "w", values: [3, 5] }], { height: 60 }); const bar = d.querySelector("path"); const want = getComputedStyle(document.documentElement).getPropertyValue("--chart-1").trim(); return bar && bar.getAttribute("fill") === want; })());
     ok("backup carries ctheme and a self-import keeps it", Focus.Store.exportBackup().settings.ctheme === "ember" && await Focus.Store.importBackup(Focus.Store.exportBackup()).then((r) => r.added === 0 && Focus.Store.settings.ctheme === "ember"));
     Focus.UI.state.settingsTab = "preferences";
