@@ -154,16 +154,20 @@ html[data-theme="dark"] [data-qamode="rest"].is-active { color: var(--rest-foreg
 #quickRestForm .btn-primary:focus-visible { outline: 2px solid var(--rest-hover); outline-offset: 2px; }
 #quickRestForm .btn-primary:disabled { background: var(--disabled-bg); border-color: var(--border); color: var(--disabled-text); box-shadow: none; cursor: not-allowed; }
 /* Ember: the REST bar uses a soft blue gradient that matches the app's
-   calm surfaces, with dark ink text for contrast. */
+   calm surfaces, with dark ink text for contrast. The border is a solid
+   tone from the same family (never transparent) so no foreign hairline
+   shows at the rounded edges; the gradient stops at its inner edge. */
 html[data-ctheme="ember"] [data-qamode="rest"].is-active,
-html[data-ctheme="ember"] #quickRestForm .btn-primary {
+html[data-ctheme="ember"] #quickRestForm .btn-primary:enabled {
   background: linear-gradient(135deg, #7AAEDD, #5E93CC);
-  border-color: transparent;
+  background-clip: padding-box;
+  border-color: #5E93CC;
   color: #0E1C2A;
 }
 html[data-ctheme="ember"] [data-qamode="rest"].is-active:hover,
-html[data-ctheme="ember"] #quickRestForm .btn-primary:hover {
+html[data-ctheme="ember"] #quickRestForm .btn-primary:enabled:hover {
   background: linear-gradient(135deg, #7AAEDD, #5E93CC);
+  background-clip: padding-box;
   filter: brightness(1.05);
 }
 html[data-ctheme="ember"] [data-qamode="rest"].is-active:focus-visible,
