@@ -47,6 +47,9 @@
 /* Group / exercise lists. */
 .mw-list { display: flex; flex-direction: column; gap: 8px; }
 .mw-row { padding: 12px 14px; }
+/* Exercise cards open the detail on click: pointer plus a lit border on hover. */
+.mw-row.is-clickable { cursor: pointer; transition: border-color .15s; }
+.mw-row.is-clickable:hover { border-color: var(--accent); }
 .mw-row .desc { margin: 4px 0 0; font-size: 12.5px; color: var(--text-dim); }
 
 /* Search + filter row: local toolbar (the old global .filters pattern was removed). */

@@ -543,12 +543,11 @@
     return list.map(function (e) {
       var use = MW().exerciseUsage(e.id);
       var refs = use.groups.length + use.plans.length;
-      return "<div class=\"card mw-row" + (e.archived ? " is-archived\"" : "\"") + ">" +
+      return "<div class=\"card mw-row is-clickable" + (e.archived ? " is-archived\"" : "\"") + " data-action=\"mw-ex-detail\" data-id=\"" + esc(e.id) + "\" title=\"View details\">" +
         "<div class=\"mw-row-main\"><div><b>" + esc(e.name) + "</b>" +
         (e.archived ? " <span class=\"badge mw-arch-badge\">Archived</span>" : "") +
         "<p class=\"desc\">" + exerciseMetaHTML(e) + (refs ? " · used in " + refs + " place" + (refs === 1 ? "" : "s") : "") + "</p></div>" +
         "<div class=\"mw-row-actions\">" +
-        "<button class=\"mini-btn\" data-action=\"mw-ex-detail\" data-id=\"" + esc(e.id) + "\" title=\"Details\">" + icon("eye") + "</button>" +
         "<button class=\"mini-btn\" data-action=\"mw-ex-edit\" data-id=\"" + esc(e.id) + "\" title=\"Edit\">" + icon("pencil") + "</button>" +
         "<button class=\"mini-btn\" data-action=\"mw-ex-archive\" data-id=\"" + esc(e.id) + "\" title=\"" + (e.archived ? "Unarchive" : "Archive") + "\">" + (e.archived ? "↩" : "📦") + "</button>" +
         "<button class=\"mini-btn danger\" data-action=\"mw-ex-delete\" data-id=\"" + esc(e.id) + "\" title=\"Delete\">" + icon("trash") + "</button>" +

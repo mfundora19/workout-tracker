@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=4"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
 <script src="../js/ui/views/analytics.js?v=3"></script>
-<script src="../js/ui/views/myworkouts.js?v=7"></script>
+<script src="../js/ui/views/myworkouts.js?v=8"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -702,6 +702,7 @@ function dump() {
     document.body.appendChild(mwHost2);
     Focus.UI.renderMyWorkouts();
     ok("exercises tab shows toolbar and rows", !!document.getElementById("mwExSearch") && document.querySelectorAll("#mwExList .mw-row").length === 3);
+    ok("exercise cards open detail on click, no eye button", document.querySelectorAll('#mwExList .mw-row.is-clickable[data-action="mw-ex-detail"]').length === 3 && !document.querySelector('#mwExList [data-action="mw-ex-detail"].mini-btn'));
     ok("A-Z order applied", document.querySelector("#mwExList .mw-row b").textContent === "MW2 Alpha");
     Focus.UI.state.mwExSearch = "beta";
     Focus.UI.renderMyWorkouts();
