@@ -38,8 +38,21 @@
     }
   }
 
+  /* Empty year: no month cards at all, just the call to action. Shared by
+   * the year heatmap and the month view. */
+  function emptyYearHTML(year) {
+    return `<div class="empty-state card big-card">
+      <div class="es-icon">${ICONS.calendar}</div>
+      <h3>No workouts in ${year}</h3>
+      <p>Your calendar is empty for this year. Add a workout and it will light up here.</p>
+      <button class="btn btn-primary" data-action="quick-add">${ICONS.plus} Add your first workout</button>
+    </div>`;
+  }
+
   function yearHeatGrid(all, year, interactive) {
     const ms = St().monthlyStats(all, year);
+    // No workouts this year: no month cards, just the empty state.
+    if (ms.reduce((s, m) => s + m.days, 0) === 0) return emptyYearHTML(year);
     const R = window.Focus && window.Focus.Recovery;
     const recCtx = (R && Store().recoveryCtx) ? Store().recoveryCtx() : null;
     const g = Store().settings.goals || {};
@@ -101,16 +114,7 @@
           <div class="month-foot">${foot}</div>
         </div>`;
     });
-    const total = ms.reduce((s, m) => s + m.days, 0);
-    const kcal = ms.reduce((s, m) => s + m.calories, 0);
-    return `
-      ${total === 0 ? `<div class="empty-state card big-card">
-        <div class="es-icon">${ICONS.calendar}</div>
-        <h3>No workouts in ${year}</h3>
-        <p>Your calendar is empty for this year. Add a workout and it will light up here.</p>
-        <button class="btn btn-primary" data-action="quick-add">${ICONS.plus} Add your first workout</button>
-      </div>` : ""}
-      <div class="month-grid">${cards.join("")}</div>`;
+    return `<div class="month-grid">${cards.join("")}</div>`;
   }
 
   /** Day cells for one month — the same heat levels, goal badges, kcal lines
@@ -190,6 +194,11 @@
     const month = state.calMonth;
     const all = Store().workouts;
     const body = document.getElementById("calendarBody");
+    // No workouts anywhere this year: no month grid, just the empty state.
+    if (St().monthlyStats(all, year).reduce((s, m) => s + m.days, 0) === 0) {
+      body.innerHTML = emptyYearHTML(year);
+      return;
+    }
     const mStats = St().monthlyStats(all, year)[month - 1];
     const weekStartsOn = Store().settings.weekStartsOn;
     const today = St().todayISO();

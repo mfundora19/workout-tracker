@@ -34,7 +34,10 @@
 .theme-card .tc-tag { font-size: 11px; color: var(--text-faint); font-weight: 600; }
 .goal-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 14px 0 16px; }
 .goal-form .goal-field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-dim); margin-bottom: 6px; }
-.goal-actions { display: flex; align-items: flex-end; }
+/* Target weight holds an input plus a unit select side by side, so its
+ * column needs more room than the plain number fields. */
+.goal-form .goal-field-wide { min-width: 220px; }
+.goal-actions { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; margin-top: 4px; }
 .suffix { align-self: stretch; display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; color: var(--text-faint); background: var(--surface-3); border-radius: 10px; padding: 0 12px; }
 .remind-picker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .remind-picker .input { width: 88px; }
