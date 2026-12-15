@@ -95,6 +95,9 @@ html[data-theme="dark"][data-ctheme="focus-classic"] .mw-checkgrid .mw-check:has
 }
 .mw-form-coll .mw-coll-body { padding-top: 4px; }
 .mw-form-coll .mw-coll-body .field { margin-bottom: 2px; }
+.mw-range-row { display: flex; align-items: center; gap: 12px; padding: 6px 2px 2px; }
+.mw-range { flex: 1; min-width: 0; height: 28px; margin: 0; padding: 0; accent-color: var(--accent); cursor: pointer; }
+.mw-range-val { flex: none; min-width: 56px; text-align: center; font-size: 12.5px; font-weight: 700; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; }
 .mw-hint { font-size: 13px; color: var(--text-dim); margin: 8px 0 0; }
 .linkbtn { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }
 .mw-preview { color: var(--text-faint); font-size: 12.5px; margin: 2px 0 0; }
