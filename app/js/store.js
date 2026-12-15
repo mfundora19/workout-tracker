@@ -9,7 +9,10 @@
   "use strict";
 
   const DB_NAME = "focus-tracker";
-  const DB_VERSION = 4;
+  // Schema stays at v3. My Workouts planning data lives inside the existing
+  // `settings` store under its own key, so no database upgrade is needed and
+  // an older tab holding the database can never block startup.
+  const DB_VERSION = 3;
 
   /* Curated color-theme ids (mirrors Focus.UI.COLOR_THEMES). */
   const CTHEMES = ["ember", "focus-classic", "monokai", "pulse", "forest", "cyan"];
@@ -89,60 +92,61 @@
 
   function openDB() {
     return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
-      req.onupgradeneeded = (e) => {
-        const d = e.target.result;
-        if (!d.objectStoreNames.contains("workouts")) {
-          const s = d.createObjectStore("workouts", { keyPath: "id" });
-          s.createIndex("date", "date");
-          s.createIndex("type", "type");
-        }
-        if (!d.objectStoreNames.contains("measurements")) {
-          const s = d.createObjectStore("measurements", { keyPath: "id" });
-          s.createIndex("date", "date");
-          s.createIndex("type", "type");
-        }
-        if (!d.objectStoreNames.contains("settings")) {
-          d.createObjectStore("settings", { keyPath: "k" });
-        }
-        // v3: one canonical Rest Day per local calendar date (keyPath date).
-        if (!d.objectStoreNames.contains("rests")) {
-          d.createObjectStore("rests", { keyPath: "date" });
-        }
-        // v4: My Workouts planning system (exercises, groups, plans, overrides).
-        if (!d.objectStoreNames.contains("mw_exercises")) {
-          const s = d.createObjectStore("mw_exercises", { keyPath: "id" });
-          s.createIndex("norm", "norm");
-        }
-        if (!d.objectStoreNames.contains("mw_groups")) {
-          d.createObjectStore("mw_groups", { keyPath: "id" });
-        }
-        if (!d.objectStoreNames.contains("mw_plans")) {
-          d.createObjectStore("mw_plans", { keyPath: "id" });
-        }
-        if (!d.objectStoreNames.contains("mw_overrides")) {
-          const s = d.createObjectStore("mw_overrides", { keyPath: "id" });
-          s.createIndex("planWeek", ["planId", "weekId"]);
-        }
-      };
-      // Another open tab may still hold an older database version. The open
-      // request then waits (blocked) instead of failing, so the app must tell
-      // the user why startup paused and boot resumes as soon as that tab
-      // closes or reloads.
-      req.onblocked = () => {
-        try { window.dispatchEvent(new CustomEvent("focus:storage-blocked")); } catch (e) { /* older browsers */ }
-      };
-      req.onsuccess = () => {
-        db = req.result;
-        // Never block a future upgrade: a newer tab asking for a higher
-        // version closes this connection cleanly and reloads this page.
-        db.onversionchange = () => {
-          try { db.close(); } catch (e) { /* already closed */ }
-          try { window.location.reload(); } catch (e) { /* file:// safe */ }
+      const openRequest = (version) => {
+        let req;
+        try {
+          req = version == null ? indexedDB.open(DB_NAME) : indexedDB.open(DB_NAME, version);
+        } catch (e) { reject(e); return; }
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains("workouts")) {
+            const s = d.createObjectStore("workouts", { keyPath: "id" });
+            s.createIndex("date", "date");
+            s.createIndex("type", "type");
+          }
+          if (!d.objectStoreNames.contains("measurements")) {
+            const s = d.createObjectStore("measurements", { keyPath: "id" });
+            s.createIndex("date", "date");
+            s.createIndex("type", "type");
+          }
+          if (!d.objectStoreNames.contains("settings")) {
+            d.createObjectStore("settings", { keyPath: "k" });
+          }
+          // v3: one canonical Rest Day per local calendar date (keyPath date).
+          if (!d.objectStoreNames.contains("rests")) {
+            d.createObjectStore("rests", { keyPath: "date" });
+          }
         };
-        resolve(db);
+        // An open request can wait (blocked) only when an older tab holds a
+        // lower version and an upgrade is needed. Tell the user why startup
+        // paused; boot resumes by itself when that tab closes or reloads.
+        req.onblocked = () => {
+          try { window.dispatchEvent(new CustomEvent("focus:storage-blocked")); } catch (e) { /* older browsers */ }
+        };
+        req.onsuccess = () => {
+          db = req.result;
+          // If a newer build ever opens a higher version, release this
+          // connection cleanly so it never blocks that build.
+          db.onversionchange = () => {
+            try { db.close(); } catch (e) { /* already closed */ }
+            try { window.location.reload(); } catch (e) { /* file:// safe */ }
+          };
+          resolve(db);
+        };
+        req.onerror = () => {
+          const err = req.error;
+          // A database created by a preview build (schema v4) is newer than
+          // the current schema. Open it at its existing version instead of
+          // failing: the base stores are the same and planning data is read
+          // from the settings key (plus a one-time import of legacy stores).
+          if (version === DB_VERSION && err && err.name === "VersionError") {
+            openRequest(null);
+            return;
+          }
+          reject(err);
+        };
       };
-      req.onerror = () => reject(req.error);
+      openRequest(DB_VERSION);
     });
   }
 
@@ -207,6 +211,31 @@
     return put("settings", { k: "app", value: state.settings });
   }
 
+  /* My Workouts planning payload: one record in the existing settings store.
+   * No schema change, no upgrade, and never touches training records. */
+  function loadMwPayload() {
+    return new Promise((resolve, reject) => {
+      const r = tx("settings", "readonly").get("myworkouts");
+      r.onsuccess = () => resolve(r.result ? r.result.value : null);
+      r.onerror = () => reject(r.error);
+    });
+  }
+
+  /** Persist planning lists (persist first, then update memory). */
+  async function saveMwPatch(patch) {
+    const value = {
+      exercises: patch.exercises || state.mwExercises,
+      groups: patch.groups || state.mwGroups,
+      plans: patch.plans || state.mwPlans,
+      overrides: patch.overrides || state.mwOverrides
+    };
+    await put("settings", { k: "myworkouts", value });
+    state.mwExercises = value.exercises;
+    state.mwGroups = value.groups;
+    state.mwPlans = value.plans;
+    state.mwOverrides = value.overrides;
+  }
+
   /* ---------------- public API ---------------- */
 
   const Store = {
@@ -226,11 +255,6 @@
       await openDB();
       let rests = [];
       try { rests = await getAll("rests"); } catch (e) { rests = []; /* pre-v3 database: store created on upgrade */ }
-      let mwE = [], mwG = [], mwP = [], mwO = [];
-      try { mwE = await getAll("mw_exercises"); } catch (e) { mwE = []; /* pre-v4 database */ }
-      try { mwG = await getAll("mw_groups"); } catch (e) { mwG = []; }
-      try { mwP = await getAll("mw_plans"); } catch (e) { mwP = []; }
-      try { mwO = await getAll("mw_overrides"); } catch (e) { mwO = []; }
       const [w, m, s] = await Promise.all([getAll("workouts"), getAll("measurements"), loadSettings()]);
       state.workouts = w.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.measurements = m.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
@@ -249,11 +273,30 @@
       state.settings.goals = Object.assign({}, defaults.goals, s.goals || {});
       state.settings.dayNotes = sanitizeDayNotes(state.settings.dayNotes);
       if (typeof state.settings.myWorkoutsDefaultPlanId !== "string") state.settings.myWorkoutsDefaultPlanId = null;
-      // ----- My Workouts (v4, idempotent): load + sanitize planning data -----
-      state.mwExercises = sanitizeMwExercises(mwE);
-      state.mwGroups = sanitizeMwGroups(mwG);
-      state.mwPlans = sanitizeMwPlans(mwP);
-      state.mwOverrides = sanitizeMwOverrides(mwO);
+      // ----- My Workouts (idempotent): load + sanitize planning data -----
+      // Planning data lives in the existing settings store under "myworkouts".
+      // Databases made by earlier preview builds kept it in mw_* stores: read
+      // those once when the new key is absent, then save into the new key.
+      let mwPayload = null;
+      try { mwPayload = await loadMwPayload(); } catch (e) { mwPayload = null; }
+      let legacyMw = false;
+      if (!mwPayload) {
+        let le = [], lg = [], lp = [], lo = [];
+        try { le = await getAll("mw_exercises"); } catch (e) { le = []; }
+        try { lg = await getAll("mw_groups"); } catch (e) { lg = []; }
+        try { lp = await getAll("mw_plans"); } catch (e) { lp = []; }
+        try { lo = await getAll("mw_overrides"); } catch (e) { lo = []; }
+        if (le.length || lg.length || lp.length || lo.length) {
+          mwPayload = { exercises: le, groups: lg, plans: lp, overrides: lo };
+          legacyMw = true;
+        }
+      }
+      const P = mwPayload && typeof mwPayload === "object" ? mwPayload : {};
+      state.mwExercises = sanitizeMwExercises(P.exercises);
+      state.mwGroups = sanitizeMwGroups(P.groups);
+      state.mwPlans = sanitizeMwPlans(P.plans);
+      state.mwOverrides = sanitizeMwOverrides(P.overrides);
+      if (legacyMw) { try { await saveMwPatch({}); } catch (e) { /* keep legacy data in memory */ } }
 
       // ----- Weekly Recovery activation (v3, idempotent) -----
       // The recovery system begins the first time the app boots after this
@@ -571,46 +614,39 @@
     mwGetGroup(id) { return state.mwGroups.find((x) => x.id === id) || null; },
     mwGetPlan(id) { return state.mwPlans.find((x) => x.id === id) || null; },
     async mwSaveExercise(record) {
-      await put("mw_exercises", record);
-      mwUpsert(state.mwExercises, record);
+      const exercises = state.mwExercises.slice();
+      mwUpsert(exercises, record);
+      await saveMwPatch({ exercises });
       this.notify();
       return record;
     },
     async mwDeleteExercise(id) {
-      await del("mw_exercises", id);
-      state.mwExercises = state.mwExercises.filter((x) => x.id !== id);
+      await saveMwPatch({ exercises: state.mwExercises.filter((x) => x.id !== id) });
       this.notify();
     },
     async mwSaveGroup(record) {
-      await put("mw_groups", record);
-      mwUpsert(state.mwGroups, record);
+      const groups = state.mwGroups.slice();
+      mwUpsert(groups, record);
+      await saveMwPatch({ groups });
       this.notify();
       return record;
     },
     async mwDeleteGroup(id) {
-      await del("mw_groups", id);
-      state.mwGroups = state.mwGroups.filter((x) => x.id !== id);
+      await saveMwPatch({ groups: state.mwGroups.filter((x) => x.id !== id) });
       this.notify();
     },
     async mwSavePlan(record) {
-      await put("mw_plans", record);
-      mwUpsert(state.mwPlans, record);
+      const plans = state.mwPlans.slice();
+      mwUpsert(plans, record);
+      await saveMwPatch({ plans });
       this.notify();
       return record;
     },
-    /** Delete a plan together with its weekly overrides, atomically. */
+    /** Delete a plan together with its weekly overrides, in one write. */
     async mwDeletePlan(id) {
-      const overIds = state.mwOverrides.filter((o) => o.planId === id).map((o) => o.id);
-      await new Promise((resolve, reject) => {
-        const t = db.transaction(["mw_plans", "mw_overrides"], "readwrite");
-        t.oncomplete = () => resolve();
-        t.onerror = () => reject(t.error);
-        t.objectStore("mw_plans").delete(id);
-        const oo = t.objectStore("mw_overrides");
-        overIds.forEach((oid) => oo.delete(oid));
-      });
-      state.mwPlans = state.mwPlans.filter((x) => x.id !== id);
-      state.mwOverrides = state.mwOverrides.filter((o) => o.planId !== id);
+      const plans = state.mwPlans.filter((x) => x.id !== id);
+      const overrides = state.mwOverrides.filter((o) => o.planId !== id);
+      await saveMwPatch({ plans, overrides });
       if (state.settings.myWorkoutsDefaultPlanId === id) {
         state.settings.myWorkoutsDefaultPlanId = null;
         await saveSettings();
@@ -618,14 +654,14 @@
       this.notify();
     },
     async mwSaveOverride(record) {
-      await put("mw_overrides", record);
-      mwUpsert(state.mwOverrides, record);
+      const overrides = state.mwOverrides.slice();
+      mwUpsert(overrides, record);
+      await saveMwPatch({ overrides });
       this.notify();
       return record;
     },
     async mwDeleteOverride(id) {
-      await del("mw_overrides", id);
-      state.mwOverrides = state.mwOverrides.filter((x) => x.id !== id);
+      await saveMwPatch({ overrides: state.mwOverrides.filter((x) => x.id !== id) });
       this.notify();
     },
     /** Remove overrides for one plan, optionally limited to one week. */
@@ -634,15 +670,8 @@
         .filter((o) => o.planId === planId && (!weekId || o.weekId === weekId))
         .map((o) => o.id);
       if (!ids.length) return 0;
-      await new Promise((resolve, reject) => {
-        const t = db.transaction("mw_overrides", "readwrite");
-        t.oncomplete = () => resolve();
-        t.onerror = () => reject(t.error);
-        const oo = t.objectStore("mw_overrides");
-        ids.forEach((oid) => oo.delete(oid));
-      });
       const gone = new Set(ids);
-      state.mwOverrides = state.mwOverrides.filter((o) => !gone.has(o.id));
+      await saveMwPatch({ overrides: state.mwOverrides.filter((o) => !gone.has(o.id)) });
       this.notify();
       return ids.length;
     },
@@ -657,9 +686,13 @@
     async mwRestoreBackup(mw) {
       const out = { added: 0, updated: 0 };
       if (!mw || typeof mw !== "object") return out;
-      const merge = async (store, list, records, sanitizeOne) => {
+      const exercises = state.mwExercises.slice();
+      const groups = state.mwGroups.slice();
+      const plans = state.mwPlans.slice();
+      const overrides = state.mwOverrides.slice();
+      let changed = false;
+      const merge = (list, records, sanitizeOne) => {
         if (!Array.isArray(records)) return;
-        let changed = false;
         for (const raw of records) {
           const rec = sanitizeOne(raw);
           if (!rec) continue;
@@ -668,12 +701,12 @@
             if (JSON.stringify(list[i]) !== JSON.stringify(rec)) { list[i] = rec; out.updated++; changed = true; }
           } else { list.push(rec); out.added++; changed = true; }
         }
-        if (changed) await bulkPut(store, list);
       };
-      await merge("mw_exercises", state.mwExercises, mw.exercises, sanitizeMwExercise);
-      await merge("mw_groups", state.mwGroups, mw.groups, sanitizeMwGroup);
-      await merge("mw_plans", state.mwPlans, mw.plans, sanitizeMwPlan);
-      await merge("mw_overrides", state.mwOverrides, mw.overrides, sanitizeMwOverride);
+      merge(exercises, mw.exercises, sanitizeMwExercise);
+      merge(groups, mw.groups, sanitizeMwGroup);
+      merge(plans, mw.plans, sanitizeMwPlan);
+      merge(overrides, mw.overrides, sanitizeMwOverride);
+      if (changed) await saveMwPatch({ exercises, groups, plans, overrides });
       // A restored default must point at a plan that exists after the merge.
       const dp = state.settings.myWorkoutsDefaultPlanId;
       if (dp && !state.mwPlans.some((p) => p.id === dp)) state.settings.myWorkoutsDefaultPlanId = null;
@@ -910,15 +943,15 @@
 
     /* ----- reset ----- */
     async resetAll() {
-      await Promise.all([clearStore("workouts"), clearStore("measurements"), clearStore("rests"),
-        clearStore("mw_exercises"), clearStore("mw_groups"), clearStore("mw_plans"), clearStore("mw_overrides")]);
+      await Promise.all([clearStore("workouts"), clearStore("measurements"), clearStore("rests")]);
+      // Legacy preview stores (schema v4 databases) are cleared best-effort.
+      for (const legacy of ["mw_exercises", "mw_groups", "mw_plans", "mw_overrides"]) {
+        try { await clearStore(legacy); } catch (e) { /* store not present */ }
+      }
+      await saveMwPatch({ exercises: [], groups: [], plans: [], overrides: [] });
       state.workouts = [];
       state.measurements = [];
       state.rests = [];
-      state.mwExercises = [];
-      state.mwGroups = [];
-      state.mwPlans = [];
-      state.mwOverrides = [];
       state.settings.dayNotes = {};
       state.settings.myWorkoutsDefaultPlanId = null;
       await saveSettings();

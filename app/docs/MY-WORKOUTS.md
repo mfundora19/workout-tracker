@@ -89,13 +89,16 @@ Every day mutation carries a scope checkbox,
 - Group-instance edits use entry-level targets, so a permanent fix on one
   exercise drops only that entry's temp override.
 
-## 6. Storage (IndexedDB v4)
+## 6. Storage (IndexedDB v3, no schema upgrade)
 
-New stores: `mw_exercises` (keyPath `id`, index `norm`),
-`mw_groups`, `mw_plans`, `mw_overrides` (index `planWeek`
-`[planId+weekId]`). The default plan id lives in
-`settings.myWorkoutsDefaultPlanId`. Migration v3→v4 is additive and
-idempotent; `resetAll` clears the new stores too.
+Planning data lives in the existing `settings` store under the key
+`myworkouts` as one record: `{ exercises, groups, plans, overrides }`.
+The database schema stays at v3, so opening an existing database needs
+no upgrade and an older tab holding it open can never block startup.
+The default plan id lives in `settings.myWorkoutsDefaultPlanId`.
+Databases created by earlier preview builds (schema v4 with `mw_*`
+stores) are opened at their existing version and their planning data is
+imported once into `settings.myworkouts`. `resetAll` clears the key too.
 
 - **Backup:** planning data travels in the JSON backup under the
   `myworkouts` key and restores by id (add/update, never delete), verified by
@@ -114,7 +117,7 @@ idempotent; `resetAll` clears the new stores too.
 - `app/js/myWorkouts/service.js` — business logic: CRUD, guards, effective
   template+override view, canonical numeric configs.
 - `app/js/myWorkouts/index.js` — module presence check.
-- `app/js/store.js` — v4 migration, sanitizers, CRUD, backup/restore.
+- `app/js/store.js` — sanitizers, CRUD on `settings.myworkouts`, backup/restore.
 - `app/js/ui/views/myworkouts.js` — tabs, Daily/Groups/Exercises UI, modals.
 - `app/js/app.js` — nav item, view routing, `mw-*` action delegation.
 
