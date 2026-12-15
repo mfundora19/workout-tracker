@@ -151,7 +151,7 @@ html:not(.no-anim) .type-picker-body:not([hidden]) { animation: picker-in .18s e
   cursor: pointer; transition: background .15s, color .15s, transform .15s;
 }
 .type-chip-x:hover { background: var(--danger); color: var(--accent-contrast); transform: scale(1.08); }
-.type-custom-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; margin-top: 9px; align-items: center; }
+.type-custom-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; margin-top: 9px; align-items: center; }
 .type-custom-row .input { min-width: 0; }
 /* Custom-type emoji picker: collapsed trigger plus an inline 6×3 grid box. */
 .emoji-toggle {
@@ -167,10 +167,11 @@ html:not(.no-anim) .type-picker-body:not([hidden]) { animation: picker-in .18s e
 .emoji-chev { font-size: 10px; color: var(--text-dim); opacity: .7; transition: transform .18s; }
 .emoji-toggle.is-open .emoji-chev { transform: rotate(180deg); }
 .emoji-grid {
-  grid-column: 1 / -1; justify-self: end; width: 248px; max-width: 100%;
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 30;
+  width: 248px; max-width: 100%;
   display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px;
-  padding: 7px; border: 1px solid var(--border); border-radius: var(--radius-sm);
-  background: var(--surface-2); box-shadow: var(--shadow-sm);
+  padding: 7px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  background: var(--surface-2); box-shadow: var(--shadow-md);
 }
 .emoji-grid[hidden] { display: none; }
 html:not(.no-anim) .emoji-grid:not([hidden]) { animation: picker-in .18s ease; }
