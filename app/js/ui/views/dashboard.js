@@ -55,9 +55,31 @@
    * Single card, two sections. Records use full history; milestones use
    * the selected year and adapt to remaining calendar time.
    */
+  /* Last milestone snapshot per year+metric, so the celebration plays once
+   * when a target advances (or completes), never on first render or reload. */
+  const milestonePrev = new Map();
+  function milestoneHits(year, ms) {
+    const metrics = ["days", "hours", "weeks"];
+    const hits = {};
+    let order = 0;
+    for (const key of metrics) {
+      const m = ms[key];
+      const snap = { target: m.target, completed: !!m.completed };
+      const prev = milestonePrev.get(year + ":" + key);
+      const advanced = !!prev && !prev.completed && !snap.completed &&
+        prev.target != null && snap.target != null &&
+        snap.target > prev.target && m.current >= prev.target;
+      const completed = !!prev && !prev.completed && snap.completed;
+      hits[key] = (advanced || completed) ? order++ * 90 : null;
+      milestonePrev.set(year + ":" + key, snap);
+    }
+    return hits;
+  }
+
   function recordsMilestonesCardHTML(year, today, all, weekStartsOn) {
     const rec = In().personalRecords(all, { weekStartsOn });
     const ms = In().annualMilestones(all, year, { weekStartsOn, refISO: today });
+    const hits = milestoneHits(year, ms);
     const recItem = (label, value, sub) => `
       <div class="rec-item">
         <div class="rec-label">${esc(label)}</div>
@@ -78,7 +100,7 @@
         ? recItem("Best session · calories", St().fmtNum(rec.bestCal.calories) + " kcal", St().prettyDate(rec.bestCal.date))
         : recItem("Best session · calories", null, "No calorie data recorded yet.")
     ].join("");
-    const mileItem = (label, m, unit) => {
+    const mileItem = (key, label, m, unit) => {
       const pct = Math.max(0, Math.min(100, m.pct || 0));
       const curFmt = label === "Training hours" ? fmtHours(m.current) : St().fmtNum(m.current) + " " + unit;
       const tgtFmt = m.target != null
@@ -87,8 +109,9 @@
       const remFmt = m.completed
         ? (m.target != null && m.current >= m.target ? "Completed" : "Year complete")
         : (m.remaining != null ? St().fmtNum(Math.round(m.remaining * 10) / 10) + " " + unit + " to go" : "");
+      const delay = hits[key];
       return `
-      <div class="mile-item">
+      <div class="mile-item${delay != null ? " mile-hit" : ""}" data-milestone="${key}"${delay != null ? ` style="--mile-delay:${delay}ms"` : ""}>
         <div class="mile-head"><span class="mile-label">${esc(label)}</span><span class="mile-nums">${esc(curFmt)} / ${esc(tgtFmt)}</span></div>
         <div class="mile-bar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(label)} progress"><span class="mile-fill${m.completed ? " done" : ""}" style="width:${pct}%"></span></div>
         <div class="mile-sub">${esc(remFmt)}${m.adapted ? " · adapted" : ""}${m.capped && !m.completed ? " · capped" : ""}</div>
@@ -99,9 +122,9 @@
         <div class="card-title"><h3>Personal Records &amp; Milestones</h3><span class="sub">${year} · records use full history</span></div>
         <div class="rec-section"><div class="rec-section-title">Personal Records</div><div class="rec-grid">${recordsHTML}</div></div>
         <div class="mile-section"><div class="rec-section-title">Annual Milestones · ${year}</div><div class="mile-grid">
-          ${mileItem("Active days", ms.days, ms.days.current === 1 ? "day" : "days")}
-          ${mileItem("Training hours", ms.hours, "hours")}
-          ${mileItem("Active weeks", ms.weeks, ms.weeks.current === 1 ? "week" : "weeks")}
+          ${mileItem("days", "Active days", ms.days, ms.days.current === 1 ? "day" : "days")}
+          ${mileItem("hours", "Training hours", ms.hours, "hours")}
+          ${mileItem("weeks", "Active weeks", ms.weeks, ms.weeks.current === 1 ? "week" : "weeks")}
         </div></div>
       </div>`;
   }

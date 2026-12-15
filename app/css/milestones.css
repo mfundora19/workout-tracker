@@ -1,0 +1,51 @@
+/* =========================================================================
+   Annual Milestones — one-shot celebration when a target is reached
+   -------------------------------------------------------------------------
+   Only the card whose milestone just advanced gets .mile-hit. Motion uses
+   transform, box-shadow and a light sweep, so the layout never shifts and
+   the final keyframe matches the resting card. Turns off with the app's
+   "Motion: Off" switch (html.no-anim) and prefers-reduced-motion.
+   ========================================================================= */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.no-anim) .mile-item.mile-hit {
+    animation: milePop .9s cubic-bezier(.22, .61, .36, 1) var(--mile-delay, 0ms) backwards;
+    transform-origin: center;
+  }
+  html:not(.no-anim) .mile-item.mile-hit::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 18%, var(--accent-soft) 45%, transparent 72%);
+    transform: translateX(-110%);
+    animation: mileSweep .8s ease-out var(--mile-delay, 0ms) backwards;
+  }
+  html:not(.no-anim) .mile-item.mile-hit .mile-fill {
+    transform-origin: left center;
+    animation: mileBar .75s cubic-bezier(.22, .61, .36, 1) calc(var(--mile-delay, 0ms) + 80ms) backwards;
+  }
+  html:not(.no-anim) .mile-item.mile-hit .mile-nums {
+    animation: mileNums .65s cubic-bezier(.22, .61, .36, 1) calc(var(--mile-delay, 0ms) + 100ms) backwards;
+  }
+}
+
+@keyframes milePop {
+  0% { transform: scale(1) rotate(0deg); box-shadow: 0 0 0 0 transparent; }
+  16% { transform: scale(1.035) rotate(-.55deg); box-shadow: 0 0 0 4px var(--accent-soft), 0 10px 24px -16px var(--accent-shadow); }
+  32% { transform: scale(1.028) rotate(.5deg); }
+  48% { transform: scale(1.02) rotate(-.32deg); box-shadow: 0 0 0 2px var(--accent-soft), 0 8px 20px -16px var(--accent-shadow); }
+  65% { transform: scale(1.01) rotate(.18deg); }
+  82% { transform: scale(1.004) rotate(-.07deg); box-shadow: 0 0 0 1px var(--accent-soft); }
+  100% { transform: scale(1) rotate(0deg); box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes mileSweep {
+  from { transform: translateX(-110%); opacity: 0; }
+  25% { opacity: 1; }
+  to { transform: translateX(110%); opacity: 0; }
+}
+@keyframes mileBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes mileNums {
+  0% { transform: scale(1); color: var(--text-dim); }
+  35% { transform: scale(1.08); color: var(--accent); }
+  100% { transform: scale(1); color: var(--text-dim); }
+}
