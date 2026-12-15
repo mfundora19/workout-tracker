@@ -756,6 +756,9 @@
         case "mw-ex-archive":
           Focus.UI.mwArchiveExercise(id, target.dataset.fromModal === "1");
           break;
+        case "mw-ex-copy-video":
+          if (id && window.Focus.UI.mwCopyExerciseVideo) window.Focus.UI.mwCopyExerciseVideo(id);
+          break;
         case "mw-gr-create":
           Focus.UI.mwOpenGroupEditor(null);
           break;
@@ -779,6 +782,9 @@
           }
           break;
         }
+        case "mw-gr-view":
+          Focus.UI.mwToggleGrPreview(target);
+          break;
         case "mw-gr-remove-entry": {
           const row = target.closest(".mw-entry");
           if (row) row.remove();

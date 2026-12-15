@@ -43,8 +43,8 @@
   function checkDifficulty(v) {
     if (v == null || v === "") return pass(null);
     var n = Number(v);
-    if (!isFinite(n) || Math.floor(n) !== n || n < 1 || n > 10) {
-      return fail("INVALID_DIFFICULTY", "Difficulty must be a whole number from 1 to 10.", "difficulty");
+    if (!isFinite(n) || Math.floor(n) !== n || n < 1 || n > 5) {
+      return fail("INVALID_DIFFICULTY", "Difficulty must be a whole number from 1 to 5.", "difficulty");
     }
     return pass(n);
   }
@@ -87,6 +87,18 @@
     return pass(Math.round(n));
   }
 
+  function checkVideoUrl(v) {
+    var s = String(v == null ? "" : v).trim();
+    if (!s) return pass("");
+    if (s.length > 2000) {
+      return fail("INVALID_VIDEO_URL", "Video link is too long (max 2000 characters).", "videoUrl");
+    }
+    if (!/^https?:\/\//i.test(s)) {
+      return fail("INVALID_VIDEO_URL", "Video link must start with http:// or https://.", "videoUrl");
+    }
+    return pass(s);
+  }
+
   function checkRestSec(v) {
     if (v == null || v === "") return pass(null);
     var n = Number(v);
@@ -114,6 +126,8 @@
     }
     var diff = checkDifficulty(input && input.difficulty);
     if (!diff.ok) return diff;
+    var vu = checkVideoUrl(input && input.videoUrl);
+    if (!vu.ok) return vu;
     var muscles = checkMuscles(input && input.muscles);
     var clean = {
       name: name,
@@ -121,6 +135,7 @@
       description: String((input && input.description) || "").trim().slice(0, 2000),
       muscles: muscles.value,
       difficulty: diff.value,
+      videoUrl: vu.value,
       equipment: String((input && input.equipment) || "").trim().slice(0, 200),
       instructions: String((input && input.instructions) || "").trim().slice(0, 5000),
       notes: String((input && (input.notes != null ? input.notes : input.personalNotes)) || "").trim().slice(0, 5000)
@@ -243,13 +258,6 @@
     return { ok: true, code: "OK", value: { rest: rest, notes: notes, items: items } };
   }
 
-  function validatePlanItemKind(kind) {
-    if (kind !== "group" && kind !== "exercise") {
-      return fail("PLAN_ITEM_REFERENCE_INVALID", "A day item must be a workout group or an individual exercise.", "kind");
-    }
-    return pass(kind);
-  }
-
   /* ---------------- overrides ---------------- */
 
   var OVERRIDE_OPS = [
@@ -289,10 +297,9 @@
     validateGroup: validateGroup,
     validatePlan: validatePlan,
     validatePlanDay: validatePlanDay,
-    validatePlanItemKind: validatePlanItemKind,
     validateOverride: validateOverride,
     OVERRIDE_OPS: OVERRIDE_OPS,
-    checkDifficulty: checkDifficulty, checkMuscles: checkMuscles,
+    checkDifficulty: checkDifficulty, checkMuscles: checkMuscles, checkVideoUrl: checkVideoUrl,
     checkSets: checkSets, checkReps: checkReps,
     checkDurationSec: checkDurationSec, checkRestSec: checkRestSec
   };

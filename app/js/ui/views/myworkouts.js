@@ -460,7 +460,7 @@
       var ref = row.dataset.ref || "";
       var cfg = readInstRow(row);
       if (row.dataset.new === "1" || !ref) {
-        ref = "mw-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9);
+        ref = Focus.MyWorkoutsModels.uid();
         row.dataset.ref = ref; row.dataset.new = "";
         ops.push({ op: "add-instance-item", payload: { itemId: itemId, entry: Object.assign({ refId: ref, order: 0 }, cfg) }, target: "instance:" + itemId + ":" + ref });
         changed = true;
@@ -543,12 +543,11 @@
     return list.map(function (e) {
       var use = MW().exerciseUsage(e.id);
       var refs = use.groups.length + use.plans.length;
-      return "<div class=\"card mw-row" + (e.archived ? " is-archived\"" : "\"") + ">" +
+      return "<div class=\"card mw-row is-clickable" + (e.archived ? " is-archived\"" : "\"") + " data-action=\"mw-ex-detail\" data-id=\"" + esc(e.id) + "\" title=\"View details\">" +
         "<div class=\"mw-row-main\"><div><b>" + esc(e.name) + "</b>" +
         (e.archived ? " <span class=\"badge mw-arch-badge\">Archived</span>" : "") +
         "<p class=\"desc\">" + exerciseMetaHTML(e) + (refs ? " · used in " + refs + " place" + (refs === 1 ? "" : "s") : "") + "</p></div>" +
         "<div class=\"mw-row-actions\">" +
-        "<button class=\"mini-btn\" data-action=\"mw-ex-detail\" data-id=\"" + esc(e.id) + "\" title=\"Details\">" + icon("eye") + "</button>" +
         "<button class=\"mini-btn\" data-action=\"mw-ex-edit\" data-id=\"" + esc(e.id) + "\" title=\"Edit\">" + icon("pencil") + "</button>" +
         "<button class=\"mini-btn\" data-action=\"mw-ex-archive\" data-id=\"" + esc(e.id) + "\" title=\"" + (e.archived ? "Unarchive" : "Archive") + "\">" + (e.archived ? "↩" : "📦") + "</button>" +
         "<button class=\"mini-btn danger\" data-action=\"mw-ex-delete\" data-id=\"" + esc(e.id) + "\" title=\"Delete\">" + icon("trash") + "</button>" +
@@ -559,7 +558,7 @@
   function exerciseMetaHTML(e) {
     var bits = [];
     bits.push((e.muscles || []).length ? esc(e.muscles.join(", ")) : "Uncategorized");
-    if (e.difficulty != null) bits.push("difficulty " + e.difficulty + "/10");
+    if (e.difficulty != null) bits.push("difficulty " + e.difficulty + "/5");
     if (e.equipment) bits.push(esc(e.equipment));
     return bits.join(" · ");
   }
@@ -581,13 +580,34 @@
       "<input class=\"input\" id=\"mwExMusclesCustom\" type=\"text\" placeholder=\"Other muscles, comma-separated\" value=\"" + esc(extra.join(", ")) + "\">";
   }
 
+  function optField(title, bodyHTML, isOpen) {
+    return "<details class=\"mw-coll mw-form-coll\"" + (isOpen ? " open" : "") + "><summary><span>" + title + "</span><span class=\"mw-plus\" aria-hidden=\"true\"></span></summary><div class=\"mw-coll-body\">" + bodyHTML + "</div></details>";
+  }
+
+  function diffRangeHTML(inputId, current) {
+    var n = Number(current) || 0;
+    if (n < 0 || n > 5) n = 0;
+    var label = n === 0 ? "Not set" : n + " / 5";
+    return "<div class=\"mw-range-row\"><input class=\"mw-range\" type=\"range\" id=\"" + inputId + "\" min=\"0\" max=\"5\" step=\"1\" value=\"" + n + "\" aria-label=\"Difficulty\"><span class=\"mw-range-val\" id=\"" + inputId + "Val\">" + label + "</span></div>";
+  }
+  function wireDiffRange(root, inputId) {
+    var r = root.querySelector("#" + inputId);
+    if (!r) return;
+    r.addEventListener("input", function () {
+      var n = Number(r.value) || 0;
+      var v = root.querySelector("#" + inputId + "Val");
+      if (v) v.textContent = n === 0 ? "Not set" : n + " / 5";
+    });
+  }
+  function rangeOrEmpty(form, inputId) {
+    var r = form.querySelector("#" + inputId);
+    if (!r || r.value === "0" || r.value === "") return "";
+    return r.value;
+  }
+
   function exerciseFormHTML(values) {
     values = values || {};
-    var diffOpts = ["<option value=\"\">Not set</option>"]
-      .concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) {
-        return "<option value=\"" + n + "\"" + (Number(values.difficulty) === n ? " selected" : "") + ">" + n + " / 10</option>";
-      })).join("");
-    return "\n      <h2>" + (values.id ? "Edit exercise" : "New exercise") + "</h2>\n      <p class=\"modal-sub\">" + (values.id ? "References across groups and plans pick up the new details automatically." : "Only the name is required — everything else is optional.") + "</p>\n      <form id=\"mwExForm\">\n        <div class=\"field\"><label for=\"mwExName\">Name *</label>\n          <input class=\"input\" id=\"mwExName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(values.name || "") + "\" placeholder=\"e.g. Pull Ups\"></div>\n        <div class=\"field\"><label>Target muscle groups <span class=\"mw-opt\">(optional)</span></label>" + muscleCheckboxesHTML(values.muscles) + "</div>\n        <div class=\"form-grid\">\n          <div class=\"field\"><label for=\"mwExDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            <select class=\"select\" id=\"mwExDifficulty\" name=\"difficulty\">" + diffOpts + "</select></div>\n          <div class=\"field\"><label for=\"mwExEquipment\">Equipment <span class=\"mw-opt\">(optional)</span></label>\n            <input class=\"input\" id=\"mwExEquipment\" name=\"equipment\" type=\"text\" maxlength=\"200\" value=\"" + esc(values.equipment || "") + "\" placeholder=\"e.g. Pull-up bar\"></div>\n        </div>\n        <div class=\"field\"><label for=\"mwExDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwExDesc\" name=\"description\" rows=\"2\" maxlength=\"2000\" placeholder=\"Short explanation…\">" + esc(values.description || "") + "</textarea></div>\n        <div class=\"field\"><label for=\"mwExInstr\">Instructions <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwExInstr\" name=\"instructions\" rows=\"3\" maxlength=\"5000\" placeholder=\"How to perform it…\">" + esc(values.instructions || "") + "</textarea></div>\n        <div class=\"field\"><label for=\"mwExNotes\">Personal notes <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwExNotes\" name=\"notes\" rows=\"2\" maxlength=\"5000\" placeholder=\"Anything only you need to remember…\">" + esc(values.notes || "") + "</textarea></div>\n        <p class=\"form-error\" id=\"mwExError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (values.id ? "Save changes" : "Create exercise") + "</button>\n        </div>\n      </form>";
+    return "\n      <h2>" + (values.id ? "Edit exercise" : "New exercise") + "</h2>\n      <p class=\"modal-sub\">" + (values.id ? "References across groups and plans pick up the new details automatically." : "Only the name is required — everything else is optional.") + "</p>\n      <form id=\"mwExForm\">\n        <div class=\"field\"><label for=\"mwExName\">Name *</label>\n          <input class=\"input\" id=\"mwExName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(values.name || "") + "\" placeholder=\"e.g. Pull Ups\"></div>\n        <div class=\"field\"><label>Target muscle groups <span class=\"mw-opt\">(optional)</span></label>" + muscleCheckboxesHTML(values.muscles) + "</div>\n        <div class=\"field\"><label for=\"mwExDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            " + diffRangeHTML("mwExDifficulty", values.difficulty) + "</div>\n        " + optField("Equipment <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\"><label for=\"mwExEquipment\">Equipment</label>\n            <input class=\"input\" id=\"mwExEquipment\" name=\"equipment\" type=\"text\" maxlength=\"200\" value=\"" + esc(values.equipment || "") + "\" placeholder=\"e.g. Pull-up bar\"></div>", values.equipment) + "\n        " + optField("Video link <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\"><label for=\"mwExVideo\">Video link</label>\n          <input class=\"input\" id=\"mwExVideo\" name=\"videoUrl\" type=\"url\" inputmode=\"url\" maxlength=\"2000\" value=\"" + esc(values.videoUrl || "") + "\" placeholder=\"https://youtube.com/watch?v=...\"></div>", values.videoUrl) + "\n\n        " + optField("Description <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\"><label for=\"mwExDesc\">Description</label>\n          <textarea class=\"textarea\" id=\"mwExDesc\" name=\"description\" rows=\"2\" maxlength=\"2000\" placeholder=\"Short explanation…\">" + esc(values.description || "") + "</textarea></div>", values.description) + "\n        " + optField("Instructions <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\"><label for=\"mwExInstr\">Instructions</label>\n          <textarea class=\"textarea\" id=\"mwExInstr\" name=\"instructions\" rows=\"3\" maxlength=\"5000\" placeholder=\"How to perform it…\">" + esc(values.instructions || "") + "</textarea></div>", values.instructions) + "\n        " + optField("Personal notes <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\"><label for=\"mwExNotes\">Personal notes</label>\n          <textarea class=\"textarea\" id=\"mwExNotes\" name=\"notes\" rows=\"2\" maxlength=\"5000\" placeholder=\"Anything only you need to remember…\">" + esc(values.notes || "") + "</textarea></div>", values.notes) + "\n        <p class=\"form-error\" id=\"mwExError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (values.id ? "Save changes" : "Create exercise") + "</button>\n        </div>\n      </form>";
   }
 
   function readExerciseForm(f) {
@@ -598,8 +618,9 @@
       name: f.querySelector("#mwExName").value,
       description: f.querySelector("#mwExDesc").value,
       muscles: muscles,
-      difficulty: f.querySelector("#mwExDifficulty").value,
+      difficulty: rangeOrEmpty(f, "mwExDifficulty"),
       equipment: f.querySelector("#mwExEquipment").value,
+      videoUrl: (f.querySelector("#mwExVideo") || {}).value || "",
       instructions: f.querySelector("#mwExInstr").value,
       notes: f.querySelector("#mwExNotes").value
     };
@@ -607,6 +628,7 @@
 
   function openExerciseForm(values) {
     Focus.UI.openModal(exerciseFormHTML(values || {}), {
+      onOpen: function (m) { wireDiffRange(m, "mwExDifficulty"); },
       onSubmit: function (f, ctl) {
         var err = f.querySelector("#mwExError");
         var data = readExerciseForm(f);
@@ -621,19 +643,47 @@
     });
   }
 
+  function mwCollSection(title, bodyHTML, isOpen) {
+    return "<details class=\"mw-coll\"" + (isOpen ? " open" : "") + "><summary><span>" + esc(title) + "</span><span class=\"mw-plus\" aria-hidden=\"true\"></span></summary><div class=\"mw-coll-body\">" + bodyHTML + "</div></details>";
+  }
+
   function openExerciseDetail(id) {
     var e = MW().getExercise(id);
     if (!e) { Focus.UI.toast("This exercise no longer exists.", "warn"); return; }
     var use = MW().exerciseUsage(id);
     var refs = MW().describeUsage(use);
     var rows = [];
-    if (e.description) rows.push(["Description", esc(e.description)]);
-    rows.push(["Muscles", (e.muscles || []).length ? esc(e.muscles.join(", ")) : "Uncategorized"]);
-    if (e.difficulty != null) rows.push(["Difficulty", e.difficulty + " / 10"]);
+    if (e.difficulty != null) rows.push(["Difficulty", e.difficulty + " / 5"]);
     if (e.equipment) rows.push(["Equipment", esc(e.equipment)]);
-    if (e.instructions) rows.push(["Instructions", esc(e.instructions)]);
-    if (e.notes) rows.push(["Personal notes", esc(e.notes)]);
-    Focus.UI.openModal("\n      <h2>💪 " + esc(e.name) + "</h2>\n      <p class=\"modal-sub\">" + (refs.length ? "Used in " + esc(refs.join(" · ")) : "Not used in any group or plan yet.") + "</p>\n      <dl class=\"mw-dl\">" + rows.map(function (r) { return "<div><dt>" + r[0] + "</dt><dd>" + r[1] + "</dd></div>"; }).join("") + "</dl>\n      <div class=\"modal-actions\">\n        <button class=\"btn btn-ghost\" data-close>Close</button>\n        <button class=\"btn btn-ghost\" data-action=\"mw-ex-edit\" data-id=\"" + esc(e.id) + "\">Edit</button>\n      </div>");
+    var collHTML = mwCollSection("Description", e.description ? esc(e.description) : "<span class=\"mw-empty-note\">No description yet — edit the exercise to add one.</span>", true);
+    collHTML += mwCollSection("Target muscle groups", esc((e.muscles || []).length ? e.muscles.join(", ") : "Uncategorized"));
+    if (e.instructions) collHTML += mwCollSection("Instructions", esc(e.instructions));
+    if (e.notes) collHTML += mwCollSection("Personal notes", esc(e.notes));
+    var videoHTML = null;
+    if (e.videoUrl) {
+      videoHTML = "<a href=\"" + esc(e.videoUrl) + "\" target=\"_blank\" rel=\"noopener\" class=\"mw-video-link\">" + esc(e.videoUrl) + "</a>" +
+        " <button type=\"button\" class=\"mini-btn\" data-action=\"mw-ex-copy-video\" data-id=\"" + esc(e.id) + "\" title=\"Copy video link\">Copy</button>";
+    }
+    Focus.UI.openModal("\n      <h2>💪 " + esc(e.name) + "</h2>\n      <p class=\"modal-sub\">" + (refs.length ? "Used in " + esc(refs.join(" · ")) : "Not used in any group or plan yet.") + "</p>\n      "+ (rows.length || videoHTML ? "<dl class=\"mw-dl\">" + rows.map(function (r) { return "<div><dt>" + r[0] + "</dt><dd>" + r[1] + "</dd></div>"; }).join("") + (videoHTML ? "<div><dt>Video</dt><dd class=\"mw-video-cell\">" + videoHTML + "</dd></div>" : "") + "</dl>\n" : "")+ collHTML + "\n      <div class=\"modal-actions\">\n        <button class=\"btn btn-ghost\" data-close>Close</button>\n        <button class=\"btn btn-ghost\" data-action=\"mw-ex-edit\" data-id=\"" + esc(e.id) + "\">Edit</button>\n      </div>");
+  }
+
+  function copyExerciseVideo(id) {
+    var ex = MW().getExercise(id);
+    if (!ex || !ex.videoUrl) { Focus.UI.toast("No video link saved.", "warn"); return; }
+    var done = function () { Focus.UI.toast("Video link copied"); };
+    var fail = function () { Focus.UI.toast("Copy failed \u2014 select the link manually.", "warn"); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(ex.videoUrl).then(done, fail);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = ex.videoUrl;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy") ? done() : fail(); } catch (e) { fail(); }
+        document.body.removeChild(ta);
+      }
+    } catch (e) { fail(); }
   }
 
   function deleteExerciseFlow(id) {
@@ -701,7 +751,7 @@
   function groupMetaHTML(g) {
     var bits = [(g.items || []).length + " exercise" + ((g.items || []).length === 1 ? "" : "s")];
     if ((g.muscles || []).length) bits.push(esc(g.muscles.join(", ")));
-    if (g.difficulty != null) bits.push("difficulty " + g.difficulty + "/10");
+    if (g.difficulty != null) bits.push("difficulty " + g.difficulty + "/5");
     return bits.join(" · ");
   }
 
@@ -715,12 +765,8 @@
 
   function groupEditorHTML(group) {
     var g = group || { name: "", description: "", muscles: [], difficulty: null, items: [] };
-    var diffOpts = ["<option value=\"\">Not set</option>"]
-      .concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) {
-        return "<option value=\"" + n + "\"" + (Number(g.difficulty) === n ? " selected" : "") + ">" + n + " / 10</option>";
-      })).join("");
     var items = (g.items || []).slice().sort(function (a, b) { return a.order - b.order; });
-    return "\n      <h2>" + (g.id ? "Edit group" : "New group") + "</h2>\n      <p class=\"modal-sub\">Groups reuse library exercises. Sets, reps, duration and rest set here belong to the group — not to the exercise.</p>\n      <form id=\"mwGrForm\">\n        <div class=\"field\"><label for=\"mwGrName\">Group name *</label>\n          <input class=\"input\" id=\"mwGrName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(g.name || "") + "\" placeholder=\"e.g. Back A\"></div>\n        <div class=\"form-grid\">\n          <div class=\"field\"><label>Target muscles <span class=\"mw-opt\">(optional)</span></label>" + groupMuscleHTML(g.muscles) + "</div>\n          <div class=\"field\"><label for=\"mwGrDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            <select class=\"select\" id=\"mwGrDifficulty\">" + diffOpts + "</select></div>\n        </div>\n        <div class=\"field\"><label for=\"mwGrDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwGrDesc\" rows=\"2\" maxlength=\"2000\" placeholder=\"What is this group for…\">" + esc(g.description || "") + "</textarea></div>\n        <div class=\"field\"><label>Exercises</label>\n          <input class=\"input mw-searchrow\" id=\"mwGrAddSearch\" type=\"search\" placeholder=\"Search the exercise library…\" aria-label=\"Search exercises to add\">\n          <div id=\"mwGrAddResults\" class=\"mw-addresults\"></div>\n          <div id=\"mwGrEntries\">" + items.map(entryRowHTML).join("") + "</div>\n          <p class=\"mw-hint\" id=\"mwGrEmptyHint\"" + (items.length ? " hidden" : "") + ">No exercises yet — add at least one to complete the group. Missing an exercise? <button type=\"button\" class=\"linkbtn\" data-action=\"mw-goto-exercises\">Create it in Exercises</button>.</p>\n        </div>\n        <p class=\"form-error\" id=\"mwGrError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (g.id ? "Save group" : "Create group") + "</button>\n        </div>\n      </form>";
+    return "\n      <h2>" + (g.id ? "Edit group" : "New group") + "</h2>\n      <p class=\"modal-sub\">Groups reuse library exercises. Sets, reps, duration and rest set here belong to the group — not to the exercise.</p>\n      <form id=\"mwGrForm\">\n        <div class=\"field\"><label for=\"mwGrName\">Group name *</label>\n          <input class=\"input\" id=\"mwGrName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(g.name || "") + "\" placeholder=\"e.g. Back A\"></div>\n        <div class=\"form-grid\">\n          <div class=\"field\"><label>Target muscles <span class=\"mw-opt\">(optional)</span></label>" + groupMuscleHTML(g.muscles) + "</div>\n          <div class=\"field\"><label for=\"mwGrDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            " + diffRangeHTML("mwGrDifficulty", g.difficulty) + "</div>\n        </div>\n        <div class=\"field\"><label for=\"mwGrDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwGrDesc\" rows=\"2\" maxlength=\"2000\" placeholder=\"What is this group for…\">" + esc(g.description || "") + "</textarea></div>\n        <div class=\"field\"><label>Exercises</label>\n          <input class=\"input mw-searchrow\" id=\"mwGrAddSearch\" type=\"search\" placeholder=\"Search the exercise library…\" aria-label=\"Search exercises to add\">\n          <div id=\"mwGrAddResults\" class=\"mw-addresults\"></div>\n          <div id=\"mwGrEntries\">" + items.map(entryRowHTML).join("") + "</div>\n          <p class=\"mw-hint\" id=\"mwGrEmptyHint\"" + (items.length ? " hidden" : "") + ">No exercises yet — add at least one to complete the group. Missing an exercise? <button type=\"button\" class=\"linkbtn\" data-action=\"mw-goto-exercises\">Create it in Exercises</button>.</p>\n        </div>\n        <p class=\"form-error\" id=\"mwGrError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (g.id ? "Save group" : "Create group") + "</button>\n        </div>\n      </form>";
   }
 
   function groupMuscleHTML(selected) {
@@ -771,8 +817,34 @@
     if (q) cands = cands.filter(function (e) { return e.name.toLowerCase().indexOf(q) !== -1; });
     cands = cands.slice(0, 8);
     box.innerHTML = cands.length ? cands.map(function (e) {
-      return "<button type=\"button\" class=\"mw-addrow\" data-action=\"mw-gr-add\" data-exid=\"" + esc(e.id) + "\"><b>" + esc(e.name) + "</b><span>" + (((e.muscles || []).length ? esc(e.muscles.join(", ")) : "Uncategorized")) + "</span><span class=\"mw-add\">+ Add</span></button>";
+      return "<div class=\"mw-addrow-wrap\">" +
+        "<button type=\"button\" class=\"mw-addrow\" data-action=\"mw-gr-add\" data-exid=\"" + esc(e.id) + "\"><b>" + esc(e.name) + "</b><span>" + (((e.muscles || []).length ? esc(e.muscles.join(", ")) : "Uncategorized")) + "</span><span class=\"mw-add\">+ Add</span></button>" +
+        "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-gr-view\" data-exid=\"" + esc(e.id) + "\" title=\"View description\" aria-label=\"View description of " + esc(e.name) + "\" aria-expanded=\"false\">" + icon("eye") + "</button>" +
+        "<div class=\"mw-adddesc\" hidden>" + grAddDescHTML(e) + "</div></div>";
     }).join("") : "<p class=\"mw-hint\">" + (q ? "No matches — clear the search or create the exercise in Exercises first." : "All library exercises are already in this group.") + "</p>";
+  }
+
+  /** Read-only inline preview for the group-editor add list: description
+   *  without leaving the editor (a modal would replace it and drop edits). */
+  function grAddDescHTML(e) {
+    var out = "";
+    var meta = [];
+    if ((e.muscles || []).length) meta.push(esc(e.muscles.join(", ")));
+    if (e.difficulty != null) meta.push("difficulty " + e.difficulty + "/5");
+    if (e.equipment) meta.push(esc(e.equipment));
+    if (meta.length) out += "<p>" + meta.join(" · ") + "</p>";
+    if (e.description) out += "<p>" + esc(e.description) + "</p>";
+    if (e.instructions) out += "<p><b>How:</b> " + esc(e.instructions) + "</p>";
+    if (!out) out = "<p>No description yet — add one in Exercises.</p>";
+    return out;
+  }
+
+  function toggleGrPreview(btn) {
+    var wrap = btn ? btn.closest(".mw-addrow-wrap") : null;
+    var desc = wrap ? wrap.querySelector(".mw-adddesc") : null;
+    if (!desc) return;
+    desc.hidden = !desc.hidden;
+    btn.setAttribute("aria-expanded", String(!desc.hidden));
   }
 
   function openGroupEditor(id) {
@@ -781,6 +853,7 @@
     editingGroupId = id || null;
     Focus.UI.openModal(groupEditorHTML(g), {
       onOpen: function () {
+        wireDiffRange(document, "mwGrDifficulty");
         refreshGrAddResults();
         var search = document.getElementById("mwGrAddSearch");
         if (search) search.addEventListener("input", refreshGrAddResults);
@@ -842,7 +915,7 @@
           name: f.querySelector("#mwGrName").value,
           description: f.querySelector("#mwGrDesc").value,
           muscles: muscles,
-          difficulty: f.querySelector("#mwGrDifficulty").value,
+          difficulty: rangeOrEmpty(f, "mwGrDifficulty"),
           items: items
         };
         var done = function (res) {
@@ -897,21 +970,18 @@
 
   function planFormHTML(values) {
     values = values || {};
-    var diffOpts = ["<option value=\"\">Not set</option>"]
-      .concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) {
-        return "<option value=\"" + n + "\"" + (Number(values.difficulty) === n ? " selected" : "") + ">" + n + " / 10</option>";
-      })).join("");
-    return "\n      <h2>" + (values.id ? "Edit weekly plan" : "New weekly plan") + "</h2>\n      <p class=\"modal-sub\">A reusable seven-day template — not a calendar assignment. You fill the days after creating it.</p>\n      <form id=\"mwPlanForm\">\n        <div class=\"field\"><label for=\"mwPlanName\">Plan name *</label>\n          <input class=\"input\" id=\"mwPlanName\" type=\"text\" maxlength=\"120\" required value=\"" + esc(values.name || "") + "\" placeholder=\"e.g. Typical Week\"></div>\n        <div class=\"field\"><label for=\"mwPlanDiff\">General difficulty <span class=\"mw-opt\">(optional)</span></label>\n          <select class=\"select\" id=\"mwPlanDiff\">" + diffOpts + "</select></div>\n        <div class=\"field\"><label for=\"mwPlanDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwPlanDesc\" rows=\"2\" maxlength=\"2000\" placeholder=\"What is this week for…\">" + esc(values.description || "") + "</textarea></div>\n        <p class=\"form-error\" id=\"mwPlanError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (values.id ? "Save plan" : "Create plan") + "</button>\n        </div>\n      </form>";
+    return "\n      <h2>" + (values.id ? "Edit weekly plan" : "New weekly plan") + "</h2>\n      <p class=\"modal-sub\">A reusable seven-day template — not a calendar assignment. You fill the days after creating it.</p>\n      <form id=\"mwPlanForm\">\n        <div class=\"field\"><label for=\"mwPlanName\">Plan name *</label>\n          <input class=\"input\" id=\"mwPlanName\" type=\"text\" maxlength=\"120\" required value=\"" + esc(values.name || "") + "\" placeholder=\"e.g. Typical Week\"></div>\n        <div class=\"field\"><label for=\"mwPlanDiff\">General difficulty <span class=\"mw-opt\">(optional)</span></label>\n          " + diffRangeHTML("mwPlanDiff", values.difficulty) + "</div>\n        <div class=\"field\"><label for=\"mwPlanDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwPlanDesc\" rows=\"2\" maxlength=\"2000\" placeholder=\"What is this week for…\">" + esc(values.description || "") + "</textarea></div>\n        <p class=\"form-error\" id=\"mwPlanError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (values.id ? "Save plan" : "Create plan") + "</button>\n        </div>\n      </form>";
   }
 
   function openPlanForm(values) {
     Focus.UI.openModal(planFormHTML(values || {}), {
+      onOpen: function (m) { wireDiffRange(m, "mwPlanDiff"); },
       onSubmit: function (f, ctl) {
         var err = f.querySelector("#mwPlanError");
         var payload = {
           name: f.querySelector("#mwPlanName").value,
           description: f.querySelector("#mwPlanDesc").value,
-          difficulty: f.querySelector("#mwPlanDiff").value
+          difficulty: rangeOrEmpty(f, "mwPlanDiff")
         };
         var done = function (res) {
           if (!res.ok) { err.textContent = res.message; err.hidden = false; return; }
@@ -975,8 +1045,10 @@
     refreshMwExList: refreshExList, refreshMwGrList: refreshGrList,
     mwOpenExerciseForm: openExerciseForm, mwOpenExerciseDetail: openExerciseDetail,
     mwDeleteExercise: deleteExerciseFlow, mwArchiveExercise: archiveExerciseFlow,
+    mwCopyExerciseVideo: copyExerciseVideo,
     mwOpenGroupEditor: openGroupEditor, mwDeleteGroup: deleteGroupFlow, mwArchiveGroup: archiveGroupFlow,
     mwMoveEntryRow: moveEntryRow, mwGroupBlankEntry: blankEntry, mwGroupEntryRowHTML: entryRowHTML,
+    mwToggleGrPreview: toggleGrPreview,
     mwRefreshGrAddResults: refreshGrAddResults,
     mwOpenPlanForm: openPlanForm, mwDeletePlan: deletePlanFlow, mwDuplicatePlan: duplicatePlanFlow,
     mwOpenDayAdd: openDayAdd, mwPickDayAdd: pickDayAdd, mwOpenDayEditEx: openDayEditExercise,

@@ -6,7 +6,7 @@
    ========================================================================= */
 @import url("tokens.css?v=36");
 @import url("base.css?v=34");
-@import url("controls.css?v=34");
+@import url("controls.css?v=35");
 @import url("components.css?v=35");
 @import url("calendar.css?v=39");
 @import url("lists.css?v=34");
@@ -16,7 +16,7 @@
 @import url("tools.css?v=34");
 @import url("progress.css?v=34");
 @import url("settings.css?v=35");
-@import url("myworkouts.css?v=2");
+@import url("myworkouts.css?v=6");
 @import url("dashboard.css?v=34");
 @import url("responsive.css?v=34");
 @import url("motion.css?v=34");

@@ -26,7 +26,7 @@ and `custom` ids migrate to `cyan`.
 | Ember | `#171411` | `#29231D` | `#F4EBDD` | `#E6A04B` | `#F2B565` | `#C8753D` |
 | Focus Classic | `#0F1720` | `#182535` | `#F3F6FA` | `#5B8DEF` | `#74A3F7` | `#7CB7D9` |
 | Monokai | `#272822` | `#272822` | `#F8F8F2` | `#A6E22E` | `#B8ED45` | `#AE81FF` |
-| Pulse | `#221219` | `#352028` | `#FCEBF2` | `#E1438B` | `#F25CA3` | `#F9A8D0` |
+| Pulse | `#201318` | `#352028` | `#FCEBF2` | `#E974A9` | `#F25CA3` | `#F9A8D0` |
 | Forest | `#101A16` | `#1F3027` | `#E8F1EA` | `#78B889` | `#8ACA9A` | `#A3BE8C` |
 | Cyan | `#0B1D25` | `#14313B` | `#E9F6FA` | `#22D3EE` | `#67E8F9` | `#2DD4BF` |
 
@@ -75,7 +75,7 @@ Per-theme values (dark canonical):
 | Ember | `#E6A04B` (primary) | `#34d399` | `#7CB7D9` |
 | Focus Classic | `#5B8DEF` (primary) | `#34d399` | `#38bdf8` |
 | Monokai | `#A6E22E` (primary) | `#34D399` | `#66D9EF` |
-| Pulse | `#E1438B` (primary) | `#34D399` | `#7CB7D9` |
+| Pulse | `#E1438B` | `#34D399` | `#7CB7D9` |
 | Forest | `#78B889` (primary) | `#A3E635` | `#7CB7D9` |
 | Cyan | `#22D3EE` (primary) | `#34D399` | `#7CB7D9` |
 
@@ -94,7 +94,7 @@ value.
 | Ember | Amber `#E6A04B` | Soft blue `#78A9D6` |
 | Focus Classic | Blue `#5B8DEF` | Muted amber `#D4A04F` |
 | Monokai | Green `#A6E22E` | Purple `#AE81FF` |
-| Pulse | Pink `#E1438B` | Jade green `#6FD3A0` |
+| Pulse | Pink `#E974A9` | Jade green `#6FD3A0` |
 | Forest | Green `#78B889` | Muted mauve `#B48EAD` |
 | Cyan | Cyan `#22D3EE` | Orange `#FB923C` |
 

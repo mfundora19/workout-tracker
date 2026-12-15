@@ -175,7 +175,7 @@ prior workout and the requested date (second consecutive missed day → blocked)
 Main Calendar and Dashboard Calendar share the same engine classification:
 
 - `WORKOUT` — full theme intensity; `REST` — theme-derived complementary color
-  (`color-mix` from the active theme's `--info` token, ~45%), readable date/ink,
+  (`color-mix` from the active theme's `--rest` token, ~42–45%), readable date/ink,
   no blanket `opacity`; `MISSED` — muted, distinct from future/pre-activation.
 - Dates before activation are never marked; future dates stay neutral.
 - Shared legend + tooltips; selecting REST shows notes, selecting MISSED offers

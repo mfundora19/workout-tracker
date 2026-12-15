@@ -47,7 +47,7 @@ PATCH_MAX = 100       # the patch digit never passes this value
 TRACKED_GLOBS = [
     "Focus-Workout-Tracker.html",
     "app/css/*.css",
-    "app/js/*.js",
+    "app/js/**/*.js",
     "app/tests/*.html",
     "README.md",
 ]
@@ -57,7 +57,7 @@ EXCLUDED_FILES = {"app/js/version.js"}  # auto-managed by this script
 def tracked_files():
     files = {}
     for pattern in TRACKED_GLOBS:
-        for path in glob.glob(os.path.join(ROOT, pattern)):
+        for path in glob.glob(os.path.join(ROOT, pattern), recursive=True):
             rel = os.path.relpath(path, ROOT)
             # Normalize separators so exclusions match on Windows too.
             key = rel.replace(os.sep, "/")
@@ -88,7 +88,7 @@ def write_version(ver):
     major, minor, patch = ver
     content = (
         "/* App version — auto-managed by bump-version.py, do not edit by hand.\n"
-        "   Run `python bump-version.py` after making changes to the program. */\n"
+        "   Run `python app/tools/bump-version.py` after making changes to the program. */\n"
         f"window.FOCUS_VERSION = {{ major: {major}, minor: {minor}, patch: {patch} }};\n"
     )
     with open(VERSION_FILE, "w", encoding="utf-8") as f:
@@ -131,7 +131,7 @@ def main():
         with open(STATE_FILE, "w", encoding="utf-8") as f:
             json.dump(state, f, indent=2)
         print("First run — recorded the current state as the baseline (no bump).")
-        print("Make changes, then run `python bump-version.py` again to bump the version.")
+        print("Make changes, then run `python app/tools/bump-version.py` again to bump the version.")
         return 0
 
     churn = 0

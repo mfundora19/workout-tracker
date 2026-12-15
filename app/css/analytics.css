@@ -11,7 +11,6 @@
 .bars-compare { display: flex; flex-direction: column; gap: 7px; }
 .bars-row { display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: center; }
 .bars-row .bl { font-size: 12px; font-weight: 700; color: var(--text-dim); text-align: right; }
-.span2 { grid-column: 1 / -1; }
 /* Analytics: stacked-chart legend (type colors match Workout types). */
 .stack-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 10px; }
 .stack-legend .stk { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-dim); }

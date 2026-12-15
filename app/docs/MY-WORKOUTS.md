@@ -26,6 +26,10 @@ instructions and personal notes are optional.
   touches group- or plan-level sets/reps/duration/rest.
 - **Deleting** a referenced exercise is blocked with the list of places that
   use it; archiving keeps all references working.
+- **Starter library:** 30 curated exercises (`app/js/exercise-library.js`)
+  are seeded on boot (`Store.seedExerciseLibrary`). Entries missing from
+  the library are added by normalized name; user edits are never
+  overwritten and re-seeds add nothing. Covered by smoke tests.
 
 ## 2. Workout Groups — reusable combinations
 
@@ -99,7 +103,7 @@ upgrade and an older tab holding it open can never block startup. The
 default plan id lives in `settings.myWorkoutsDefaultPlanId`. Databases
 created by earlier preview builds (single `myworkouts` key or schema v4
 `mw_*` stores) are imported once into the per-record keys. `resetAll`
-clears them too.
+clears them too (database records and in-memory copies).
 
 - **Backup:** planning data travels in the JSON backup under the
   `myworkouts` key and restores by id (add/update, never delete), verified by

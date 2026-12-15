@@ -11,12 +11,13 @@
 <script src="../lib/jspdf.umd.min.js"></script>
 <script src="../lib/fonts/fonts.js"></script>
 <script src="../js/seed-data.js"></script>
+<script src="../js/exercise-library.js"></script>
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=3"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=1"></script>
 <script src="../js/myWorkouts/validation.js?v=1"></script>
 <script src="../js/myWorkouts/models.js?v=1"></script>
-<script src="../js/store.js?v=23"></script>
+<script src="../js/store.js?v=24"></script>
 <script src="../js/myWorkouts/service.js?v=1"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=17"></script>
@@ -37,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=4"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
 <script src="../js/ui/views/analytics.js?v=3"></script>
-<script src="../js/ui/views/myworkouts.js?v=6"></script>
+<script src="../js/ui/views/myworkouts.js?v=9"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -78,6 +79,32 @@ function dump() {
     ok("seed loads 58 measurements", Focus.Store.measurements.length === 58, "got " + Focus.Store.measurements.length);
     const seeded2 = await Focus.Store.seedIfNeeded();
     ok("seed was not re-imported on 2nd call", seeded2.loaded === false && (seeded2.reason === "already-seeded" || seeded2.added === 0), JSON.stringify(seeded2));
+
+    // --- built-in exercise starter library (seeded once on boot) ---
+    const libDefs = (window.FocusExerciseLibrary && window.FocusExerciseLibrary.exercises) || [];
+    ok("starter library ships 30 curated exercises", libDefs.length === 30, "got " + libDefs.length);
+    const libNorm = function (n) { return Focus.MyWorkoutsValidation.normalizeExerciseName(n); };
+    const libMissing = libDefs.filter(function (d) {
+      return !Focus.Store.mwExercises.some(function (x) { return x.norm === libNorm(d.name); });
+    });
+    ok("starter library present after boot", libMissing.length === 0, JSON.stringify(libMissing.map(function (d) { return d.name; })));
+    const libBench = Focus.Store.mwExercises.find(function (x) { return x.name === "Bench Press"; });
+    ok("bench press carries muscles, difficulty and barbell note",
+      !!libBench && libBench.muscles.indexOf("Chest") !== -1 && libBench.difficulty === 3 && /barbell/i.test(libBench.notes || ""),
+      JSON.stringify(libBench && { muscles: libBench.muscles, difficulty: libBench.difficulty, notes: libBench.notes }));
+    const libLongNames = libDefs.filter(function (d) { return String(d.name).trim().split(/\s+/).length > 3; });
+    ok("starter names stay within 3 words", libLongNames.length === 0, JSON.stringify(libLongNames.map(function (d) { return d.name; })));
+    const libReseed = await Focus.Store.seedExerciseLibrary();
+    ok("library re-seed adds nothing", libReseed.added === 0, "added=" + libReseed.added);
+    const libBenchOrigNotes = libBench.notes;
+    await Focus.MyWorkouts.updateExercise(libBench.id, { notes: "user note keeps" });
+    const libReseed2 = await Focus.Store.seedExerciseLibrary();
+    ok("library re-seed never overwrites user edits",
+      libReseed2.added === 0 && Focus.Store.mwGetExercise(libBench.id).notes === "user note keeps",
+      "added=" + libReseed2.added);
+    await Focus.MyWorkouts.updateExercise(libBench.id, { notes: libBenchOrigNotes });
+    const libDup = await Focus.MyWorkouts.createExercise({ name: "  BENCH press " });
+    ok("starter names block case-insensitive duplicates", libDup.ok === false && libDup.code === "EXERCISE_NAME_DUPLICATE", JSON.stringify(libDup));
 
     // --- yearly totals vs spreadsheet summary ---
     const ys = S.yearlyStats(Focus.Store.workouts, 2026);
@@ -538,13 +565,13 @@ function dump() {
     ok("all seven days always present", MWD.DAY_NAMES.length === 7 && MWD.DAY_NAMES[0] === "Monday" && MWD.DAY_NAMES[6] === "Sunday");
     ok("exercise name normalization", MWV.normalizeExerciseName("  Pull   UPS ") === "pull ups", JSON.stringify(MWV.normalizeExerciseName("  Pull   UPS ")));
     ok("empty exercise name rejected", MWV.validateExercise({ name: "   " }).code === "EXERCISE_NAME_REQUIRED");
-    ok("exercise difficulty 11 rejected", MWV.validateExercise({ name: "X", difficulty: 11 }).code === "INVALID_DIFFICULTY");
-    ok("exercise difficulty 1 and 10 accepted", MWV.validateExercise({ name: "X", difficulty: 1 }).ok && MWV.validateExercise({ name: "X", difficulty: 10 }).ok);
+    ok("exercise difficulty 6 rejected", MWV.validateExercise({ name: "X", difficulty: 6 }).code === "INVALID_DIFFICULTY");
+    ok("exercise difficulty 1 and 5 accepted", MWV.validateExercise({ name: "X", difficulty: 1 }).ok && MWV.validateExercise({ name: "X", difficulty: 5 }).ok);
     ok("reps+duration conflict rejected", MWV.validateGroupEntry({ exerciseId: "e1", mode: "reps", reps: 8, durationSec: 60 }).code === "REPS_AND_DURATION_CONFLICT");
     ok("zero rest is a configured value, not missing", MWM.configSummary({ sets: 3, mode: "reps", reps: 8, restSec: 0 }) === "3 sets · × 8 reps · rest 0s");
 
     // --- My Workouts exercises: CRUD + case-insensitive duplicates ---
-    const exPull = await MW.createExercise({ name: "Pull Ups", muscles: ["Back"], difficulty: 8 });
+    const exPull = await MW.createExercise({ name: "Pull Ups", muscles: ["Back"], difficulty: 4 });
     ok("create exercise with only metadata", exPull.ok && exPull.exercise.norm === "pull ups", JSON.stringify(exPull));
     const exDup = await MW.createExercise({ name: "  pull  UPS " });
     ok("duplicate with different case/spacing blocked", exDup.ok === false && exDup.code === "EXERCISE_NAME_DUPLICATE", JSON.stringify(exDup.code));
@@ -556,8 +583,8 @@ function dump() {
     ok("Z-A sort works", MW.searchExercises("", { sort: "za" })[0].name === "Pull Ups", MW.searchExercises("", { sort: "za" })[0].name);
     ok("muscle filter finds each tagged exercise", MW.searchExercises("", { muscle: "Back" }).length === 3);
     ok("uncategorized filter holds untagged exercises", MW.searchExercises("", { uncategorized: true }).map((e) => e.name).join(",") === "Plank");
-    const exSelf = await MW.updateExercise(exPull.exercise.id, { name: "Pull Ups", difficulty: 9 });
-    ok("editing without renaming is not a self-duplicate", exSelf.ok && exSelf.exercise.difficulty === 9, JSON.stringify(exSelf.code));
+    const exSelf = await MW.updateExercise(exPull.exercise.id, { name: "Pull Ups", difficulty: 5 });
+    ok("editing without renaming is not a self-duplicate", exSelf.ok && exSelf.exercise.difficulty === 5, JSON.stringify(exSelf.code));
     const exInto = await MW.updateExercise(exPull.exercise.id, { name: "plank" });
     ok("renaming into another exercise blocked", exInto.ok === false && exInto.code === "EXERCISE_NAME_DUPLICATE");
 
@@ -567,7 +594,7 @@ function dump() {
       { exerciseId: exPull.exercise.id, sets: 3, mode: "reps", reps: 8 }
     ]});
     ok("duplicate exercise inside one group blocked", grpBad.ok === false && grpBad.code === "GROUP_EXERCISE_DUPLICATE", grpBad.code);
-    const grpBack = await MW.createGroup({ name: "Back A", muscles: ["Back"], difficulty: 7, items: [
+    const grpBack = await MW.createGroup({ name: "Back A", muscles: ["Back"], difficulty: 4, items: [
       { exerciseId: exPull.exercise.id, sets: 3, mode: "reps", reps: 8, restSec: 60 },
       { exerciseId: exRow.exercise.id, sets: 3, mode: "reps", reps: 10, restSec: 90 }
     ]});
@@ -675,6 +702,7 @@ function dump() {
     document.body.appendChild(mwHost2);
     Focus.UI.renderMyWorkouts();
     ok("exercises tab shows toolbar and rows", !!document.getElementById("mwExSearch") && document.querySelectorAll("#mwExList .mw-row").length === 3);
+    ok("exercise cards open detail on click, no eye button", document.querySelectorAll('#mwExList .mw-row.is-clickable[data-action="mw-ex-detail"]').length === 3 && !document.querySelector('#mwExList [data-action="mw-ex-detail"].mini-btn'));
     ok("A-Z order applied", document.querySelector("#mwExList .mw-row b").textContent === "MW2 Alpha");
     Focus.UI.state.mwExSearch = "beta";
     Focus.UI.renderMyWorkouts();
@@ -691,6 +719,8 @@ function dump() {
     Focus.UI.state.mwExSort = "az";
     Focus.UI.mwOpenExerciseDetail(mwB.exercise.id);
     ok("exercise detail modal shows metadata and usage", document.getElementById("modal").textContent.includes("MW2 Beta") && document.getElementById("modal").textContent.includes("Chest"));
+    ok("detail shows Description first and already open", (() => { const secs = [...document.querySelectorAll("#modal .mw-coll")]; return secs.length > 0 && secs[0].querySelector("summary").textContent.trim() === "Description" && secs[0].open; })());
+    ok("plus marker is geometric (stays centered on rotate)", (() => { const p = document.querySelector("#modal .mw-plus"); return p && p.textContent === ""; })());
     Focus.UI.closeModal();
     Focus.UI.mwOpenExerciseForm(null);
     ok("exercise form keeps name the only required field", !!document.getElementById("mwExForm") && document.getElementById("mwExName").required && !document.getElementById("mwExDifficulty").required);
@@ -709,7 +739,7 @@ function dump() {
     const mwE1 = await MW.createExercise({ name: "MW3 Row" });
     const mwE2 = await MW.createExercise({ name: "MW3 Press", muscles: ["Chest"] });
     const mwE3 = await MW.createExercise({ name: "MW3 Plank" });
-    const mwGE = await MW.createGroup({ name: "MW3 Group", muscles: ["Back"], difficulty: 6, items: [
+    const mwGE = await MW.createGroup({ name: "MW3 Group", muscles: ["Back"], difficulty: 3, items: [
       { exerciseId: mwE1.exercise.id, sets: 3, mode: "reps", reps: 8, restSec: 60 },
       { exerciseId: mwE3.exercise.id, sets: 3, mode: "duration", durationSec: 45 }
     ] });
@@ -728,7 +758,7 @@ function dump() {
     Focus.UI.state.mwTab = "groups"; Focus.UI.state.mwGrSearch = "";
     Focus.UI.renderMyWorkouts();
     ok("groups tab shows toolbar and rows", !!document.getElementById("mwGrSearch") && document.querySelectorAll("#mwGrList .mw-row").length === 2);
-    ok("group row shows difficulty and usage", document.getElementById("mwGrList").textContent.includes("difficulty 6/10") && document.getElementById("mwGrList").textContent.includes("in 1 plan"));
+    ok("group row shows difficulty and usage", document.getElementById("mwGrList").textContent.includes("difficulty 3/5") && document.getElementById("mwGrList").textContent.includes("in 1 plan"));
     Focus.UI.state.mwGrSearch = "other";
     Focus.UI.renderMyWorkouts();
     ok("group search filters the list", document.querySelectorAll("#mwGrList .mw-row").length === 1);
@@ -745,6 +775,15 @@ function dump() {
     mwEntriesBox.querySelector('[data-exid="' + mwE1.exercise.id + '"]').remove();
     Focus.UI.mwRefreshGrAddResults();
     ok("removing a row frees it back to the add list", document.getElementById("mwGrAddResults").textContent.includes("MW3 Row"));
+    const mwEyeRow = document.querySelector('#mwGrAddResults [data-action="mw-gr-add"][data-exid="' + mwE1.exercise.id + '"]');
+    const mwEyeWrap = mwEyeRow && mwEyeRow.closest(".mw-addrow-wrap");
+    const mwEye = mwEyeWrap && mwEyeWrap.querySelector('[data-action="mw-gr-view"]');
+    ok("add list offers a read-only eye preview", !!mwEye && !mwEyeWrap.querySelector('[data-action="mw-ex-edit"]'));
+    Focus.UI.mwToggleGrPreview(mwEye);
+    const mwEyeDesc = mwEyeWrap.querySelector(".mw-adddesc");
+    ok("eye expands the description inline", mwEyeDesc && !mwEyeDesc.hidden && mwEyeDesc.textContent.includes("No description yet"));
+    Focus.UI.mwToggleGrPreview(mwEye);
+    ok("eye collapses the description again", mwEyeDesc.hidden && mwEye.getAttribute("aria-expanded") === "false");
     Focus.UI.closeModal();
     Focus.UI.mwDeleteGroup(mwGE.group.id);
     ok("used group shows blocked-delete explanation", document.getElementById("modal").textContent.includes("Can't delete") && document.getElementById("modal").textContent.includes("MW3 Plan"));

@@ -1,6 +1,5 @@
 /* ---------- Tools & Settings ---------- */
 .nav-spacer { flex: 1; }
-.tools-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; align-items: start; }
 .input-with-unit { display: flex; gap: 8px; min-width: 0; }
 .input-with-unit .input { flex: 1; min-width: 0; }
 .input-with-unit .select { width: 86px; flex: 0 0 auto; }
