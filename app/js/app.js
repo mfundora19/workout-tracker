@@ -204,7 +204,16 @@
     window.addEventListener("focus", refocus);
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !document.getElementById("modalBackdrop").hidden) Focus.UI.closeModal();
+      if (e.key === "Escape") {
+        const openEmoji = document.querySelector(".emoji-grid:not([hidden])");
+        if (openEmoji) {
+          const picker = openEmoji.id.replace(/EmojiGrid$/, "");
+          closeEmojiPickers(null);
+          document.getElementById(picker + "EmojiToggle")?.focus({ preventScroll: true });
+        } else if (!document.getElementById("modalBackdrop").hidden) {
+          Focus.UI.closeModal();
+        }
+      }
       if (e.key === "Escape" && !document.getElementById("chartTooltip").hidden) Focus.Charts.hideTip();
     });
 
@@ -461,6 +470,11 @@
       if (added) added.focus();
     });
 
+    // close an open emoji grid when clicking anywhere outside of it
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".emoji-grid, .emoji-toggle")) closeEmojiPickers(null);
+    });
+
     // quick add: drop an extra measurement row added by mistake
     document.addEventListener("click", (e) => {
       const btn = e.target.closest('[data-action="remove-meas-row"]');
@@ -559,6 +573,27 @@
     value.innerHTML = U().typeSummaryHTML(hidden.value || "");
   }
 
+  /** Open or close the custom-type emoji grid (collapsed by default). */
+  function setEmojiPickerOpen(picker, open) {
+    const btn = document.getElementById(picker + "EmojiToggle");
+    const grid = document.getElementById(picker + "EmojiGrid");
+    if (!btn || !grid) return;
+    grid.hidden = !open;
+    btn.classList.toggle("is-open", open);
+    btn.setAttribute("aria-expanded", String(open));
+    const card = grid.closest(".quick-add");
+    if (card) card.classList.toggle("is-emoji-open", open);
+    if (open) grid.querySelector(".emoji-opt.is-on")?.focus({ preventScroll: true });
+  }
+
+  function closeEmojiPickers(except) {
+    document.querySelectorAll(".emoji-grid:not([hidden])").forEach((grid) => {
+      const picker = grid.id.replace(/EmojiGrid$/, "");
+      if (except && picker === except) return;
+      setEmojiPickerOpen(picker, false);
+    });
+  }
+
   function initGlobalDelegation() {
     document.addEventListener("click", (e) => {
       const target = e.target.closest("[data-action]");
@@ -601,6 +636,34 @@
           target.classList.toggle("is-open", open);
           target.setAttribute("aria-expanded", open);
           if (open) body.querySelector(".type-chip")?.focus({ preventScroll: true });
+          break;
+        }
+        case "toggle-emoji": {
+          const picker = target.dataset.picker;
+          const grid = document.getElementById(picker + "EmojiGrid");
+          if (!grid) break;
+          const open = grid.hidden;
+          closeEmojiPickers(null);
+          setEmojiPickerOpen(picker, open);
+          break;
+        }
+        case "pick-emoji": {
+          const picker = target.dataset.picker;
+          const emoji = (target.dataset.emoji || "💪").trim().slice(0, 12) || "💪";
+          const hidden = document.getElementById(picker + "CustomEmoji");
+          if (hidden) hidden.value = emoji;
+          const current = document.getElementById(picker + "EmojiValue");
+          if (current) current.textContent = emoji;
+          const grid = document.getElementById(picker + "EmojiGrid");
+          if (grid) {
+            grid.querySelectorAll(".emoji-opt").forEach((opt) => {
+              const on = opt.dataset.emoji === emoji;
+              opt.classList.toggle("is-on", on);
+              opt.setAttribute("aria-selected", String(on));
+            });
+          }
+          setEmojiPickerOpen(picker, false);
+          document.getElementById(picker + "EmojiToggle")?.focus({ preventScroll: true });
           break;
         }
         case "remove-type": {

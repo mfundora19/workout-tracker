@@ -45,9 +45,9 @@
 
   /** Emoji choices for a new custom type — the user picks one when adding it,
    *  so the chip shows one color dot plus the chosen emoji like defaults do. */
-  const TYPE_EMOJI_OPTIONS = ["💪", "🏋️", "🦵", "🏃", "🚴", "🏊", "🤸", "🧘", "🧗", "⚡", "🔥", "❤️", "⭐", "🎯", "🚶", "🏀", "🥊", "🤷"];
-  function typeEmojiOptsHTML() {
-    return TYPE_EMOJI_OPTIONS.map((e) => `<option value="${e}">${e}</option>`).join("");
+  const TYPE_EMOJI_OPTIONS = ["💪", "🏋️", "🦵", "🏃", "🚴", "🏊", "🤸", "🧘", "🧗", "⚡", "🔥", "❤️", "⭐", "🎯", "🚶", "🏀", "🥊", "🤷", "🏆", "🥇", "💯", "🚀", "⚽", "🏐", "🎾", "🏓", "🥋", "🛹", "⛸️", "🤾"];
+  function typeEmojiGridHTML(prefix) {
+    return TYPE_EMOJI_OPTIONS.map((e, i) => `<button type="button" class="emoji-opt${i === 0 ? " is-on" : ""}" role="option" aria-selected="${i === 0}" data-action="pick-emoji" data-picker="${prefix}" data-emoji="${esc(e)}" title="${esc(e)}">${esc(e)}</button>`).join("");
   }
 
   /** Collapsed-by-default toggle + chip multi-select for workout types.
@@ -71,8 +71,12 @@
           <div class="type-picker">${chips}</div>
           <div class="type-custom-row">
             <input class="input" id="${prefix}CustomType" type="text" placeholder="Add a custom type…" maxlength="40" aria-label="New custom type name">
-            <select class="select type-custom-emoji" id="${prefix}CustomEmoji" aria-label="Emoji for the new type" title="Pick an emoji for the new type">${typeEmojiOptsHTML()}</select>
+            <button type="button" class="emoji-toggle" id="${prefix}EmojiToggle" data-action="toggle-emoji" data-picker="${prefix}" aria-haspopup="listbox" aria-expanded="false" aria-controls="${prefix}EmojiGrid" aria-label="Emoji for the new type" title="Pick an emoji for the new type">
+              <span class="emoji-current" id="${prefix}EmojiValue">${TYPE_EMOJI_OPTIONS[0]}</span><span class="emoji-chev" aria-hidden="true">▾</span>
+            </button>
+            <input type="hidden" id="${prefix}CustomEmoji" value="${TYPE_EMOJI_OPTIONS[0]}">
             <button type="button" class="btn btn-ghost btn-sm" data-action="add-type" data-picker="${prefix}">Add</button>
+            <div class="emoji-grid" id="${prefix}EmojiGrid" role="listbox" aria-label="Emoji choices" hidden>${typeEmojiGridHTML(prefix)}</div>
           </div>
         </div>
       </div>`;

@@ -1262,8 +1262,12 @@ function dump() {
     ok("remove ✕ is a padded, tappable target", !!yogaX && parseFloat(yogaXBox.width) >= 18 && parseFloat(yogaXBox.height) >= 18, yogaX ? yogaXBox.width + "x" + yogaXBox.height : "no ✕");
     const yogaChipBox = getComputedStyle(yogaChip);
     ok("custom chip pads the label around the ✕", parseFloat(yogaChipBox.paddingRight) >= 8 && parseFloat(yogaChipBox.columnGap) >= 6, yogaChipBox.paddingRight + " / gap " + yogaChipBox.columnGap);
-    const wfEmojiSel = document.getElementById("wfCustomEmoji");
-    ok("custom row offers an emoji picker", !!wfEmojiSel && wfEmojiSel.tagName === "SELECT" && wfEmojiSel.options.length >= 8 && wfEmojiSel.value === "💪", wfEmojiSel ? wfEmojiSel.options.length + " options, default " + wfEmojiSel.value : "no select");
+    const wfEmojiInput = document.getElementById("wfCustomEmoji");
+    const wfEmojiToggle = document.getElementById("wfEmojiToggle");
+    const wfEmojiGrid = document.getElementById("wfEmojiGrid");
+    const wfEmojiOpts = wfEmojiGrid ? wfEmojiGrid.querySelectorAll(".emoji-opt") : [];
+    ok("custom row offers a collapsed 5-row emoji grid", !!wfEmojiInput && wfEmojiInput.type === "hidden" && wfEmojiInput.value === "💪" && !!wfEmojiToggle && wfEmojiToggle.getAttribute("aria-expanded") === "false" && !!wfEmojiGrid && wfEmojiGrid.hidden && wfEmojiOpts.length === 30, wfEmojiGrid ? wfEmojiOpts.length + " options, default " + wfEmojiInput.value : "no picker");
+    ok("emoji picker starts on the first emoji with its grid collapsed", wfEmojiOpts[0] && wfEmojiOpts[0].classList.contains("is-on") && wfEmojiOpts[0].getAttribute("aria-selected") === "true" && wfEmojiToggle.textContent.includes("💪") && !!wfEmojiGrid.querySelector('.emoji-opt[data-emoji="⚡"]'), wfEmojiToggle ? wfEmojiToggle.textContent.trim() : "no toggle");
     Focus.UI.closeModal();
     Focus.UI.openWorkoutForm(yogaW);
     ok("edit summary shows selected badge", document.getElementById("wfPickerValue").textContent.includes("Yoga"), document.getElementById("wfPickerValue").textContent);
