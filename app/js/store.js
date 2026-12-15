@@ -125,7 +125,23 @@
           s.createIndex("planWeek", ["planId", "weekId"]);
         }
       };
-      req.onsuccess = () => { db = req.result; resolve(db); };
+      // Another open tab may still hold an older database version. The open
+      // request then waits (blocked) instead of failing, so the app must tell
+      // the user why startup paused and boot resumes as soon as that tab
+      // closes or reloads.
+      req.onblocked = () => {
+        try { window.dispatchEvent(new CustomEvent("focus:storage-blocked")); } catch (e) { /* older browsers */ }
+      };
+      req.onsuccess = () => {
+        db = req.result;
+        // Never block a future upgrade: a newer tab asking for a higher
+        // version closes this connection cleanly and reloads this page.
+        db.onversionchange = () => {
+          try { db.close(); } catch (e) { /* already closed */ }
+          try { window.location.reload(); } catch (e) { /* file:// safe */ }
+        };
+        resolve(db);
+      };
       req.onerror = () => reject(req.error);
     });
   }

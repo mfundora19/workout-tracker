@@ -75,14 +75,26 @@
   /* ---------------- boot ---------------- */
 
   async function boot() {
+    // A storage upgrade can be blocked by an older Focus tab still open in
+    // another tab or window. Show that instead of a silent frozen page; boot
+    // continues by itself when that tab closes or reloads.
+    window.addEventListener("focus:storage-blocked", () => {
+      const sub = document.getElementById("pageSubtitle");
+      if (sub) sub.textContent = "Waiting for another Focus tab to release old storage… close other Focus tabs to finish loading.";
+    });
     try {
       await Focus.Store.init();
     } catch (e) {
-      document.getElementById("pageSubtitle").textContent = "Storage unavailable: " + e.message;
+      document.getElementById("pageSubtitle").textContent = "Storage unavailable: " + (e && e.message ? e.message : e);
       return;
     }
 
-    const seeded = await Focus.Store.seedIfNeeded();
+    let seeded = null;
+    try {
+      seeded = await Focus.Store.seedIfNeeded();
+    } catch (e) {
+      console.warn("[Focus] seed import skipped:", e);
+    }
     if (seeded && seeded.added) {
       Focus.UI.toast("📊 Imported your historical data from Workout Calendar.xlsx", "success", 5000);
     }
