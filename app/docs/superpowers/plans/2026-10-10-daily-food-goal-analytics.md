@@ -28,7 +28,7 @@
 - Modify `app/js/ui.js`: add controls on Dashboard, Calendar, and Settings; add month summary / Analytics; revise Data labels.
 - Modify `app/js/app.js`: handle saving and clearing daily statuses and goal preference.
 - Modify `app/css/app.css`: style habit controls and new insight cards using existing tokens.
-- Modify `Focus-Workout-Tracker.html` and `app/tests/smoke-test.html` only for required script cache/load/test wiring and assertions.
+- Modify `index.html` and `app/tests/smoke-test.html` only for required script cache/load/test wiring and assertions.
 - Modify `README.md` for user-facing behavior and documented test checklist.
 - Preserve the existing project’s version-bump workflow with a task-owned `app/js/version.js` change only if it can be safely isolated from prior edits.
 
@@ -71,7 +71,7 @@
 - Modify `app/js/ui.js`
 - Modify `app/js/app.js`
 - Modify `app/css/app.css`
-- Modify `Focus-Workout-Tracker.html` only if script URL versions need a bump
+- Modify `index.html` only if script URL versions need a bump
 - Test: `app/tests/smoke-test.html`
 
 **Interfaces:**
