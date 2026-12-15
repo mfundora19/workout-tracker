@@ -91,14 +91,15 @@ Every day mutation carries a scope checkbox,
 
 ## 6. Storage (IndexedDB v3, no schema upgrade)
 
-Planning data lives in the existing `settings` store under the key
-`myworkouts` as one record: `{ exercises, groups, plans, overrides }`.
-The database schema stays at v3, so opening an existing database needs
-no upgrade and an older tab holding it open can never block startup.
-The default plan id lives in `settings.myWorkoutsDefaultPlanId`.
-Databases created by earlier preview builds (schema v4 with `mw_*`
-stores) are opened at their existing version and their planning data is
-imported once into `settings.myworkouts`. `resetAll` clears the key too.
+Planning data lives in the existing `settings` store, one record per key:
+`mw:ex:<id>`, `mw:gr:<id>`, `mw:pl:<id>`, `mw:ov:<id>`. One record per key
+means two tabs editing different records never overwrite each other. The
+database schema stays at v3, so opening an existing database needs no
+upgrade and an older tab holding it open can never block startup. The
+default plan id lives in `settings.myWorkoutsDefaultPlanId`. Databases
+created by earlier preview builds (single `myworkouts` key or schema v4
+`mw_*` stores) are imported once into the per-record keys. `resetAll`
+clears them too.
 
 - **Backup:** planning data travels in the JSON backup under the
   `myworkouts` key and restores by id (add/update, never delete), verified by
@@ -117,7 +118,7 @@ imported once into `settings.myworkouts`. `resetAll` clears the key too.
 - `app/js/myWorkouts/service.js` — business logic: CRUD, guards, effective
   template+override view, canonical numeric configs.
 - `app/js/myWorkouts/index.js` — module presence check.
-- `app/js/store.js` — sanitizers, CRUD on `settings.myworkouts`, backup/restore.
+- `app/js/store.js` — sanitizers, CRUD on per-record `mw:*` keys, backup/restore.
 - `app/js/ui/views/myworkouts.js` — tabs, Daily/Groups/Exercises UI, modals.
 - `app/js/app.js` — nav item, view routing, `mw-*` action delegation.
 

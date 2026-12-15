@@ -631,6 +631,12 @@ function dump() {
     ok("backup carries planning data", bkMW.myworkouts && bkMW.myworkouts.plans.length >= 1 && bkMW.myworkouts.exercises.length === 4, "plans=" + bkMW.myworkouts.plans.length);
     const bkRound = await Focus.Store.importBackup(JSON.parse(JSON.stringify(bkMW)));
     ok("planning backup round-trips without dupes", bkRound.mwRestored && bkRound.mwRestored.added === 0, JSON.stringify(bkRound.mwRestored));
+    // Restoring a backup into an empty profile must keep the default plan.
+    const bkDefault = Focus.Store.getMwDefaultPlanId();
+    await Focus.Store.mwDeletePlan(planA.plan.id);
+    ok("deleting the default plan clears it", Focus.Store.getMwDefaultPlanId() === null);
+    await Focus.Store.importBackup(JSON.parse(JSON.stringify(bkMW)));
+    ok("restored backup keeps the default plan", Focus.Store.getMwDefaultPlanId() === bkDefault && !!Focus.Store.mwGetPlan(bkDefault), "default=" + Focus.Store.getMwDefaultPlanId());
     ok("planning never touches training records", Focus.Store.workouts.length === 92, "n=" + Focus.Store.workouts.length);
     // UI shell renders the plan, seven days and today marker
     const mwHost = document.createElement("div");

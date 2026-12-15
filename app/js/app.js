@@ -86,8 +86,8 @@
     box.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(10,14,24,.72);padding:24px;";
     box.innerHTML =
       '<div style="max-width:460px;background:#1b2233;color:#e8edf7;border:1px solid #3a4763;border-radius:14px;padding:22px 24px;font:15px/1.5 system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.45)">' +
-      '<h2 style="margin:0 0 10px;font-size:18px">Focus is waiting for another open tab</h2>' +
-      '<p style="margin:0 0 14px">An older Focus tab still holds the database. Close every other Focus tab or window, then reload this page. If this is the only Focus tab, just reload. Your data stays safe.</p>' +
+      '<h2 style="margin:0 0 10px;font-size:18px">Focus is taking longer to start</h2>' +
+      '<p style="margin:0 0 14px">An older Focus tab may still hold the database. Close every other Focus tab or window, then reload this page. If this is the only Focus tab, just reload. Your data stays safe.</p>' +
       '<button type="button" id="bootNoticeReload" style="background:#4f7cff;color:#fff;border:0;border-radius:9px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer">Reload</button>' +
       '</div>';
     document.body.appendChild(box);
@@ -109,6 +109,7 @@
       await Focus.Store.init();
     } catch (e) {
       clearTimeout(noticeTimer);
+      hideBootNotice();
       document.getElementById("pageSubtitle").textContent = "Storage unavailable: " + (e && e.message ? e.message : e);
       return;
     }

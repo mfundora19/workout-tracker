@@ -211,29 +211,85 @@
     return put("settings", { k: "app", value: state.settings });
   }
 
-  /* My Workouts planning payload: one record in the existing settings store.
-   * No schema change, no upgrade, and never touches training records. */
-  function loadMwPayload() {
+  /* My Workouts planning data lives in the existing settings store, one
+   * record per key ("mw:ex:<id>", "mw:gr:<id>", "mw:pl:<id>", "mw:ov:<id>").
+   * No schema change, no upgrade, and never touches training records. One
+   * record per key means two tabs editing different records never overwrite
+   * each other. */
+  const MW_PREFIX = "mw:";
+  const MW_CODES = { exercises: "ex", groups: "gr", plans: "pl", overrides: "ov" };
+  const MW_KIND_BY_CODE = { ex: "exercises", gr: "groups", pl: "plans", ov: "overrides" };
+
+  function mwKey(code, id) { return MW_PREFIX + code + ":" + id; }
+
+  /** Read every planning record plus the old single-payload key, if present. */
+  function loadMwRecords() {
     return new Promise((resolve, reject) => {
-      const r = tx("settings", "readonly").get("myworkouts");
-      r.onsuccess = () => resolve(r.result ? r.result.value : null);
+      const r = tx("settings", "readonly").getAll();
+      r.onsuccess = () => {
+        const out = { exercises: [], groups: [], plans: [], overrides: [], legacyPayload: null, hasRecords: false };
+        for (const rec of r.result || []) {
+          if (!rec || typeof rec.k !== "string") continue;
+          if (rec.k === "myworkouts") { out.legacyPayload = rec.value; continue; }
+          if (rec.k.indexOf(MW_PREFIX) !== 0) continue;
+          const rest = rec.k.slice(MW_PREFIX.length);
+          const i = rest.indexOf(":");
+          if (i < 0) continue;
+          const kind = MW_KIND_BY_CODE[rest.slice(0, i)];
+          if (!kind) continue;
+          out[kind].push(rec.value);
+          out.hasRecords = true;
+        }
+        resolve(out);
+      };
       r.onerror = () => reject(r.error);
     });
   }
 
-  /** Persist planning lists (persist first, then update memory). */
-  async function saveMwPatch(patch) {
-    const value = {
-      exercises: patch.exercises || state.mwExercises,
-      groups: patch.groups || state.mwGroups,
-      plans: patch.plans || state.mwPlans,
-      overrides: patch.overrides || state.mwOverrides
-    };
-    await put("settings", { k: "myworkouts", value });
-    state.mwExercises = value.exercises;
-    state.mwGroups = value.groups;
-    state.mwPlans = value.plans;
-    state.mwOverrides = value.overrides;
+  function saveMwRecord(code, record) {
+    return put("settings", { k: mwKey(code, record.id), value: record });
+  }
+
+  function deleteMwRecord(code, id) {
+    return del("settings", mwKey(code, id));
+  }
+
+  function saveMwRecords(code, records) {
+    if (!records.length) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const t = db.transaction("settings", "readwrite");
+      const os = t.objectStore("settings");
+      records.forEach((rec) => os.put({ k: mwKey(code, rec.id), value: rec }));
+      t.oncomplete = () => resolve();
+      t.onerror = () => reject(t.error);
+    });
+  }
+
+  function deleteMwRecords(code, ids) {
+    if (!ids.length) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const t = db.transaction("settings", "readwrite");
+      const os = t.objectStore("settings");
+      ids.forEach((id) => os.delete(mwKey(code, id)));
+      t.oncomplete = () => resolve();
+      t.onerror = () => reject(t.error);
+    });
+  }
+
+  /** Remove every planning record (used by resetAll). */
+  function deleteAllMwRecords() {
+    return new Promise((resolve, reject) => {
+      const t = db.transaction("settings", "readwrite");
+      const os = t.objectStore("settings");
+      const r = os.getAllKeys();
+      r.onsuccess = () => {
+        (r.result || []).forEach((k) => {
+          if (typeof k === "string" && (k.indexOf(MW_PREFIX) === 0 || k === "myworkouts")) os.delete(k);
+        });
+      };
+      t.oncomplete = () => resolve();
+      t.onerror = () => reject(t.error);
+    });
   }
 
   /* ---------------- public API ---------------- */
@@ -274,29 +330,39 @@
       state.settings.dayNotes = sanitizeDayNotes(state.settings.dayNotes);
       if (typeof state.settings.myWorkoutsDefaultPlanId !== "string") state.settings.myWorkoutsDefaultPlanId = null;
       // ----- My Workouts (idempotent): load + sanitize planning data -----
-      // Planning data lives in the existing settings store under "myworkouts".
-      // Databases made by earlier preview builds kept it in mw_* stores: read
-      // those once when the new key is absent, then save into the new key.
-      let mwPayload = null;
-      try { mwPayload = await loadMwPayload(); } catch (e) { mwPayload = null; }
-      let legacyMw = false;
-      if (!mwPayload) {
-        let le = [], lg = [], lp = [], lo = [];
-        try { le = await getAll("mw_exercises"); } catch (e) { le = []; }
-        try { lg = await getAll("mw_groups"); } catch (e) { lg = []; }
-        try { lp = await getAll("mw_plans"); } catch (e) { lp = []; }
-        try { lo = await getAll("mw_overrides"); } catch (e) { lo = []; }
-        if (le.length || lg.length || lp.length || lo.length) {
-          mwPayload = { exercises: le, groups: lg, plans: lp, overrides: lo };
-          legacyMw = true;
-        }
+      // Current builds store one record per key. Older builds used a single
+      // "myworkouts" payload or mw_* stores: import those once, then keep the
+      // per-record form so concurrent tabs cannot overwrite each other.
+      let mwData = null;
+      try { mwData = await loadMwRecords(); } catch (e) { mwData = null; }
+      let mwE = [], mwG = [], mwP = [], mwO = [];
+      let mwMigrated = false;
+      if (mwData && mwData.hasRecords) {
+        mwE = mwData.exercises; mwG = mwData.groups; mwP = mwData.plans; mwO = mwData.overrides;
+      } else if (mwData && mwData.legacyPayload && typeof mwData.legacyPayload === "object") {
+        const P = mwData.legacyPayload;
+        mwE = P.exercises; mwG = P.groups; mwP = P.plans; mwO = P.overrides;
+        mwMigrated = true;
+      } else {
+        try { mwE = await getAll("mw_exercises"); } catch (e) { mwE = []; }
+        try { mwG = await getAll("mw_groups"); } catch (e) { mwG = []; }
+        try { mwP = await getAll("mw_plans"); } catch (e) { mwP = []; }
+        try { mwO = await getAll("mw_overrides"); } catch (e) { mwO = []; }
+        if (mwE.length || mwG.length || mwP.length || mwO.length) mwMigrated = true;
       }
-      const P = mwPayload && typeof mwPayload === "object" ? mwPayload : {};
-      state.mwExercises = sanitizeMwExercises(P.exercises);
-      state.mwGroups = sanitizeMwGroups(P.groups);
-      state.mwPlans = sanitizeMwPlans(P.plans);
-      state.mwOverrides = sanitizeMwOverrides(P.overrides);
-      if (legacyMw) { try { await saveMwPatch({}); } catch (e) { /* keep legacy data in memory */ } }
+      state.mwExercises = sanitizeMwExercises(mwE);
+      state.mwGroups = sanitizeMwGroups(mwG);
+      state.mwPlans = sanitizeMwPlans(mwP);
+      state.mwOverrides = sanitizeMwOverrides(mwO);
+      if (mwMigrated) {
+        try {
+          await saveMwRecords("ex", state.mwExercises);
+          await saveMwRecords("gr", state.mwGroups);
+          await saveMwRecords("pl", state.mwPlans);
+          await saveMwRecords("ov", state.mwOverrides);
+          await del("settings", "myworkouts");
+        } catch (e) { /* keep imported data in memory */ }
+      }
 
       // ----- Weekly Recovery activation (v3, idempotent) -----
       // The recovery system begins the first time the app boots after this
@@ -605,48 +671,55 @@
       await saveSettings();
       return clean;
     },
-    /* ----- My Workouts planning data (v4, write-through cache) -----
-     *  Planning only: exercises, groups, plans and weekly overrides live in
-     *  their own stores and never touch workouts, measurements or rests.
-     *  Business rules (uniqueness, references, overrides) live in
-     *  Focus.MyWorkouts (service layer); these methods only persist. */
+    /* ----- My Workouts planning data (per-record keys, write-through) -----
+     *  Planning only: exercises, groups, plans and weekly overrides never
+     *  touch workouts, measurements or rests. Business rules (uniqueness,
+     *  references, overrides) live in Focus.MyWorkouts (service layer); these
+     *  methods only persist. */
     mwGetExercise(id) { return state.mwExercises.find((x) => x.id === id) || null; },
     mwGetGroup(id) { return state.mwGroups.find((x) => x.id === id) || null; },
     mwGetPlan(id) { return state.mwPlans.find((x) => x.id === id) || null; },
     async mwSaveExercise(record) {
-      const exercises = state.mwExercises.slice();
-      mwUpsert(exercises, record);
-      await saveMwPatch({ exercises });
+      await saveMwRecord("ex", record);
+      mwUpsert(state.mwExercises, record);
       this.notify();
       return record;
     },
     async mwDeleteExercise(id) {
-      await saveMwPatch({ exercises: state.mwExercises.filter((x) => x.id !== id) });
+      await deleteMwRecord("ex", id);
+      state.mwExercises = state.mwExercises.filter((x) => x.id !== id);
       this.notify();
     },
     async mwSaveGroup(record) {
-      const groups = state.mwGroups.slice();
-      mwUpsert(groups, record);
-      await saveMwPatch({ groups });
+      await saveMwRecord("gr", record);
+      mwUpsert(state.mwGroups, record);
       this.notify();
       return record;
     },
     async mwDeleteGroup(id) {
-      await saveMwPatch({ groups: state.mwGroups.filter((x) => x.id !== id) });
+      await deleteMwRecord("gr", id);
+      state.mwGroups = state.mwGroups.filter((x) => x.id !== id);
       this.notify();
     },
     async mwSavePlan(record) {
-      const plans = state.mwPlans.slice();
-      mwUpsert(plans, record);
-      await saveMwPatch({ plans });
+      await saveMwRecord("pl", record);
+      mwUpsert(state.mwPlans, record);
       this.notify();
       return record;
     },
-    /** Delete a plan together with its weekly overrides, in one write. */
+    /** Delete a plan together with its weekly overrides, in one transaction. */
     async mwDeletePlan(id) {
-      const plans = state.mwPlans.filter((x) => x.id !== id);
-      const overrides = state.mwOverrides.filter((o) => o.planId !== id);
-      await saveMwPatch({ plans, overrides });
+      const overIds = state.mwOverrides.filter((o) => o.planId === id).map((o) => o.id);
+      await new Promise((resolve, reject) => {
+        const t = db.transaction("settings", "readwrite");
+        const os = t.objectStore("settings");
+        os.delete(mwKey("pl", id));
+        overIds.forEach((oid) => os.delete(mwKey("ov", oid)));
+        t.oncomplete = () => resolve();
+        t.onerror = () => reject(t.error);
+      });
+      state.mwPlans = state.mwPlans.filter((x) => x.id !== id);
+      state.mwOverrides = state.mwOverrides.filter((o) => o.planId !== id);
       if (state.settings.myWorkoutsDefaultPlanId === id) {
         state.settings.myWorkoutsDefaultPlanId = null;
         await saveSettings();
@@ -654,14 +727,14 @@
       this.notify();
     },
     async mwSaveOverride(record) {
-      const overrides = state.mwOverrides.slice();
-      mwUpsert(overrides, record);
-      await saveMwPatch({ overrides });
+      await saveMwRecord("ov", record);
+      mwUpsert(state.mwOverrides, record);
       this.notify();
       return record;
     },
     async mwDeleteOverride(id) {
-      await saveMwPatch({ overrides: state.mwOverrides.filter((x) => x.id !== id) });
+      await deleteMwRecord("ov", id);
+      state.mwOverrides = state.mwOverrides.filter((x) => x.id !== id);
       this.notify();
     },
     /** Remove overrides for one plan, optionally limited to one week. */
@@ -670,8 +743,9 @@
         .filter((o) => o.planId === planId && (!weekId || o.weekId === weekId))
         .map((o) => o.id);
       if (!ids.length) return 0;
+      await deleteMwRecords("ov", ids);
       const gone = new Set(ids);
-      await saveMwPatch({ overrides: state.mwOverrides.filter((o) => !gone.has(o.id)) });
+      state.mwOverrides = state.mwOverrides.filter((o) => !gone.has(o.id));
       this.notify();
       return ids.length;
     },
@@ -690,26 +764,30 @@
       const groups = state.mwGroups.slice();
       const plans = state.mwPlans.slice();
       const overrides = state.mwOverrides.slice();
-      let changed = false;
-      const merge = (list, records, sanitizeOne) => {
+      const changed = { ex: [], gr: [], pl: [], ov: [] };
+      const merge = (list, records, sanitizeOne, code) => {
         if (!Array.isArray(records)) return;
         for (const raw of records) {
           const rec = sanitizeOne(raw);
           if (!rec) continue;
           const i = list.findIndex((x) => x.id === rec.id);
           if (i >= 0) {
-            if (JSON.stringify(list[i]) !== JSON.stringify(rec)) { list[i] = rec; out.updated++; changed = true; }
-          } else { list.push(rec); out.added++; changed = true; }
+            if (JSON.stringify(list[i]) !== JSON.stringify(rec)) { list[i] = rec; out.updated++; changed[code].push(rec); }
+          } else { list.push(rec); out.added++; changed[code].push(rec); }
         }
       };
-      merge(exercises, mw.exercises, sanitizeMwExercise);
-      merge(groups, mw.groups, sanitizeMwGroup);
-      merge(plans, mw.plans, sanitizeMwPlan);
-      merge(overrides, mw.overrides, sanitizeMwOverride);
-      if (changed) await saveMwPatch({ exercises, groups, plans, overrides });
-      // A restored default must point at a plan that exists after the merge.
-      const dp = state.settings.myWorkoutsDefaultPlanId;
-      if (dp && !state.mwPlans.some((p) => p.id === dp)) state.settings.myWorkoutsDefaultPlanId = null;
+      merge(exercises, mw.exercises, sanitizeMwExercise, "ex");
+      merge(groups, mw.groups, sanitizeMwGroup, "gr");
+      merge(plans, mw.plans, sanitizeMwPlan, "pl");
+      merge(overrides, mw.overrides, sanitizeMwOverride, "ov");
+      if (changed.ex.length) await saveMwRecords("ex", changed.ex);
+      if (changed.gr.length) await saveMwRecords("gr", changed.gr);
+      if (changed.pl.length) await saveMwRecords("pl", changed.pl);
+      if (changed.ov.length) await saveMwRecords("ov", changed.ov);
+      state.mwExercises = exercises;
+      state.mwGroups = groups;
+      state.mwPlans = plans;
+      state.mwOverrides = overrides;
       return out;
     },
     /* ----- seed ----- */
@@ -926,15 +1004,18 @@
       }
       if (prefs.changed.length) {
         Object.assign(state.settings, prefs.values);
-        // A restored default plan must exist locally; otherwise clear it.
-        const dp = state.settings.myWorkoutsDefaultPlanId;
-        if (dp && !state.mwPlans.some((p) => p.id === dp)) state.settings.myWorkoutsDefaultPlanId = null;
         await saveSettings();
         this.notify();
       }
       // Planning records merge by id after the preferences, so a restored
       // default-plan pointer resolves against the restored plans.
       const mwRes = await this.mwRestoreBackup(obj.myworkouts);
+      // A restored default plan must exist after the merge; otherwise clear it.
+      const dp = state.settings.myWorkoutsDefaultPlanId;
+      if (dp && !state.mwPlans.some((p) => p.id === dp)) {
+        state.settings.myWorkoutsDefaultPlanId = null;
+        await saveSettings();
+      }
       if (mwRes.added || mwRes.updated) this.notify();
       result.settingsRestored = prefs.changed;
       result.mwRestored = mwRes;
@@ -948,7 +1029,7 @@
       for (const legacy of ["mw_exercises", "mw_groups", "mw_plans", "mw_overrides"]) {
         try { await clearStore(legacy); } catch (e) { /* store not present */ }
       }
-      await saveMwPatch({ exercises: [], groups: [], plans: [], overrides: [] });
+      await deleteAllMwRecords();
       state.workouts = [];
       state.measurements = [];
       state.rests = [];
@@ -1029,7 +1110,7 @@
 
   /* ---------------- helpers ---------------- */
 
-  /* ---------------- My Workouts sanitizers (v4) ---------------- */
+  /* ---------------- My Workouts sanitizers ---------------- */
 
   function mwUpsert(list, record) {
     const i = list.findIndex((x) => x.id === record.id);
