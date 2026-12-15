@@ -36,7 +36,7 @@ theme.*
 ## Getting started
 
 1. Copy the folder anywhere you like (USB stick, laptop, desktop).
-2. Double-click **`Focus-Workout-Tracker.html`** — it opens in Chrome, Edge, Firefox or Safari.
+2. Double-click **`index.html`** — it opens in Chrome, Edge, Firefox or Safari.
 3. Start using it. There is no server, no build step, no terminal, no install.
 
 > **Opening from `file://`** — everything works when opening the HTML directly,
@@ -180,7 +180,7 @@ calories by overwriting a day cell in a yearly grid, so the import assumed:
 - [x] Export JSON backup, reset, import backup → everything restored
 - [x] Backup reminder: banner on the Dashboard every N days since the last JSON backup (default 10); "Back up now" exports and restarts the countdown, ✕ dismisses for the day; interval + toggle in Settings → Notifications
 - [x] Dark / light / system mode plus six color themes (remembered between sessions); ambient glows, card highlights and chart draw-ins turn off with the toggle or reduced motion
-- [x] Close the browser, reopen `Focus-Workout-Tracker.html` → data is still there
+- [x] Close the browser, reopen `index.html` → data is still there
 - [x] Works with the network cable unplugged
 
 A repeatable automated smoke test lives at `app/tests/smoke-test.html` — open
@@ -193,7 +193,7 @@ logic, including the exact Excel round-trip. Exports and imports live in the
 UI code lives in `app/js/ui/` as classic scripts (no modules, no bundler, so
 `file://` keeps working). Each file extends the `Focus.UI` namespace in place;
 `app/js/ui.js` loads last and only re-exports the historic API. Script order
-is explicit in `Focus-Workout-Tracker.html` (and mirrored in
+is explicit in `index.html` (and mirrored in
 `app/tests/smoke-test.html`): `ui/core.js` → `ui/shared/*` → `ui/views/*` →
 `app/js/ui.js` → `app/js/app.js`.
 
@@ -218,7 +218,7 @@ not per view.
 
 ```
 WorkoutTracker/
-├── Focus-Workout-Tracker.html  ← open this
+├── index.html  ← open this
 ├── README.md
 ├── LICENSE
 ├── app/                    ← everything else lives here

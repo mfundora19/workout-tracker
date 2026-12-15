@@ -75,10 +75,14 @@ function dump() {
     // --- store init + seed ---
     await Focus.Store.init();
     const seeded = await Focus.Store.seedIfNeeded();
-    ok("seed loads 92 workouts", Focus.Store.workouts.length === 92, "got " + Focus.Store.workouts.length);
-    ok("seed loads 58 measurements", Focus.Store.measurements.length === 58, "got " + Focus.Store.measurements.length);
+    ok("fresh install starts empty (no auto-seed)", Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0, "got " + Focus.Store.workouts.length + "/" + Focus.Store.measurements.length);
+    ok("seedIfNeeded marks version without loading", seeded.loaded === false && seeded.reason === "auto-seed-disabled", JSON.stringify(seeded));
     const seeded2 = await Focus.Store.seedIfNeeded();
-    ok("seed was not re-imported on 2nd call", seeded2.loaded === false && (seeded2.reason === "already-seeded" || seeded2.added === 0), JSON.stringify(seeded2));
+    ok("seed was not re-imported on 2nd call", seeded2.loaded === false && seeded2.reason === "already-seeded", JSON.stringify(seeded2));
+    // Manual restore path (Data > Restore built-in historical data) still works on demand.
+    await Focus.Store.importRecords(FocusSeed.workouts.map((w) => ({ ...w, type: w.type || "Other" })), FocusSeed.measurements || []);
+    ok("manual restore loads 92 workouts", Focus.Store.workouts.length === 92, "got " + Focus.Store.workouts.length);
+    ok("manual restore loads 58 measurements", Focus.Store.measurements.length === 58, "got " + Focus.Store.measurements.length);
 
     // --- built-in exercise starter library (seeded once on boot) ---
     const libDefs = (window.FocusExerciseLibrary && window.FocusExerciseLibrary.exercises) || [];

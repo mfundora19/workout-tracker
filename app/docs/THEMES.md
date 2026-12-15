@@ -136,7 +136,7 @@ the theme.
 ## Cache busting
 
 `focus.` scripts and styles carry `?v=N` query strings. When a JS or
-CSS module changes, bump its `?v` in `Focus-Workout-Tracker.html`
+CSS module changes, bump its `?v` in `index.html`
 (and the matching `@import` in `app/css/app.css` or the `version`
 numbers in `app/tests/smoke-test.html` if the test depends on them).
 
