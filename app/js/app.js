@@ -72,6 +72,39 @@
     }
   };
 
+  /* ---------------- on-demand vendor libs ---------------- */
+
+  /* Heavy scripts (SheetJS, jsPDF+fonts, seed data) are NOT render-blocking
+   * anymore: they load lazily the first time an export/import/restore needs
+   * them, so boot paints with the right theme right away. Files are local,
+   * so the one-time load is fast and works fully offline. */
+  const LIB_URLS = {
+    xlsx: ["app/lib/xlsx.full.min.js"],
+    pdf: ["app/lib/jspdf.umd.min.js", "app/lib/fonts/fonts.js"],
+    seed: ["app/js/seed-data.js"]
+  };
+  const libState = {};
+  function loadScript(src) {
+    if (libState[src]) return libState[src];
+    libState[src] = new Promise((resolve, reject) => {
+      const el = document.createElement("script");
+      el.src = src;
+      el.onload = () => resolve();
+      el.onerror = () => reject(new Error("Could not load " + src));
+      document.head.appendChild(el);
+    }).catch((e) => { delete libState[src]; throw e; });
+    return libState[src];
+  }
+  async function ensureLibs(names) {
+    for (const n of names) {
+      if (n === "xlsx" && window.XLSX) continue;
+      if (n === "pdf" && window.jspdf && window.jspdf.jsPDF) continue;
+      if (n === "seed" && window.FocusSeed) continue;
+      for (const src of LIB_URLS[n]) await loadScript(src);
+    }
+  }
+  App.ensureLibs = ensureLibs;
+
   /* ---------------- boot ---------------- */
 
   /* A storage upgrade can wait forever behind an older Focus tab that is
@@ -1058,17 +1091,17 @@
         case "export-excel": {
           if (App._exportBusy.excel) break;
           App._exportBusy.excel = true;
-          try {
+          ensureLibs(["xlsx"]).then(() => {
             const blob = Focus.Excel.exportExcel();
             if (!blob || !blob.size) throw new Error("empty workbook");
             downloadBlob(blob, "focus-export-" + S().todayISO() + ".xlsx");
             Focus.App.setSetting("lastExcelExportAt", new Date().toISOString()).then(() => Focus.UI.renderData());
             Focus.UI.toast("Excel workbook downloaded — open it in Excel or Google Sheets");
-          } catch (e) {
-            Focus.UI.toast("Excel export failed: " + e.message, "error", 5000);
-          } finally {
+          }).catch((e) => {
+            Focus.UI.toast("Excel export failed: " + (e && e.message ? e.message : e), "error", 5000);
+          }).finally(() => {
             App._exportBusy.excel = false;
-          }
+          });
           break;
         }
         case "export-pdf":
@@ -1078,14 +1111,18 @@
           const year = Number(document.getElementById("pdfYear").value);
           const cmp = document.getElementById("pdfCompare").value ? Number(document.getElementById("pdfCompare").value) : null;
           Focus.UI.closeModal();
-          try {
+          if (App._exportBusy.pdf) break;
+          App._exportBusy.pdf = true;
+          ensureLibs(["pdf"]).then(() => {
             const { blob, filename } = Focus.Pdf.exportPdf({ year, compareYear: cmp });
             downloadBlob(blob, filename);
             Focus.App.setSetting("lastPdfExportAt", new Date().toISOString()).then(() => Focus.UI.renderData());
             Focus.UI.toast("PDF report downloaded — " + filename, "success", 4500);
-          } catch (e) {
-            Focus.UI.toast("PDF export failed: " + e.message, "error", 5000);
-          }
+          }).catch((e) => {
+            Focus.UI.toast("PDF export failed: " + (e && e.message ? e.message : e), "error", 5000);
+          }).finally(() => {
+            App._exportBusy.pdf = false;
+          });
           break;
         }
         case "export-backup": {
@@ -1212,16 +1249,20 @@
   }
 
   function restoreSeed() {
-    const seed = window.FocusSeed;
-    if (!seed) { Focus.UI.toast("No built-in data available", "warn"); return; }
-    Focus.UI.confirmDialog({
-      title: "Restore built-in historical data?",
-      message: "This re-imports the workouts and measurements extracted from your Workout Calendar.xlsx. Existing identical records are skipped — nothing is duplicated or deleted.",
-      confirmLabel: "Restore data",
-      danger: false,
-      onConfirm: () => Focus.Store.importRecords(seed.workouts, seed.measurements).then((res) => {
-        Focus.UI.toast(`Restored: ${res.added} new (${res.skipped} duplicates skipped)`, "success", 4500);
-      })
+    ensureLibs(["seed"]).then(() => {
+      const seed = window.FocusSeed;
+      if (!seed) { Focus.UI.toast("No built-in data available", "warn"); return; }
+      Focus.UI.confirmDialog({
+        title: "Restore built-in historical data?",
+        message: "This re-imports the workouts and measurements extracted from your Workout Calendar.xlsx. Existing identical records are skipped — nothing is duplicated or deleted.",
+        confirmLabel: "Restore data",
+        danger: false,
+        onConfirm: () => Focus.Store.importRecords(seed.workouts, seed.measurements).then((res) => {
+          Focus.UI.toast(`Restored: ${res.added} new (${res.skipped} duplicates skipped)`, "success", 4500);
+        })
+      });
+    }).catch(() => {
+      Focus.UI.toast("Could not load the built-in data file.", "error", 5000);
     });
   }
 

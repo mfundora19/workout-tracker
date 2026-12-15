@@ -223,7 +223,22 @@
   }
 
   function saveSettings() {
+    cachePrefs();
     return put("settings", { k: "app", value: state.settings });
+  }
+
+  /* Mirror appearance prefs to localStorage so the pre-paint snippet in
+   * <head> can apply the right theme before IndexedDB opens (no
+   * first-paint flash). Best-effort: private mode may block storage. */
+  function cachePrefs() {
+    try {
+      const s = state.settings || {};
+      localStorage.setItem("focus:prefs", JSON.stringify({
+        theme: s.theme || "system",
+        ctheme: s.ctheme || "ember",
+        animations: s.animations !== false
+      }));
+    } catch (e) { /* storage unavailable: boot-time initTheme still applies */ }
   }
 
   /* My Workouts planning data lives in the existing settings store, one
