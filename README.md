@@ -251,6 +251,8 @@ WorkoutTracker/
 │       └── smoke-test.html
 │   ├── tools/              ← development tools
 │   │   └── bump-version.py ← auto-bumps the app version after changes
+│   ├── scripts/            ← development scripts
+│   │   └── run-smoke.mjs   ← headless smoke-test runner
 │   ├── data/               ← keep your Excel/JSON exports & imports here
 │   └── docs/               ← section guides & planning notes
 ```

@@ -4,7 +4,7 @@
    Single source of truth for theme colors. Every theme sets the same
    semantic token contract (backgrounds, surfaces, text, primary, REST,
    status). Components must use these tokens, never hardcoded hex.
-   Canonical dark palettes follow docs/THEMES.md. Light variants are
+   Canonical dark palettes follow app/docs/THEMES.md. Light variants are
    readable companions in the same hue family.
    Legacy names (--bg, --surface, --accent, --info ...) map to the
    canonical --color-* roles so old code keeps working.

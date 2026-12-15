@@ -5,7 +5,7 @@
  * (WORKOUT / REST / MISSED / PENDING), weekly Rest allowance, historical
  * policy lookup and Missed Days Streak.
  *
- * Rules (see docs/RECOVERY-SYSTEM.md):
+ * Rules (see app/docs/RECOVERY-SYSTEM.md):
  * - One canonical daily state per local calendar date (YYYY-MM-DD).
  * - REST is a separate daily activity state, never a workout type.
  * - Only a WORKOUT resets an active Missed Days Streak. REST never clears

@@ -31,7 +31,7 @@ Key files:
 | Dashboard metrics | `app/js/ui/views/dashboard.js` |
 | Analytics chart | `app/js/ui/views/analytics.js` |
 | Chart hook | `app/js/charts.js` (`stackTip`) |
-| Tests | `app/tests/smoke-test.html`, runner `scripts/run-smoke.mjs` |
+| Tests | `app/tests/smoke-test.html`, runner `app/scripts/run-smoke.mjs` |
 
 ---
 
@@ -234,7 +234,7 @@ Main Calendar and Dashboard Calendar share the same engine classification:
 
 ## 12. Testing
 
-Run: `"$FREEBUFF_BUN" scripts/run-smoke.mjs` (serves the repo on
+Run: `"$FREEBUFF_BUN" app/scripts/run-smoke.mjs` (serves the repo on
 `127.0.0.1:8931`, drives headless Chrome, posts `PULSE-SMOKE-RESULT pass=N
 fail=M`). Fixed smoke date `2026-08-12T12:00:00`; seed 92 workouts /
 58 measurements stays intact; remove `smoke-result.log` afterwards.
