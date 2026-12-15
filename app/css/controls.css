@@ -7,9 +7,10 @@
   transition: transform .1s, box-shadow .15s, background .15s, border-color .15s;
 }
 .btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-/* Icons inside buttons follow the button text (the stat-card pill styling
-   does not apply here). */
+/* Icons inside buttons follow the button text (the stat-card pill styling does
+   not apply here). */
 .btn .stat-icon { background: none; color: inherit; width: auto; height: auto; }
+.mini-btn .stat-icon { background: none; color: inherit; width: auto; height: auto; }
 .btn:hover { background: var(--surface-2); border-color: var(--accent); }
 .btn:active { transform: translateY(1px); }
 /* Primary buttons: no hard border — the gradient runs to the edge and a
