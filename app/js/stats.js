@@ -153,17 +153,6 @@
     return longest;
   }
 
-  /** Whole-history recovery totals from first workout through yesterday. */
-  function allTimeRecoveryStats(workouts, refDateISO) {
-    const dates = workoutDays(workouts).filter((iso) => validISODate(iso)).sort();
-    if (!dates.length) return { elapsedDays: 0, workoutDays: 0, restDays: 0, workoutRate: null, longestRestStreak: 0, startDate: null, endDate: null };
-    const ref = validISODate(refDateISO) ? refDateISO : todayISO();
-    const end = addDays(ref, -1);
-    if (dates[0] > end) return { elapsedDays: 0, workoutDays: 0, restDays: 0, workoutRate: null, longestRestStreak: 0, startDate: dates[0], endDate: end };
-    const stats = periodRecoveryStats(workouts, dates[0], end, ref);
-    return { ...stats, startDate: dates[0], endDate: end };
-  }
-
   /** First and last ISO date for a month; exposed for view calculations. */
   function monthRange(year, month) {
     const start = String(year).padStart(4, "0") + "-" + String(month).padStart(2, "0") + "-01";
@@ -504,31 +493,6 @@
     return longest;
   }
 
-  /** Year-level totals + derived stats. */
-  function yearlyStats(workouts, year) {
-    const monthly = monthlyStats(workouts, year);
-    const inYear = workouts.filter((w) => yearOf(w.date) === year);
-    const days = new Set(inYear.map((w) => w.date));
-    const totals = {
-      year,
-      workouts: inYear.length,
-      days: days.size,
-      calories: monthly.reduce((s, m) => s + m.calories, 0),
-      duration: monthly.reduce((s, m) => s + m.duration, 0)
-    };
-    totals.avgCal = totals.workouts ? totals.calories / totals.workouts : 0;
-    totals.avgDur = totals.workouts ? totals.duration / totals.workouts : 0;
-    totals.avgWorkoutsPerMonth = totals.workouts / 12;
-    totals.avgCalPerMonth = totals.calories / 12;
-    totals.monthsWithData = monthly.filter((m) => m.days > 0).length;
-
-    const withData = monthly.filter((m) => m.days > 0);
-    totals.bestMonth = withData.length ? withData.reduce((a, b) => (a.days >= b.days ? a : b)) : null;
-    totals.worstMonth = withData.length ? withData.reduce((a, b) => (a.days <= b.days ? a : b)) : null;
-    totals.longestStreak = longestStreakInSet(days);
-    return totals;
-  }
-
   /* ---------------- year-over-year ---------------- */
 
   /**
@@ -628,14 +592,6 @@
       });
     }
     return out.sort((a, b) => a.type.localeCompare(b.type));
-  }
-
-  /** Series of {date, value, unit} sorted ascending, for a measurement type. */
-  function measurementSeries(records, type) {
-    return records
-      .filter((r) => r.type === type)
-      .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0)
-      .map((r) => ({ date: r.date, value: Number(r.value), unit: r.unit }));
   }
 
   /* ---------------- body composition (BMI + U.S. Navy body fat) ---------------- */
@@ -1354,8 +1310,8 @@
     parse, toISO, isoDate, addDays, todayISO, yearOf, monthOf, dayOf, dayOfYear, daysInMonth, weekdayOf,
     dayAggregates, workoutDays, streaks, weeklyStats, monthlyStats, yearlyStats, compareYears,
     validISODate,
-    periodRecoveryStats, trainingRecoveryStats, trainingRecoveryMonthStats, allTimeRecoveryStats, workoutHistoryStats, bestTrainingDay, monthRange,
-    typeBreakdown, measurementStats, measurementSeries, latestMeasurementInMonth, latestNOfType,
+    periodRecoveryStats, trainingRecoveryStats, trainingRecoveryMonthStats, workoutHistoryStats, bestTrainingDay, monthRange,
+    typeBreakdown, measurementStats, latestMeasurementInMonth, latestNOfType,
     weekdayTypeStacks, monthlyAvgDuration, intensityForCalories,
     toCm, toKg, convertTo, latestOfType, calcBMI, bmiCategory, navyNeeds,
     calcNavyBodyFat, bodyCompClass, bfInfoRanges,

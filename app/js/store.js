@@ -592,15 +592,6 @@
       this.notify();
       return Object.assign({ ok: true, record: rec }, verdict);
     },
-    async updateRest(date, patch) {
-      const r = state.rests.find((x) => x.date === date);
-      if (!r) return null;
-      const updated = Object.assign({}, r, { notes: patch && patch.notes != null ? String(patch.notes).slice(0, 500) : r.notes, updatedAt: nowIso() });
-      await put("rests", updated);
-      state.rests = state.rests.map((x) => x.date === date ? updated : x);
-      this.notify();
-      return updated;
-    },
     async deleteRest(date) {
       await del("rests", date);
       state.rests = state.rests.filter((x) => x.date !== date);
@@ -759,18 +750,6 @@
       await deleteMwRecord("ov", id);
       state.mwOverrides = state.mwOverrides.filter((x) => x.id !== id);
       this.notify();
-    },
-    /** Remove overrides for one plan, optionally limited to one week. */
-    async mwClearPlanOverrides(planId, weekId) {
-      const ids = state.mwOverrides
-        .filter((o) => o.planId === planId && (!weekId || o.weekId === weekId))
-        .map((o) => o.id);
-      if (!ids.length) return 0;
-      await deleteMwRecords("ov", ids);
-      const gone = new Set(ids);
-      state.mwOverrides = state.mwOverrides.filter((o) => !gone.has(o.id));
-      this.notify();
-      return ids.length;
     },
     getMwDefaultPlanId() { return state.settings.myWorkoutsDefaultPlanId || null; },
     async setMwDefaultPlanId(id) {
