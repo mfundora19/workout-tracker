@@ -22,7 +22,7 @@
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=17"></script>
 <script src="../js/insightsEngine.js?v=3"></script>
-<script src="../js/progressEngine.js?v=7"></script>
+<script src="../js/progressEngine.js?v=8"></script>
 <script src="../js/tdeeEngine.js?v=1"></script>
 <script src="../js/charts.js?v=26"></script>
 <script src="../js/excel.js"></script>
@@ -35,7 +35,7 @@
 <script src="../js/ui/views/calendar.js?v=10"></script>
 <script src="../js/ui/views/tools.js?v=3"></script>
 <script src="../js/ui/views/settings.js?v=2"></script>
-<script src="../js/ui/views/progress.js?v=4"></script>
+<script src="../js/ui/views/progress.js?v=5"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
 <script src="../js/ui/views/analytics.js?v=3"></script>
 <script src="../js/ui/views/myworkouts.js?v=9"></script>
@@ -306,6 +306,9 @@ function dump() {
     ok("backtest needs 4+ readings", PE.backtestMetric([{ id: "b1", date: "2026-01-01", type: "Weight", value: 150, unit: "lb" }], "Weight") === null);
     const bt = PE.backtestMetric([{ id: "b1", date: "2026-01-01", type: "Weight", value: 160, unit: "lb" }, { id: "b2", date: "2026-02-01", type: "Weight", value: 158, unit: "lb" }, { id: "b3", date: "2026-03-01", type: "Weight", value: 156, unit: "lb" }, { id: "b4", date: "2026-04-01", type: "Weight", value: 154, unit: "lb" }, { id: "b5", date: "2026-05-01", type: "Weight", value: 152, unit: "lb" }, { id: "b6", date: "2026-06-01", type: "Weight", value: 150, unit: "lb" }], "Weight");
     ok("backtest reports MAE/RMSE/bias without look-ahead", bt && bt.folds >= 2 && Number.isFinite(bt.mae) && Number.isFinite(bt.rmse) && Number.isFinite(bt.bias), JSON.stringify(bt));
+    const btWired = PE.analyzeMetric([{ id: "b1", date: "2026-01-01", type: "Weight", value: 160, unit: "lb" }, { id: "b2", date: "2026-02-01", type: "Weight", value: 158, unit: "lb" }, { id: "b3", date: "2026-03-01", type: "Weight", value: 156, unit: "lb" }, { id: "b4", date: "2026-04-01", type: "Weight", value: 154, unit: "lb" }, { id: "b5", date: "2026-05-01", type: "Weight", value: 152, unit: "lb" }, { id: "b6", date: "2026-06-01", type: "Weight", value: 150, unit: "lb" }], "Weight", { view: "3M", now: "2026-08-12" });
+    ok("every analyze carries the past-projection check", btWired.backtest != null && btWired.backtest.folds >= 1 && Number.isFinite(btWired.backtest.mae), JSON.stringify(btWired.backtest));
+    ok("single reading has no past-projection check", oneProgress.backtest === null);
     // --- v7 acceptance: Trend depends on View, Projection does not ---
     const projSet = ["1M","3M","6M","1Y"].map((k) => PE.analyzeMetric(oldHeavy, "Weight", { view: k, now: "2026-08-12" }).projectionRate);
     ok("projection rate identical across all Views (same dataset)", projSet.every((v) => v === projSet[0]), JSON.stringify(projSet));

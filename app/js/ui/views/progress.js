@@ -109,6 +109,7 @@
       if (analysis.reliability) detailRows.push(["Trend reliability (" + esc(analysis.view || horizon) + ")", `${esc(analysis.reliability.level)} (${St().fmtNum((analysis.reliability.score ?? 0) * 100, 0)}%)`]);
       if (analysis.projectionReliability && analysis.projectionReliability.level !== (analysis.reliability && analysis.reliability.level)) detailRows.push(["Projection reliability", `${esc(analysis.projectionReliability.level)} (${St().fmtNum((analysis.projectionReliability.score ?? 0) * 100, 0)}%)`]);
       if (analysis.r2 != null) detailRows.push(["Trend fit", `${St().fmtNum(Math.max(0, analysis.r2) * 100, 0)}% of view variation explained`]);
+      if (analysis.backtest && analysis.backtest.folds > 0) detailRows.push(["Past projection accuracy", `±${fmt(analysis.backtest.mae)} avg error · ${analysis.backtest.folds} check${analysis.backtest.folds === 1 ? "" : "s"} vs past readings`]);
       if (analysis.recordsPerMonth != null) detailRows.push(["Logging pace", `≈${St().fmtNum(analysis.recordsPerMonth, 1)} readings/month`]);
       if (analysis.projection && analysis.projection.nextMonth) detailRows.push(["Next-month estimate", `≈${fmt(analysis.projection.nextMonth.value)} by ${esc(St().prettyDate(analysis.projection.nextMonth.date))} · estimate`]);
       else if (analysis.projections.endOfYear != null) detailRows.push(["Year end", `${fmt(analysis.projections.endOfYear)} · Jan 31 ${fmt(analysis.projections.endOfNextJanuary)}`]);

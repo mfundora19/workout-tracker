@@ -10,10 +10,13 @@
  *   TREND      = historical direction inside the selected View.
  *                View defines the calendar range (1M/3M/6M/1Y), weekly
  *                buckets for 1M/3M, monthly buckets for 6M/1Y.
- *   PROJECTION = recent-behavior forecast, VIEW-INDEPENDENT.
- *                90 days back from the latest actual reading, expanded to
- *                180 days when evidence is thin. Anchored at latest actual:
+  *   PROJECTION = recent-behavior forecast, VIEW-INDEPENDENT.
+ *                  90 days back from the latest actual reading, expanded to
+ *                  180 days when evidence is thin. Anchored at latest actual:
  *                  Projection(t) = latest.value + slopePerDay*(t-t_latest).
+ *   BACKTEST     = walk-forward check: past projections vs the actual next
+ *                  reading (MAE/RMSE/bias). Past projections are measured,
+ *                  never fed back as inputs.
  *
  * Aggregation (both models):
  *   1. Validate records, normalize units, group by calendar date.
@@ -742,6 +745,10 @@
     if (count >= 3 && trendDirection === "stable") recommendation = "Your measurements are holding steady. Keep tracking to confirm whether this is a true plateau.";
     else if (count >= 3 && trendDirection !== "stable") recommendation = "Your measurements are moving consistently. Keep the same measurement routine to make the trend easier to compare.";
 
+    // Walk-forward check of PAST projections against actuals, recomputed from
+    // the same full history on every call (no stored forecasts, no look-ahead).
+    const backtest = backtestMetric(normalized, type, { unit });
+
     return {
       type, unit, count, view, records: normalized,
       first, latest,
@@ -775,7 +782,7 @@
       weeklyProjection: weeklyPoints,
       projections,
       projection, reliability: trend.reliability || topReliability, projectionReliability: proj.reliability || null,
-      backtest: null,
+      backtest,
       projectionEnd, now: nowISO,
       goalETA,
       insights,
