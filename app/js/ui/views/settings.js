@@ -17,6 +17,63 @@
   const toast = Focus.UI.toast;
   const openInfoPop = Focus.UI.openInfoPop;
 
+  /* ---------------- settings input rules ----------------
+   * Every free-number field in Settings is checked against a realistic
+   * range. Invalid values are never saved. The field is marked and the user
+   * sees the accepted range and the reason. */
+  const SETTING_LIMITS = {
+    height: { cm: { min: 100, max: 250 }, in: { min: 39, max: 98 } },
+    neck: { cm: { min: 20, max: 60 }, in: { min: 8, max: 24 } },
+    age: { min: 10, max: 100 },
+    calPerDay: { min: 50, max: 20000 },
+    durPerDay: { min: 5, max: 720 },
+    workoutsPerWeek: { min: 1, max: 7 },
+    weight: { kg: { min: 30, max: 300 }, lb: { min: 66, max: 660 } },
+    backup: { days: { min: 1, max: 365 }, weeks: { min: 1, max: 52 }, years: { min: 1, max: 10 } }
+  };
+
+  function fieldErrorHost(input) {
+    return input.closest(".goal-field") || input.closest(".setting-row") || (input.closest(".input-with-unit") || input).parentElement;
+  }
+
+  /** Mark a field invalid and show the explanation right under it. */
+  function showFieldError(input, message) {
+    if (!input) return;
+    input.classList.add("is-invalid");
+    input.setAttribute("aria-invalid", "true");
+    const host = fieldErrorHost(input);
+    if (!host) return;
+    let el = host.querySelector('.field-error[data-for="' + input.id + '"]');
+    if (!el) {
+      el = document.createElement("p");
+      el.className = "field-error";
+      el.dataset.for = input.id;
+      el.setAttribute("role", "alert");
+      host.appendChild(el);
+    }
+    el.textContent = message;
+  }
+
+  function clearFieldError(input) {
+    if (!input) return;
+    input.classList.remove("is-invalid");
+    input.removeAttribute("aria-invalid");
+    const host = fieldErrorHost(input);
+    if (!host) return;
+    const el = host.querySelector('.field-error[data-for="' + input.id + '"]');
+    if (el) el.remove();
+  }
+
+  function clearSettingsErrors() {
+    const root = document.getElementById("settingsBody");
+    if (!root) return;
+    root.querySelectorAll(".field-error").forEach((el) => el.remove());
+    root.querySelectorAll(".is-invalid").forEach((el) => {
+      el.classList.remove("is-invalid");
+      el.removeAttribute("aria-invalid");
+    });
+  }
+
   /* =====================================================================
    * SETTINGS
    * =================================================================== */
@@ -63,15 +120,52 @@
 
   /** Keep a length input physically the same when its unit toggles
    *  (175 cm -> 68.9 in), instead of turning 175 cm into 175 inches. */
-  function bindLengthUnitConversion(inputId, unitId) {
+  function bindLengthUnitConversion(inputId, unitId, limKey) {
     const input = document.getElementById(inputId);
     const unit = document.getElementById(unitId);
     if (!input || !unit) return;
+    const syncLimits = () => {
+      const lim = SETTING_LIMITS[limKey][unit.value === "in" ? "in" : "cm"];
+      input.min = String(lim.min);
+      input.max = String(lim.max);
+      input.title = `Between ${lim.min} and ${lim.max} ${unit.value}`;
+    };
+    syncLimits();
     unit.addEventListener("change", () => {
       const v = parseFloat(input.value);
       if (isFinite(v) && v > 0) {
         input.value = unit.value === "in" ? Math.round(v / 2.54 * 10) / 10 : Math.round(v * 2.54 * 10) / 10;
       }
+      syncLimits();
+      clearFieldError(input);
+    });
+  }
+
+  /** Target weight: keep the same physical weight when its unit toggles and
+   *  refresh the min/max hints for the selected unit. */
+  function bindGoalWeightUnit() {
+    const input = document.getElementById("goalWeight");
+    const unit = document.getElementById("goalWeightUnit");
+    if (!input || !unit) return;
+    const syncLimits = () => {
+      const lim = SETTING_LIMITS.weight[unit.value === "kg" ? "kg" : "lb"];
+      input.min = String(lim.min);
+      input.max = String(lim.max);
+      input.title = `Between ${lim.min} and ${lim.max} ${unit.value}`;
+    };
+    unit.dataset.prev = unit.value === "kg" ? "kg" : "lb";
+    syncLimits();
+    unit.addEventListener("change", () => {
+      const from = unit.dataset.prev === "kg" ? "kg" : "lb";
+      const to = unit.value === "kg" ? "kg" : "lb";
+      const v = parseFloat(input.value);
+      if (isFinite(v) && v > 0 && from !== to) {
+        const converted = St().convertTo(v, from, to);
+        if (converted != null) input.value = String(Math.round(converted * 10) / 10);
+      }
+      unit.dataset.prev = to;
+      syncLimits();
+      clearFieldError(input);
     });
   }
 
@@ -127,6 +221,9 @@
     };
     const hDisp = lenForDisplay(s.height, s.heightUnit);
     const nDisp = lenForDisplay(s.neck, s.neckUnit);
+    const hLim = SETTING_LIMITS.height[hDisp.unit === "in" ? "in" : "cm"];
+    const nLim = SETTING_LIMITS.neck[nDisp.unit === "in" ? "in" : "cm"];
+    const wLim = SETTING_LIMITS.weight[wt === "kg" ? "kg" : "lb"];
     if (!state.settingsTab) state.settingsTab = "profile";
     const tab = SETTINGS_TABS.some(([id]) => id === state.settingsTab) ? state.settingsTab : "profile";
     const w = Store().workouts.length, m = Store().measurements.length;
@@ -205,9 +302,9 @@
             </div>
           </div>
           <div class="setting-row">
-            <div class="setting-label"><b>Height</b><span>Your height barely changes — set it here and every estimate uses it.</span></div>
+            <div class="setting-label"><b>Height</b><span>Your height barely changes — set it here and every estimate uses it. Accepted range: 100–250 cm (39–98 in).</span></div>
             <div class="input-with-unit">
-              <input class="input" id="setHeight" type="number" step="any" min="0" placeholder="175" value="${hDisp.text}" aria-label="Height">
+              <input class="input" id="setHeight" type="number" step="any" min="${hLim.min}" max="${hLim.max}" placeholder="175" value="${hDisp.text}" title="Between ${hLim.min} and ${hLim.max} ${hDisp.unit}" aria-label="Height">
               <select class="select" id="setHeightUnit" aria-label="Height unit">
                 <option value="cm" ${hDisp.unit !== "in" ? "selected" : ""}>cm</option>
                 <option value="in" ${hDisp.unit === "in" ? "selected" : ""}>in</option>
@@ -215,13 +312,13 @@
             </div>
           </div>
           <div class="setting-row">
-            <div class="setting-label"><b>Age</b><span>Saved with your profile.</span></div>
-            <input class="input" id="setAge" type="number" min="10" max="120" step="1" placeholder="e.g. 30" value="${s.age ?? ""}" style="width:90px" aria-label="Age">
+            <div class="setting-label"><b>Age</b><span>Saved with your profile. Whole number from 10 to 100.</span></div>
+            <input class="input" id="setAge" type="number" min="${SETTING_LIMITS.age.min}" max="${SETTING_LIMITS.age.max}" step="1" placeholder="e.g. 30" value="${s.age ?? ""}" style="width:90px" title="Between 10 and 100 years" aria-label="Age">
           </div>
           <div class="setting-row">
-            <div class="setting-label"><b>Neck</b><span>Used for the body-fat estimate (U.S. Navy method). Past Neck records still work as a fallback.</span></div>
+            <div class="setting-label"><b>Neck</b><span>Used for the body-fat estimate (U.S. Navy method). Accepted range: 20–60 cm (8–24 in). Past Neck records still work as a fallback.</span></div>
             <div class="input-with-unit">
-              <input class="input" id="setNeck" type="number" step="any" min="0" placeholder="38" value="${nDisp.text}" aria-label="Neck">
+              <input class="input" id="setNeck" type="number" step="any" min="${nLim.min}" max="${nLim.max}" placeholder="38" value="${nDisp.text}" title="Between ${nLim.min} and ${nLim.max} ${nDisp.unit}" aria-label="Neck">
               <select class="select" id="setNeckUnit" aria-label="Neck unit">
                 <option value="cm" ${nDisp.unit !== "in" ? "selected" : ""}>cm</option>
                 <option value="in" ${nDisp.unit === "in" ? "selected" : ""}>in</option>
@@ -236,33 +333,33 @@
 
         ${tab === "goals" ? `<div class="card data-card">
           <h3>🎯 Goals</h3>
-          <p class="desc">Set daily and weekly targets. Progress shows on the dashboard and lights up on the calendar when you beat them.</p>
+          <p class="desc">Set daily and weekly targets. Progress shows on the dashboard and lights up on the calendar when you beat them. Leave a field empty to skip that goal.</p>
           <div class="goal-form">
             <div class="goal-field">
               <label for="goalCal">🔥 Daily calories</label>
               <div class="input-with-unit">
-                <input class="input" id="goalCal" type="number" min="0" step="1" placeholder="e.g. 500" value="${g.calPerDay ?? ""}">
+                <input class="input" id="goalCal" type="number" min="${SETTING_LIMITS.calPerDay.min}" max="${SETTING_LIMITS.calPerDay.max}" step="1" placeholder="50–20,000" value="${g.calPerDay ?? ""}" title="Between 50 and 20,000 kcal">
                 <span class="suffix">kcal</span>
               </div>
             </div>
             <div class="goal-field">
               <label for="goalDur">⏱️ Daily duration</label>
               <div class="input-with-unit">
-                <input class="input" id="goalDur" type="number" min="0" step="1" placeholder="e.g. 60" value="${g.durPerDay ?? ""}">
+                <input class="input" id="goalDur" type="number" min="${SETTING_LIMITS.durPerDay.min}" max="${SETTING_LIMITS.durPerDay.max}" step="1" placeholder="5–720" value="${g.durPerDay ?? ""}" title="Between 5 and 720 minutes">
                 <span class="suffix">min</span>
               </div>
             </div>
             <div class="goal-field">
               <label for="goalWk">Weekly workouts</label>
               <div class="input-with-unit">
-                <input class="input" id="goalWk" type="number" min="0" step="1" placeholder="e.g. 5" value="${g.workoutsPerWeek ?? ""}">
+                <input class="input" id="goalWk" type="number" min="${SETTING_LIMITS.workoutsPerWeek.min}" max="${SETTING_LIMITS.workoutsPerWeek.max}" step="1" placeholder="1–7" value="${g.workoutsPerWeek ?? ""}" title="Between 1 and 7 days per week">
                 <span class="suffix">days</span>
               </div>
             </div>
             <div class="goal-field goal-field-wide">
               <label for="goalWeight">Target weight</label>
               <div class="input-with-unit">
-                <input class="input" id="goalWeight" type="number" min="0" step="any" placeholder="Optional" value="${targetWeightValue}">
+                <input class="input" id="goalWeight" type="number" min="${wLim.min}" max="${wLim.max}" step="any" placeholder="Optional" value="${targetWeightValue}" title="Between ${wLim.min} and ${wLim.max} ${wt}">
                 <select class="select" id="goalWeightUnit" aria-label="Target weight unit"><option value="lb" ${wt === "lb" ? "selected" : ""}>lb</option><option value="kg" ${wt === "kg" ? "selected" : ""}>kg</option></select>
               </div>
             </div>
@@ -341,8 +438,9 @@
       </div>`;
     // Switching a length unit converts the typed value so the measurement stays
     // physically the same (175 cm -> 68.9 in), not 175 inches.
-    bindLengthUnitConversion("setHeight", "setHeightUnit");
-    bindLengthUnitConversion("setNeck", "setNeckUnit");
+    bindLengthUnitConversion("setHeight", "setHeightUnit", "height");
+    bindLengthUnitConversion("setNeck", "setNeckUnit", "neck");
+    bindGoalWeightUnit();
     // Privacy details live behind the ⓘ button to keep the card compact.
     const privacyBtn = document.getElementById("privacyInfoBtn");
     if (privacyBtn) {
@@ -355,24 +453,45 @@
     if (daysInp && unitSel) {
       unitSel.dataset.prev = unitSel.value;
       daysInp.max = String(REMINDER_MAX[unitSel.value] || 365);
-      const saveReminder = () => {
-        const unit = unitSel.value;
-        const v = Math.max(1, Math.min(REMINDER_MAX[unit] || 365, Math.round(Number(daysInp.value) || 1)));
-        daysInp.value = v;
+      daysInp.dataset.last = String(remVal);
+      const applyReminder = (v, unit) => {
+        const max = REMINDER_MAX[unit] || 365;
+        v = Math.max(1, Math.min(max, v));
+        daysInp.value = String(v);
+        daysInp.dataset.last = String(v);
+        daysInp.max = String(max);
         Focus.App.setSetting("backupReminderDays", v);
         Focus.App.setSetting("backupReminderUnit", unit);
-        Focus.UI.toast(`Backup reminder: every ${v} ${unit}`);
+        return v;
       };
-      daysInp.addEventListener("change", saveReminder);
+      const commitReminder = () => {
+        const unit = unitSel.value;
+        const max = REMINDER_MAX[unit] || 365;
+        const raw = daysInp.value.trim();
+        const v = Number(raw);
+        if (raw === "" || !isFinite(v) || !Number.isInteger(v) || v < 1 || v > max) {
+          const msg = `Backup reminder must be a whole number between 1 and ${max} ${unit}. Zero or negative days cannot be scheduled, and more than ${max} ${unit} is too far ahead.`;
+          showFieldError(daysInp, msg);
+          toast(msg, "warn", 5500);
+          daysInp.value = daysInp.dataset.last || String(remVal);
+          return;
+        }
+        clearFieldError(daysInp);
+        applyReminder(v, unit);
+        toast(`Backup reminder: every ${v} ${unit}`);
+      };
+      daysInp.addEventListener("change", commitReminder);
       unitSel.addEventListener("change", () => {
         // Keep the interval roughly the same when the unit changes (10 days -> 1 week).
-        const fromDays = (parseFloat(daysInp.value) || 1) * (St().REMINDER_UNIT_DAYS[unitSel.dataset.prev || "days"] || 1);
+        const raw = parseFloat(daysInp.value);
+        const fromDays = (isFinite(raw) && raw > 0 ? raw : (parseFloat(daysInp.dataset.last) || 1)) * (St().REMINDER_UNIT_DAYS[unitSel.dataset.prev || "days"] || 1);
         const unit = unitSel.value;
-        const v = Math.max(1, Math.min(REMINDER_MAX[unit] || 365, Math.round(fromDays / (St().REMINDER_UNIT_DAYS[unit] || 1))));
-        daysInp.value = v;
-        daysInp.max = String(REMINDER_MAX[unit] || 365);
+        const max = REMINDER_MAX[unit] || 365;
+        const v = Math.max(1, Math.min(max, Math.round(fromDays / (St().REMINDER_UNIT_DAYS[unit] || 1))));
         unitSel.dataset.prev = unit;
-        saveReminder();
+        clearFieldError(daysInp);
+        applyReminder(v, unit);
+        toast(`Backup reminder: every ${v} ${unit}`);
       });
     }
     // Workout reminder time applies instantly and reschedules the notification.
@@ -380,9 +499,16 @@
     if (wTimeInp) {
       wTimeInp.addEventListener("change", () => {
         const t = wTimeInp.value;
-        if (!/^\d{2}:\d{2}$/.test(t)) { Focus.UI.toast("Pick a valid time", "warn"); return; }
+        const mt = /^(\d{2}):(\d{2})$/.exec(t);
+        if (!mt || Number(mt[1]) > 23 || Number(mt[2]) > 59) {
+          const msg = "Workout reminder time must be between 00:00 and 23:59 (for example 18:00).";
+          showFieldError(wTimeInp, msg);
+          toast(msg, "warn", 5500);
+          return;
+        }
+        clearFieldError(wTimeInp);
         Focus.App.setSetting("workoutReminderTime", t).then(() => {
-          Focus.UI.toast(`Workout reminder at ${t}`);
+          toast(`Workout reminder at ${t}`);
           if (Focus.App.rescheduleWorkoutReminder) Focus.App.rescheduleWorkoutReminder();
         });
       });
@@ -392,6 +518,10 @@
   /* ---------------- public ---------------- */
 
   Object.assign(Focus.UI, {
-    renderSettings
+    renderSettings,
+    SETTING_LIMITS,
+    showFieldError,
+    clearFieldError,
+    clearSettingsErrors
   });
 })(window.Focus);
