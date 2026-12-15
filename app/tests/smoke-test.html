@@ -37,7 +37,7 @@
 <script src="../js/ui/views/progress.js?v=4"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
 <script src="../js/ui/views/analytics.js?v=3"></script>
-<script src="../js/ui/views/myworkouts.js?v=5"></script>
+<script src="../js/ui/views/myworkouts.js?v=6"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -902,7 +902,96 @@ function dump() {
     await MW.deleteExercise(mwE5b.exercise.id);
     mwHost5.remove();
     Focus.UI.state.mwPlanId = null;
-    ok("stage5 cleanup removes fixtures", MW.plans().length === 0 && MW.groups(true).length === 0 && MW.exercises(true).length === 0);    ok("plural 3 -> plural", S.plural(3, "workout") === "3 workouts", S.plural(3, "workout"));
+    ok("stage5 cleanup removes fixtures", MW.plans().length === 0 && MW.groups(true).length === 0 && MW.exercises(true).length === 0);
+
+    // --- My Workouts Stage 6: plan-specific group-instance customization ---
+    const mwE6a = await MW.createExercise({ name: "MW6 Pull" });
+    const mwE6b = await MW.createExercise({ name: "MW6 Row" });
+    const mwE6c = await MW.createExercise({ name: "MW6 Spare" });
+    const mwE6d = await MW.createExercise({ name: "MW6 Extra" });
+    const mwG6 = await MW.createGroup({ name: "MW6 Back", items: [
+      { exerciseId: mwE6a.exercise.id, sets: 3, mode: "reps", reps: 8 },
+      { exerciseId: mwE6b.exercise.id, sets: 3, mode: "reps", reps: 10 }
+    ] });
+    const mwP6a = await MW.createPlan({ name: "MW6 Typical" });
+    const mwP6b = await MW.createPlan({ name: "MW6 Chill" });
+    await MW.saveDayMutation(mwP6a.plan.id, 0, { op: "add-item", payload: { item: MW.buildGroupDayItem(mwG6.group.id) }, target: "day" }, true);
+    await MW.saveDayMutation(mwP6b.plan.id, 0, { op: "add-item", payload: { item: MW.buildGroupDayItem(mwG6.group.id) }, target: "day" }, true);
+    const mwItemA = MW.templateDay(mwP6a.plan.id, 0).items[0].itemId;
+    const mwRefA0 = MW.templateDay(mwP6a.plan.id, 0).items[0].instance.items[0].refId;
+    const mwRefA1 = MW.templateDay(mwP6a.plan.id, 0).items[0].instance.items[1].refId;
+    ok("stage6 fixtures created", !!mwItemA && !!mwRefA0);
+    const mwHost6 = document.createElement("div");
+    mwHost6.innerHTML = '<div id="myWorkoutsBody"></div><div id="modalBackdrop" hidden><div id="modal"></div></div><div id="toastRegion"></div>';
+    document.body.appendChild(mwHost6);
+    const mwWait6 = () => new Promise((r) => setTimeout(r, 200));
+    Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwPlanId = mwP6a.plan.id;
+    Focus.UI.renderMyWorkouts();
+    ok("group day items offer Customize", !!document.querySelector('[data-action="mw-day-customize"]'));
+    const mwInstRows = () => Array.from(document.querySelectorAll("#mwInstEntries .mw-entry"));
+    const mwInstSubmit = () => document.getElementById("mwInstForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    const mwEffInst = () => MW.effectiveDay(mwP6a.plan.id, 0).day.items[0].instance.items.slice().sort((a, b) => a.order - b.order);
+    const mwTplInst = () => MW.templateDay(mwP6a.plan.id, 0).items[0].instance.items.slice().sort((a, b) => a.order - b.order);
+    Focus.UI.mwOpenInstanceEditor(mwP6a.plan.id, 0, mwItemA);
+    ok("instance editor shows the plan copy with pickers", mwInstRows().length === 2 && !!document.querySelector("#mwInstEntries [data-f=\"ex\"]") && !!document.getElementById("mwInstAddSearch"));
+    ok("add picker excludes exercises already in the copy", !document.getElementById("mwInstAddResults").textContent.includes("MW6 Pull"));
+    // temporary replace of the first entry
+    mwInstRows()[0].querySelector('[data-f="ex"]').value = mwE6c.exercise.id;
+    mwInstSubmit();
+    await mwWait6();
+    ok("unchecked replace swaps the exercise for this week only",
+      mwEffInst()[0].exerciseId === mwE6c.exercise.id && mwTplInst()[0].exerciseId === mwE6a.exercise.id &&
+      MW.getGroup(mwG6.group.id).items[0].exerciseId === mwE6a.exercise.id &&
+      MW.templateDay(mwP6b.plan.id, 0).items[0].instance.items[0].exerciseId === mwE6a.exercise.id);
+    // temporary config tweak on the second entry
+    Focus.UI.mwOpenInstanceEditor(mwP6a.plan.id, 0, mwItemA);
+    mwInstRows()[1].querySelector('[data-f="reps"]').value = "9";
+    mwInstSubmit();
+    await mwWait6();
+    ok("unchecked config edit applies to the week, template kept",
+      mwEffInst()[1].reps === 9 && mwTplInst()[1].reps === 10);
+    // permanent edit on the first entry: supersedes its temp replace, keeps the other temp edit
+    Focus.UI.mwOpenInstanceEditor(mwP6a.plan.id, 0, mwItemA);
+    mwInstRows()[0].querySelector('[data-f="sets"]').value = "5";
+    document.getElementById("mwPermBox").checked = true;
+    mwInstSubmit();
+    await mwWait6();
+    const mwAfterPerm = mwEffInst();
+    ok("permanent edit updates the template and drops only the superseded override",
+      mwTplInst()[0].sets === 5 && mwTplInst()[1].reps === 10 &&
+      mwAfterPerm[0].exerciseId === mwE6a.exercise.id && mwAfterPerm[0].sets === 5 && mwAfterPerm[1].reps === 9 &&
+      MW.getGroup(mwG6.group.id).items[0].sets === 3);
+    // temporary add + remove inside the copy
+    Focus.UI.mwOpenInstanceEditor(mwP6a.plan.id, 0, mwItemA);
+    document.getElementById("mwInstEntries").insertAdjacentHTML("beforeend", Focus.UI.mwInstBlankRowHTML(mwE6d.exercise.id));
+    mwInstRows().filter((r) => (r.querySelector('[data-f="ex"]') || {}).value === mwE6b.exercise.id)[0].remove();
+    Focus.UI.mwRefreshInstAddResults();
+    mwInstSubmit();
+    await mwWait6();
+    const mwAfterAdd = mwEffInst();
+    ok("unchecked add/remove reshapes only the current week",
+      mwAfterAdd.length === 2 && mwAfterAdd[1].exerciseId === mwE6d.exercise.id && mwTplInst().length === 2 &&
+      mwTplInst()[1].exerciseId === mwE6b.exercise.id && MW.getGroup(mwG6.group.id).items.length === 2);
+    // temporary reorder inside the copy
+    Focus.UI.mwOpenInstanceEditor(mwP6a.plan.id, 0, mwItemA);
+    const mwExtraRef = mwInstRows().filter((r) => (r.querySelector('[data-f="ex"]') || {}).value === mwE6d.exercise.id)[0].dataset.ref;
+    Focus.UI.mwInstMoveRow(mwExtraRef, -1);
+    mwInstSubmit();
+    await mwWait6();
+    ok("unchecked reorder moves the week copy only",
+      mwEffInst()[0].exerciseId === mwE6d.exercise.id && mwTplInst()[0].exerciseId === mwE6a.exercise.id);
+    // cleanup
+    for (const o of Focus.Store.mwOverrides.filter((x) => x.planId === mwP6a.plan.id || x.planId === mwP6b.plan.id)) await Focus.Store.mwDeleteOverride(o.id);
+    await MW.deletePlan(mwP6b.plan.id);
+    await MW.deletePlan(mwP6a.plan.id);
+    await MW.deleteGroup(mwG6.group.id);
+    await MW.deleteExercise(mwE6a.exercise.id);
+    await MW.deleteExercise(mwE6b.exercise.id);
+    await MW.deleteExercise(mwE6c.exercise.id);
+    await MW.deleteExercise(mwE6d.exercise.id);
+    mwHost6.remove();
+    Focus.UI.state.mwPlanId = null;
+    ok("stage6 cleanup removes fixtures", MW.plans().length === 0 && MW.groups(true).length === 0 && MW.exercises(true).length === 0 && Focus.Store.mwOverrides.length === 0);    ok("plural 3 -> plural", S.plural(3, "workout") === "3 workouts", S.plural(3, "workout"));
     const ma = S.monthlyAnalysis(S.monthlyStats(Focus.Store.workouts, 2026));
     ok("monthlyAnalysis best = Apr", ma && ma.best.label === "Apr", ma && ma.best.label);
     ok("monthlyAnalysis bestMom jump", ma && ma.bestMom && ma.bestMom.delta > 0 && ma.bestMom.cur.label === "Apr", JSON.stringify(ma && ma.bestMom));

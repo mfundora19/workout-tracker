@@ -788,6 +788,32 @@
         case "mw-day-notes":
           Focus.UI.mwOpenDayNotes(target.dataset.plan, Number(target.dataset.day));
           break;
+        case "mw-day-customize":
+          Focus.UI.mwOpenInstanceEditor(target.dataset.plan, Number(target.dataset.day), target.dataset.item);
+          break;
+        case "mw-inst-add": {
+          const instBox = document.getElementById("mwInstEntries");
+          if (instBox) {
+            instBox.insertAdjacentHTML("beforeend", Focus.UI.mwInstBlankRowHTML(target.dataset.exid));
+            const ih = document.getElementById("mwInstEmptyHint");
+            if (ih) ih.hidden = true;
+            Focus.UI.mwRefreshInstAddResults();
+          }
+          break;
+        }
+        case "mw-inst-move":
+          Focus.UI.mwInstMoveRow(target.dataset.ref, target.dataset.dir);
+          break;
+        case "mw-inst-remove-entry": {
+          const irow = target.closest(".mw-entry");
+          if (irow) irow.remove();
+          if (!document.querySelector("#mwInstEntries .mw-entry")) {
+            const ih2 = document.getElementById("mwInstEmptyHint");
+            if (ih2) ih2.hidden = false;
+          }
+          Focus.UI.mwRefreshInstAddResults();
+          break;
+        }
         case "set-workout-reminder": {
           const on = target.dataset.setWorkoutReminder === "on";
           const apply = () => Focus.Store.setSetting("workoutReminder", on).then(() => {

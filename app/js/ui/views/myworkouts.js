@@ -109,7 +109,7 @@
       "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-move\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\" data-dir=\"1\" data-order=\"" + it.order + "\" data-name=\"" + esc(itemLabel(it)) + "\">Down</button>" +
       (it.kind === "exercise"
         ? "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-edit-ex\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\">Edit</button>"
-        : "") +
+        : "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-customize\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\" title=\"Customize this plan copy\">Customize</button>") +
       "<button type=\"button\" class=\"mini-btn danger\" data-action=\"mw-day-remove\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\" data-name=\"" + esc(itemLabel(it)) + "\">Del</button>" +
       "</div>";
     if (it.kind === "group") {
@@ -344,6 +344,173 @@
       onSubmit: function (f, ctl) {
         submitDayMutation(planId, dayIndex, { op: "set-notes", payload: { notes: f.querySelector("#mwDayNotesText").value }, target: "day" }, ctl);
       }
+    });
+  }
+
+  /* ---------------- Plan group-instance customization (Stage 6) ---------------- */
+
+  function normNum(v) {
+    if (v == null || v === "") return null;
+    var n = Number(v);
+    return isFinite(n) ? n : v;
+  }
+
+  function instanceRowHTML(e, lib) {
+    var mode = e.mode === "reps" || e.mode === "duration" ? e.mode : "";
+    var opts = (lib || []).map(function (x) {
+      return "<option value=\"" + esc(x.id) + "\"" + (x.id === e.exerciseId ? " selected" : "") + ">" + esc(x.name) + "</option>";
+    }).join("");
+    return "<div class=\"mw-entry\" data-ref=\"" + esc(e.refId || "") + "\"" + (e._new ? " data-new=\"1\"" : "") + ">" +
+      "<span class=\"mw-grip\" title=\"Reorder with the arrows\">::</span>" +
+      "<div class=\"mw-entry-main\">" +
+      "<select class=\"select input-sm mw-exsel\" data-f=\"ex\" aria-label=\"Exercise\">" + opts + "</select>" +
+      "<div class=\"mw-entry-grid\">" +
+      "<label>Sets<input class=\"input input-sm\" data-f=\"sets\" type=\"number\" min=\"1\" max=\"100\" step=\"1\" placeholder=\"-\" value=\"" + (e.sets == null ? "" : e.sets) + "\"></label>" +
+      "<label>Mode<select class=\"select input-sm\" data-f=\"mode\"><option value=\"\">Not set</option><option value=\"reps\"" + (mode === "reps" ? " selected" : "") + ">Reps</option><option value=\"duration\"" + (mode === "duration" ? " selected" : "") + ">Duration</option></select></label>" +
+      "<label data-for=\"reps\"" + (mode === "reps" ? "" : " hidden") + ">Reps<input class=\"input input-sm\" data-f=\"reps\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"e.g. 8\" value=\"" + (e.reps == null ? "" : e.reps) + "\"></label>" +
+      "<label data-for=\"duration\"" + (mode === "duration" ? "" : " hidden") + ">Seconds<input class=\"input input-sm\" data-f=\"durationSec\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"e.g. 60\" value=\"" + (e.durationSec == null ? "" : e.durationSec) + "\"></label>" +
+      "<label>Rest (s)<input class=\"input input-sm\" data-f=\"restSec\" type=\"number\" min=\"0\" max=\"3600\" step=\"1\" placeholder=\"-\" value=\"" + (e.restSec == null ? "" : e.restSec) + "\"></label>" +
+      "</div>" +
+      "<div class=\"mw-entry-foot\">" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-inst-move\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"-1\">Up</button>" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-inst-move\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"1\">Down</button>" +
+      "<button type=\"button\" class=\"mini-btn danger\" data-action=\"mw-inst-remove-entry\" data-ref=\"" + esc(e.refId || "") + "\">Del</button>" +
+      "</div></div></div>";
+  }
+
+  function blankInstanceRowHTML(exerciseId) {
+    return instanceRowHTML({ refId: "", exerciseId: exerciseId, sets: null, mode: null, reps: null, durationSec: null, restSec: null, _new: true }, MW().exercises());
+  }
+
+  function refreshInstAddResults(itemId, q) {
+    var box = document.getElementById("mwInstAddResults");
+    if (!box) return;
+    var query = (q || "").trim().toLowerCase();
+    var present = {};
+    Array.from(document.querySelectorAll("#mwInstEntries .mw-entry")).forEach(function (r) {
+      var sel = r.querySelector('[data-f="ex"]');
+      if (sel) present[sel.value] = true;
+    });
+    var rows = MW().exercises().filter(function (e) { return !present[e.id] && (!query || e.name.toLowerCase().indexOf(query) !== -1); }).slice(0, 8)
+      .map(function (e) {
+        return "<button type=\"button\" class=\"mw-addrow\" data-action=\"mw-inst-add\" data-exid=\"" + esc(e.id) + "\" data-name=\"" + esc(e.name) + "\"><b>" + esc(e.name) + "</b><span>Select</span></button>";
+      });
+    box.innerHTML = rows.length ? rows.join("") : "<p class=\"mw-hint\">No matches — every library exercise is already in this copy, or try another search.</p>";
+  }
+
+  function moveInstRow(ref, dir) {
+    var box = document.getElementById("mwInstEntries");
+    if (!box) return;
+    var rows = Array.from(box.querySelectorAll(".mw-entry"));
+    var i = rows.findIndex(function (r) { return r.dataset.ref === ref; });
+    if (i === -1) return;
+    var j = Math.max(0, Math.min(rows.length - 1, i + Number(dir)));
+    if (i === j) return;
+    box.insertBefore(rows[i], j > i ? rows[j].nextSibling : rows[j]);
+  }
+
+  function openInstanceEditor(planId, dayIndex, itemId) {
+    var eff = MW().effectiveDay(planId, dayIndex);
+    var it = (eff.day.items || []).filter(function (x) { return x.itemId === itemId; })[0];
+    if (!it || it.kind !== "group" || !it.instance) { Focus.UI.toast("This entry no longer exists.", "warn"); return; }
+    var lib = MW().exercises();
+    var entries = it.instance.items.slice().sort(function (a, b) { return a.order - b.order; });
+    Focus.UI.openModal("\n      <h2>Customize group copy</h2>\n      <p class=\"modal-sub\">" + esc((it.instance.groupName || "Group") + " - " + scopeDayName(planId, dayIndex)) + ". This edits only this plan's copy — the reusable group stays untouched.</p>\n      <form id=\"mwInstForm\">\n        <div class=\"field\"><label>Exercises in this copy</label>\n          <input class=\"input mw-searchrow\" id=\"mwInstAddSearch\" type=\"search\" placeholder=\"Find an exercise to add\" autocomplete=\"off\">\n          <div id=\"mwInstAddResults\" class=\"mw-addresults\"></div>\n          <div id=\"mwInstEntries\">" + entries.map(function (e) { return instanceRowHTML(e, lib); }).join("") + "</div>\n          <p class=\"mw-hint\" id=\"mwInstEmptyHint\"" + (entries.length ? " hidden" : "") + ">Empty copy — the group shows nothing on this day. Add exercises above.</p>\n        </div>" +
+        scopeShellHTML("", "Save customization") + "\n      </form>", {
+      onOpen: function () {
+        refreshInstAddResults(itemId, "");
+        document.getElementById("mwInstAddSearch").addEventListener("input", function (e) { refreshInstAddResults(itemId, e.target.value); });
+        document.getElementById("mwInstEntries").addEventListener("change", function (e) {
+          if (!e.target.matches('[data-f="mode"]')) return;
+          var row = e.target.closest(".mw-entry");
+          row.querySelector('[data-for="reps"]').hidden = e.target.value !== "reps";
+          row.querySelector('[data-for="duration"]').hidden = e.target.value !== "duration";
+        });
+        wireScopeConfirm();
+      },
+      onSubmit: function (f, ctl) { saveInstanceForm(planId, dayIndex, itemId, f, ctl); }
+    });
+  }
+
+  function readInstRow(row) {
+    var g = function (k) { var el = row.querySelector('[data-f="' + k + '"]'); return el ? el.value : ""; };
+    var mode = g("mode") || null;
+    return {
+      exerciseId: g("ex"),
+      sets: normNum(g("sets")), mode: mode,
+      reps: mode === "reps" ? normNum(g("reps")) : null,
+      durationSec: mode === "duration" ? normNum(g("durationSec")) : null,
+      restSec: normNum(g("restSec"))
+    };
+  }
+
+  function saveInstanceForm(planId, dayIndex, itemId, f, ctl) {
+    var eff = MW().effectiveDay(planId, dayIndex);
+    var it = (eff.day.items || []).filter(function (x) { return x.itemId === itemId; })[0];
+    var err = f.querySelector("#mwScopeError");
+    if (!it || !it.instance) { err.textContent = "This entry no longer exists."; err.hidden = false; return; }
+    var permanent = !!((document.getElementById("mwPermBox") || {}).checked);
+    var base = {};
+    it.instance.items.forEach(function (b) { base[b.refId] = b; });
+    var rows = Array.from(f.querySelectorAll("#mwInstEntries .mw-entry"));
+    var ops = [];
+    var seen = {};
+    var changed = false;
+    rows.forEach(function (row) {
+      var ref = row.dataset.ref || "";
+      var cfg = readInstRow(row);
+      if (row.dataset.new === "1" || !ref) {
+        ref = "mw-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9);
+        row.dataset.ref = ref; row.dataset.new = "";
+        ops.push({ op: "add-instance-item", payload: { itemId: itemId, entry: Object.assign({ refId: ref, order: 0 }, cfg) }, target: "instance:" + itemId + ":" + ref });
+        changed = true;
+      } else {
+        var orig = base[ref];
+        if (!orig) return;
+        if (cfg.exerciseId !== orig.exerciseId) {
+          ops.push({ op: "replace-instance-item", payload: { itemId: itemId, refId: ref, newExerciseId: cfg.exerciseId }, target: "instance:" + itemId + ":" + ref });
+          changed = true;
+        }
+        var diff = {};
+        ["sets", "mode", "reps", "durationSec", "restSec"].forEach(function (k) {
+          if (cfg[k] !== orig[k]) diff[k] = cfg[k];
+        });
+        if (Object.keys(diff).length) {
+          ops.push({ op: "update-instance-item", payload: { itemId: itemId, refId: ref, patch: diff }, target: "instance:" + itemId + ":" + ref });
+          changed = true;
+        }
+      }
+      seen[ref] = true;
+    });
+    Object.keys(base).forEach(function (ref) {
+      if (!seen[ref]) {
+        ops.push({ op: "remove-instance-item", payload: { itemId: itemId, refId: ref }, target: "instance:" + itemId + ":" + ref });
+        changed = true;
+      }
+    });
+    var orderNow = it.instance.items.slice().sort(function (a, b) { return a.order - b.order; }).map(function (e) { return e.refId; }).join(",");
+    var orderNew = rows.map(function (r) { return r.dataset.ref; }).join(",");
+    if (orderNow !== orderNew) {
+      rows.forEach(function (row, i) {
+        ops.push({ op: "move-instance-item", payload: { itemId: itemId, refId: row.dataset.ref, toIndex: i }, target: "item:" + itemId });
+      });
+      changed = true;
+    }
+    if (!changed) { ctl.close(); Focus.UI.toast("No changes"); return; }
+    var seq = Promise.resolve(true);
+    ops.forEach(function (o) {
+      seq = seq.then(function (go) {
+        if (!go) return false;
+        return MW().saveDayMutation(planId, dayIndex, { op: o.op, payload: o.payload, target: o.target }, permanent).then(function (res) {
+          if (!res.ok) { err.textContent = res.message; err.hidden = false; return false; }
+          return true;
+        });
+      });
+    });
+    seq.then(function (go) {
+      if (!go) return;
+      ctl.close();
+      Focus.UI.toast(permanent ? "Plan copy updated" : "Customized for this week only");
     });
   }
 
@@ -813,6 +980,8 @@
     mwRefreshGrAddResults: refreshGrAddResults,
     mwOpenPlanForm: openPlanForm, mwDeletePlan: deletePlanFlow, mwDuplicatePlan: duplicatePlanFlow,
     mwOpenDayAdd: openDayAdd, mwPickDayAdd: pickDayAdd, mwOpenDayEditEx: openDayEditExercise,
-    mwOpenDayMove: openDayMove, mwOpenDayRemove: openDayRemove, mwOpenDayRest: openDayRest, mwOpenDayNotes: openDayNotes
+    mwOpenDayMove: openDayMove, mwOpenDayRemove: openDayRemove, mwOpenDayRest: openDayRest, mwOpenDayNotes: openDayNotes,
+    mwOpenInstanceEditor: openInstanceEditor, mwInstBlankRowHTML: blankInstanceRowHTML, mwInstMoveRow: moveInstRow,
+    mwRefreshInstAddResults: refreshInstAddResults
   });
 })(window.Focus);

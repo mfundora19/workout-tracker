@@ -526,6 +526,18 @@
         })
       });
     }
+    if (mut && mut.op === "update-instance-item" && mut.payload && mut.payload.patch) {
+      mut = Object.assign({}, mut, {
+        payload: Object.assign({}, mut.payload, { patch: canonPatchNumbers(mut.payload.patch) })
+      });
+    }
+    if (mut && mut.op === "add-instance-item" && mut.payload && mut.payload.entry) {
+      mut = Object.assign({}, mut, {
+        payload: Object.assign({}, mut.payload, {
+          entry: Object.assign({}, mut.payload.entry, canonPlanConfig(mut.payload.entry))
+        })
+      });
+    }
     var vr = V().validateOverride({ planId: planId, weekId: weekIdNow(), dayIndex: dayIndex, op: mut.op, payload: mut.payload || {} });
     if (!vr.ok) return vr;
 
@@ -673,6 +685,17 @@
       restSec: canon(c.restSec, V().checkRestSec),
       notes: c.notes != null ? String(c.notes).slice(0, 1000) : ""
     };
+  }
+
+  function canonPatchNumbers(patch) {
+    var out = Object.assign({}, patch);
+    var checks = { sets: V().checkSets, reps: V().checkReps, durationSec: V().checkDurationSec, restSec: V().checkRestSec };
+    Object.keys(checks).forEach(function (k) {
+      if (out[k] === undefined) return;
+      if (out[k] == null || out[k] === "") out[k] = null;
+      else { var r = checks[k](out[k]); if (r.ok) out[k] = r.value; }
+    });
+    return out;
   }
 
   function buildExerciseDayItem(exerciseId, cfg) {
