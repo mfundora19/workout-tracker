@@ -369,6 +369,8 @@
       state.mwGroups = sanitizeMwGroups(mwG);
       state.mwPlans = sanitizeMwPlans(mwP);
       state.mwOverrides = sanitizeMwOverrides(mwO);
+      // ----- Built-in exercise library (idempotent, never overwrites) -----
+      try { await this.seedExerciseLibrary(); } catch (e) { /* best-effort */ }
       if (mwMigrated) {
         try {
           await saveMwRecords("ex", state.mwExercises);
@@ -792,6 +794,42 @@
       state.mwOverrides = overrides;
       return out;
     },
+    /**
+     * Add the curated starter exercises missing from the library, matched by
+     * normalized name so re-seeds and user renames never create duplicates.
+     * User edits are never overwritten. Returns { added }.
+     */
+    async seedExerciseLibrary() {
+      var libList = window.FocusExerciseLibrary && window.FocusExerciseLibrary.exercises;
+      if (!Array.isArray(libList) || !libList.length) return { added: 0 };
+      var taken = {};
+      state.mwExercises.forEach(function (e) { taken[e.norm] = true; });
+      var added = [];
+      libList.forEach(function (raw) {
+        if (!raw || typeof raw.name !== "string" || !raw.name.trim()) return;
+        var norm = mwNormName(raw.name);
+        if (!norm || taken[norm]) return;
+        var rec = sanitizeMwExercise({
+          id: typeof raw.id === "string" && raw.id ? raw.id : uid(),
+          name: raw.name, description: raw.description || "",
+          muscles: raw.muscles || [], difficulty: raw.difficulty,
+          equipment: raw.equipment || "", instructions: raw.instructions || "",
+          notes: raw.notes || "", archived: false,
+          createdAt: nowIso(), updatedAt: nowIso()
+        });
+        if (!rec) return;
+        // Keep the stable library id unless it collides with an existing record.
+        if (state.mwExercises.some(function (e) { return e.id === rec.id; })) rec.id = uid();
+        taken[rec.norm] = true;
+        state.mwExercises.push(rec);
+        added.push(rec);
+      });
+      if (added.length) {
+        try { await saveMwRecords("ex", added); } catch (e) { /* keep in memory */ }
+        this.notify();
+      }
+      return { added: added.length };
+    },
     /* ----- seed ----- */
     /** Load built-in historical data once (idempotent, dedup-safe). */
     async seedIfNeeded() {
@@ -1036,6 +1074,12 @@
       state.workouts = [];
       state.measurements = [];
       state.rests = [];
+      // Planning records were wiped from the database above: drop the
+      // in-memory copies too so memory never serves deleted records.
+      state.mwExercises = [];
+      state.mwGroups = [];
+      state.mwPlans = [];
+      state.mwOverrides = [];
       state.settings.dayNotes = {};
       state.settings.myWorkoutsDefaultPlanId = null;
       await saveSettings();
