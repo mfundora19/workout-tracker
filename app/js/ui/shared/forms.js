@@ -45,7 +45,7 @@
 
   /** Emoji choices for a new custom type — the user picks one when adding it,
    *  so the chip shows one color dot plus the chosen emoji like defaults do. */
-  const TYPE_EMOJI_OPTIONS = ["💪", "🏋️", "🦵", "🏃", "🚴", "🏊", "🤸", "🧘", "🧗", "⚡", "🔥", "❤️", "⭐", "🎯", "🚶", "🏀", "🥊", "🤷"];
+  const TYPE_EMOJI_OPTIONS = ["💪", "🏋️", "🦵", "🏃", "🚴", "🏊", "🤸", "🧘", "🧗", "⚡", "🔥", "❤️", "⭐", "🎯", "🚶", "🏀", "🥊", "🤷", "🏆", "🥇", "💯", "🚀", "⚽", "🏐", "🎾", "🏓", "🥋", "🛹", "⛸️", "🤾"];
   function typeEmojiGridHTML(prefix) {
     return TYPE_EMOJI_OPTIONS.map((e, i) => `<button type="button" class="emoji-opt${i === 0 ? " is-on" : ""}" role="option" aria-selected="${i === 0}" data-action="pick-emoji" data-picker="${prefix}" data-emoji="${esc(e)}" title="${esc(e)}">${esc(e)}</button>`).join("");
   }

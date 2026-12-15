@@ -1266,7 +1266,7 @@ function dump() {
     const wfEmojiToggle = document.getElementById("wfEmojiToggle");
     const wfEmojiGrid = document.getElementById("wfEmojiGrid");
     const wfEmojiOpts = wfEmojiGrid ? wfEmojiGrid.querySelectorAll(".emoji-opt") : [];
-    ok("custom row offers a collapsed 3-row emoji grid", !!wfEmojiInput && wfEmojiInput.type === "hidden" && wfEmojiInput.value === "💪" && !!wfEmojiToggle && wfEmojiToggle.getAttribute("aria-expanded") === "false" && !!wfEmojiGrid && wfEmojiGrid.hidden && wfEmojiOpts.length === 18, wfEmojiGrid ? wfEmojiOpts.length + " options, default " + wfEmojiInput.value : "no picker");
+    ok("custom row offers a collapsed 5-row emoji grid", !!wfEmojiInput && wfEmojiInput.type === "hidden" && wfEmojiInput.value === "💪" && !!wfEmojiToggle && wfEmojiToggle.getAttribute("aria-expanded") === "false" && !!wfEmojiGrid && wfEmojiGrid.hidden && wfEmojiOpts.length === 30, wfEmojiGrid ? wfEmojiOpts.length + " options, default " + wfEmojiInput.value : "no picker");
     ok("emoji picker starts on the first emoji with its grid collapsed", wfEmojiOpts[0] && wfEmojiOpts[0].classList.contains("is-on") && wfEmojiOpts[0].getAttribute("aria-selected") === "true" && wfEmojiToggle.textContent.includes("💪") && !!wfEmojiGrid.querySelector('.emoji-opt[data-emoji="⚡"]'), wfEmojiToggle ? wfEmojiToggle.textContent.trim() : "no toggle");
     Focus.UI.closeModal();
     Focus.UI.openWorkoutForm(yogaW);
