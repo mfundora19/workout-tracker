@@ -37,7 +37,7 @@
 <script src="../js/ui/views/progress.js?v=4"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
 <script src="../js/ui/views/analytics.js?v=3"></script>
-<script src="../js/ui/views/myworkouts.js?v=1"></script>
+<script src="../js/ui/views/myworkouts.js?v=2"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -647,7 +647,57 @@ function dump() {
     await MW.deleteGroup(grpDur.group.id);
     for (const ex of [exPull.exercise, exRow.exercise, exLat.exercise, exPlank.exercise]) await MW.deleteExercise(ex.id);
     ok("myworkouts cleanup leaves no residue", MW.exercises().length === 0 && MW.groups().length === 0 && MW.plans().length === 0 && Focus.Store.mwOverrides.length === 0, [MW.exercises().length, MW.groups().length, MW.plans().length, Focus.Store.mwOverrides.length].join("/"));
-    ok("plural 3 -> plural", S.plural(3, "workout") === "3 workouts", S.plural(3, "workout"));
+
+    // --- My Workouts Stage 2: Exercises library UI + archive semantics ---
+    const mwA = await MW.createExercise({ name: "MW2 Alpha", muscles: ["Back"], difficulty: 5, equipment: "Bar" });
+    const mwB = await MW.createExercise({ name: "MW2 Beta", muscles: ["Chest", "Triceps"] });
+    const mwC = await MW.createExercise({ name: "MW2 Gamma" });
+    ok("stage2 fixtures created", mwA.ok && mwB.ok && mwC.ok);
+    const mwG = await MW.createGroup({ name: "MW2 Group", items: [{ exerciseId: mwA.exercise.id, sets: 3, mode: "reps", reps: 8 }] });
+    ok("stage2 group created", mwG.ok);
+    await MW.archiveExercise(mwA.exercise.id, true);
+    ok("archive hides from the library but keeps references", MW.getExercise(mwA.exercise.id).archived === true && MW.searchExercises("", {}).length === 2 && MW.exerciseUsage(mwA.exercise.id).groups.length === 1);
+    await MW.archiveExercise(mwA.exercise.id, false);
+    ok("unarchive restores library visibility", MW.getExercise(mwA.exercise.id).archived === false && MW.searchExercises("", {}).length === 3);
+    const mwFacets = MW.muscleFacets();
+    ok("muscle facets count multi-muscle exercises per muscle", mwFacets.muscles.indexOf("Back") !== -1 && mwFacets.muscles.indexOf("Triceps") !== -1 && mwFacets.counts.Chest === 1 && mwFacets.uncategorized === 1, JSON.stringify(mwFacets));
+    Focus.UI.state.mwTab = "exercises";
+    Focus.UI.state.mwExSearch = ""; Focus.UI.state.mwExSort = "az"; Focus.UI.state.mwExMuscle = "";
+    // Own host: the shared UI harness (incl. #myWorkoutsBody) is built later.
+    const mwHost2 = document.createElement("div");
+    mwHost2.innerHTML = '<div id="myWorkoutsBody"></div><div id="modalBackdrop" hidden><div id="modal"></div></div><div id="toastRegion"></div>';
+    document.body.appendChild(mwHost2);
+    Focus.UI.renderMyWorkouts();
+    ok("exercises tab shows toolbar and rows", !!document.getElementById("mwExSearch") && document.querySelectorAll("#mwExList .mw-row").length === 3);
+    ok("A-Z order applied", document.querySelector("#mwExList .mw-row b").textContent === "MW2 Alpha");
+    Focus.UI.state.mwExSearch = "beta";
+    Focus.UI.renderMyWorkouts();
+    ok("search filters the list", document.querySelectorAll("#mwExList .mw-row").length === 1 && document.querySelector("#mwExList .mw-row b").textContent === "MW2 Beta");
+    Focus.UI.state.mwExSearch = ""; Focus.UI.state.mwExMuscle = "Back";
+    Focus.UI.renderMyWorkouts();
+    ok("muscle filter narrows to tagged exercises", document.querySelectorAll("#mwExList .mw-row").length === 1);
+    Focus.UI.state.mwExMuscle = "__none__";
+    Focus.UI.renderMyWorkouts();
+    ok("uncategorized filter holds untagged exercises", document.querySelectorAll("#mwExList .mw-row").length === 1 && document.querySelector("#mwExList .mw-row b").textContent === "MW2 Gamma");
+    Focus.UI.state.mwExMuscle = ""; Focus.UI.state.mwExSort = "za";
+    Focus.UI.renderMyWorkouts();
+    ok("Z-A order applied", document.querySelector("#mwExList .mw-row b").textContent === "MW2 Gamma");
+    Focus.UI.state.mwExSort = "az";
+    Focus.UI.mwOpenExerciseDetail(mwB.exercise.id);
+    ok("exercise detail modal shows metadata and usage", document.getElementById("modal").textContent.includes("MW2 Beta") && document.getElementById("modal").textContent.includes("Chest"));
+    Focus.UI.closeModal();
+    Focus.UI.mwOpenExerciseForm(null);
+    ok("exercise form keeps name the only required field", !!document.getElementById("mwExForm") && document.getElementById("mwExName").required && !document.getElementById("mwExDifficulty").required);
+    Focus.UI.closeModal();
+    // cleanup: unreference, delete, reset UI state
+    await MW.removeGroupEntry(mwG.group.id, mwG.group.items[0].refId);
+    const mwDelA = await MW.deleteExercise(mwA.exercise.id);
+    await MW.deleteExercise(mwB.exercise.id);
+    await MW.deleteExercise(mwC.exercise.id);
+    await MW.deleteGroup(mwG.group.id);
+    mwHost2.remove();
+    Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwExSearch = ""; Focus.UI.state.mwExMuscle = "";
+    ok("stage2 cleanup removes fixtures", mwDelA.ok && MW.exercises(true).length === 0 && MW.groups(true).length === 0);    ok("plural 3 -> plural", S.plural(3, "workout") === "3 workouts", S.plural(3, "workout"));
     const ma = S.monthlyAnalysis(S.monthlyStats(Focus.Store.workouts, 2026));
     ok("monthlyAnalysis best = Apr", ma && ma.best.label === "Apr", ma && ma.best.label);
     ok("monthlyAnalysis bestMom jump", ma && ma.bestMom && ma.bestMom.delta > 0 && ma.bestMom.cur.label === "Apr", JSON.stringify(ma && ma.bestMom));

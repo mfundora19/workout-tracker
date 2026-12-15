@@ -349,6 +349,9 @@
       if (e.target.id === "anaA") { Focus.UI.state.anaA = Number(e.target.value); renderCurrent(); }
       if (e.target.id === "anaB") { Focus.UI.state.anaB = Number(e.target.value); renderCurrent(); }
       if (e.target.id === "mwPlanSelect") { Focus.UI.state.mwPlanId = e.target.value || null; renderCurrent(); }
+      if (e.target.id === "mwExSort") { Focus.UI.state.mwExSort = e.target.value; Focus.UI.refreshMwExList(); }
+      if (e.target.id === "mwExMuscle") { Focus.UI.state.mwExMuscle = e.target.value; Focus.UI.refreshMwExList(); }
+      if (e.target.id === "mwExArchived") { Focus.UI.state.mwExArchived = e.target.checked; Focus.UI.refreshMwExList(); }
     });
 
     // quick add: switch between workout and measurement modes (persisted so
@@ -688,6 +691,23 @@
           }
           break;
         }
+        case "mw-ex-create":
+          Focus.UI.mwOpenExerciseForm(null);
+          break;
+        case "mw-ex-detail":
+          Focus.UI.mwOpenExerciseDetail(id);
+          break;
+        case "mw-ex-edit": {
+          const ex = window.Focus.MyWorkouts.getExercise(id);
+          if (ex) Focus.UI.mwOpenExerciseForm(ex);
+          break;
+        }
+        case "mw-ex-delete":
+          Focus.UI.mwDeleteExercise(id);
+          break;
+        case "mw-ex-archive":
+          Focus.UI.mwArchiveExercise(id, target.dataset.fromModal === "1");
+          break;
         case "set-workout-reminder": {
           const on = target.dataset.setWorkoutReminder === "on";
           const apply = () => Focus.Store.setSetting("workoutReminder", on).then(() => {
@@ -1001,6 +1021,20 @@
       if (App.currentView === "calendar") renderCurrent();
       else showView("calendar");
     }
+    // My Workouts exercise search: filter the list without rebuilding the
+    // toolbar, so the caret never jumps while typing.
+    let mwExSearchT = null;
+    document.addEventListener("input", (e) => {
+      if (e.target.id !== "mwExSearch") return;
+      const v = e.target.value;
+      clearTimeout(mwExSearchT);
+      mwExSearchT = setTimeout(() => {
+        Focus.UI.state.mwExSearch = v;
+        Focus.UI.refreshMwExList();
+        const box = document.getElementById("mwExSearch");
+        if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+      }, 120);
+    });
     // heat cell click -> jump to that day in month view (from Analytics it
     // also switches to the Calendar view, like the month cards do).
     document.addEventListener("click", (e) => {
