@@ -27,6 +27,7 @@ theme.*
 - 📅 **Calendar** — GitHub-style heatmap with intensity levels, a month view with a day panel (tap a day to drill in, tap elsewhere to return to the month summary), and subtle marking of your best day and the current month
 - 📏 **Body Progress** — weight, waist, neck, height… any measurement, any frequency. Trend charts with a Month/3M/6M/1Y horizon selector (Trend is recalculated inside the selected period: weekly buckets for Month/3M, monthly for 6M/1Y; Projection uses the recent ~90 days and stays identical across Views; Month projects 14 days, longer views add one extra calendar month; actual readings dominant, trend and projection faded, reliability labeled), a **Body composition** card (current BMI + estimated body fat %, computed from your records — no re-entry) and a quiet Journey summary (current, lowest/highest, total change) with 1–4 insight cards (key finding + expandable evidence)
 - 📈 **Analytics** — monthly workouts / calories / duration, average calories per workout, average duration per session, workouts by day of week, workout-type distribution, daily goal hit rates, a stacked **Workout / Rest / Missed by day of week** recovery breakdown (orange/blue/gray with eligible-day totals), and a year-over-year comparison (current vs previous year by default); the calendar is the sole home for the consistency heatmap
+- 💪 **My Workouts** — a reusable planning system (never a training log): an **Exercises** library with case-insensitive duplicate prevention, reusable **Workout Groups** with per-exercise sets / reps-or-duration / rest and drag-and-drop ordering, and multiple **Weekly Plan** templates with a default week, all seven days always visible, standalone exercises beside groups, planned rest days, and per-edit **this-week-only vs permanent** scope with automatic weekly reset
 - 💾 **Data & Backup** — a full-fidelity **JSON backup** front and center (the one that restores everything), plus a friendly **Excel workbook**, a local **PDF annual report** and CSV exports, with a safe import preview that adds & updates but never deletes — plus an **automatic backup reminder** so your JSON backups never go stale
 - 🧰 **Tools** — one tool at a time behind tabs: **BMI + body-fat calculator** (U.S. Navy method, male/female formulas) with a combined interpretation and a ⓘ explainer, a **TDEE calculator** (Mifflin-St Jeor + activity factor + maintain/lose/gain targets, prefilled from your profile), plus a weight converter
 - 🎯 **Goals** — daily **calorie (🔥)** and **duration (⏱️)** goals complete independently, plus a weekly active-days target and a **Rest days (this week)** recovery quota (`used / allowed`).
@@ -52,7 +53,7 @@ All data lives in your browser's **IndexedDB** — a real local database. Every
 change saves automatically (there is no "Save" button) and nothing is ever sent
 anywhere. Storage is per-browser, so to move data between browsers or computers:
 
-1. **Data → Export JSON backup** — a complete snapshot (workouts, measurements, settings), saved as `focus-workout-YYYY-MM-DD.json`.
+1. **Data → Export JSON backup** — a complete snapshot (workouts, measurements, settings, planning data), saved as `focus-workout-YYYY-MM-DD.json`.
 2. Move the file, then **Data → Import JSON backup** on the other side.
    Imports are deduplicated — importing twice never creates duplicates.
 

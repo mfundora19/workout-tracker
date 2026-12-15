@@ -164,8 +164,6 @@
     if (!patch || patch.items === undefined) merged.items = entryInputs(cur.items);
     var r = V().validateGroup(merged, { exerciseExists: function (eid) { return !!getExercise(eid); } });
     if (!r.ok) return r;
-    var keepRef = {};
-    (cur.items || []).forEach(function (it) { keepRef[it.exerciseId] = it.refId; });
     var items = r.value.items.map(function (cfg, i) {
       var prev = (cur.items || []).find(function (it) { return it.exerciseId === cfg.exerciseId; });
       return {
@@ -174,7 +172,6 @@
         durationSec: cfg.durationSec, restSec: cfg.restSec, notes: cfg.notes || ""
       };
     });
-    void keepRef;
     var rec = stamp(Object.assign({}, cur, r.value, {
       items: items, archived: cur.archived, createdAt: cur.createdAt
     }));
@@ -204,7 +201,6 @@
     items.forEach(function (it, i) { it.order = i; });
     var rec = stamp(Object.assign({}, cur, { items: items }));
     await S().mwSaveGroup(rec);
-    void opts;
     return pass({ group: rec });
   }
 

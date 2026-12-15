@@ -2,33 +2,128 @@
 
 My Workouts is a **planning system** between Analytics and Data. It never
 creates training records: a Weekly Plan is not evidence of training, and a
-Planned Rest Day is not a registered REST record.
+Planned Rest Day is not a registered REST record. Logging a workout still
+happens only through Quick Add and the workout records.
 
-## Layers
+Internal tabs (Settings-style chips): **Daily Plans** (default) →
+**Workout Groups** → **Exercises**. The data dependency runs the other way:
+Exercises → Workout Groups → Daily Plans.
 
-| Layer | Owns | Lives in |
-|---|---|---|
-| Exercises | Name, description, muscles, difficulty, equipment, instructions, notes | `mw_exercises` store |
-| Workout Groups | Name, muscles, difficulty, ordered exercise configs (sets, reps/duration, rest) | `mw_groups` store |
-| Weekly Plans | Name, seven-day template; per-day group references (with private instance copies) and standalone exercises | `mw_plans` store + `settings.myWorkoutsDefaultPlanId` |
-| Weekly Overrides | Granular current-week patches scoped to (plan, week, day) | `mw_overrides` store |
+## 1. Exercises — personal exercise library
 
-Business rules live in `app/js/myWorkouts/` (`dateUtils.js`, `validation.js`,
-`models.js`, `service.js`); persistence extensions live in `app/js/store.js`
-(DB v4); the section UI lives in `app/js/ui/views/myworkouts.js`.
+Each exercise is created once and reused everywhere. Only **Name** is
+required; description, target muscle groups, difficulty (1–10), equipment,
+instructions and personal notes are optional.
 
-## Key rules
+- **Uniqueness:** names are normalized (trim, collapse whitespace, Unicode
+  NFKC, case-fold) into a stable key. `Pull Ups`, `pull ups` and `PULL UPS`
+  are the same exercise. Enforced in the service layer for create and edit
+  (the edited record is never a duplicate of itself).
+- **Library tools:** case-insensitive search, A–Z / Z–A sort, muscle filter
+  (multi-muscle exercises appear under each muscle), `Uncategorized` filter,
+  equipment shown as metadata.
+- **Editing** updates the exercise everywhere it is referenced, but never
+  touches group- or plan-level sets/reps/duration/rest.
+- **Deleting** a referenced exercise is blocked with the list of places that
+  use it; archiving keeps all references working.
 
-- Exercise names are unique case-insensitively (Unicode-normalized key).
-- Reps and duration are mutually exclusive per exercise config.
-- Groups reference exercises; plans reference groups (private instance copy)
-  and standalone exercises. Renames never break references (stable ids).
-- Temporary edits (checkbox unchecked) become `mw_overrides` rows for the
-  current local week (Monday-first, honoring Settings → Week starts on).
-  They expire automatically when the next week begins.
-- Permanent edits (checkbox checked) update the plan template and drop only
-  the superseded current-week overrides.
-- Deleting an exercise/group that is still referenced is blocked with an
-  explanation; the UI shows where it is used.
-- All planning data is included in the JSON backup (`myworkouts` key) and
-  restored by id (add/update, never delete).
+## 2. Workout Groups — reusable combinations
+
+Groups bundle library exercises with their own per-exercise configuration.
+Multiple groups may target the same muscle; names are user-defined.
+
+- Each entry stores: exercise reference, order, optional sets, measurement
+  mode (**reps or duration, mutually exclusive**), optional rest interval.
+- **Sets** must be a positive integer when given; empty means `Not configured`.
+- **Duration** is stored in seconds and formatted for display (`45s`, `2 min`).
+- **Rest** is optional; `0` is an explicit configured value, empty means
+  unset. Rest never creates a REST record.
+- Reorder via drag-and-drop (HTML5) with Up/Down buttons as the
+  touch/keyboard alternative; order persists after reload.
+- Exercises are picked from the library via search; duplicates inside one
+  group are prevented; nothing is ever duplicated or auto-created.
+- Group difficulty is user-defined, never derived from exercises.
+- Deleting a group used by plans is blocked with an explanation; archiving
+  keeps plan copies working.
+
+## 3. Weekly Plan templates — Daily Plans
+
+A plan is a reusable seven-day template (Monday–Sunday), not a calendar
+assignment. Days hold group references, standalone exercises, a planned-rest
+flag and notes; empty days are allowed.
+
+- **Default plan:** the first plan becomes default automatically; at most one
+  default exists. Entering Daily Plans loads the default; switching plans in
+  the UI never changes the saved default (`Set as Default` is explicit).
+- Deleting the default requires choosing a replacement (or clears the
+  default when it was the last plan). Deleting a plan removes its
+  current-week tweaks but never touches exercises, groups or other plans.
+- **Duplicate** copies structure with fresh ids (no shared mutable state,
+  no copied overrides, never default).
+- All seven days always render; the current weekday gets a `Today` badge.
+
+## 4. Day composition
+
+- Add complete **groups** (the plan stores a private deep copy of the group
+  composition) and **standalone exercises** side by side on any day.
+- Group copies can be customized per plan: replace/add/remove/reorder
+  exercises and edit sets, reps/duration and rest — the reusable group and
+  every other plan stay untouched.
+- **Planned Rest Day** is a label only: no REST record, no quota use, no
+  statistics. It is exclusive with training entries — setting rest over
+  entries (or adding training to a rest day) asks for confirmation first.
+
+## 5. Temporary vs permanent changes
+
+Every day mutation carries a scope checkbox,
+`Save to the Weekly Plan permanently` (unchecked by default).
+
+- **Unchecked → current week only:** a granular override row is stored for
+  (plan, local week, day). It survives reloads and navigation, is isolated
+  per plan, and stops applying when the next local week begins (compared on
+  load — no timers). The week identity is the Monday-first local date
+  (`YYYY-MM-DD`), honoring Settings → Week starts on.
+- **Checked → template:** the plan template updates and the current view
+  reflects it immediately. Only the same-scope current-week overrides are
+  dropped; unrelated ones stay intact.
+- Group-instance edits use entry-level targets, so a permanent fix on one
+  exercise drops only that entry's temp override.
+
+## 6. Storage (IndexedDB v4)
+
+New stores: `mw_exercises` (keyPath `id`, index `norm`),
+`mw_groups`, `mw_plans`, `mw_overrides` (index `planWeek`
+`[planId+weekId]`). The default plan id lives in
+`settings.myWorkoutsDefaultPlanId`. Migration v3→v4 is additive and
+idempotent; `resetAll` clears the new stores too.
+
+- **Backup:** planning data travels in the JSON backup under the
+  `myworkouts` key and restores by id (add/update, never delete), verified by
+  a round-trip smoke test.
+- **Integrity:** stable ids everywhere; renames never break references;
+  plan saves run as whole-record writes; service results are
+  `{ ok, code, message }` with codes like `EXERCISE_NAME_DUPLICATE`,
+  `PLANNED_REST_CONFLICT`, `GROUP_IN_USE`, `PLAN_DEFAULT_REQUIRED`.
+
+## 7. Module responsibilities
+
+- `app/js/myWorkouts/dateUtils.js` — local dates, Monday-first week math.
+- `app/js/myWorkouts/validation.js` — centralized rules and error codes.
+- `app/js/myWorkouts/models.js` — factories (incl. instance-copy items) and
+  config summaries; `MUSCLE_SUGGESTIONS` taxonomy.
+- `app/js/myWorkouts/service.js` — business logic: CRUD, guards, effective
+  template+override view, canonical numeric configs.
+- `app/js/myWorkouts/index.js` — module presence check.
+- `app/js/store.js` — v4 migration, sanitizers, CRUD, backup/restore.
+- `app/js/ui/views/myworkouts.js` — tabs, Daily/Groups/Exercises UI, modals.
+- `app/js/app.js` — nav item, view routing, `mw-*` action delegation.
+
+## 8. Testing
+
+`app/tests/smoke-test.html` extends the suite: engine tests (validation,
+uniqueness, ranges, exclusivity, seven-day templates, default policy,
+override expiry across a simulated week boundary, supersede rules,
+referential blocks, backup round-trip, training-stat isolation) plus UI
+tests per tab (search/sort/filter, blocked deletes, editor reorder, plan
+bar and default flows, day composition, scope checkbox behavior, instance
+customization). Run: `"$FREEBUFF_BUN" app/scripts/run-smoke.mjs`.
