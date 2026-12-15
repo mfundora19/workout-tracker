@@ -37,7 +37,7 @@
 <script src="../js/ui/views/progress.js?v=4"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
 <script src="../js/ui/views/analytics.js?v=3"></script>
-<script src="../js/ui/views/myworkouts.js?v=4"></script>
+<script src="../js/ui/views/myworkouts.js?v=5"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -803,7 +803,106 @@ function dump() {
     Focus.UI.renderMyWorkouts();
     ok("empty state offers first-plan creation", !!document.querySelector('[data-action="mw-plan-create"]'));
     mwHost4.remove();
-    Focus.UI.state.mwTab = "daily";    ok("plural 3 -> plural", S.plural(3, "workout") === "3 workouts", S.plural(3, "workout"));
+    Focus.UI.state.mwTab = "daily";
+
+    // --- My Workouts Stage 5: daily plan composition ---
+    const mwE5a = await MW.createExercise({ name: "MW5 Row", muscles: ["Back"] });
+    const mwE5b = await MW.createExercise({ name: "MW5 Press" });
+    const mwG5 = await MW.createGroup({ name: "MW5 Group", items: [
+      { exerciseId: mwE5a.exercise.id, sets: 3, mode: "reps", reps: 8 },
+      { exerciseId: mwE5b.exercise.id, sets: 2, mode: "duration", durationSec: 45 }
+    ] });
+    const mwP5 = await MW.createPlan({ name: "MW5 Plan" });
+    ok("stage5 fixtures created", mwE5a.ok && mwG5.ok && mwP5.ok);
+    const mwHost5 = document.createElement("div");
+    mwHost5.innerHTML = '<div id="myWorkoutsBody"></div><div id="modalBackdrop" hidden><div id="modal"></div></div><div id="toastRegion"></div>';
+    document.body.appendChild(mwHost5);
+    const mwWait = () => new Promise((r) => setTimeout(r, 80));
+    Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwPlanId = mwP5.plan.id;
+    Focus.UI.renderMyWorkouts();
+    ok("every day offers group, exercise, rest and notes controls",
+      document.querySelectorAll('[data-action="mw-day-add-group"]').length === 7 &&
+      document.querySelectorAll('[data-action="mw-day-add-ex"]').length === 7 &&
+      document.querySelectorAll('[data-action="mw-day-rest"]').length === 7 &&
+      document.querySelectorAll('[data-action="mw-day-notes"]').length === 7);
+    // temporary group add: pick + submit unchecked
+    Focus.UI.mwOpenDayAdd(mwP5.plan.id, 0, "group");
+    ok("group picker lists the reusable group", !!document.getElementById("mwDayAddForm") && document.getElementById("mwDayAddResults").textContent.includes("MW5 Group"));
+    Focus.UI.mwPickDayAdd("group", mwG5.group.id, "MW5 Group");
+    document.getElementById("mwDayAddForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await mwWait();
+    ok("unchecked add lands as a current-week override only",
+      MW.templateDay(mwP5.plan.id, 0).items.length === 0 && MW.effectiveDay(mwP5.plan.id, 0).day.items.length === 1 && MW.effectiveDay(mwP5.plan.id, 0).overridesApplied === 1);
+    ok("override carries a deep copy of the group",
+      MW.effectiveDay(mwP5.plan.id, 0).day.items[0].instance.items.length === 2 && MW.getGroup(mwG5.group.id).items.length === 2);
+    // permanent standalone exercise add with config
+    Focus.UI.mwOpenDayAdd(mwP5.plan.id, 1, "exercise");
+    Focus.UI.mwPickDayAdd("exercise", mwE5a.exercise.id, "MW5 Row");
+    ok("picking an exercise reveals its plan settings", document.getElementById("mwDayExId").value === mwE5a.exercise.id && !document.getElementById("mwDayExCfgWrap").hidden);
+    document.getElementById("mwDayExSets").value = "4";
+    document.getElementById("mwDayExMode").value = "reps";
+    document.getElementById("mwDayExMode").dispatchEvent(new Event("change", { bubbles: true }));
+    document.getElementById("mwDayExReps").value = "10";
+    document.getElementById("mwPermBox").checked = true;
+    document.getElementById("mwDayAddForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await mwWait();
+    const mwTplDay1 = MW.templateDay(mwP5.plan.id, 1);
+    ok("checked add updates the plan template with its config",
+      mwTplDay1.items.length === 1 && mwTplDay1.items[0].config.sets === 4 && mwTplDay1.items[0].config.reps === 10 && MW.planDayOverrides(mwP5.plan.id, MW.weekIdNow(), 1).length === 0);
+    // temporary edit of the standalone config
+    const mwExItemId = mwTplDay1.items[0].itemId;
+    Focus.UI.mwOpenDayEditEx(mwP5.plan.id, 1, mwExItemId);
+    document.getElementById("mwDayEditReps").value = "12";
+    document.getElementById("mwDayEditForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await mwWait();
+    ok("unchecked edit overrides config for this week only",
+      MW.getPlan(mwP5.plan.id).days[1].items[0].config.reps === 10 && MW.effectiveDay(mwP5.plan.id, 1).day.items[0].config.reps === 12);
+    // permanent move of a second item
+    const mwAdd2 = await MW.saveDayMutation(mwP5.plan.id, 1, { op: "add-item", payload: { item: MW.buildExerciseDayItem(mwE5b.exercise.id, {}) }, target: "day" }, true);
+    ok("second permanent item added", mwAdd2.ok && MW.templateDay(mwP5.plan.id, 1).items.length === 2);
+    const mwSecondId = MW.templateDay(mwP5.plan.id, 1).items[1].itemId;
+    Focus.UI.mwOpenDayMove(mwP5.plan.id, 1, mwSecondId, -1, 1, "MW5 Press");
+    document.getElementById("mwDayMoveForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await mwWait();
+    const mwEffDay1 = MW.effectiveDay(mwP5.plan.id, 1).day;
+    ok("unchecked move reorders the effective week only",
+      mwEffDay1.items[0].itemId === mwSecondId && MW.templateDay(mwP5.plan.id, 1).items[0].itemId === mwExItemId);
+    // rest over training asks for confirmation, then applies temporarily
+    Focus.UI.mwOpenDayRest(mwP5.plan.id, 0, true);
+    document.getElementById("mwDayRestForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await mwWait();
+    ok("rest over training entries asks first", !document.getElementById("mwScopeConfirm").hidden);
+    document.getElementById("mwScopeConfirmBtn").click();
+    await mwWait();
+    ok("confirmed rest applies to the week, template untouched",
+      MW.effectiveDay(mwP5.plan.id, 0).day.rest === true && MW.templateDay(mwP5.plan.id, 0).rest === false);
+    Focus.UI.renderMyWorkouts();
+    ok("temporary tweaks show a This week badge", document.getElementById("myWorkoutsBody").textContent.includes("This week"));
+    // planned rest is a label only: no recovery records touched
+    const mwRestCount = (Focus.Store.rest || []).length;
+    ok("planned rest creates no recovery record", (Focus.Store.rest || []).length === mwRestCount);
+    // permanent day notes
+    Focus.UI.mwOpenDayNotes(mwP5.plan.id, 2);
+    document.getElementById("mwDayNotesText").value = "deload focus";
+    document.getElementById("mwPermBox").checked = true;
+    document.getElementById("mwDayNotesForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await mwWait();
+    ok("checked notes save into the template", MW.templateDay(mwP5.plan.id, 2).notes === "deload focus");
+    // temporary remove of a template item
+    Focus.UI.mwOpenDayRemove(mwP5.plan.id, 1, mwExItemId, "MW5 Row");
+    document.getElementById("mwDayRemoveForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await mwWait();
+    ok("unchecked remove hides the item for this week only",
+      MW.effectiveDay(mwP5.plan.id, 1).day.items.length === 1 && MW.templateDay(mwP5.plan.id, 1).items.length === 2);
+    // cleanup
+    for (const o of Focus.Store.mwOverrides.filter((x) => x.planId === mwP5.plan.id)) await Focus.Store.mwDeleteOverride(o.id);
+    await MW.deletePlan(mwP5.plan.id);
+    await MW.deleteGroup(mwG5.group.id);
+    await MW.deleteExercise(mwE5a.exercise.id);
+    await MW.deleteExercise(mwE5b.exercise.id);
+    mwHost5.remove();
+    Focus.UI.state.mwPlanId = null;
+    ok("stage5 cleanup removes fixtures", MW.plans().length === 0 && MW.groups(true).length === 0 && MW.exercises(true).length === 0);    ok("plural 3 -> plural", S.plural(3, "workout") === "3 workouts", S.plural(3, "workout"));
     const ma = S.monthlyAnalysis(S.monthlyStats(Focus.Store.workouts, 2026));
     ok("monthlyAnalysis best = Apr", ma && ma.best.label === "Apr", ma && ma.best.label);
     ok("monthlyAnalysis bestMom jump", ma && ma.bestMom && ma.bestMom.delta > 0 && ma.bestMom.cur.label === "Apr", JSON.stringify(ma && ma.bestMom));

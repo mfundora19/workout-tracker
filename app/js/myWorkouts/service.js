@@ -518,6 +518,14 @@
     var plan = getPlan(planId);
     if (!plan) return fail("PLAN_NOT_FOUND", "This weekly plan no longer exists.");
     if (dayIndex < 0 || dayIndex > 6) return fail("WEEKLY_OVERRIDE_INVALID", "Pick one of the seven weekdays.");
+    // Store canonical numbers, not form strings, for plan exercise configs.
+    if (mut && mut.op === "update-item" && mut.payload && mut.payload.patch && mut.payload.patch.config) {
+      mut = Object.assign({}, mut, {
+        payload: Object.assign({}, mut.payload, {
+          patch: Object.assign({}, mut.payload.patch, { config: canonPlanConfig(mut.payload.patch.config) })
+        })
+      });
+    }
     var vr = V().validateOverride({ planId: planId, weekId: weekIdNow(), dayIndex: dayIndex, op: mut.op, payload: mut.payload || {} });
     if (!vr.ok) return vr;
 
@@ -649,9 +657,27 @@
     return M().newPlanGroupItem(g);
   }
 
+  function canonPlanConfig(c) {
+    c = c || {};
+    var canon = function (v, check) {
+      if (v == null || v === "") return null;
+      var r = check(v);
+      return r.ok ? r.value : v;
+    };
+    var mode = c.mode === "reps" || c.mode === "duration" ? c.mode : null;
+    return {
+      sets: canon(c.sets, V().checkSets),
+      mode: mode,
+      reps: mode === "reps" ? canon(c.reps, V().checkReps) : null,
+      durationSec: mode === "duration" ? canon(c.durationSec, V().checkDurationSec) : null,
+      restSec: canon(c.restSec, V().checkRestSec),
+      notes: c.notes != null ? String(c.notes).slice(0, 1000) : ""
+    };
+  }
+
   function buildExerciseDayItem(exerciseId, cfg) {
     if (!getExercise(exerciseId)) return null;
-    return M().newPlanExerciseItem(exerciseId, cfg || {});
+    return M().newPlanExerciseItem(exerciseId, canonPlanConfig(cfg));
   }
 
   function describeUsage(usage) {

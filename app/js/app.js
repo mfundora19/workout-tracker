@@ -764,6 +764,30 @@
         case "mw-plan-duplicate":
           Focus.UI.mwDuplicatePlan(id);
           break;
+        case "mw-day-add-group":
+          Focus.UI.mwOpenDayAdd(target.dataset.plan, Number(target.dataset.day), "group");
+          break;
+        case "mw-day-add-ex":
+          Focus.UI.mwOpenDayAdd(target.dataset.plan, Number(target.dataset.day), "exercise");
+          break;
+        case "mw-day-pick":
+          Focus.UI.mwPickDayAdd(target.dataset.kind, target.dataset.ref, target.dataset.name);
+          break;
+        case "mw-day-edit-ex":
+          Focus.UI.mwOpenDayEditEx(target.dataset.plan, Number(target.dataset.day), target.dataset.item);
+          break;
+        case "mw-day-move":
+          Focus.UI.mwOpenDayMove(target.dataset.plan, Number(target.dataset.day), target.dataset.item, target.dataset.dir, target.dataset.order, target.dataset.name);
+          break;
+        case "mw-day-remove":
+          Focus.UI.mwOpenDayRemove(target.dataset.plan, Number(target.dataset.day), target.dataset.item, target.dataset.name);
+          break;
+        case "mw-day-rest":
+          Focus.UI.mwOpenDayRest(target.dataset.plan, Number(target.dataset.day), target.dataset.rest === "1");
+          break;
+        case "mw-day-notes":
+          Focus.UI.mwOpenDayNotes(target.dataset.plan, Number(target.dataset.day));
+          break;
         case "set-workout-reminder": {
           const on = target.dataset.setWorkoutReminder === "on";
           const apply = () => Focus.Store.setSetting("workoutReminder", on).then(() => {

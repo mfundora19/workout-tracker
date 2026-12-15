@@ -14,6 +14,23 @@
 .mw-default-badge { background: var(--accent-soft); color: var(--accent); align-self: center; }
 .mw-plan-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .mw-danger-link { color: var(--danger); }
+.mw-day-badges { display: inline-flex; gap: 6px; margin-left: 8px; }
+.mw-temp-badge { background: var(--warn-soft, var(--surface-3)); color: var(--warn, var(--text-dim)); }
+.mw-day-controls { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 10px; }
+.mw-day-item { margin-top: 8px; }
+.mw-day-item .mw-item { margin-top: 0; }
+.mw-item-controls { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+.mw-item-sub { margin-left: auto; font-size: 11px; color: var(--text-faint); font-weight: 600; }
+.mw-inst { font-size: 12.5px; margin-top: 6px; color: var(--text-dim); }
+.mw-inst summary { cursor: pointer; }
+.mw-inst ul { margin: 4px 0 0; padding-left: 18px; }
+.mw-inst li { margin-bottom: 2px; }
+.mw-inst li span { color: var(--text-faint); margin-left: 6px; }
+.mw-perm { align-items: flex-start; margin: 12px 0 4px; }
+.mw-scope-hint { font-size: 12px; color: var(--text-faint); }
+.mw-confirm-warn { background: var(--warn-soft, var(--surface-2)); border: 1px solid var(--warn, var(--border)); border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+.mw-confirm-warn p { margin: 0 0 8px; font-size: 13px; }
+.mw-picked { font-size: 13px; margin: 0 0 6px; }
 .mw-today-badge { background: var(--info-soft); color: var(--info); }
 
 /* Seven-day grid: always all seven days, wraps on narrow screens. */
