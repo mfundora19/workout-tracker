@@ -193,6 +193,8 @@ html.no-anim .emoji-opt:hover { transform: none; }
 
 /* ---------- Quick add ---------- */
 .quick-add { background: linear-gradient(135deg, var(--accent-soft), transparent 60%), var(--surface); }
+/* Raise the quick-add card only while the emoji picker floats over other cards. */
+.quick-add.is-emoji-open { position: relative; z-index: 40; }
 .quick-add .form-grid { grid-template-columns: 1.1fr 1fr 1fr .9fr; }
 .quick-actions { display: flex; gap: 10px; margin-top: 4px; }
 .quick-actions .btn { flex: 1; }

@@ -581,6 +581,8 @@
     grid.hidden = !open;
     btn.classList.toggle("is-open", open);
     btn.setAttribute("aria-expanded", String(open));
+    const card = grid.closest(".quick-add");
+    if (card) card.classList.toggle("is-emoji-open", open);
     if (open) grid.querySelector(".emoji-opt.is-on")?.focus({ preventScroll: true });
   }
 
