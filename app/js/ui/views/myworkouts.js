@@ -243,22 +243,244 @@
     });
   }
 
+  /* ---------------- Workout Groups tab (Stage 3: reusable groups) ---------------- */
+
   function groupsHTML() {
-    var list = MW().groups();
+    var search = state.mwGrSearch || "";
+    var showArch = state.mwGrArchived === true;
+    return "\n      <div class=\"mw-toolbar\">\n        <input class=\"input search\" id=\"mwGrSearch\" type=\"search\" placeholder=\"Search groups…\" value=\"" + esc(search) + "\" aria-label=\"Search groups\">\n        <button class=\"btn btn-primary\" data-action=\"mw-gr-create\">" + icon("plus") + " New group</button>\n      </div>\n      <label class=\"mw-check\"><input type=\"checkbox\" id=\"mwGrArchived\"" + (showArch ? " checked" : "") + "> Show archived</label>\n      <div class=\"mw-list\" id=\"mwGrList\">" + groupRowsHTML() + "</div>";
+  }
+
+  function groupRowsHTML() {
+    var q = (state.mwGrSearch || "").trim().toLowerCase();
+    var list = MW().groups(state.mwGrArchived === true);
+    if (q) list = list.filter(function (g) { return g.name.toLowerCase().indexOf(q) !== -1; });
+    list = list.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
     if (!list.length) {
-      return "<div class=\"empty-state card big-card\">\n        <div class=\"es-icon\">" + icon("database") + "</div>\n        <h3>No workout groups yet</h3>\n        <p>Bundle exercises from your library into reusable groups — “Back A”, “Legs A”, “Upper Body A”.</p>\n      </div>";
+      return "<div class=\"empty-state card\"><h3>No matches</h3><p>No groups match this search. Clear it or create a new group.</p></div>";
     }
-    return "<div class=\"mw-list\">" + list.map(function (g) {
-      return "<div class=\"card mw-row\"><div><b>" + esc(g.name) + "</b><p class=\"desc\">" +
-        (g.items || []).length + " exercise" + ((g.items || []).length === 1 ? "" : "s") +
-        (g.description ? " · " + esc(g.description) : "") + "</p></div></div>";
-    }).join("") + "</div>";
+    return list.map(function (g) {
+      var use = MW().groupUsage(g.id);
+      var items = (g.items || []).slice().sort(function (a, b) { return a.order - b.order; });
+      var preview = items.slice(0, 3).map(function (it) {
+        var ex = MW().getExercise(it.exerciseId);
+        return esc(ex ? ex.name : "Missing");
+      }).join(", ") + (items.length > 3 ? " +" + (items.length - 3) + " more" : "");
+      return "<div class=\"card mw-row" + (g.archived ? " is-archived\"" : "\"") + ">" +
+        "<div class=\"mw-row-main\"><div><b>" + esc(g.name) + "</b>" +
+        (g.archived ? " <span class=\"badge mw-arch-badge\">Archived</span>" : "") +
+        "<p class=\"desc\">" + groupMetaHTML(g) + (use.plans.length ? " · in " + use.plans.length + " plan" + (use.plans.length === 1 ? "" : "s") : "") + "</p>" +
+        (preview ? "<p class=\"desc mw-preview\">" + preview + "</p>" : "") + "</div>" +
+        "<div class=\"mw-row-actions\">" +
+        "<button class=\"mini-btn\" data-action=\"mw-gr-open\" data-id=\"" + esc(g.id) + "\" title=\"Open editor\">" + icon("pencil") + "</button>" +
+        "<button class=\"mini-btn\" data-action=\"mw-gr-archive\" data-id=\"" + esc(g.id) + "\" title=\"" + (g.archived ? "Unarchive" : "Archive") + "\">" + (g.archived ? "↩" : "📦") + "</button>" +
+        "<button class=\"mini-btn danger\" data-action=\"mw-gr-delete\" data-id=\"" + esc(g.id) + "\" title=\"Delete\">" + icon("trash") + "</button>" +
+        "</div></div></div>";
+    }).join("");
+  }
+
+  function groupMetaHTML(g) {
+    var bits = [(g.items || []).length + " exercise" + ((g.items || []).length === 1 ? "" : "s")];
+    if ((g.muscles || []).length) bits.push(esc(g.muscles.join(", ")));
+    if (g.difficulty != null) bits.push("difficulty " + g.difficulty + "/10");
+    return bits.join(" · ");
+  }
+
+  function refreshGrList() {
+    var el = document.getElementById("mwGrList");
+    if (el) el.innerHTML = groupRowsHTML();
+  }
+
+  /* Group editor modal: fields + ordered, configurable exercise rows. */
+  var editingGroupId = null;
+
+  function groupEditorHTML(group) {
+    var g = group || { name: "", description: "", muscles: [], difficulty: null, items: [] };
+    var diffOpts = ["<option value=\"\">Not set</option>"]
+      .concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) {
+        return "<option value=\"" + n + "\"" + (Number(g.difficulty) === n ? " selected" : "") + ">" + n + " / 10</option>";
+      })).join("");
+    var items = (g.items || []).slice().sort(function (a, b) { return a.order - b.order; });
+    return "\n      <h2>" + (g.id ? "Edit group" : "New group") + "</h2>\n      <p class=\"modal-sub\">Groups reuse library exercises. Sets, reps, duration and rest set here belong to the group — not to the exercise.</p>\n      <form id=\"mwGrForm\">\n        <div class=\"field\"><label for=\"mwGrName\">Group name *</label>\n          <input class=\"input\" id=\"mwGrName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(g.name || "") + "\" placeholder=\"e.g. Back A\"></div>\n        <div class=\"form-grid\">\n          <div class=\"field\"><label>Target muscles <span class=\"mw-opt\">(optional)</span></label>" + groupMuscleHTML(g.muscles) + "</div>\n          <div class=\"field\"><label for=\"mwGrDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            <select class=\"select\" id=\"mwGrDifficulty\">" + diffOpts + "</select></div>\n        </div>\n        <div class=\"field\"><label for=\"mwGrDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwGrDesc\" rows=\"2\" maxlength=\"2000\" placeholder=\"What is this group for…\">" + esc(g.description || "") + "</textarea></div>\n        <div class=\"field\"><label>Exercises</label>\n          <input class=\"input mw-searchrow\" id=\"mwGrAddSearch\" type=\"search\" placeholder=\"Search the exercise library…\" aria-label=\"Search exercises to add\">\n          <div id=\"mwGrAddResults\" class=\"mw-addresults\"></div>\n          <div id=\"mwGrEntries\">" + items.map(entryRowHTML).join("") + "</div>\n          <p class=\"mw-hint\" id=\"mwGrEmptyHint\"" + (items.length ? " hidden" : "") + ">No exercises yet — add at least one to complete the group. Missing an exercise? <button type=\"button\" class=\"linkbtn\" data-action=\"mw-goto-exercises\">Create it in Exercises</button>.</p>\n        </div>\n        <p class=\"form-error\" id=\"mwGrError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (g.id ? "Save group" : "Create group") + "</button>\n        </div>\n      </form>";
+  }
+
+  function groupMuscleHTML(selected) {
+    var sel = {};
+    (selected || []).forEach(function (m) { sel[m] = true; });
+    var sugg = Focus.MyWorkoutsModels.MUSCLE_SUGGESTIONS;
+    var extra = (selected || []).filter(function (m) { return sugg.indexOf(m) === -1; });
+    return "<div class=\"mw-checkgrid\">" + sugg.map(function (m) {
+      return "<label class=\"mw-check\"><input type=\"checkbox\" name=\"gmuscles\" value=\"" + esc(m) + "\"" + (sel[m] ? " checked" : "") + "> " + esc(m) + "</label>";
+    }).join("") + "</div>" +
+      "<input class=\"input\" id=\"mwGrMusclesCustom\" type=\"text\" placeholder=\"Other muscles, comma-separated\" value=\"" + esc(extra.join(", ")) + "\">";
+  }
+
+  function entryRowHTML(it) {
+    var ex = MW().getExercise(it.exerciseId);
+    var name = ex ? ex.name : "Missing exercise";
+    var mode = it.mode === "reps" || it.mode === "duration" ? it.mode : "";
+    return "<div class=\"mw-entry\" draggable=\"true\" data-exid=\"" + esc(it.exerciseId) + "\">" +
+      "<span class=\"mw-grip\" title=\"Drag to reorder\">⋮⋮</span>" +
+      "<div class=\"mw-entry-main\">" +
+      "<b>" + esc(name) + "</b>" +
+      "<div class=\"mw-entry-grid\">" +
+      "<label>Sets<input class=\"input input-sm\" data-f=\"sets\" type=\"number\" min=\"1\" max=\"100\" step=\"1\" placeholder=\"—\" value=\"" + (it.sets == null ? "" : it.sets) + "\"></label>" +
+      "<label>Mode<select class=\"select input-sm\" data-f=\"mode\"><option value=\"\">Not set</option><option value=\"reps\"" + (mode === "reps" ? " selected" : "") + ">Reps</option><option value=\"duration\"" + (mode === "duration" ? " selected" : "") + ">Duration</option></select></label>" +
+      "<label class=\"mw-entry-val\" data-for=\"reps\"" + (mode === "reps" ? "" : " hidden") + ">Reps<input class=\"input input-sm\" data-f=\"reps\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"e.g. 8\" value=\"" + (it.reps == null ? "" : it.reps) + "\"></label>" +
+      "<label class=\"mw-entry-val\" data-for=\"duration\"" + (mode === "duration" ? "" : " hidden") + ">Seconds<input class=\"input input-sm\" data-f=\"durationSec\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"e.g. 60\" value=\"" + (it.durationSec == null ? "" : it.durationSec) + "\"></label>" +
+      "<label>Rest (s)<input class=\"input input-sm\" data-f=\"restSec\" type=\"number\" min=\"0\" max=\"3600\" step=\"1\" placeholder=\"—\" value=\"" + (it.restSec == null ? "" : it.restSec) + "\"></label>" +
+      "</div>" +
+      "<div class=\"mw-entry-foot\">" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-gr-move\" data-exid=\"" + esc(it.exerciseId) + "\" data-dir=\"-1\" title=\"Move up\">↑</button>" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-gr-move\" data-exid=\"" + esc(it.exerciseId) + "\" data-dir=\"1\" title=\"Move down\">↓</button>" +
+      "<button type=\"button\" class=\"mini-btn danger\" data-action=\"mw-gr-remove-entry\" data-exid=\"" + esc(it.exerciseId) + "\" title=\"Remove\">" + icon("trash") + "</button>" +
+      "</div></div></div>";
+  }
+
+  function blankEntry(exerciseId) {
+    return { exerciseId: exerciseId, sets: null, mode: null, reps: null, durationSec: null, restSec: null, notes: "" };
+  }
+
+  function refreshGrAddResults() {
+    var box = document.getElementById("mwGrAddResults");
+    var search = document.getElementById("mwGrAddSearch");
+    if (!box) return;
+    var present = {};
+    Array.from(document.querySelectorAll("#mwGrEntries .mw-entry")).forEach(function (r) { present[r.dataset.exid] = true; });
+    var q = search ? search.value.trim().toLowerCase() : "";
+    var cands = MW().exercises().filter(function (e) { return !present[e.id]; });
+    if (q) cands = cands.filter(function (e) { return e.name.toLowerCase().indexOf(q) !== -1; });
+    cands = cands.slice(0, 8);
+    box.innerHTML = cands.length ? cands.map(function (e) {
+      return "<button type=\"button\" class=\"mw-addrow\" data-action=\"mw-gr-add\" data-exid=\"" + esc(e.id) + "\"><b>" + esc(e.name) + "</b><span>" + (((e.muscles || []).length ? esc(e.muscles.join(", ")) : "Uncategorized")) + "</span><span class=\"mw-add\">+ Add</span></button>";
+    }).join("") : "<p class=\"mw-hint\">" + (q ? "No matches — clear the search or create the exercise in Exercises first." : "All library exercises are already in this group.") + "</p>";
+  }
+
+  function openGroupEditor(id) {
+    var g = id ? MW().getGroup(id) : null;
+    if (id && !g) { Focus.UI.toast("This group no longer exists.", "warn"); return; }
+    editingGroupId = id || null;
+    Focus.UI.openModal(groupEditorHTML(g), {
+      onOpen: function () {
+        refreshGrAddResults();
+        var search = document.getElementById("mwGrAddSearch");
+        if (search) search.addEventListener("input", refreshGrAddResults);
+        var entries = document.getElementById("mwGrEntries");
+        // Mode toggle: reps vs duration inputs are mutually exclusive.
+        entries.addEventListener("change", function (e) {
+          if (!e.target.matches('[data-f="mode"]')) return;
+          var row = e.target.closest(".mw-entry");
+          row.querySelector('[data-for="reps"]').hidden = e.target.value !== "reps";
+          row.querySelector('[data-for="duration"]').hidden = e.target.value !== "duration";
+        });
+        // Drag-and-drop reorder (up/down buttons are the touch alternative).
+        var dragId = null;
+        entries.addEventListener("dragstart", function (e) {
+          var row = e.target.closest(".mw-entry");
+          if (!row) return;
+          dragId = row.dataset.exid;
+          e.dataTransfer.effectAllowed = "move";
+          try { e.dataTransfer.setData("text/plain", dragId); } catch (err) { /* older browsers */ }
+        });
+        entries.addEventListener("dragover", function (e) {
+          if (!dragId) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+        });
+        entries.addEventListener("drop", function (e) {
+          var over = e.target.closest(".mw-entry");
+          if (!dragId || !over || over.dataset.exid === dragId) return;
+          e.preventDefault();
+          var dragged = entries.querySelector('[data-exid="' + dragId + '"]');
+          if (!dragged) return;
+          var rect = over.getBoundingClientRect();
+          var after = (e.clientY - rect.top) > rect.height / 2;
+          entries.insertBefore(dragged, after ? over.nextSibling : over);
+          dragId = null;
+        });
+        entries.addEventListener("dragend", function () { dragId = null; });
+      },
+      onSubmit: function (f, ctl) {
+        var err = f.querySelector("#mwGrError");
+        var muscles = Array.from(f.querySelectorAll('input[name="gmuscles"]:checked')).map(function (c) { return c.value; });
+        f.querySelector("#mwGrMusclesCustom").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
+          .forEach(function (m) { if (muscles.indexOf(m) === -1) muscles.push(m); });
+        var items = Array.from(f.querySelectorAll("#mwGrEntries .mw-entry")).map(function (row) {
+          var val = function (k) {
+            var input = row.querySelector('[data-f="' + k + '"]');
+            return input ? input.value : "";
+          };
+          var mode = val("mode") || null;
+          return {
+            exerciseId: row.dataset.exid,
+            sets: val("sets"), mode: mode,
+            reps: mode === "reps" ? val("reps") : "",
+            durationSec: mode === "duration" ? val("durationSec") : "",
+            restSec: val("restSec"), notes: ""
+          };
+        });
+        var payload = {
+          name: f.querySelector("#mwGrName").value,
+          description: f.querySelector("#mwGrDesc").value,
+          muscles: muscles,
+          difficulty: f.querySelector("#mwGrDifficulty").value,
+          items: items
+        };
+        var done = function (res) {
+          if (!res.ok) { err.textContent = res.message; err.hidden = false; return; }
+          ctl.close();
+          Focus.UI.toast(editingGroupId ? "Group updated" : "Group created 🗂️");
+        };
+        if (editingGroupId) MW().updateGroup(editingGroupId, payload).then(done);
+        else MW().createGroup(payload).then(done);
+      }
+    });
+  }
+
+  function moveEntryRow(exerciseId, dir) {
+    var entries = document.getElementById("mwGrEntries");
+    if (!entries) return;
+    var rows = Array.from(entries.querySelectorAll(".mw-entry"));
+    var i = rows.findIndex(function (r) { return r.dataset.exid === exerciseId; });
+    if (i === -1) return;
+    var j = Math.max(0, Math.min(rows.length - 1, i + Number(dir)));
+    if (i === j) return;
+    entries.insertBefore(rows[i], j > i ? rows[j].nextSibling : rows[j]);
+  }
+
+  function deleteGroupFlow(id) {
+    var g = MW().getGroup(id);
+    if (!g) return;
+    var use = MW().groupUsage(id);
+    if (use.plans.length) {
+      var names = {};
+      use.plans.forEach(function (u) { names[u.planName] = true; });
+      Focus.UI.openModal("\n        <h2>Can't delete “" + esc(g.name) + "”</h2>\n        <p class=\"modal-sub\">This group is still used in " + esc(Object.keys(names).join(" · ")) + ". The plan keeps its own customized copy, so deleting the group would leave those days pointing at nothing. Archive it instead.</p>\n        <div class=\"modal-actions\">\n          <button class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button class=\"btn btn-primary\" data-action=\"mw-gr-archive\" data-id=\"" + esc(g.id) + "\" data-from-modal=\"1\">📦 Archive instead</button>\n        </div>");
+      return;
+    }
+    Focus.UI.confirmDialog({
+      title: "Delete group?",
+      message: "“" + g.name + "” will be permanently removed. The exercises stay in your library.",
+      onConfirm: function () { MW().deleteGroup(id).then(function () { Focus.UI.toast("Group deleted"); }); }
+    });
+  }
+
+  function archiveGroupFlow(id, fromModal) {
+    var g = MW().getGroup(id);
+    if (!g) return;
+    MW().archiveGroup(id, !g.archived).then(function () {
+      if (fromModal) Focus.UI.closeModal();
+      Focus.UI.toast(g.archived ? "Group unarchived" : "Group archived 📦 — plans keep their copies");
+    });
   }
 
   Object.assign(Focus.UI, {
     renderMyWorkouts: renderMyWorkouts, mwCurrentTab: currentTab, mwCurrentPlan: currentPlan,
-    refreshMwExList: refreshExList,
+    refreshMwExList: refreshExList, refreshMwGrList: refreshGrList,
     mwOpenExerciseForm: openExerciseForm, mwOpenExerciseDetail: openExerciseDetail,
-    mwDeleteExercise: deleteExerciseFlow, mwArchiveExercise: archiveExerciseFlow
+    mwDeleteExercise: deleteExerciseFlow, mwArchiveExercise: archiveExerciseFlow,
+    mwOpenGroupEditor: openGroupEditor, mwDeleteGroup: deleteGroupFlow, mwArchiveGroup: archiveGroupFlow,
+    mwMoveEntryRow: moveEntryRow, mwGroupBlankEntry: blankEntry, mwGroupEntryRowHTML: entryRowHTML,
+    mwRefreshGrAddResults: refreshGrAddResults
   });
 })(window.Focus);

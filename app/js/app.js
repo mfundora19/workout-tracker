@@ -352,6 +352,7 @@
       if (e.target.id === "mwExSort") { Focus.UI.state.mwExSort = e.target.value; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwExMuscle") { Focus.UI.state.mwExMuscle = e.target.value; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwExArchived") { Focus.UI.state.mwExArchived = e.target.checked; Focus.UI.refreshMwExList(); }
+      if (e.target.id === "mwGrArchived") { Focus.UI.state.mwGrArchived = e.target.checked; Focus.UI.refreshMwGrList(); }
     });
 
     // quick add: switch between workout and measurement modes (persisted so
@@ -708,6 +709,47 @@
         case "mw-ex-archive":
           Focus.UI.mwArchiveExercise(id, target.dataset.fromModal === "1");
           break;
+        case "mw-gr-create":
+          Focus.UI.mwOpenGroupEditor(null);
+          break;
+        case "mw-gr-open":
+          Focus.UI.mwOpenGroupEditor(id);
+          break;
+        case "mw-gr-delete":
+          Focus.UI.mwDeleteGroup(id);
+          break;
+        case "mw-gr-archive":
+          Focus.UI.mwArchiveGroup(id, target.dataset.fromModal === "1");
+          break;
+        case "mw-gr-add": {
+          const entriesBox = document.getElementById("mwGrEntries");
+          const addId = target.dataset.exid;
+          if (entriesBox && addId && !entriesBox.querySelector('[data-exid="' + addId + '"]')) {
+            entriesBox.insertAdjacentHTML("beforeend", Focus.UI.mwGroupEntryRowHTML(Focus.UI.mwGroupBlankEntry(addId)));
+            const hint = document.getElementById("mwGrEmptyHint");
+            if (hint) hint.hidden = true;
+            Focus.UI.mwRefreshGrAddResults();
+          }
+          break;
+        }
+        case "mw-gr-remove-entry": {
+          const row = target.closest(".mw-entry");
+          if (row) row.remove();
+          if (!document.querySelector("#mwGrEntries .mw-entry")) {
+            const hint = document.getElementById("mwGrEmptyHint");
+            if (hint) hint.hidden = false;
+          }
+          Focus.UI.mwRefreshGrAddResults();
+          break;
+        }
+        case "mw-gr-move":
+          Focus.UI.mwMoveEntryRow(target.dataset.exid, target.dataset.dir);
+          break;
+        case "mw-goto-exercises":
+          Focus.UI.closeModal();
+          Focus.UI.state.mwTab = "exercises";
+          renderCurrent();
+          break;
         case "set-workout-reminder": {
           const on = target.dataset.setWorkoutReminder === "on";
           const apply = () => Focus.Store.setSetting("workoutReminder", on).then(() => {
@@ -1025,13 +1067,14 @@
     // toolbar, so the caret never jumps while typing.
     let mwExSearchT = null;
     document.addEventListener("input", (e) => {
-      if (e.target.id !== "mwExSearch") return;
+      if (e.target.id !== "mwExSearch" && e.target.id !== "mwGrSearch") return;
+      const boxId = e.target.id;
       const v = e.target.value;
       clearTimeout(mwExSearchT);
       mwExSearchT = setTimeout(() => {
-        Focus.UI.state.mwExSearch = v;
-        Focus.UI.refreshMwExList();
-        const box = document.getElementById("mwExSearch");
+        if (boxId === "mwExSearch") { Focus.UI.state.mwExSearch = v; Focus.UI.refreshMwExList(); }
+        else { Focus.UI.state.mwGrSearch = v; Focus.UI.refreshMwGrList(); }
+        const box = document.getElementById(boxId);
         if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
       }, 120);
     });

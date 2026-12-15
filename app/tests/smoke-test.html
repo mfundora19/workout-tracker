@@ -37,7 +37,7 @@
 <script src="../js/ui/views/progress.js?v=4"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
 <script src="../js/ui/views/analytics.js?v=3"></script>
-<script src="../js/ui/views/myworkouts.js?v=2"></script>
+<script src="../js/ui/views/myworkouts.js?v=3"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -697,7 +697,65 @@ function dump() {
     await MW.deleteGroup(mwG.group.id);
     mwHost2.remove();
     Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwExSearch = ""; Focus.UI.state.mwExMuscle = "";
-    ok("stage2 cleanup removes fixtures", mwDelA.ok && MW.exercises(true).length === 0 && MW.groups(true).length === 0);    ok("plural 3 -> plural", S.plural(3, "workout") === "3 workouts", S.plural(3, "workout"));
+    ok("stage2 cleanup removes fixtures", mwDelA.ok && MW.exercises(true).length === 0 && MW.groups(true).length === 0);
+
+    // --- My Workouts Stage 3: Workout Groups UI + reusable configs ---
+    const mwE1 = await MW.createExercise({ name: "MW3 Row" });
+    const mwE2 = await MW.createExercise({ name: "MW3 Press", muscles: ["Chest"] });
+    const mwE3 = await MW.createExercise({ name: "MW3 Plank" });
+    const mwGE = await MW.createGroup({ name: "MW3 Group", muscles: ["Back"], difficulty: 6, items: [
+      { exerciseId: mwE1.exercise.id, sets: 3, mode: "reps", reps: 8, restSec: 60 },
+      { exerciseId: mwE3.exercise.id, sets: 3, mode: "duration", durationSec: 45 }
+    ] });
+    ok("stage3 group created", mwGE.ok && mwGE.group.items.length === 2);
+    const mwGE2 = await MW.createGroup({ name: "MW3 Other", items: [{ exerciseId: mwE1.exercise.id, sets: 4, mode: "reps", reps: 12 }] });
+    ok("same exercise reused across groups with different config", mwGE2.ok && mwGE2.group.items[0].reps === 12 && mwGE.group.items[0].reps === 8);
+    ok("zero rest accepted, empty sets stay Not configured", (await MW.createGroup({ name: "MW3 Zero", items: [{ exerciseId: mwE2.exercise.id, sets: "", mode: "reps", reps: 5, restSec: 0 }] })).ok);
+    await MW.deleteGroup((await MW.groups()).find((g) => g.name === "MW3 Zero").id);
+    const mwP3 = await MW.createPlan({ name: "MW3 Plan" });
+    await MW.saveDayMutation(mwP3.plan.id, 0, { op: "add-item", payload: { item: MW.buildGroupDayItem(mwGE.group.id) }, target: "day" }, true);
+    const mwDelBlocked = await MW.deleteGroup(mwGE.group.id);
+    ok("delete blocked while a plan references the group", !mwDelBlocked.ok && mwDelBlocked.code === "GROUP_IN_USE");
+    const mwHost3 = document.createElement("div");
+    mwHost3.innerHTML = '<div id="myWorkoutsBody"></div><div id="modalBackdrop" hidden><div id="modal"></div></div><div id="toastRegion"></div>';
+    document.body.appendChild(mwHost3);
+    Focus.UI.state.mwTab = "groups"; Focus.UI.state.mwGrSearch = "";
+    Focus.UI.renderMyWorkouts();
+    ok("groups tab shows toolbar and rows", !!document.getElementById("mwGrSearch") && document.querySelectorAll("#mwGrList .mw-row").length === 2);
+    ok("group row shows difficulty and usage", document.getElementById("mwGrList").textContent.includes("difficulty 6/10") && document.getElementById("mwGrList").textContent.includes("in 1 plan"));
+    Focus.UI.state.mwGrSearch = "other";
+    Focus.UI.renderMyWorkouts();
+    ok("group search filters the list", document.querySelectorAll("#mwGrList .mw-row").length === 1);
+    Focus.UI.state.mwGrSearch = "";
+    Focus.UI.renderMyWorkouts();
+    Focus.UI.mwOpenGroupEditor(mwGE.group.id);
+    ok("group editor opens with entries", !!document.getElementById("mwGrForm") && document.querySelectorAll("#mwGrEntries .mw-entry").length === 2);
+    ok("editor offers library search and no duplicates", !!document.getElementById("mwGrAddSearch") && !document.getElementById("mwGrAddResults").textContent.includes("MW3 Row"));
+    Focus.UI.mwMoveEntryRow(mwE3.exercise.id, -1);
+    ok("move-up reorders rows in the editor", document.querySelector("#mwGrEntries .mw-entry").dataset.exid === mwE3.exercise.id);
+    Focus.UI.mwMoveEntryRow(mwE3.exercise.id, 1);
+    ok("move-down restores editor order", document.querySelector("#mwGrEntries .mw-entry").dataset.exid === mwE1.exercise.id);
+    const mwEntriesBox = document.getElementById("mwGrEntries");
+    mwEntriesBox.querySelector('[data-exid="' + mwE1.exercise.id + '"]').remove();
+    Focus.UI.mwRefreshGrAddResults();
+    ok("removing a row frees it back to the add list", document.getElementById("mwGrAddResults").textContent.includes("MW3 Row"));
+    Focus.UI.closeModal();
+    Focus.UI.mwDeleteGroup(mwGE.group.id);
+    ok("used group shows blocked-delete explanation", document.getElementById("modal").textContent.includes("Can't delete") && document.getElementById("modal").textContent.includes("MW3 Plan"));
+    Focus.UI.closeModal();
+    await MW.archiveGroup(mwGE.group.id, true);
+    ok("archived group keeps plan copies working", MW.getGroup(mwGE.group.id).archived === true);
+    await MW.archiveGroup(mwGE.group.id, false);
+    // cleanup
+    await MW.deletePlan(mwP3.plan.id);
+    const mwDelG = await MW.deleteGroup(mwGE.group.id);
+    await MW.deleteGroup(mwGE2.group.id);
+    await MW.deleteExercise(mwE1.exercise.id);
+    await MW.deleteExercise(mwE2.exercise.id);
+    await MW.deleteExercise(mwE3.exercise.id);
+    mwHost3.remove();
+    Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwGrSearch = "";
+    ok("stage3 cleanup removes fixtures", mwDelG.ok && MW.groups(true).length === 0 && MW.exercises(true).length === 0);    ok("plural 3 -> plural", S.plural(3, "workout") === "3 workouts", S.plural(3, "workout"));
     const ma = S.monthlyAnalysis(S.monthlyStats(Focus.Store.workouts, 2026));
     ok("monthlyAnalysis best = Apr", ma && ma.best.label === "Apr", ma && ma.best.label);
     ok("monthlyAnalysis bestMom jump", ma && ma.bestMom && ma.bestMom.delta > 0 && ma.bestMom.cur.label === "Apr", JSON.stringify(ma && ma.bestMom));
