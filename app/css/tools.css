@@ -29,7 +29,11 @@
 }
 .info-btn svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .info-btn:hover { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); box-shadow: 0 0 0 3px var(--accent-soft); }
-.info-pop { position: fixed; z-index: 400; width: 280px; max-width: calc(100vw - 24px); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 13px 15px; box-shadow: var(--shadow-lg); opacity: 0; transform: translateY(-4px); transition: opacity .15s ease, transform .15s ease; }
+.info-pop { position: fixed; z-index: 400; width: 280px; max-width: calc(100vw - 24px); max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: var(--border) transparent; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 13px 15px; box-shadow: var(--shadow-lg); opacity: 0; transform: translateY(-4px); transition: opacity .15s ease, transform .15s ease; }
+.info-pop::-webkit-scrollbar { width: 10px; }
+.info-pop::-webkit-scrollbar-track { background: transparent; margin: 6px 0; }
+.info-pop::-webkit-scrollbar-thumb { background: var(--border); border: 2px solid transparent; background-clip: padding-box; border-radius: 99px; }
+.info-pop::-webkit-scrollbar-thumb:hover { background: var(--accent); border: 2px solid transparent; background-clip: padding-box; }
 .info-pop.show { opacity: 1; transform: none; }
 .info-pop > b { display: block; font-size: 13px; margin-bottom: 9px; }
 .info-rows { display: flex; flex-direction: column; }

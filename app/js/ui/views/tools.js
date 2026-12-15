@@ -90,13 +90,17 @@
 
   /* Compact ⓘ popover explaining the body-fat reference ranges. */
   let infoPopEl = null;
+  let infoAnchor = null;
   function closeInfoPopover() {
     if (infoPopEl) {
       infoPopEl.remove();
       infoPopEl = null;
     }
+    infoAnchor = null;
     document.removeEventListener("click", onInfoDocClick);
     document.removeEventListener("keydown", onInfoEsc);
+    document.removeEventListener("scroll", onInfoScroll, true);
+    window.removeEventListener("resize", positionInfoPop);
   }
   function onInfoDocClick(e) {
     if (infoPopEl && !infoPopEl.contains(e.target)) closeInfoPopover();
@@ -104,21 +108,56 @@
   function onInfoEsc(e) {
     if (e.key === "Escape") closeInfoPopover();
   }
+  /* Keep the popover inside the viewport: flip above the anchor when there
+   * is more room there, clamp its height to the available space (it scrolls
+   * internally), and follow the anchor while the page scrolls or resizes. */
+  function positionInfoPop() {
+    if (!infoPopEl || !infoAnchor) return;
+    const M = 8, GAP = 8;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const r = infoAnchor.getBoundingClientRect();
+    infoPopEl.style.maxHeight = "none";
+    const h = infoPopEl.offsetHeight;
+    const below = vh - (r.bottom + GAP) - M;
+    const above = r.top - GAP - M;
+    const minUseful = Math.min(h, 140);
+    const useBelow = below >= minUseful || below >= above;
+    let top, maxH;
+    if (useBelow) {
+      maxH = Math.max(0, below);
+      top = Math.max(M, Math.min(r.bottom + GAP, vh - M - Math.min(h, maxH)));
+    } else {
+      maxH = Math.max(0, above);
+      top = Math.max(M, r.top - GAP - Math.min(h, maxH));
+    }
+    if (maxH < minUseful && h > maxH) {
+      top = M;
+      maxH = vh - 2 * M;
+    }
+    infoPopEl.style.top = top + "px";
+    infoPopEl.style.maxHeight = maxH + "px";
+    const w = Math.min(infoPopEl.offsetWidth, vw - 2 * M);
+    const left = Math.max(M, Math.min(r.left + r.width / 2 - w / 2, vw - w - M));
+    infoPopEl.style.left = left + "px";
+  }
   function openInfoPop(anchor, html) {
     closeInfoPopover();
+    infoAnchor = anchor;
     infoPopEl = document.createElement("div");
     infoPopEl.className = "info-pop";
     infoPopEl.setAttribute("role", "tooltip");
     infoPopEl.innerHTML = html;
     document.body.appendChild(infoPopEl);
-    const r = anchor.getBoundingClientRect();
-    const w = infoPopEl.offsetWidth;
-    const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
-    infoPopEl.style.left = left + "px";
-    infoPopEl.style.top = (r.bottom + 8) + "px";
+    positionInfoPop();
     infoPopEl.classList.add("show");
     setTimeout(() => document.addEventListener("click", onInfoDocClick), 0);
     document.addEventListener("keydown", onInfoEsc);
+    document.addEventListener("scroll", onInfoScroll, true);
+    window.addEventListener("resize", positionInfoPop);
+  }
+  function onInfoScroll(e) {
+    if (infoPopEl && e.target && infoPopEl.contains(e.target)) return;
+    positionInfoPop();
   }
 
   function openInfoPopover(anchor, sex, bf) {
