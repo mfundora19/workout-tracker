@@ -150,7 +150,7 @@ html[data-theme="dark"][data-ctheme="pulse"] .heat .day.has-workout.lvl-4 { colo
 
 /* ---------- Recovery states (Weekly Recovery System) ----------
  * REST uses the theme-specific complementary --rest-* tokens (Ember blue,
- * Monokai purple, Custom teal, Pulse green, Focus Classic amber,
+ * Monokai purple, Cyan orange, Pulse green, Focus Classic amber,
  * Forest mauve). Calendar cells use a tint so the date stays legible;
  * Quick Add uses the solid token. MISSED is a muted dashed treatment. */
 .day-cell.has-rest {
