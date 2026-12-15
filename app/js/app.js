@@ -204,7 +204,16 @@
     window.addEventListener("focus", refocus);
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !document.getElementById("modalBackdrop").hidden) Focus.UI.closeModal();
+      if (e.key === "Escape") {
+        const openEmoji = document.querySelector(".emoji-grid:not([hidden])");
+        if (openEmoji) {
+          const picker = openEmoji.id.replace(/EmojiGrid$/, "");
+          closeEmojiPickers(null);
+          document.getElementById(picker + "EmojiToggle")?.focus({ preventScroll: true });
+        } else if (!document.getElementById("modalBackdrop").hidden) {
+          Focus.UI.closeModal();
+        }
+      }
       if (e.key === "Escape" && !document.getElementById("chartTooltip").hidden) Focus.Charts.hideTip();
     });
 
@@ -391,7 +400,7 @@
         f.duration.value = "";
         f.calories.value = "";
         f.calories.focus();
-      });
+      }).catch((e) => Focus.UI.toast((e && e.message) || "Could not save the workout", "warn"));
     });
 
     // quick add: rest day (validated by the recovery engine, notes optional)
@@ -400,6 +409,7 @@
       e.preventDefault();
       const f = e.target;
       if (!f.date.value) f.date.value = S().todayISO();
+      if (f.date.value > S().todayISO()) { Focus.UI.toast("You can't log a rest day for a future date. Choose today or an earlier day.", "warn"); return; }
       const notes = f.notes ? f.notes.value.trim().slice(0, 500) : "";
       Focus.Store.addRest({ date: f.date.value, notes }).then((res) => {
         if (!res || !res.ok) { Focus.UI.toast((res && res.message) || "This date cannot be a rest day.", "warn"); return; }
@@ -460,6 +470,11 @@
       if (added) added.focus();
     });
 
+    // close an open emoji grid when clicking anywhere outside of it
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".emoji-grid, .emoji-toggle")) closeEmojiPickers(null);
+    });
+
     // quick add: drop an extra measurement row added by mistake
     document.addEventListener("click", (e) => {
       const btn = e.target.closest('[data-action="remove-meas-row"]');
@@ -485,6 +500,7 @@
       const f = e.target;
       const date = f.date.value || S().todayISO();
       if (!date) { Focus.UI.toast("Pick a date", "warn"); return; }
+      if (date > S().todayISO()) { Focus.UI.toast("You can't log measurements for a future date. Choose today or an earlier day.", "warn"); return; }
       const rows = Array.from(f.querySelectorAll(".qa-meas-row"));
       const readRow = (row, index) => {
         const sel = row.querySelector(".qm-type");
@@ -524,7 +540,7 @@
           Focus.UI.toast(entries.length === 1 ? "Measurement added 📏" : `${entries.length} measurements added 📏`);
           const first = document.querySelector("#quickMeasForm .qm-value");
           if (first) first.focus();
-        });
+        }).catch((e) => Focus.UI.toast((e && e.message) || "Could not save the measurements", "warn"));
       };
 
       // Mixed rows: some filled, some left blank — confirm before dropping the blanks.
@@ -555,6 +571,27 @@
     const value = document.getElementById(picker + "PickerValue");
     if (!hidden || !value) return;
     value.innerHTML = U().typeSummaryHTML(hidden.value || "");
+  }
+
+  /** Open or close the custom-type emoji grid (collapsed by default). */
+  function setEmojiPickerOpen(picker, open) {
+    const btn = document.getElementById(picker + "EmojiToggle");
+    const grid = document.getElementById(picker + "EmojiGrid");
+    if (!btn || !grid) return;
+    grid.hidden = !open;
+    btn.classList.toggle("is-open", open);
+    btn.setAttribute("aria-expanded", String(open));
+    const card = grid.closest(".quick-add");
+    if (card) card.classList.toggle("is-emoji-open", open);
+    if (open) grid.querySelector(".emoji-opt.is-on")?.focus({ preventScroll: true });
+  }
+
+  function closeEmojiPickers(except) {
+    document.querySelectorAll(".emoji-grid:not([hidden])").forEach((grid) => {
+      const picker = grid.id.replace(/EmojiGrid$/, "");
+      if (except && picker === except) return;
+      setEmojiPickerOpen(picker, false);
+    });
   }
 
   function initGlobalDelegation() {
@@ -599,6 +636,34 @@
           target.classList.toggle("is-open", open);
           target.setAttribute("aria-expanded", open);
           if (open) body.querySelector(".type-chip")?.focus({ preventScroll: true });
+          break;
+        }
+        case "toggle-emoji": {
+          const picker = target.dataset.picker;
+          const grid = document.getElementById(picker + "EmojiGrid");
+          if (!grid) break;
+          const open = grid.hidden;
+          closeEmojiPickers(null);
+          setEmojiPickerOpen(picker, open);
+          break;
+        }
+        case "pick-emoji": {
+          const picker = target.dataset.picker;
+          const emoji = (target.dataset.emoji || "💪").trim().slice(0, 12) || "💪";
+          const hidden = document.getElementById(picker + "CustomEmoji");
+          if (hidden) hidden.value = emoji;
+          const current = document.getElementById(picker + "EmojiValue");
+          if (current) current.textContent = emoji;
+          const grid = document.getElementById(picker + "EmojiGrid");
+          if (grid) {
+            grid.querySelectorAll(".emoji-opt").forEach((opt) => {
+              const on = opt.dataset.emoji === emoji;
+              opt.classList.toggle("is-on", on);
+              opt.setAttribute("aria-selected", String(on));
+            });
+          }
+          setEmojiPickerOpen(picker, false);
+          document.getElementById(picker + "EmojiToggle")?.focus({ preventScroll: true });
           break;
         }
         case "remove-type": {
@@ -993,52 +1058,114 @@
           break;
         }
         case "save-profile": {
+          const UI = Focus.UI;
+          const LIM = UI.SETTING_LIMITS;
+          UI.clearSettingsErrors();
           const hEl = document.getElementById("setHeight");
           const huEl = document.getElementById("setHeightUnit");
           const aEl = document.getElementById("setAge");
-          const hVal = hEl ? parseFloat(hEl.value) : NaN;
-          const hu = huEl && huEl.value === "in" ? "in" : "cm";
-          const ageVal = aEl && aEl.value !== "" ? parseFloat(aEl.value) : NaN;
-          if (!isFinite(hVal) || hVal <= 0 || hVal >= 300) {
-            Focus.UI.toast("Enter a realistic height (in " + hu + ")", "warn");
-            break;
-          }
-          if (isFinite(ageVal) && (ageVal < 10 || ageVal > 120)) {
-            Focus.UI.toast("Age should be between 10 and 120", "warn");
-            break;
-          }
           const nEl = document.getElementById("setNeck");
           const nuEl = document.getElementById("setNeckUnit");
+          const hu = huEl && huEl.value === "in" ? "in" : "cm";
           const nu = nuEl && nuEl.value === "in" ? "in" : "cm";
-          const nRaw = nEl ? nEl.value : "";
-          const nVal = nRaw === "" ? null : parseFloat(nRaw);
-          if (nVal != null && (!isFinite(nVal) || nVal <= 0 || nVal >= 300)) {
-            Focus.UI.toast("Enter a realistic neck (in " + nu + ")", "warn");
+          const errors = [];
+          const fail = (el, msg) => { UI.showFieldError(el, msg); errors.push({ el, msg }); };
+
+          const hRaw = hEl ? hEl.value.trim() : "";
+          const hVal = Number(hRaw);
+          const hLim = LIM.height[hu];
+          if (hRaw === "" || !isFinite(hVal)) {
+            fail(hEl, `Enter your height: a number between ${hLim.min} and ${hLim.max} ${hu}.`);
+          } else if (hVal < hLim.min || hVal > hLim.max) {
+            fail(hEl, `Height must be between ${hLim.min} and ${hLim.max} ${hu}. A value outside this range is not a realistic human height.`);
+          }
+
+          const aRaw = aEl ? aEl.value.trim() : "";
+          let ageVal = null;
+          if (aRaw !== "") {
+            const n = Number(aRaw);
+            if (!isFinite(n) || !Number.isInteger(n) || n < LIM.age.min || n > LIM.age.max) {
+              fail(aEl, `Age must be a whole number between ${LIM.age.min} and ${LIM.age.max} years.`);
+            } else ageVal = n;
+          }
+
+          const nRaw = nEl ? nEl.value.trim() : "";
+          let nVal = null;
+          if (nRaw !== "") {
+            const n = Number(nRaw);
+            const nLim = LIM.neck[nu];
+            if (!isFinite(n) || n < nLim.min || n > nLim.max) {
+              fail(nEl, `Neck must be between ${nLim.min} and ${nLim.max} ${nu}. Body-fat estimates need a realistic neck circumference.`);
+            } else nVal = n;
+          }
+
+          if (errors.length) {
+            UI.toast(errors[0].msg, "warn", 5500);
+            if (errors[0].el) errors[0].el.focus();
             break;
           }
           Focus.Store.setSettings({
             height: hVal,
             heightUnit: hu,
-            age: isFinite(ageVal) ? ageVal : null,
+            age: ageVal,
             neck: nVal,
             neckUnit: nu
           }).then(() => {
-            Focus.UI.toast("Profile saved — BMI & body-fat tools will use your height & neck");
+            UI.clearSettingsErrors();
+            UI.toast("Profile saved — BMI & body-fat tools will use your height & neck");
             renderCurrent();
           });
           break;
         }
         case "save-goals": {
-          const num = (v) => (v === "" || v == null || !isFinite(Number(v)) ? null : Math.max(0, Number(v)));
+          const UI = Focus.UI;
+          const LIM = UI.SETTING_LIMITS;
+          UI.clearSettingsErrors();
+          const errors = [];
+          const fail = (el, msg) => { UI.showFieldError(el, msg); errors.push({ el, msg }); };
+          const readGoal = (id, label, lim, why) => {
+            const el = document.getElementById(id);
+            const raw = el ? el.value.trim() : "";
+            if (raw === "") return null; // empty = no goal
+            const v = Number(raw);
+            if (!isFinite(v) || !Number.isInteger(v) || v < lim.min || v > lim.max) {
+              fail(el, `${label} must be a whole number between ${lim.min.toLocaleString("en-US")} and ${lim.max.toLocaleString("en-US")}. ${why}`);
+              return null;
+            }
+            return v;
+          };
+          const calPerDay = readGoal("goalCal", "Daily calories", LIM.calPerDay, "A workout day below 50 kcal or above 20,000 kcal is not realistic.");
+          const durPerDay = readGoal("goalDur", "Daily duration", LIM.durPerDay, "A session shorter than 5 minutes or longer than 12 hours is not realistic.");
+          const workoutsPerWeek = readGoal("goalWk", "Weekly workouts", LIM.workoutsPerWeek, "A week has 7 days.");
+          const wEl = document.getElementById("goalWeight");
+          const wUnitEl = document.getElementById("goalWeightUnit");
+          const wUnit = wUnitEl && wUnitEl.value === "kg" ? "kg" : "lb";
+          const wLim = LIM.weight[wUnit];
+          let weight = null;
+          const wRaw = wEl ? wEl.value.trim() : "";
+          if (wRaw !== "") {
+            const v = Number(wRaw);
+            if (!isFinite(v) || v < wLim.min || v > wLim.max) {
+              const altUnit = wUnit === "kg" ? "lb" : "kg";
+              const altLim = LIM.weight[altUnit];
+              fail(wEl, `Target weight must be between ${wLim.min} and ${wLim.max} ${wUnit} (${altLim.min}–${altLim.max} ${altUnit}). That is a realistic body weight range.`);
+            } else weight = v;
+          }
+          if (errors.length) {
+            UI.toast(errors[0].msg, "warn", 5500);
+            if (errors[0].el) errors[0].el.focus();
+            break;
+          }
           const goals = {
-            calPerDay: num(document.getElementById("goalCal") ? document.getElementById("goalCal").value : ""),
-            durPerDay: num(document.getElementById("goalDur") ? document.getElementById("goalDur").value : ""),
-            workoutsPerWeek: num(document.getElementById("goalWk") ? document.getElementById("goalWk").value : ""),
-            weight: num(document.getElementById("goalWeight") ? document.getElementById("goalWeight").value : ""),
-            goalWeightUnit: document.getElementById("goalWeightUnit") && document.getElementById("goalWeightUnit").value === "kg" ? "kg" : "lb"
+            calPerDay,
+            durPerDay,
+            workoutsPerWeek,
+            weight,
+            goalWeightUnit: wUnit
           };
           Focus.Store.setSettings({ goals }).then(() => {
-            Focus.UI.toast("Goals saved 🎯 — check your dashboard and calendar");
+            UI.clearSettingsErrors();
+            UI.toast("Goals saved 🎯 — check your dashboard and calendar");
             renderCurrent();
           });
           break;

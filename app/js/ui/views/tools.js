@@ -90,13 +90,17 @@
 
   /* Compact ⓘ popover explaining the body-fat reference ranges. */
   let infoPopEl = null;
+  let infoAnchor = null;
   function closeInfoPopover() {
     if (infoPopEl) {
       infoPopEl.remove();
       infoPopEl = null;
     }
+    infoAnchor = null;
     document.removeEventListener("click", onInfoDocClick);
     document.removeEventListener("keydown", onInfoEsc);
+    document.removeEventListener("scroll", onInfoScroll, true);
+    window.removeEventListener("resize", positionInfoPop);
   }
   function onInfoDocClick(e) {
     if (infoPopEl && !infoPopEl.contains(e.target)) closeInfoPopover();
@@ -104,21 +108,56 @@
   function onInfoEsc(e) {
     if (e.key === "Escape") closeInfoPopover();
   }
+  /* Keep the popover inside the viewport: flip above the anchor when there
+   * is more room there, clamp its height to the available space (it scrolls
+   * internally), and follow the anchor while the page scrolls or resizes. */
+  function positionInfoPop() {
+    if (!infoPopEl || !infoAnchor) return;
+    const M = 8, GAP = 8;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const r = infoAnchor.getBoundingClientRect();
+    infoPopEl.style.maxHeight = "none";
+    const h = infoPopEl.offsetHeight;
+    const below = vh - (r.bottom + GAP) - M;
+    const above = r.top - GAP - M;
+    const minUseful = Math.min(h, 140);
+    const useBelow = below >= minUseful || below >= above;
+    let top, maxH;
+    if (useBelow) {
+      maxH = Math.max(0, below);
+      top = Math.max(M, Math.min(r.bottom + GAP, vh - M - Math.min(h, maxH)));
+    } else {
+      maxH = Math.max(0, above);
+      top = Math.max(M, r.top - GAP - Math.min(h, maxH));
+    }
+    if (maxH < minUseful && h > maxH) {
+      top = M;
+      maxH = vh - 2 * M;
+    }
+    infoPopEl.style.top = top + "px";
+    infoPopEl.style.maxHeight = maxH + "px";
+    const w = Math.min(infoPopEl.offsetWidth, vw - 2 * M);
+    const left = Math.max(M, Math.min(r.left + r.width / 2 - w / 2, vw - w - M));
+    infoPopEl.style.left = left + "px";
+  }
   function openInfoPop(anchor, html) {
     closeInfoPopover();
+    infoAnchor = anchor;
     infoPopEl = document.createElement("div");
     infoPopEl.className = "info-pop";
     infoPopEl.setAttribute("role", "tooltip");
     infoPopEl.innerHTML = html;
     document.body.appendChild(infoPopEl);
-    const r = anchor.getBoundingClientRect();
-    const w = infoPopEl.offsetWidth;
-    const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
-    infoPopEl.style.left = left + "px";
-    infoPopEl.style.top = (r.bottom + 8) + "px";
+    positionInfoPop();
     infoPopEl.classList.add("show");
     setTimeout(() => document.addEventListener("click", onInfoDocClick), 0);
     document.addEventListener("keydown", onInfoEsc);
+    document.addEventListener("scroll", onInfoScroll, true);
+    window.addEventListener("resize", positionInfoPop);
+  }
+  function onInfoScroll(e) {
+    if (infoPopEl && e.target && infoPopEl.contains(e.target)) return;
+    positionInfoPop();
   }
 
   function openInfoPopover(anchor, sex, bf) {
@@ -236,8 +275,12 @@
     const wstCm = latestCm("Waist");
     const hipCm = latestCm("Hips");
     const r1 = (x) => x == null ? null : Math.round(x * 10) / 10;
+    // Show height in the user's selected unit, converted from the stored cm.
+    const hUnit = sH.heightUnit === "in" ? "in" : "cm";
+    const defaultHCm = 175;
+    const hShown = hCm != null ? r1(St().convertTo(hCm, "cm", hUnit)) : r1(St().convertTo(defaultHCm, "cm", hUnit));
     const d = {
-      height: r1(hCm) != null ? r1(hCm) : 175, heightUnit: "cm",
+      height: hShown != null ? hShown : (hUnit === "in" ? 68.9 : defaultHCm), heightUnit: hUnit,
       weight: wKg != null ? r1(wt === "lb" ? wKg / KG_PER_LB : wKg) : (wt === "lb" ? 154 : 70), weightUnit: "kg",
       neck: r1(nCm) != null ? r1(nCm) : "", neckUnit: "cm",
       waist: r1(wstCm) != null ? r1(wstCm) : "", waistUnit: "cm",
@@ -317,6 +360,9 @@
           </div>
         </div>
         <div class="bf-hint" id="bfHint" hidden></div>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn btn-ghost btn-sm" data-bmi-reset>↺ Use profile values</button>
+        </div>
         <p class="bmi-note">💪 Body fat is estimated with the U.S. Navy circumference method (±3–4%). BMI doesn't measure muscle — a very muscular build can read “overweight” at low body fat.</p>
       </div>`;
   }
@@ -329,18 +375,56 @@
       n.addEventListener("input", refresh);
       n.addEventListener("change", refresh);
     });
+    // Changing a unit keeps the same physical measurement (175 cm -> 68.9 in,
+    // 70 kg -> 154.3 lb), then recomputes BMI/body fat with the new values.
+    const bindUnit = (inputId, unitId, convert) => {
+      const input = document.getElementById(inputId);
+      const unit = document.getElementById(unitId);
+      if (!input || !unit) return;
+      unit.dataset.prev = unit.value;
+      unit.addEventListener("change", () => {
+        const from = unit.dataset.prev;
+        const to = unit.value;
+        const v = parseFloat(input.value);
+        if (from !== to && isFinite(v) && v > 0) {
+          const next = convert(v, from, to);
+          if (next != null) input.value = String(Math.round(next * 10) / 10);
+        }
+        unit.dataset.prev = to;
+        updateBMI();
+      });
+    };
+    const convertLen = (v, from, to) => from === to ? v : (to === "in" ? v / 2.54 : v * 2.54);
+    const convertMass = (v, from, to) => from === to ? v : (to === "lb" ? v / KG_PER_LB : v * KG_PER_LB);
+    bindUnit("bmiHeight", "bmiHeightUnit", convertLen);
+    bindUnit("bmiNeck", "bmiNeckUnit", convertLen);
+    bindUnit("bmiWaist", "bmiWaistUnit", convertLen);
+    bindUnit("bmiHips", "bmiHipsUnit", convertLen);
+    bindUnit("bmiWeight", "bmiWeightUnit", convertMass);
     // Body-profile toggle: persists to settings (shared with Progress view),
-    // reveals the hips field for women and recomputes.
+    // reveals the hips field for women and recomputes. Keep the typed values:
+    // a sex change must not wipe the user's own BMI inputs.
     document.querySelectorAll("[data-bmi-sex]").forEach((b) => {
       b.addEventListener("click", () => {
         const next = b.dataset.bmiSex;
         if (next !== "male" && next !== "female") return;
         Store().setSetting("sex", next);
+        draftSrc = draftSources();
         document.querySelectorAll("[data-bmi-sex]").forEach((x) => x.classList.toggle("is-active", x === b));
         const hips = document.getElementById("bmiHipsField");
         if (hips) hips.style.display = next === "female" ? "" : "none";
         updateBMI();
       });
+    });
+    const reset = document.querySelector("[data-bmi-reset]");
+    if (reset) reset.addEventListener("click", () => {
+      drafts.bmi = null;
+      const host = document.getElementById("toolsPanel-bmi");
+      if (host) {
+        host.innerHTML = bmiPanelHTML();
+        bindBmiPanel();
+        updateBMI();
+      }
     });
     const infoBtn = document.getElementById("bfInfoBtn");
     if (infoBtn) {

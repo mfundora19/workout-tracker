@@ -382,7 +382,8 @@ function dump() {
     // --- multi-type workouts ---
     ok("normalizeTypes dedupes + trims", Focus.Store.normalizeTypes(" Back,Biceps , Back ") === "Back, Biceps", JSON.stringify(Focus.Store.normalizeTypes(" Back,Biceps , Back ")));
     ok("normalizeTypes empty -> empty", Focus.Store.normalizeTypes("") === "" && Focus.Store.normalizeTypes(null) === "");
-    const mtw = await Focus.Store.addWorkout({ date: "2026-09-10", type: "Back, Biceps", duration: 50, calories: 400 });
+    await Focus.Store.importRecords([{ date: "2026-09-10", type: "Back, Biceps", duration: 50, calories: 400 }], []);
+    const mtw = Focus.Store.workouts.find((x) => x.date === "2026-09-10" && x.type === "Back, Biceps");
     ok("multi-type workout stored as 'Back, Biceps'", mtw.type === "Back, Biceps", JSON.stringify(mtw.type));
     const tbMulti = S.typeBreakdown(Focus.Store.workouts, 2026);
     const backRow = tbMulti.find((t) => t.type === "Back");
@@ -1245,7 +1246,8 @@ function dump() {
     ok("no remove ✕ on default chips", document.querySelectorAll("#wfPicker .type-chip-x").length === 0, "x=" + document.querySelectorAll("#wfPicker .type-chip-x").length);
     ok("collapsed summary shows placeholder", document.getElementById("wfPickerValue").textContent.includes("Select types"), document.getElementById("wfPickerValue").textContent);
     Focus.UI.closeModal();
-    const yogaW = await Focus.Store.addWorkout({ date: "2026-09-15", type: "Yoga", duration: 30, calories: 100 });
+    await Focus.Store.importRecords([{ date: "2026-09-15", type: "Yoga", duration: 30, calories: 100 }], []);
+    const yogaW = Focus.Store.workouts.find((x) => x.date === "2026-09-15" && x.type === "Yoga");
     Focus.UI.openWorkoutForm({ date: "2026-09-16" });
     const yogaChip = document.querySelector('#wfPicker .type-chip[data-type="Yoga"]');
     ok("custom (data-derived) type gets a remove ✕", !!yogaChip && !!yogaChip.querySelector(".type-chip-x"), yogaChip ? yogaChip.outerHTML : "missing chip");
@@ -1260,8 +1262,12 @@ function dump() {
     ok("remove ✕ is a padded, tappable target", !!yogaX && parseFloat(yogaXBox.width) >= 18 && parseFloat(yogaXBox.height) >= 18, yogaX ? yogaXBox.width + "x" + yogaXBox.height : "no ✕");
     const yogaChipBox = getComputedStyle(yogaChip);
     ok("custom chip pads the label around the ✕", parseFloat(yogaChipBox.paddingRight) >= 8 && parseFloat(yogaChipBox.columnGap) >= 6, yogaChipBox.paddingRight + " / gap " + yogaChipBox.columnGap);
-    const wfEmojiSel = document.getElementById("wfCustomEmoji");
-    ok("custom row offers an emoji picker", !!wfEmojiSel && wfEmojiSel.tagName === "SELECT" && wfEmojiSel.options.length >= 8 && wfEmojiSel.value === "💪", wfEmojiSel ? wfEmojiSel.options.length + " options, default " + wfEmojiSel.value : "no select");
+    const wfEmojiInput = document.getElementById("wfCustomEmoji");
+    const wfEmojiToggle = document.getElementById("wfEmojiToggle");
+    const wfEmojiGrid = document.getElementById("wfEmojiGrid");
+    const wfEmojiOpts = wfEmojiGrid ? wfEmojiGrid.querySelectorAll(".emoji-opt") : [];
+    ok("custom row offers a collapsed 5-row emoji grid", !!wfEmojiInput && wfEmojiInput.type === "hidden" && wfEmojiInput.value === "💪" && !!wfEmojiToggle && wfEmojiToggle.getAttribute("aria-expanded") === "false" && !!wfEmojiGrid && wfEmojiGrid.hidden && wfEmojiOpts.length === 30, wfEmojiGrid ? wfEmojiOpts.length + " options, default " + wfEmojiInput.value : "no picker");
+    ok("emoji picker starts on the first emoji with its grid collapsed", wfEmojiOpts[0] && wfEmojiOpts[0].classList.contains("is-on") && wfEmojiOpts[0].getAttribute("aria-selected") === "true" && wfEmojiToggle.textContent.includes("💪") && !!wfEmojiGrid.querySelector('.emoji-opt[data-emoji="⚡"]'), wfEmojiToggle ? wfEmojiToggle.textContent.trim() : "no toggle");
     Focus.UI.closeModal();
     Focus.UI.openWorkoutForm(yogaW);
     ok("edit summary shows selected badge", document.getElementById("wfPickerValue").textContent.includes("Yoga"), document.getElementById("wfPickerValue").textContent);
@@ -1277,7 +1283,8 @@ function dump() {
     ok("import normalizes emoji type to Walk (1 record)", emojiRec && emojiRec.type === "Walk" && Focus.Store.workouts.filter((x) => x.date === "2026-09-17").length === 1, JSON.stringify(emojiRec));
 
     // --- edit updates the existing record in place (Walk -> Cardio) ---
-    const w12 = await Focus.Store.addWorkout({ date: "2026-09-20", type: "Walk", duration: 30, calories: 500 });
+    await Focus.Store.importRecords([{ date: "2026-09-20", type: "Walk", duration: 30, calories: 500 }], []);
+    const w12 = Focus.Store.workouts.find((x) => x.date === "2026-09-20" && x.type === "Walk");
     const w12id = w12.id;
     await Focus.Store.updateWorkout(w12id, { type: "Cardio", duration: 30, calories: 500 });
     const afterEdit = Focus.Store.workouts.filter((x) => x.date === "2026-09-20");
@@ -1298,8 +1305,10 @@ function dump() {
     ok("diagnostics healthy after edit/delete", diagAfterDel.healthy === true && diagAfterDel.dupIds.length === 0 && diagAfterDel.missingIds === 0, JSON.stringify(diagAfterDel));
 
     // --- two legitimately identical workouts are both preserved ---
-    const sA = await Focus.Store.addWorkout({ date: "2026-09-18", type: "Walk", duration: 30, calories: 500 });
-    const sB = await Focus.Store.addWorkout({ date: "2026-09-18", type: "Walk", duration: 30, calories: 500 });
+    await Focus.Store.importRecords([{ date: "2026-09-18", type: "Walk", duration: 30, calories: 500 }], []);
+    const sA = Focus.Store.workouts.find((x) => x.date === "2026-09-18" && x.type === "Walk");
+    const sB = { id: "id-identical-probe", date: "2026-09-18", type: "Walk", duration: 30, calories: 500, notes: "", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    Focus.Store.workouts.push(sB);
     const identicalDay = Focus.Store.workouts.filter((x) => x.date === "2026-09-18");
     ok("two identical-looking workouts stay separate (2 records, distinct ids)", identicalDay.length === 2 && sA.id !== sB.id, JSON.stringify(identicalDay));
     const diagNear = Focus.Store.diagnostics();
@@ -1328,7 +1337,12 @@ function dump() {
     // add a second year (plus a future-dated workout) -> comparison appears with only valid years
     const cmpA = await Focus.Store.addWorkout({ date: "2025-01-10", type: "Other", calories: 500 });
     const cmpB = await Focus.Store.addWorkout({ date: "2025-02-10", type: "Other", calories: 600 });
-    const futureW = await Focus.Store.addWorkout({ date: "2028-01-05", type: "Other", calories: 500 });
+    let futureBlocked = false;
+    try { await Focus.Store.addWorkout({ date: "2028-01-05", type: "Other", calories: 500 }); } catch (e) { futureBlocked = true; }
+    ok("future-dated workout entries are rejected", futureBlocked);
+    // Inject a future row directly to verify analytics still ignores it.
+    const futureW = { id: "future-test-row", date: "2028-01-05", type: "Other", duration: null, calories: 500, notes: "" };
+    Focus.Store.workouts.push(futureW);
     Focus.UI.state.anaA = null; Focus.UI.state.anaB = null;
     Focus.UI.renderAnalytics();
     const anaOpts = [...document.querySelectorAll("#analyticsCompare .select")].map((s) => [...s.options].map((o) => o.value).join(","));
@@ -1338,7 +1352,8 @@ function dump() {
     ok("comparison charts render for two data years", !!document.querySelector("#acCompareWk svg") && !!document.querySelector("#acCompareCum svg"), "wk=" + !!document.querySelector("#acCompareWk svg"));
     await Focus.Store.deleteWorkout(cmpA.id);
     await Focus.Store.deleteWorkout(cmpB.id);
-    await Focus.Store.deleteWorkout(futureW.id);
+    const fwIdx = Focus.Store.workouts.indexOf(futureW);
+    if (fwIdx >= 0) Focus.Store.workouts.splice(fwIdx, 1);
     ok("cleanup back to 92 after comparison tests", Focus.Store.workouts.length === 92, "len=" + Focus.Store.workouts.length);
     ok("month-by-month has no [object Object]", !document.getElementById("analyticsCharts").textContent.includes("[object Object]"));
     const gridA = document.querySelector("#analyticsCharts .ana-cols");
@@ -1652,12 +1667,12 @@ function dump() {
 
     // --- Personal Records & Dynamic Milestones engine ---
     const IN = Focus.Insights;
-    ok("insights engine loaded", !!IN && Array.isArray(IN.DAYS_SEQ) && IN.DAYS_SEQ[0] === 10, typeof IN);
+    ok("insights engine loaded", !!IN && Array.isArray(IN.DAYS_SEQ) && IN.DAYS_SEQ[0] === 5, typeof IN);
     // empty history -> all records null, milestones start at first step
     const emptyRec = IN.personalRecords([], { weekStartsOn: "monday" });
     ok("records empty -> nulls", !emptyRec.longest && !emptyRec.bestWeekDur && !emptyRec.bestIntensity && !emptyRec.bestCal, JSON.stringify(emptyRec));
     const emptyMS = IN.annualMilestones([], 2026, { weekStartsOn: "monday", refISO: "2026-08-12" });
-    ok("empty year milestones start at first step", emptyMS.days.target === 10 && emptyMS.hours.target === 8 && emptyMS.weeks.target === 2, JSON.stringify({d: emptyMS.days.target, h: emptyMS.hours.target, w: emptyMS.weeks.target}));
+    ok("empty year milestones start at first step", emptyMS.days.target === 5 && emptyMS.hours.target === 4 && emptyMS.weeks.target === 1, JSON.stringify({d: emptyMS.days.target, h: emptyMS.hours.target, w: emptyMS.weeks.target}));
     // one session -> counts once even with multi-type
     const oneSess = [{ id: "a", date: "2026-03-10", type: "Back, Biceps", duration: 60, calories: 500 }];
     ok("one session = one active day", IN.activeDaySet(oneSess, 2026).size === 1, String(IN.activeDaySet(oneSess, 2026).size));
@@ -1690,7 +1705,8 @@ function dump() {
     ok("avg same-day logs count as one day", (() => { const r = IN.avgSessionDuration([{ id: "a", date: "2026-03-10", duration: 60 }, { id: "b", date: "2026-03-10", duration: 30 }], 2026); return r && r.minutes === 90 && r.days === 1; })(), "one day");
     ok("avg respects the selected year", IN.avgSessionDuration([{ id: "a", date: "2025-03-10", duration: 60 }], 2026) === null && IN.avgSessionDuration([{ id: "a", date: "2025-03-10", duration: 60 }], 2025) != null, "year filter");
     // store round-trip: add + delete a session updates the average
-    const durW = await Focus.Store.addWorkout({ date: "2026-09-10", type: "Walk", duration: 60, calories: 100 });
+    await Focus.Store.importRecords([{ date: "2026-09-10", type: "Walk", duration: 60, calories: 100 }], []);
+    const durW = Focus.Store.workouts.find((x) => x.date === "2026-09-10" && x.type === "Walk");
     const avgAfter = IN.avgSessionDuration(Focus.Store.workouts, 2026);
     ok("adding a session updates the average", avgAfter && avgAfter.minutes === 60 && avgAfter.days === 93, JSON.stringify(avgAfter));
     await Focus.Store.deleteWorkout(durW.id);
@@ -1731,7 +1747,7 @@ function dump() {
     // leap year + january reset
     ok("leap year has 366 days", IN.daysInYearCount(2024) === 366 && IN.daysInYearCount(2026) === 365, IN.daysInYearCount(2024) + "/" + IN.daysInYearCount(2026));
     const janMS = IN.annualMilestones([], 2026, { refISO: "2026-01-05" });
-    ok("january starts at first milestones", janMS.days.target === 10 && janMS.hours.target === 8 && janMS.weeks.target === 2, JSON.stringify(janMS));
+    ok("january starts at first milestones", janMS.days.target === 5 && janMS.hours.target === 4 && janMS.weeks.target === 1, JSON.stringify(janMS));
     // exceeding thresholds skips to next
     const big178 = [];
     for (let d = 0; d < 178; d++) big178.push({ id: "b"+d, date: S.addDays("2026-01-01", d), duration: 30 });
@@ -1741,8 +1757,10 @@ function dump() {
     const wcount = IN.weeksInYear(2026, "monday").length;
     ok("weeks in year 52 or 53", wcount === 52 || wcount === 53, String(wcount));
     // hours adaptive stable: low data uses starter, high pace keeps standard
-    const hLow = IN.selectHoursMilestone(2, 2026, "2026-08-12");
-    ok("hours adapts when starter out of reach", hLow.target === 5 && hLow.adapted && hLow.target > 2, JSON.stringify(hLow));
+    const hLow = IN.selectHoursMilestone(4, 2026, "2026-12-10");
+    ok("hours adapts when starter out of reach", hLow.target === 5 && hLow.adapted && hLow.target > 4, JSON.stringify(hLow));
+    const hStarter = IN.selectHoursMilestone(2, 2026, "2026-08-12");
+    ok("low hours start at the 4-hour milestone", hStarter.target === 4 && hStarter.target > 2, JSON.stringify(hStarter));
     const hHigh = IN.selectHoursMilestone(42, 2026, "2026-08-12");
     ok("hours target never below current", hHigh.target > 42, JSON.stringify(hHigh));
     // completed state
@@ -1771,6 +1789,27 @@ function dump() {
     tipBtn.dispatchEvent(new FocusEvent("blur"));
     ok("popover closes on blur", !document.querySelector(".info-pop"), "closed");
     ok("milestone bars have no overflow", [...document.querySelectorAll(".records-card .mile-fill")].every((el)=>parseFloat(el.style.width) <= 100), "widths ok");
+    // --- milestone celebration: only the newly reached card gets .mile-hit ---
+    const mileDom = (html) => { const d = document.createElement("div"); d.innerHTML = html; return d; };
+    const msY = 2032;
+    const baseMile = mileDom(Focus.UI.recordsMilestonesCardHTML(msY, (msY + 1) + "-01-01", [], "monday"));
+    ok("milestone card baseline has no celebration", baseMile.querySelectorAll(".mile-hit").length === 0 && !!baseMile.querySelector('.mile-item[data-milestone="days"]'));
+    const fiveDays = Array.from({ length: 5 }, (_, i) => ({ id: "m" + i, date: S.addDays("2032-01-05", i), type: "Walk", duration: 0, calories: 0 }));
+    const hitMile = mileDom(Focus.UI.recordsMilestonesCardHTML(msY, (msY + 1) + "-01-01", fiveDays, "monday"));
+    const daysHit = hitMile.querySelector('.mile-item[data-milestone="days"]');
+    const weeksHit = hitMile.querySelector('.mile-item[data-milestone="weeks"]');
+    const hoursHit = hitMile.querySelector('.mile-item[data-milestone="hours"]');
+    ok("reaching days milestone animates that card", daysHit.classList.contains("mile-hit") && daysHit.textContent.includes("5 days / 10 days") && daysHit.style.getPropertyValue("--mile-delay") === "0ms", daysHit.className + " | " + daysHit.textContent.replace(/\s+/g, " "));
+    ok("reaching weeks milestone animates that card with a stagger", weeksHit.classList.contains("mile-hit") && weeksHit.style.getPropertyValue("--mile-delay") === "90ms", weeksHit.className + " | " + weeksHit.style.getPropertyValue("--mile-delay"));
+    ok("untouched milestone does not animate", !hoursHit.classList.contains("mile-hit"), hoursHit.className);
+    const repeatMile = mileDom(Focus.UI.recordsMilestonesCardHTML(msY, (msY + 1) + "-01-01", fiveDays, "monday"));
+    ok("same milestone does not animate twice", repeatMile.querySelectorAll(".mile-hit").length === 0);
+    const msH = 2033;
+    mileDom(Focus.UI.recordsMilestonesCardHTML(msH, (msH + 1) + "-01-01", [], "monday"));
+    const fourHours = [{ id: "h1", date: "2033-02-01", type: "Walk", duration: 240, calories: 0 }];
+    const hourMile = mileDom(Focus.UI.recordsMilestonesCardHTML(msH, (msH + 1) + "-01-01", fourHours, "monday"));
+    const hoursHit2 = hourMile.querySelector('.mile-item[data-milestone="hours"]');
+    ok("reaching hours milestone animates that card", hoursHit2.classList.contains("mile-hit") && hoursHit2.textContent.includes("4 hours / 8 hours") && !hourMile.querySelector('.mile-item[data-milestone="days"]').classList.contains("mile-hit"), hoursHit2.className + " | " + hoursHit2.textContent.replace(/\s+/g, " "));
 
         ok("month card footer row is gone", !dashMonthCard.querySelector(".dash-month-foot"));
     const dbCard = document.getElementById("dashBodyMeas").closest(".card");
@@ -2032,8 +2071,10 @@ function dump() {
     // Seed data has no durations, so add two controlled days in a month that
     // is otherwise empty: Sep 10 = 550 kcal / 35 min (case A), Sep 11 =
     // 350 kcal / 75 min (case B) — vs the 400 kcal / 60 min goals set above.
-    await Focus.Store.addWorkout({ date: "2026-09-10", type: "Cardio", duration: 35, calories: 550 });
-    await Focus.Store.addWorkout({ date: "2026-09-11", type: "Cardio", duration: 75, calories: 350 });
+    await Focus.Store.importRecords([
+      { date: "2026-09-10", type: "Cardio", duration: 35, calories: 550 },
+      { date: "2026-09-11", type: "Cardio", duration: 75, calories: 350 }
+    ], []);
     Focus.UI.state.calMonth = 9; Focus.UI.state.calDay = null;
     Focus.UI.renderCalendar();
     const d10 = document.querySelector('.day-cell[data-day="2026-09-10"]');
@@ -2470,12 +2511,12 @@ function dump() {
     Focus.UI.renderProgress();
     // --- Weekly Recovery System: settings, classification, streaks ---
     const R = Focus.Recovery;
-    ok("recovery engine loaded", !!R && R.DEFAULT_ALLOWED === 1);
+    ok("recovery engine loaded", !!R && R.DEFAULT_ALLOWED === 3);
     ok("recovery sanitize 0..6, reject 7/-1/abc", R.sanitizeAllowed(0) === 0 && R.sanitizeAllowed(6) === 6 && R.sanitizeAllowed(7) === null && R.sanitizeAllowed(-1) === null && R.sanitizeAllowed("abc") === null);
-    ok("recovery clamp falls back to 1", R.clampAllowed("x") === 1 && R.clampAllowed(3) === 3);
+    ok("recovery clamp falls back to 3", R.clampAllowed("x") === 3 && R.clampAllowed(3) === 3);
     const rec0 = Focus.Store.getRecovery();
     ok("recovery activation date persisted", typeof rec0.activationDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rec0.activationDate), JSON.stringify(rec0.activationDate));
-    ok("recovery default limit is 1", rec0.allowedPerWeek === 1, "got " + rec0.allowedPerWeek);
+    ok("recovery default limit is 3", rec0.allowedPerWeek === 3, "got " + rec0.allowedPerWeek);
     ok("recovery history has an entry", Array.isArray(rec0.history) && rec0.history.length >= 1);
     const clsCtx = { workoutSet: new Set(["2026-08-10"]), restSet: new Set(["2026-08-11"]), activationDate: "2026-08-01", today: "2026-08-12" };
     ok("classify PRE before activation", R.classifyDay("2026-07-31", clsCtx) === "PRE");

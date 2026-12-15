@@ -18,7 +18,7 @@
 (function () {
   "use strict";
 
-  var DEFAULT_ALLOWED = 1;
+  var DEFAULT_ALLOWED = 3;
   var MIN_ALLOWED = 0;
   var MAX_ALLOWED = 6;
   var SCHEMA_VERSION = 1;

@@ -45,9 +45,9 @@
 
   /** Emoji choices for a new custom type — the user picks one when adding it,
    *  so the chip shows one color dot plus the chosen emoji like defaults do. */
-  const TYPE_EMOJI_OPTIONS = ["💪", "🏋️", "🦵", "🏃", "🚴", "🏊", "🤸", "🧘", "🧗", "⚡", "🔥", "❤️", "⭐", "🎯", "🚶", "🏀", "🥊", "🤷"];
-  function typeEmojiOptsHTML() {
-    return TYPE_EMOJI_OPTIONS.map((e) => `<option value="${e}">${e}</option>`).join("");
+  const TYPE_EMOJI_OPTIONS = ["💪", "🏋️", "🦵", "🏃", "🚴", "🏊", "🤸", "🧘", "🧗", "⚡", "🔥", "❤️", "⭐", "🎯", "🚶", "🏀", "🥊", "🤷", "🏆", "🥇", "💯", "🚀", "⚽", "🏐", "🎾", "🏓", "🥋", "🛹", "⛸️", "🤾"];
+  function typeEmojiGridHTML(prefix) {
+    return TYPE_EMOJI_OPTIONS.map((e, i) => `<button type="button" class="emoji-opt${i === 0 ? " is-on" : ""}" role="option" aria-selected="${i === 0}" data-action="pick-emoji" data-picker="${prefix}" data-emoji="${esc(e)}" title="${esc(e)}">${esc(e)}</button>`).join("");
   }
 
   /** Collapsed-by-default toggle + chip multi-select for workout types.
@@ -71,8 +71,12 @@
           <div class="type-picker">${chips}</div>
           <div class="type-custom-row">
             <input class="input" id="${prefix}CustomType" type="text" placeholder="Add a custom type…" maxlength="40" aria-label="New custom type name">
-            <select class="select type-custom-emoji" id="${prefix}CustomEmoji" aria-label="Emoji for the new type" title="Pick an emoji for the new type">${typeEmojiOptsHTML()}</select>
+            <button type="button" class="emoji-toggle" id="${prefix}EmojiToggle" data-action="toggle-emoji" data-picker="${prefix}" aria-haspopup="listbox" aria-expanded="false" aria-controls="${prefix}EmojiGrid" aria-label="Emoji for the new type" title="Pick an emoji for the new type">
+              <span class="emoji-current" id="${prefix}EmojiValue">${TYPE_EMOJI_OPTIONS[0]}</span><span class="emoji-chev" aria-hidden="true">▾</span>
+            </button>
+            <input type="hidden" id="${prefix}CustomEmoji" value="${TYPE_EMOJI_OPTIONS[0]}">
             <button type="button" class="btn btn-ghost btn-sm" data-action="add-type" data-picker="${prefix}">Add</button>
+            <div class="emoji-grid" id="${prefix}EmojiGrid" role="listbox" aria-label="Emoji choices" hidden>${typeEmojiGridHTML(prefix)}</div>
           </div>
         </div>
       </div>`;
@@ -96,7 +100,7 @@
         <div class="form-grid">
           <div class="field">
             <label for="wfDate">Date *</label>
-            <input class="input" id="wfDate" name="date" type="date" required value="${esc(values.date || "")}">
+            <input class="input" id="wfDate" name="date" type="date" required max="${St_todayISO()}" value="${esc(values.date || "")}">
           </div>
           <div class="field" style="grid-column:1/-1">
             <label for="wfPickerToggle">Workout type(s) *</label>
@@ -134,6 +138,7 @@
     const duration = f.duration.value === "" ? null : Number(f.duration.value);
     const calories = f.calories.value === "" ? null : Number(f.calories.value);
     if (!date) return { error: "Please pick a date." };
+    if (date > St_todayISO()) return { error: "You can't log a future date. Choose today or an earlier day." };
     if (!type) return { error: "Pick at least one workout type." };
     if (duration != null && (!isFinite(duration) || duration < 0)) return { error: "Duration must be a positive number." };
     if (calories != null && (!isFinite(calories) || calories < 0)) return { error: "Calories must be a positive number." };
@@ -156,7 +161,7 @@
             const done = () => UI().toast(rest ? "Workout moved — rest day converted 💪" : "Workout updated");
             if (rest) Store().deleteRest(data.date).then(done);
             else done();
-          });
+          }).catch((e) => UI().toast((e && e.message) || "Could not save the workout", "warn"));
           // Moving a workout off its date can invalidate later Rest Days
           // under the missed-streak rule — surface the impact like deletes
           // do, never silently invalidate.
@@ -191,7 +196,7 @@
             } else {
               UI().toast("Workout added 💪");
             }
-          });
+          }).catch((e) => UI().toast((e && e.message) || "Could not save the workout", "warn"));
           close();
         }
       },
@@ -205,7 +210,7 @@
             UI().toast("Workout added — keep going 🔥");
             f.duration.value = ""; f.calories.value = ""; f.notes.value = "";
             f.calories.focus();
-          });
+          }).catch((e) => UI().toast((e && e.message) || "Could not save the workout", "warn"));
         });
       }
     });
@@ -251,7 +256,7 @@
         <div class="form-grid">
           <div class="field">
             <label for="mfDate">Date *</label>
-            <input class="input" id="mfDate" name="date" type="date" required value="${esc(values.date || "")}">
+            <input class="input" id="mfDate" name="date" type="date" required max="${St_todayISO()}" value="${esc(values.date || "")}">
           </div>
           <div class="field">
             <label for="mfType">Measurement *</label>
@@ -309,7 +314,7 @@
       <form id="measForm">
         <div class="field">
           <label for="mfDate">Date *</label>
-          <input class="input" id="mfDate" name="date" type="date" required value="${esc(values.date || "")}">
+          <input class="input" id="mfDate" name="date" type="date" required max="${St_todayISO()}" value="${esc(values.date || "")}">
         </div>
         <div class="seg seg-measure" role="tablist" aria-label="Measurement section">
           <button type="button" class="seg-btn is-active" data-mtab="Weight" role="tab" aria-selected="true">Weight</button>
@@ -355,6 +360,7 @@
         const err = f.querySelector("#mfError");
         const date = f.querySelector("#mfDate").value;
         if (!date) { err.textContent = "Please pick a date."; err.hidden = false; return; }
+        if (date > St_todayISO()) { err.textContent = "You can't log measurements for a future date. Choose today or an earlier day."; err.hidden = false; return; }
 
         // Editing a single record keeps the original one-field flow.
         if (values.id) {
@@ -364,7 +370,7 @@
           if (!isFinite(value) || value < 0) { err.textContent = "Value must be a positive number."; err.hidden = false; return; }
           err.hidden = true;
           const data = { date, type, value, unit: f.querySelector("#mfUnit").value, notes: f.querySelector("#mfNotes").value.trim() };
-          Store().updateMeasurement(values.id, data).then(() => UI().toast("Measurement updated"));
+          Store().updateMeasurement(values.id, data).then(() => UI().toast("Measurement updated")).catch((e) => UI().toast((e && e.message) || "Could not save the measurement", "warn"));
           close();
           return;
         }
@@ -397,7 +403,7 @@
         Promise.all(toAdd.map((d) => Store().addMeasurement(d))).then(() => {
           UI().toast(toAdd.length === 1 ? "Measurement added" : `${toAdd.length} measurements added`);
           close();
-        });
+        }).catch((e) => { err.textContent = (e && e.message) || "Could not save the measurements"; err.hidden = false; });
       },
       onOpen: (m) => {
         // Section bar: switch the visible panel.
@@ -442,7 +448,7 @@
         <div class="form-grid">
           <div class="field">
             <label for="rfDate">Date *</label>
-            <input class="input" id="rfDate" name="date" type="date" required value="${esc(values.date || "")}">
+            <input class="input" id="rfDate" name="date" type="date" required max="${St_todayISO()}" value="${esc(values.date || "")}">
           </div>
         </div>
         <div class="field">
@@ -471,6 +477,7 @@
         const date = f.querySelector("#rfDate").value;
         const notes = f.querySelector("#rfNotes").value.trim().slice(0, 500);
         if (!date) { err.textContent = "Please pick a date."; err.hidden = false; return; }
+        if (date > St_todayISO()) { err.textContent = "You can't log a rest day for a future date. Choose today or an earlier day."; err.hidden = false; return; }
         err.hidden = true;
         Store().addRest({ date, notes }).then((res) => {
           if (!res || !res.ok) {

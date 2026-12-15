@@ -32,12 +32,16 @@
 .theme-preview .pv-side { display: flex; flex-direction: column; gap: 4px; flex: 1.2; }
 .theme-card .tc-name { font-size: 13px; font-weight: 700; }
 .theme-card .tc-tag { font-size: 11px; color: var(--text-faint); font-weight: 600; }
-.goal-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 14px 0 16px; }
+.goal-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px; margin: 14px 0 0; }
+.goal-form .goal-field { min-width: 0; }
 .goal-form .goal-field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-dim); margin-bottom: 6px; }
-/* Target weight holds an input plus a unit select side by side, so its
- * column needs more room than the plain number fields. */
-.goal-form .goal-field-wide { min-width: 220px; }
+/* Target weight holds an input plus a unit select side by side. Give it its
+ * own full-width row with a capped inner width so it never pushes past the
+ * card on any screen size. */
+.goal-form .goal-field-wide { grid-column: 1 / -1; min-width: 0; }
+.goal-form .goal-field-wide .input-with-unit { max-width: 280px; }
 .goal-actions { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; margin-top: 4px; }
+.goal-actions .btn { margin-left: auto; }
 .suffix { align-self: stretch; display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; color: var(--text-faint); background: var(--surface-3); border-radius: 10px; padding: 0 12px; }
 .remind-picker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .remind-picker .input { width: 88px; }
