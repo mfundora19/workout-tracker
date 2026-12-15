@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=4"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
 <script src="../js/ui/views/analytics.js?v=3"></script>
-<script src="../js/ui/views/myworkouts.js?v=6"></script>
+<script src="../js/ui/views/myworkouts.js?v=7"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -772,6 +772,15 @@ function dump() {
     mwEntriesBox.querySelector('[data-exid="' + mwE1.exercise.id + '"]').remove();
     Focus.UI.mwRefreshGrAddResults();
     ok("removing a row frees it back to the add list", document.getElementById("mwGrAddResults").textContent.includes("MW3 Row"));
+    const mwEyeRow = document.querySelector('#mwGrAddResults [data-action="mw-gr-add"][data-exid="' + mwE1.exercise.id + '"]');
+    const mwEyeWrap = mwEyeRow && mwEyeRow.closest(".mw-addrow-wrap");
+    const mwEye = mwEyeWrap && mwEyeWrap.querySelector('[data-action="mw-gr-view"]');
+    ok("add list offers a read-only eye preview", !!mwEye && !mwEyeWrap.querySelector('[data-action="mw-ex-edit"]'));
+    Focus.UI.mwToggleGrPreview(mwEye);
+    const mwEyeDesc = mwEyeWrap.querySelector(".mw-adddesc");
+    ok("eye expands the description inline", mwEyeDesc && !mwEyeDesc.hidden && mwEyeDesc.textContent.includes("No description yet"));
+    Focus.UI.mwToggleGrPreview(mwEye);
+    ok("eye collapses the description again", mwEyeDesc.hidden && mwEye.getAttribute("aria-expanded") === "false");
     Focus.UI.closeModal();
     Focus.UI.mwDeleteGroup(mwGE.group.id);
     ok("used group shows blocked-delete explanation", document.getElementById("modal").textContent.includes("Can't delete") && document.getElementById("modal").textContent.includes("MW3 Plan"));

@@ -782,6 +782,9 @@
           }
           break;
         }
+        case "mw-gr-view":
+          Focus.UI.mwToggleGrPreview(target);
+          break;
         case "mw-gr-remove-entry": {
           const row = target.closest(".mw-entry");
           if (row) row.remove();

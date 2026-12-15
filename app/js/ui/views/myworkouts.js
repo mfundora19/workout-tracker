@@ -818,8 +818,34 @@
     if (q) cands = cands.filter(function (e) { return e.name.toLowerCase().indexOf(q) !== -1; });
     cands = cands.slice(0, 8);
     box.innerHTML = cands.length ? cands.map(function (e) {
-      return "<button type=\"button\" class=\"mw-addrow\" data-action=\"mw-gr-add\" data-exid=\"" + esc(e.id) + "\"><b>" + esc(e.name) + "</b><span>" + (((e.muscles || []).length ? esc(e.muscles.join(", ")) : "Uncategorized")) + "</span><span class=\"mw-add\">+ Add</span></button>";
+      return "<div class=\"mw-addrow-wrap\">" +
+        "<button type=\"button\" class=\"mw-addrow\" data-action=\"mw-gr-add\" data-exid=\"" + esc(e.id) + "\"><b>" + esc(e.name) + "</b><span>" + (((e.muscles || []).length ? esc(e.muscles.join(", ")) : "Uncategorized")) + "</span><span class=\"mw-add\">+ Add</span></button>" +
+        "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-gr-view\" data-exid=\"" + esc(e.id) + "\" title=\"View description\" aria-label=\"View description of " + esc(e.name) + "\" aria-expanded=\"false\">" + icon("eye") + "</button>" +
+        "<div class=\"mw-adddesc\" hidden>" + grAddDescHTML(e) + "</div></div>";
     }).join("") : "<p class=\"mw-hint\">" + (q ? "No matches — clear the search or create the exercise in Exercises first." : "All library exercises are already in this group.") + "</p>";
+  }
+
+  /** Read-only inline preview for the group-editor add list: description
+   *  without leaving the editor (a modal would replace it and drop edits). */
+  function grAddDescHTML(e) {
+    var out = "";
+    var meta = [];
+    if ((e.muscles || []).length) meta.push(esc(e.muscles.join(", ")));
+    if (e.difficulty != null) meta.push("difficulty " + e.difficulty + "/5");
+    if (e.equipment) meta.push(esc(e.equipment));
+    if (meta.length) out += "<p>" + meta.join(" · ") + "</p>";
+    if (e.description) out += "<p>" + esc(e.description) + "</p>";
+    if (e.instructions) out += "<p><b>How:</b> " + esc(e.instructions) + "</p>";
+    if (!out) out = "<p>No description yet — add one in Exercises.</p>";
+    return out;
+  }
+
+  function toggleGrPreview(btn) {
+    var wrap = btn ? btn.closest(".mw-addrow-wrap") : null;
+    var desc = wrap ? wrap.querySelector(".mw-adddesc") : null;
+    if (!desc) return;
+    desc.hidden = !desc.hidden;
+    btn.setAttribute("aria-expanded", String(!desc.hidden));
   }
 
   function openGroupEditor(id) {
@@ -1023,6 +1049,7 @@
     mwCopyExerciseVideo: copyExerciseVideo,
     mwOpenGroupEditor: openGroupEditor, mwDeleteGroup: deleteGroupFlow, mwArchiveGroup: archiveGroupFlow,
     mwMoveEntryRow: moveEntryRow, mwGroupBlankEntry: blankEntry, mwGroupEntryRowHTML: entryRowHTML,
+    mwToggleGrPreview: toggleGrPreview,
     mwRefreshGrAddResults: refreshGrAddResults,
     mwOpenPlanForm: openPlanForm, mwDeletePlan: deletePlanFlow, mwDuplicatePlan: duplicatePlanFlow,
     mwOpenDayAdd: openDayAdd, mwPickDayAdd: pickDayAdd, mwOpenDayEditEx: openDayEditExercise,
