@@ -5,7 +5,6 @@
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 14px; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
-.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 
 .card {
   background: var(--surface); border: 1px solid var(--border);
@@ -25,16 +24,9 @@
 .stat-label { font-size: 12.5px; font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: .5px; }
 .stat-icon { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); }
 .stat-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.stat-icon.green { background: var(--success-soft); color: var(--success); }
 /* The flame sits on a dark ember circle so the orange icon always stands
    out — orange-on-orange washed out in both themes. */
 .stat-icon.amber { background: #292524; color: #fb923c; }
-.stat-icon.red { background: var(--danger-soft); color: var(--danger); }
-.stat-value { font-size: 27px; font-weight: 750; letter-spacing: -.6px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.stat-value small { font-size: 14px; font-weight: 600; color: var(--text-faint); }
-.stat-foot { margin-top: 8px; font-size: 12px; color: var(--text-faint); display: flex; align-items: center; gap: 5px; }
-.stat-foot .up { color: var(--success); font-weight: 700; }
-.stat-foot .down { color: var(--danger); font-weight: 700; }
 
 /* Delta pill */
 .delta { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
@@ -63,7 +55,6 @@ html[data-theme="dark"] .input[type="date"], html[data-theme="dark"] .input[type
 html[data-theme="dark"] .select, html[data-theme="dark"] .year-select, html[data-theme="dark"] .prog-horizon select { color-scheme: dark; }
 .select option, .year-select option, .prog-horizon select option { background: var(--surface); color: var(--text); }
 .input::placeholder, .textarea::placeholder { color: var(--text-faint); }
-.input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .select { cursor: pointer; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
 .form-error { color: var(--danger); font-size: 12.5px; margin: -4px 0 10px; font-weight: 600; }
@@ -166,7 +157,6 @@ html:not(.no-anim) .type-picker-body:not([hidden]) { animation: picker-in .18s e
 .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
 .type-badge { background: var(--surface-3); color: var(--text-dim); }
 .type-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.streak-badge { background: var(--warn-soft); color: var(--warn); }
 
 /* ---------- Quick add ---------- */
 .quick-add { background: linear-gradient(135deg, var(--accent-soft), transparent 60%), var(--surface); }

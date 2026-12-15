@@ -12,7 +12,6 @@
 #progressStatsCard { flex: 1 1 0; min-width: 0; display: flex; }
 #progressStatsCard > .progress-story { flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; }
 #progressStatsCard > .progress-story > .card { display: flex; flex-direction: column; }
-#progressStatsCard .analysis-title { margin-top: auto; }
 .comp-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
 .comp-tile { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; }
 .comp-val b { font-size: 26px; font-weight: 800; letter-spacing: -.5px; font-variant-numeric: tabular-nums; line-height: 1; }
@@ -108,10 +107,6 @@ html[data-theme="dark"] .prog-horizon select { color-scheme: dark; }
 .sum-headline.ok { background: var(--success-soft); color: var(--success); }
 .sum-headline.warn { background: var(--warn-soft); color: var(--warn); }
 .sum-headline.neutral { background: var(--surface-2); color: var(--text-dim); }
-.comp-empty { flex: 1 1 auto; display: flex; align-items: center; gap: 16px; padding: 6px 4px; }
-.comp-empty .es-icon { flex: 0 0 auto; }
-.comp-empty p { margin: 0; font-size: 13.5px; color: var(--text-dim); line-height: 1.6; }
-@media (max-width: 560px) { .comp-grid { grid-template-columns: 1fr; } .comp-empty { flex-direction: column; text-align: center; } }
 .conv-results { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
 .conv-row { display: flex; justify-content: space-between; align-items: center; background: var(--surface-2); border-radius: 11px; padding: 11px 14px; }
 .conv-row span { font-size: 13px; color: var(--text-dim); font-weight: 600; }

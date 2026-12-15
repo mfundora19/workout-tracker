@@ -20,7 +20,6 @@
 .mw-day-item { margin-top: 8px; }
 .mw-day-item .mw-item { margin-top: 0; }
 .mw-item-controls { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
-.mw-item-sub { margin-left: auto; font-size: 11px; color: var(--text-faint); font-weight: 600; }
 .mw-inst { font-size: 12.5px; margin-top: 6px; color: var(--text-dim); }
 .mw-inst summary { cursor: pointer; }
 .mw-inst ul { margin: 4px 0 0; padding-left: 18px; }
@@ -50,7 +49,7 @@
 .mw-row { padding: 12px 14px; }
 .mw-row .desc { margin: 4px 0 0; font-size: 12.5px; color: var(--text-dim); }
 
-/* Search + filter row reuses the global .filters pattern. */
+/* Search + filter row: local toolbar (the old global .filters pattern was removed). */
 .mw-toolbar { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
 .mw-toolbar .search { flex: 1; min-width: 170px; }
 .mw-toolbar .select { width: auto; }

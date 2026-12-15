@@ -30,14 +30,6 @@
 .modal-actions .btn { min-width: 96px; }
 
 /* Import preview table */
-.imp-report { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 6px 0 16px; }
-.imp-report .r { background: var(--surface-2); border-radius: 12px; padding: 12px; text-align: center; }
-.imp-report .r b { display: block; font-size: 21px; }
-.imp-report .r span { font-size: 11px; color: var(--text-faint); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
-.imp-report .r.added b { color: var(--success); }
-.imp-report .r.updated b { color: var(--info); }
-.imp-report .r.skipped b { color: var(--warn); }
-.imp-report .r.invalid b { color: var(--danger); }
 .preview-scroll { max-height: 280px; overflow: auto; border: 1px solid var(--border); border-radius: 12px; margin-top: 10px; }
 
 /* ---------- Toasts ---------- */
