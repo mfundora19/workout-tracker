@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=4"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
 <script src="../js/ui/views/analytics.js?v=3"></script>
-<script src="../js/ui/views/myworkouts.js?v=8"></script>
+<script src="../js/ui/views/myworkouts.js?v=9"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -719,6 +719,8 @@ function dump() {
     Focus.UI.state.mwExSort = "az";
     Focus.UI.mwOpenExerciseDetail(mwB.exercise.id);
     ok("exercise detail modal shows metadata and usage", document.getElementById("modal").textContent.includes("MW2 Beta") && document.getElementById("modal").textContent.includes("Chest"));
+    ok("detail shows Description first and already open", (() => { const secs = [...document.querySelectorAll("#modal .mw-coll")]; return secs.length > 0 && secs[0].querySelector("summary").textContent.trim() === "Description" && secs[0].open; })());
+    ok("plus marker is geometric (stays centered on rotate)", (() => { const p = document.querySelector("#modal .mw-plus"); return p && p.textContent === ""; })());
     Focus.UI.closeModal();
     Focus.UI.mwOpenExerciseForm(null);
     ok("exercise form keeps name the only required field", !!document.getElementById("mwExForm") && document.getElementById("mwExName").required && !document.getElementById("mwExDifficulty").required);

@@ -581,7 +581,7 @@
   }
 
   function optField(title, bodyHTML, isOpen) {
-    return "<details class=\"mw-coll mw-form-coll\"" + (isOpen ? " open" : "") + "><summary><span>" + title + "</span><span class=\"mw-plus\" aria-hidden=\"true\">+</span></summary><div class=\"mw-coll-body\">" + bodyHTML + "</div></details>";
+    return "<details class=\"mw-coll mw-form-coll\"" + (isOpen ? " open" : "") + "><summary><span>" + title + "</span><span class=\"mw-plus\" aria-hidden=\"true\"></span></summary><div class=\"mw-coll-body\">" + bodyHTML + "</div></details>";
   }
 
   function diffRangeHTML(inputId, current) {
@@ -643,8 +643,8 @@
     });
   }
 
-  function mwCollSection(title, bodyHTML) {
-    return "<details class=\"mw-coll\"><summary><span>" + esc(title) + "</span><span class=\"mw-plus\" aria-hidden=\"true\">+</span></summary><div class=\"mw-coll-body\">" + bodyHTML + "</div></details>";
+  function mwCollSection(title, bodyHTML, isOpen) {
+    return "<details class=\"mw-coll\"" + (isOpen ? " open" : "") + "><summary><span>" + esc(title) + "</span><span class=\"mw-plus\" aria-hidden=\"true\"></span></summary><div class=\"mw-coll-body\">" + bodyHTML + "</div></details>";
   }
 
   function openExerciseDetail(id) {
@@ -655,8 +655,8 @@
     var rows = [];
     if (e.difficulty != null) rows.push(["Difficulty", e.difficulty + " / 5"]);
     if (e.equipment) rows.push(["Equipment", esc(e.equipment)]);
-    var collHTML = mwCollSection("Target muscle groups", esc((e.muscles || []).length ? e.muscles.join(", ") : "Uncategorized"));
-    if (e.description) collHTML += mwCollSection("Description", esc(e.description));
+    var collHTML = mwCollSection("Description", e.description ? esc(e.description) : "<span class=\"mw-empty-note\">No description yet — edit the exercise to add one.</span>", true);
+    collHTML += mwCollSection("Target muscle groups", esc((e.muscles || []).length ? e.muscles.join(", ") : "Uncategorized"));
     if (e.instructions) collHTML += mwCollSection("Instructions", esc(e.instructions));
     if (e.notes) collHTML += mwCollSection("Personal notes", esc(e.notes));
     var videoHTML = null;

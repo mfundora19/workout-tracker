@@ -87,7 +87,11 @@ html[data-theme="dark"][data-ctheme="focus-classic"] .mw-checkgrid .mw-check:has
 .mw-coll summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; margin: 0; cursor: pointer; font-size: 13px; font-weight: 700; color: var(--text-dim); list-style: none; }
 .mw-coll summary::-webkit-details-marker { display: none; }
 .mw-coll summary:hover { color: var(--text); }
-.mw-plus { flex: none; width: 22px; height: 22px; display: inline-grid; place-items: center; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--border); font-size: 15px; font-weight: 700; line-height: 1; padding-bottom: 2px; color: var(--text-dim); transition: transform .18s ease, color .18s ease, border-color .18s ease; }
+.mw-plus { position: relative; flex: none; width: 22px; height: 22px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-dim); transition: transform .18s ease, color .18s ease, border-color .18s ease; }
+.mw-plus::before, .mw-plus::after { content: ""; position: absolute; left: 50%; top: 50%; background: currentColor; border-radius: 2px; transform: translate(-50%, -50%); }
+.mw-plus::before { width: 11px; height: 2px; }
+.mw-plus::after { width: 2px; height: 11px; }
+.mw-coll-body .mw-empty-note { color: var(--text-dim); font-style: italic; }
 .mw-coll[open] .mw-plus { transform: rotate(45deg); color: var(--accent); border-color: var(--accent); }
 .mw-coll-body { padding: 0 12px 10px; margin: 0; font-size: 13.5px; color: var(--text); white-space: pre-wrap; }
 .mw-coll[open] > .mw-coll-body { animation: mw-coll-in .18s ease-out; }
