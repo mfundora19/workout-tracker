@@ -45,7 +45,7 @@ PATCH_MAX = 100       # the patch digit never passes this value
 # program. version.js itself, the state file, data backups and vendored
 # libraries are deliberately excluded.
 TRACKED_GLOBS = [
-    "Focus-Workout-Tracker.html",
+    "index.html",
     "app/css/*.css",
     "app/js/**/*.js",
     "app/tests/*.html",

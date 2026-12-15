@@ -831,19 +831,15 @@
       return { added: added.length };
     },
     /* ----- seed ----- */
-    /** Load built-in historical data once (idempotent, dedup-safe). */
+    /** Auto-seed disabled: fresh installs start empty.
+     *  Built-in data stays available via Data > Restore (restoreSeed),
+     *  which calls importRecords directly. */
     async seedIfNeeded() {
       const v = window.FocusSeed && FocusSeed.version ? FocusSeed.version : 0;
       if (state.settings.seedVersion >= v) return { loaded: false, reason: "already-seeded" };
-      if (!window.FocusSeed) return { loaded: false, reason: "no-seed" };
-      const res = await this.importRecords(
-        FocusSeed.workouts.map((w) => ({ ...w, type: w.type || "Other" })),
-        FocusSeed.measurements || []
-      );
       state.settings.seedVersion = v;
       await saveSettings();
-      this.notify();
-      return { loaded: res.added > 0, added: res.added };
+      return { loaded: false, reason: "auto-seed-disabled" };
     },
 
     /**

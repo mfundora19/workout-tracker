@@ -266,7 +266,7 @@ accents; J high density multi-page; K large/extreme numbers. Each: generate
    `pdf.js`; no presentation math in `stats.js`).
 4. Change one component/section at a time.
 5. No build step exists (classic `<script>` files, no bundler, no `package.json`)
-   — reload `Focus-Workout-Tracker.html` and confirm zero console errors.
+   — reload `index.html` and confirm zero console errors.
 6. Regenerate affected files (JSON/Excel/CSV/PDF incl. compare + empty +
    dense cases).
 7. Run `debug:true` diagnostics → zero unexpected warnings.
