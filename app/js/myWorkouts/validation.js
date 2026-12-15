@@ -43,8 +43,8 @@
   function checkDifficulty(v) {
     if (v == null || v === "") return pass(null);
     var n = Number(v);
-    if (!isFinite(n) || Math.floor(n) !== n || n < 1 || n > 10) {
-      return fail("INVALID_DIFFICULTY", "Difficulty must be a whole number from 1 to 10.", "difficulty");
+    if (!isFinite(n) || Math.floor(n) !== n || n < 1 || n > 5) {
+      return fail("INVALID_DIFFICULTY", "Difficulty must be a whole number from 1 to 5.", "difficulty");
     }
     return pass(n);
   }

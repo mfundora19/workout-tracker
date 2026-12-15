@@ -559,7 +559,7 @@
   function exerciseMetaHTML(e) {
     var bits = [];
     bits.push((e.muscles || []).length ? esc(e.muscles.join(", ")) : "Uncategorized");
-    if (e.difficulty != null) bits.push("difficulty " + e.difficulty + "/10");
+    if (e.difficulty != null) bits.push("difficulty " + e.difficulty + "/5");
     if (e.equipment) bits.push(esc(e.equipment));
     return bits.join(" · ");
   }
@@ -584,8 +584,8 @@
   function exerciseFormHTML(values) {
     values = values || {};
     var diffOpts = ["<option value=\"\">Not set</option>"]
-      .concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) {
-        return "<option value=\"" + n + "\"" + (Number(values.difficulty) === n ? " selected" : "") + ">" + n + " / 10</option>";
+      .concat([1, 2, 3, 4, 5].map(function (n) {
+        return "<option value=\"" + n + "\"" + (Number(values.difficulty) === n ? " selected" : "") + ">" + n + " / 5</option>";
       })).join("");
     return "\n      <h2>" + (values.id ? "Edit exercise" : "New exercise") + "</h2>\n      <p class=\"modal-sub\">" + (values.id ? "References across groups and plans pick up the new details automatically." : "Only the name is required — everything else is optional.") + "</p>\n      <form id=\"mwExForm\">\n        <div class=\"field\"><label for=\"mwExName\">Name *</label>\n          <input class=\"input\" id=\"mwExName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(values.name || "") + "\" placeholder=\"e.g. Pull Ups\"></div>\n        <div class=\"field\"><label>Target muscle groups <span class=\"mw-opt\">(optional)</span></label>" + muscleCheckboxesHTML(values.muscles) + "</div>\n        <div class=\"form-grid\">\n          <div class=\"field\"><label for=\"mwExDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            <select class=\"select\" id=\"mwExDifficulty\" name=\"difficulty\">" + diffOpts + "</select></div>\n          <div class=\"field\"><label for=\"mwExEquipment\">Equipment <span class=\"mw-opt\">(optional)</span></label>\n            <input class=\"input\" id=\"mwExEquipment\" name=\"equipment\" type=\"text\" maxlength=\"200\" value=\"" + esc(values.equipment || "") + "\" placeholder=\"e.g. Pull-up bar\"></div>\n        </div>\n        <div class=\"field\"><label for=\"mwExVideo\">Video link <span class=\"mw-opt\">(optional \u2014 YouTube or any URL)</span></label>\n          <input class=\"input\" id=\"mwExVideo\" name=\"videoUrl\" type=\"url\" inputmode=\"url\" maxlength=\"2000\" value=\"" + esc(values.videoUrl || "") + "\" placeholder=\"https://youtube.com/watch?v=...\"></div>\n\n        <div class=\"field\"><label for=\"mwExDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwExDesc\" name=\"description\" rows=\"2\" maxlength=\"2000\" placeholder=\"Short explanation…\">" + esc(values.description || "") + "</textarea></div>\n        <div class=\"field\"><label for=\"mwExInstr\">Instructions <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwExInstr\" name=\"instructions\" rows=\"3\" maxlength=\"5000\" placeholder=\"How to perform it…\">" + esc(values.instructions || "") + "</textarea></div>\n        <div class=\"field\"><label for=\"mwExNotes\">Personal notes <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwExNotes\" name=\"notes\" rows=\"2\" maxlength=\"5000\" placeholder=\"Anything only you need to remember…\">" + esc(values.notes || "") + "</textarea></div>\n        <p class=\"form-error\" id=\"mwExError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (values.id ? "Save changes" : "Create exercise") + "</button>\n        </div>\n      </form>";
   }
@@ -622,24 +622,28 @@
     });
   }
 
+  function mwCollSection(title, bodyHTML) {
+    return "<details class=\"mw-coll\"><summary><span>" + esc(title) + "</span><span class=\"mw-plus\" aria-hidden=\"true\">+</span></summary><div class=\"mw-coll-body\">" + bodyHTML + "</div></details>";
+  }
+
   function openExerciseDetail(id) {
     var e = MW().getExercise(id);
     if (!e) { Focus.UI.toast("This exercise no longer exists.", "warn"); return; }
     var use = MW().exerciseUsage(id);
     var refs = MW().describeUsage(use);
     var rows = [];
-    if (e.description) rows.push(["Description", esc(e.description)]);
-    rows.push(["Muscles", (e.muscles || []).length ? esc(e.muscles.join(", ")) : "Uncategorized"]);
-    if (e.difficulty != null) rows.push(["Difficulty", e.difficulty + " / 10"]);
+    if (e.difficulty != null) rows.push(["Difficulty", e.difficulty + " / 5"]);
     if (e.equipment) rows.push(["Equipment", esc(e.equipment)]);
-    if (e.instructions) rows.push(["Instructions", esc(e.instructions)]);
-    if (e.notes) rows.push(["Personal notes", esc(e.notes)]);
+    var collHTML = mwCollSection("Target muscle groups", esc((e.muscles || []).length ? e.muscles.join(", ") : "Uncategorized"));
+    if (e.description) collHTML += mwCollSection("Description", esc(e.description));
+    if (e.instructions) collHTML += mwCollSection("Instructions", esc(e.instructions));
+    if (e.notes) collHTML += mwCollSection("Personal notes", esc(e.notes));
     var videoHTML = null;
     if (e.videoUrl) {
       videoHTML = "<a href=\"" + esc(e.videoUrl) + "\" target=\"_blank\" rel=\"noopener\" class=\"mw-video-link\">" + esc(e.videoUrl) + "</a>" +
         " <button type=\"button\" class=\"mini-btn\" data-action=\"mw-ex-copy-video\" data-id=\"" + esc(e.id) + "\" title=\"Copy video link\">Copy</button>";
     }
-    Focus.UI.openModal("\n      <h2>💪 " + esc(e.name) + "</h2>\n      <p class=\"modal-sub\">" + (refs.length ? "Used in " + esc(refs.join(" · ")) : "Not used in any group or plan yet.") + "</p>\n      <dl class=\"mw-dl\">" + rows.map(function (r) { return "<div><dt>" + r[0] + "</dt><dd>" + r[1] + "</dd></div>"; }).join("") + (videoHTML ? "<div><dt>Video</dt><dd class=\"mw-video-cell\">" + videoHTML + "</dd></div>" : "") + "</dl>\n      <div class=\"modal-actions\">\n        <button class=\"btn btn-ghost\" data-close>Close</button>\n        <button class=\"btn btn-ghost\" data-action=\"mw-ex-edit\" data-id=\"" + esc(e.id) + "\">Edit</button>\n      </div>");
+    Focus.UI.openModal("\n      <h2>💪 " + esc(e.name) + "</h2>\n      <p class=\"modal-sub\">" + (refs.length ? "Used in " + esc(refs.join(" · ")) : "Not used in any group or plan yet.") + "</p>\n      "+ (rows.length || videoHTML ? "<dl class=\"mw-dl\">" + rows.map(function (r) { return "<div><dt>" + r[0] + "</dt><dd>" + r[1] + "</dd></div>"; }).join("") + (videoHTML ? "<div><dt>Video</dt><dd class=\"mw-video-cell\">" + videoHTML + "</dd></div>" : "") + "</dl>\n" : "")+ collHTML + "\n      <div class=\"modal-actions\">\n        <button class=\"btn btn-ghost\" data-close>Close</button>\n        <button class=\"btn btn-ghost\" data-action=\"mw-ex-edit\" data-id=\"" + esc(e.id) + "\">Edit</button>\n      </div>");
   }
 
   function copyExerciseVideo(id) {
@@ -726,7 +730,7 @@
   function groupMetaHTML(g) {
     var bits = [(g.items || []).length + " exercise" + ((g.items || []).length === 1 ? "" : "s")];
     if ((g.muscles || []).length) bits.push(esc(g.muscles.join(", ")));
-    if (g.difficulty != null) bits.push("difficulty " + g.difficulty + "/10");
+    if (g.difficulty != null) bits.push("difficulty " + g.difficulty + "/5");
     return bits.join(" · ");
   }
 
@@ -741,8 +745,8 @@
   function groupEditorHTML(group) {
     var g = group || { name: "", description: "", muscles: [], difficulty: null, items: [] };
     var diffOpts = ["<option value=\"\">Not set</option>"]
-      .concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) {
-        return "<option value=\"" + n + "\"" + (Number(g.difficulty) === n ? " selected" : "") + ">" + n + " / 10</option>";
+      .concat([1, 2, 3, 4, 5].map(function (n) {
+        return "<option value=\"" + n + "\"" + (Number(g.difficulty) === n ? " selected" : "") + ">" + n + " / 5</option>";
       })).join("");
     var items = (g.items || []).slice().sort(function (a, b) { return a.order - b.order; });
     return "\n      <h2>" + (g.id ? "Edit group" : "New group") + "</h2>\n      <p class=\"modal-sub\">Groups reuse library exercises. Sets, reps, duration and rest set here belong to the group — not to the exercise.</p>\n      <form id=\"mwGrForm\">\n        <div class=\"field\"><label for=\"mwGrName\">Group name *</label>\n          <input class=\"input\" id=\"mwGrName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(g.name || "") + "\" placeholder=\"e.g. Back A\"></div>\n        <div class=\"form-grid\">\n          <div class=\"field\"><label>Target muscles <span class=\"mw-opt\">(optional)</span></label>" + groupMuscleHTML(g.muscles) + "</div>\n          <div class=\"field\"><label for=\"mwGrDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            <select class=\"select\" id=\"mwGrDifficulty\">" + diffOpts + "</select></div>\n        </div>\n        <div class=\"field\"><label for=\"mwGrDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwGrDesc\" rows=\"2\" maxlength=\"2000\" placeholder=\"What is this group for…\">" + esc(g.description || "") + "</textarea></div>\n        <div class=\"field\"><label>Exercises</label>\n          <input class=\"input mw-searchrow\" id=\"mwGrAddSearch\" type=\"search\" placeholder=\"Search the exercise library…\" aria-label=\"Search exercises to add\">\n          <div id=\"mwGrAddResults\" class=\"mw-addresults\"></div>\n          <div id=\"mwGrEntries\">" + items.map(entryRowHTML).join("") + "</div>\n          <p class=\"mw-hint\" id=\"mwGrEmptyHint\"" + (items.length ? " hidden" : "") + ">No exercises yet — add at least one to complete the group. Missing an exercise? <button type=\"button\" class=\"linkbtn\" data-action=\"mw-goto-exercises\">Create it in Exercises</button>.</p>\n        </div>\n        <p class=\"form-error\" id=\"mwGrError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (g.id ? "Save group" : "Create group") + "</button>\n        </div>\n      </form>";
@@ -923,8 +927,8 @@
   function planFormHTML(values) {
     values = values || {};
     var diffOpts = ["<option value=\"\">Not set</option>"]
-      .concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) {
-        return "<option value=\"" + n + "\"" + (Number(values.difficulty) === n ? " selected" : "") + ">" + n + " / 10</option>";
+      .concat([1, 2, 3, 4, 5].map(function (n) {
+        return "<option value=\"" + n + "\"" + (Number(values.difficulty) === n ? " selected" : "") + ">" + n + " / 5</option>";
       })).join("");
     return "\n      <h2>" + (values.id ? "Edit weekly plan" : "New weekly plan") + "</h2>\n      <p class=\"modal-sub\">A reusable seven-day template — not a calendar assignment. You fill the days after creating it.</p>\n      <form id=\"mwPlanForm\">\n        <div class=\"field\"><label for=\"mwPlanName\">Plan name *</label>\n          <input class=\"input\" id=\"mwPlanName\" type=\"text\" maxlength=\"120\" required value=\"" + esc(values.name || "") + "\" placeholder=\"e.g. Typical Week\"></div>\n        <div class=\"field\"><label for=\"mwPlanDiff\">General difficulty <span class=\"mw-opt\">(optional)</span></label>\n          <select class=\"select\" id=\"mwPlanDiff\">" + diffOpts + "</select></div>\n        <div class=\"field\"><label for=\"mwPlanDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwPlanDesc\" rows=\"2\" maxlength=\"2000\" placeholder=\"What is this week for…\">" + esc(values.description || "") + "</textarea></div>\n        <p class=\"form-error\" id=\"mwPlanError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (values.id ? "Save plan" : "Create plan") + "</button>\n        </div>\n      </form>";
   }
