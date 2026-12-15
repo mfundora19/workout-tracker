@@ -29,10 +29,6 @@
     return rec;
   }
 
-  var uidMW = function () {
-    return "mw-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9);
-  };
-
   /* ---------------- lookups (synchronous, off the Store cache) ---------------- */
 
   function exercises(includeArchived) {
@@ -167,7 +163,7 @@
     var items = r.value.items.map(function (cfg, i) {
       var prev = (cur.items || []).find(function (it) { return it.exerciseId === cfg.exerciseId; });
       return {
-        refId: prev ? prev.refId : uidMW(), exerciseId: cfg.exerciseId, order: i,
+        refId: prev ? prev.refId : M().uid(), exerciseId: cfg.exerciseId, order: i,
         sets: cfg.sets, mode: cfg.mode, reps: cfg.reps,
         durationSec: cfg.durationSec, restSec: cfg.restSec, notes: cfg.notes || ""
       };
@@ -278,7 +274,7 @@
     var cur = getPlan(id);
     if (!cur) return fail("PLAN_NOT_FOUND", "This weekly plan no longer exists.");
     var copy = JSON.parse(JSON.stringify(cur));
-    copy.id = uidMW();
+    copy.id = M().uid();
     copy.name = uniquePlanName(cur.name + " (copy)");
     var t = new Date().toISOString();
     copy.createdAt = t; copy.updatedAt = t;
@@ -354,12 +350,6 @@
   function planDayOverrides(planId, weekId, dayIndex) {
     return (S().mwOverrides || [])
       .filter(function (o) { return o.planId === planId && o.weekId === weekId && o.dayIndex === dayIndex; })
-      .sort(function (a, b) { return a.createdAt < b.createdAt ? -1 : 1; });
-  }
-
-  function planWeekOverrides(planId, weekId) {
-    return (S().mwOverrides || [])
-      .filter(function (o) { return o.planId === planId && o.weekId === weekId; })
       .sort(function (a, b) { return a.createdAt < b.createdAt ? -1 : 1; });
   }
 
@@ -581,7 +571,8 @@
               { needsConfirm: true });
           }
         }
-        return V().validateOverride({ planId: plan.id, weekId: weekIdNow(), dayIndex: dayIndex, op: "set-rest", payload: p });
+        // validateOverride already ran in saveDayMutation with identical inputs.
+        return pass({});
       }
       case "add-item": {
         if (eff.rest && !mut.confirmed) {
@@ -724,7 +715,6 @@
     weekIdNow: weekIdNow,
     effectiveDay: effectiveDay, effectiveWeek: effectiveWeek,
     templateDay: templateDay, planDayOverrides: planDayOverrides,
-    planWeekOverrides: planWeekOverrides,
     saveDayMutation: saveDayMutation,
     buildGroupDayItem: buildGroupDayItem, buildExerciseDayItem: buildExerciseDayItem
   };

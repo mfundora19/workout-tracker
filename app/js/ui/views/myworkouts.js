@@ -460,7 +460,7 @@
       var ref = row.dataset.ref || "";
       var cfg = readInstRow(row);
       if (row.dataset.new === "1" || !ref) {
-        ref = "mw-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9);
+        ref = Focus.MyWorkoutsModels.uid();
         row.dataset.ref = ref; row.dataset.new = "";
         ops.push({ op: "add-instance-item", payload: { itemId: itemId, entry: Object.assign({ refId: ref, order: 0 }, cfg) }, target: "instance:" + itemId + ":" + ref });
         changed = true;

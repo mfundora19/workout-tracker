@@ -243,13 +243,6 @@
     return { ok: true, code: "OK", value: { rest: rest, notes: notes, items: items } };
   }
 
-  function validatePlanItemKind(kind) {
-    if (kind !== "group" && kind !== "exercise") {
-      return fail("PLAN_ITEM_REFERENCE_INVALID", "A day item must be a workout group or an individual exercise.", "kind");
-    }
-    return pass(kind);
-  }
-
   /* ---------------- overrides ---------------- */
 
   var OVERRIDE_OPS = [
@@ -289,7 +282,6 @@
     validateGroup: validateGroup,
     validatePlan: validatePlan,
     validatePlanDay: validatePlanDay,
-    validatePlanItemKind: validatePlanItemKind,
     validateOverride: validateOverride,
     OVERRIDE_OPS: OVERRIDE_OPS,
     checkDifficulty: checkDifficulty, checkMuscles: checkMuscles,

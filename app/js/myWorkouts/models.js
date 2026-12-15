@@ -152,6 +152,7 @@
   }
 
   var api = {
+    uid: uid,
     MUSCLE_SUGGESTIONS: MUSCLE_SUGGESTIONS, DAY_COUNT: DAY_COUNT,
     newExercise: newExercise, newGroupEntry: newGroupEntry, newGroup: newGroup,
     emptyDay: emptyDay, newPlan: newPlan,
