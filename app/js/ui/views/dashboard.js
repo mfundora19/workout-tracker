@@ -428,7 +428,7 @@
           <div class="form-grid">
             <div class="field">
               <label for="qaRestDate">Date</label>
-              <input class="input" id="qaRestDate" name="date" type="date" value="${St().todayISO()}">
+              <input class="input" id="qaRestDate" name="date" type="date" max="${St().todayISO()}" value="${St().todayISO()}">
             </div>
             <div class="field">
               <label for="qaRestNotes">Notes</label>
@@ -444,7 +444,7 @@
           <div class="form-grid">
             <div class="field">
               <label for="qaDate">Date</label>
-              <input class="input" id="qaDate" name="date" type="date" value="${St().todayISO()}">
+              <input class="input" id="qaDate" name="date" type="date" max="${St().todayISO()}" value="${St().todayISO()}">
             </div>
             <div class="field" style="grid-column:1/-1">
               <label for="qaPickerToggle">Type</label>
@@ -474,7 +474,7 @@
         <form id="quickMeasForm" ${mode === "measurement" ? "" : "hidden"}>
           <div class="field">
             <label for="qmDate">Date</label>
-            <input class="input" id="qmDate" name="date" type="date" value="${St().todayISO()}">
+            <input class="input" id="qmDate" name="date" type="date" max="${St().todayISO()}" value="${St().todayISO()}">
           </div>
           <div class="qa-meas-rows" id="qaMeasRows">
             ${measTypes.map((t, i) => quickMeasRowHTML(i, t)).join("")}

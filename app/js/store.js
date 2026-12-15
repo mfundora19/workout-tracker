@@ -40,6 +40,14 @@
 
   function nowIso() { return new Date().toISOString(); }
 
+  /** Local calendar date (YYYY-MM-DD) and a guard against future-dated logs. */
+  function localTodayISO() { return toISODate(new Date()); }
+  function assertNotFutureDate(date) {
+    if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && date > localTodayISO()) {
+      throw new Error("Future dates can't be logged. Choose today or an earlier date.");
+    }
+  }
+
   /** Strip a leading decorative emoji sequence from a type name
    *  (e.g. "🚶\u200d➡️ Walk" → "Walk"). Covers pictographs, ZWJ chains,
    *  variation selectors, keycaps and arrows. Idempotent and safe for
@@ -403,8 +411,11 @@
       const R = (window.Focus && window.Focus.Recovery) || null;
       const localToday = toISODate(new Date());
       let recoveryTouched = false;
+      // One-time upgrade of the old built-in default (1 rest day/week) to the
+      // current default (3). A limit the user changed in Settings is kept.
+      const upgradeLegacyDefault = !state.settings.recoveryDefaultsV3;
       if (!state.settings.recovery || typeof state.settings.recovery !== "object" || !state.settings.recovery.activationDate) {
-        const fresh = R ? R.defaultRecovery(localToday, state.settings.weekStartsOn || "monday") : { enabled: true, activationDate: localToday, allowedPerWeek: 1, history: [], version: 1 };
+        const fresh = R ? R.defaultRecovery(localToday, state.settings.weekStartsOn || "monday") : { enabled: true, activationDate: localToday, allowedPerWeek: 3, history: [], version: 1 };
         // Preserve a user-set limit if one somehow exists without activation.
         if (state.settings.recovery && state.settings.recovery.allowedPerWeek != null && R) {
           const lim = R.clampAllowed(state.settings.recovery.allowedPerWeek);
@@ -415,10 +426,18 @@
         recoveryTouched = true;
       } else if (R) {
         const norm = R.normalizeRecovery(state.settings.recovery, state.settings.weekStartsOn || "monday", localToday);
+        if (upgradeLegacyDefault && norm.allowedPerWeek === 1 && norm.history.length === 1 && norm.history[0].limit === 1) {
+          norm.allowedPerWeek = 3;
+          norm.history = [{ weekId: norm.history[0].weekId, limit: 3, changedAt: norm.history[0].changedAt }];
+        }
         if (JSON.stringify(norm) !== JSON.stringify(state.settings.recovery)) {
           state.settings.recovery = norm;
           recoveryTouched = true;
         }
+      }
+      if (upgradeLegacyDefault) {
+        state.settings.recoveryDefaultsV3 = true;
+        recoveryTouched = true;
       }
       // Deduplicate rest records by date (one canonical state per day).
       const rSeen = new Set();
@@ -525,6 +544,7 @@
 
     /* ----- workouts (persist first, then update memory) ----- */
     async addWorkout(data) {
+      assertNotFutureDate(data && data.date);
       const w = makeWorkout(data);
       await put("workouts", w);
       state.workouts.push(w);
@@ -533,6 +553,7 @@
       return w;
     },
     async updateWorkout(id, patch) {
+      assertNotFutureDate(patch && patch.date);
       const w = state.workouts.find((x) => x.id === id);
       if (!w) return null;
       const updated = Object.assign({}, w, patch, { updatedAt: nowIso() });
@@ -652,6 +673,7 @@
 
     /* ----- measurements ----- */
     async addMeasurement(data) {
+      assertNotFutureDate(data && data.date);
       const m = makeMeasurement(data);
       await put("measurements", m);
       // Immutable update: new array reference so memoized engine calls re-run.
@@ -660,6 +682,7 @@
       return m;
     },
     async updateMeasurement(id, patch) {
+      assertNotFutureDate(patch && patch.date);
       const m = state.measurements.find((x) => x.id === id);
       if (!m) return null;
       const updated = Object.assign({}, m, patch, { updatedAt: nowIso() });

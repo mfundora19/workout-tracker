@@ -337,6 +337,7 @@
       : (!all.length ? `<button class="btn btn-ghost" data-action="quick-rest" data-date="${iso}">🛌 Add rest day</button>` : "");
     const convertAction = all.length ? `<button class="btn btn-ghost" data-action="convert-workout-rest" data-date="${iso}">🛌 Convert to rest</button>` : "";
     const dayNote = Store().getDayNote ? Store().getDayNote(iso) : "";
+    const future = iso > St().todayISO();
     return `
       <div class="card day-panel">
         <div>
@@ -362,6 +363,7 @@
             </div>`;
           }).join("") || (rest ? "" : `<div class="chart-empty">No workouts on this day.</div>`)}
         </div>
+        ${future ? `<div class="chart-empty">Future day — workouts, rest days and measurements can only be logged for today or earlier.</div>` : `
         <div class="day-note-row">
           ${dayNote ? `<span class="day-note-preview" title="${esc(dayNote)}">${esc(notePreview(dayNote))}</span>` : ""}
           <button class="btn btn-ghost btn-sm day-note-btn" data-action="open-day-note" data-date="${iso}">📝 ${dayNote ? "Notes" : "Add note"}</button>
@@ -373,7 +375,7 @@
             ${convertAction}
           </div>
           <button class="btn btn-ghost day-actions-full" data-action="add-measurement" data-date="${iso}">${ICONS.scale} Add measurement</button>
-        </div>
+        </div>`}
       </div>`;
   }
 

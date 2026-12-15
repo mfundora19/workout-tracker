@@ -58,6 +58,9 @@ html[data-theme="dark"] .select, html[data-theme="dark"] .year-select, html[data
 .select { cursor: pointer; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
 .form-error { color: var(--danger); font-size: 12.5px; margin: -4px 0 10px; font-weight: 600; }
+/* Inline validation message under an invalid settings field. */
+.field-error { flex-basis: 100%; width: 100%; color: var(--danger); font-size: 12px; font-weight: 600; line-height: 1.35; margin: 2px 0 0; }
+.input.is-invalid, .select.is-invalid { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
 
 /* ---------- Number steppers ---------- */
 /* The native browser spinner is hidden; app-styled − / + buttons (injected by

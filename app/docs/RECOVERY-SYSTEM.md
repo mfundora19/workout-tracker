@@ -12,7 +12,7 @@ Last review: 2026-12-13. Example data year in comments/tests: 2026.
 
 ## 1. What the system is
 
-- Planned **Rest Days** with a weekly allowance (default 1, configurable 0–6).
+- Planned **Rest Days** with a weekly allowance (default 3, configurable 0–6).
 - **Missed Days** derived from the absence of records — never stored as fake workouts.
 - A **Missed Days Streak** that only a workout resets. REST never hides it.
 - One source of truth: `app/js/recoveryEngine.js` (`window.Focus.Recovery`).
@@ -83,7 +83,7 @@ Definitions:
 
 ## 4. Weekly allowance and policy history
 
-- `Allowed Rest Days per Week`: integer 0–6 (default 1). Always leaves room
+- `Allowed Rest Days per Week`: integer 0–6 (default 3). Always leaves room
   for ≥1 required workout day (0→7 workouts … 6→1 workout).
 - The number is a **maximum allowance**, not a requirement.
 - Changing it affects the current and future weeks only. Completed weeks keep
@@ -241,7 +241,7 @@ fail=M`). Fixed smoke date `2026-08-12T12:00:00`; seed 92 workouts /
 
 Coverage (all in `app/tests/smoke-test.html`, engine tests DOM-free):
 
-- Settings/migration: first activation, default 1, bounds 0–6, invalid values,
+- Settings/migration: first activation, default 3, bounds 0–6, invalid values,
   mid-week changes, grandfathering, restart persistence, workout preservation.
 - Classification: before/on/after activation, future, today PENDING/WORKOUT/REST,
   completed WORKOUT/REST/MISSED, duplicates, workout/rest conflict.
