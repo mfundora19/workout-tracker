@@ -9,7 +9,7 @@
   "use strict";
 
   const DB_NAME = "focus-tracker";
-  const DB_VERSION = 3;
+  const DB_VERSION = 4;
 
   /* Curated color-theme ids (mirrors Focus.UI.COLOR_THEMES). */
   const CTHEMES = ["ember", "focus-classic", "monokai", "pulse", "forest", "cyan"];
@@ -19,6 +19,11 @@
     workouts: [],
     measurements: [],
     rests: [],               // [{ date:"YYYY-MM-DD", notes, createdAt, updatedAt }]
+    // My Workouts planning data (planning only — never training records).
+    mwExercises: [],         // [{ id, name, norm, description, muscles[], difficulty, equipment, instructions, notes, archived, createdAt, updatedAt }]
+    mwGroups: [],            // [{ id, name, description, muscles[], difficulty, items: [{refId, exerciseId, order, sets, mode, reps, durationSec, restSec, notes}], archived, createdAt, updatedAt }]
+    mwPlans: [],             // [{ id, name, description, difficulty, days: [7 x {rest, notes, items: [{itemId, kind, refId, order, config, instance}]}], createdAt, updatedAt }]
+    mwOverrides: [],         // [{ id, planId, weekId, dayIndex, op, payload, target, createdAt, updatedAt }]
     settings: {},          // plain object persisted under key 'app'
     ready: false
   };
@@ -104,6 +109,21 @@
         if (!d.objectStoreNames.contains("rests")) {
           d.createObjectStore("rests", { keyPath: "date" });
         }
+        // v4: My Workouts planning system (exercises, groups, plans, overrides).
+        if (!d.objectStoreNames.contains("mw_exercises")) {
+          const s = d.createObjectStore("mw_exercises", { keyPath: "id" });
+          s.createIndex("norm", "norm");
+        }
+        if (!d.objectStoreNames.contains("mw_groups")) {
+          d.createObjectStore("mw_groups", { keyPath: "id" });
+        }
+        if (!d.objectStoreNames.contains("mw_plans")) {
+          d.createObjectStore("mw_plans", { keyPath: "id" });
+        }
+        if (!d.objectStoreNames.contains("mw_overrides")) {
+          const s = d.createObjectStore("mw_overrides", { keyPath: "id" });
+          s.createIndex("planWeek", ["planId", "weekId"]);
+        }
       };
       req.onsuccess = () => { db = req.result; resolve(db); };
       req.onerror = () => reject(req.error);
@@ -178,6 +198,10 @@
     get workouts() { return state.workouts; },
     get measurements() { return state.measurements; },
     get rests() { return state.rests; },
+    get mwExercises() { return state.mwExercises; },
+    get mwGroups() { return state.mwGroups; },
+    get mwPlans() { return state.mwPlans; },
+    get mwOverrides() { return state.mwOverrides; },
     get settings() { return state.settings; },
     get ready() { return state.ready; },
 
@@ -186,11 +210,16 @@
       await openDB();
       let rests = [];
       try { rests = await getAll("rests"); } catch (e) { rests = []; /* pre-v3 database: store created on upgrade */ }
+      let mwE = [], mwG = [], mwP = [], mwO = [];
+      try { mwE = await getAll("mw_exercises"); } catch (e) { mwE = []; /* pre-v4 database */ }
+      try { mwG = await getAll("mw_groups"); } catch (e) { mwG = []; }
+      try { mwP = await getAll("mw_plans"); } catch (e) { mwP = []; }
+      try { mwO = await getAll("mw_overrides"); } catch (e) { mwO = []; }
       const [w, m, s] = await Promise.all([getAll("workouts"), getAll("measurements"), loadSettings()]);
       state.workouts = w.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.measurements = m.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.rests = (rests || []).filter((r) => r && typeof r.date === "string").sort((a, b) => a.date < b.date ? -1 : 1);
-      const defaults = { theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null, seedVersion: 0, weightUnit: "lb", sex: "male", height: null, heightUnit: "cm", age: null, neck: null, neckUnit: "cm", ctheme: "ember", accent: "violet", animations: true, backupReminder: true, backupReminderDays: 10, workoutReminder: false, workoutReminderTime: "18:00", weekStartsOn: "monday", customTypes: [], removedTypes: [], dayNotes: {}, goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } };
+      const defaults = { theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null, seedVersion: 0, weightUnit: "lb", sex: "male", height: null, heightUnit: "cm", age: null, neck: null, neckUnit: "cm", ctheme: "ember", accent: "violet", animations: true, backupReminder: true, backupReminderDays: 10, workoutReminder: false, workoutReminderTime: "18:00", weekStartsOn: "monday", customTypes: [], removedTypes: [], dayNotes: {}, myWorkoutsDefaultPlanId: null, goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } };
       state.settings = Object.assign({}, defaults, s);
       // Color theme: retired Blaze/Custom ids migrate to Cyan. Installs with
       // no ctheme (or a stale value) fall back to Ember, the default theme.
@@ -203,6 +232,12 @@
       if (state.settings.weekStartsOn !== "sunday" && state.settings.weekStartsOn !== "monday") state.settings.weekStartsOn = "monday";
       state.settings.goals = Object.assign({}, defaults.goals, s.goals || {});
       state.settings.dayNotes = sanitizeDayNotes(state.settings.dayNotes);
+      if (typeof state.settings.myWorkoutsDefaultPlanId !== "string") state.settings.myWorkoutsDefaultPlanId = null;
+      // ----- My Workouts (v4, idempotent): load + sanitize planning data -----
+      state.mwExercises = sanitizeMwExercises(mwE);
+      state.mwGroups = sanitizeMwGroups(mwG);
+      state.mwPlans = sanitizeMwPlans(mwP);
+      state.mwOverrides = sanitizeMwOverrides(mwO);
 
       // ----- Weekly Recovery activation (v3, idempotent) -----
       // The recovery system begins the first time the app boots after this
@@ -511,6 +546,123 @@
       await saveSettings();
       return clean;
     },
+    /* ----- My Workouts planning data (v4, write-through cache) -----
+     *  Planning only: exercises, groups, plans and weekly overrides live in
+     *  their own stores and never touch workouts, measurements or rests.
+     *  Business rules (uniqueness, references, overrides) live in
+     *  Focus.MyWorkouts (service layer); these methods only persist. */
+    mwGetExercise(id) { return state.mwExercises.find((x) => x.id === id) || null; },
+    mwGetGroup(id) { return state.mwGroups.find((x) => x.id === id) || null; },
+    mwGetPlan(id) { return state.mwPlans.find((x) => x.id === id) || null; },
+    async mwSaveExercise(record) {
+      await put("mw_exercises", record);
+      mwUpsert(state.mwExercises, record);
+      this.notify();
+      return record;
+    },
+    async mwDeleteExercise(id) {
+      await del("mw_exercises", id);
+      state.mwExercises = state.mwExercises.filter((x) => x.id !== id);
+      this.notify();
+    },
+    async mwSaveGroup(record) {
+      await put("mw_groups", record);
+      mwUpsert(state.mwGroups, record);
+      this.notify();
+      return record;
+    },
+    async mwDeleteGroup(id) {
+      await del("mw_groups", id);
+      state.mwGroups = state.mwGroups.filter((x) => x.id !== id);
+      this.notify();
+    },
+    async mwSavePlan(record) {
+      await put("mw_plans", record);
+      mwUpsert(state.mwPlans, record);
+      this.notify();
+      return record;
+    },
+    /** Delete a plan together with its weekly overrides, atomically. */
+    async mwDeletePlan(id) {
+      const overIds = state.mwOverrides.filter((o) => o.planId === id).map((o) => o.id);
+      await new Promise((resolve, reject) => {
+        const t = db.transaction(["mw_plans", "mw_overrides"], "readwrite");
+        t.oncomplete = () => resolve();
+        t.onerror = () => reject(t.error);
+        t.objectStore("mw_plans").delete(id);
+        const oo = t.objectStore("mw_overrides");
+        overIds.forEach((oid) => oo.delete(oid));
+      });
+      state.mwPlans = state.mwPlans.filter((x) => x.id !== id);
+      state.mwOverrides = state.mwOverrides.filter((o) => o.planId !== id);
+      if (state.settings.myWorkoutsDefaultPlanId === id) {
+        state.settings.myWorkoutsDefaultPlanId = null;
+        await saveSettings();
+      }
+      this.notify();
+    },
+    async mwSaveOverride(record) {
+      await put("mw_overrides", record);
+      mwUpsert(state.mwOverrides, record);
+      this.notify();
+      return record;
+    },
+    async mwDeleteOverride(id) {
+      await del("mw_overrides", id);
+      state.mwOverrides = state.mwOverrides.filter((x) => x.id !== id);
+      this.notify();
+    },
+    /** Remove overrides for one plan, optionally limited to one week. */
+    async mwClearPlanOverrides(planId, weekId) {
+      const ids = state.mwOverrides
+        .filter((o) => o.planId === planId && (!weekId || o.weekId === weekId))
+        .map((o) => o.id);
+      if (!ids.length) return 0;
+      await new Promise((resolve, reject) => {
+        const t = db.transaction("mw_overrides", "readwrite");
+        t.oncomplete = () => resolve();
+        t.onerror = () => reject(t.error);
+        const oo = t.objectStore("mw_overrides");
+        ids.forEach((oid) => oo.delete(oid));
+      });
+      const gone = new Set(ids);
+      state.mwOverrides = state.mwOverrides.filter((o) => !gone.has(o.id));
+      this.notify();
+      return ids.length;
+    },
+    getMwDefaultPlanId() { return state.settings.myWorkoutsDefaultPlanId || null; },
+    async setMwDefaultPlanId(id) {
+      state.settings.myWorkoutsDefaultPlanId = typeof id === "string" && id ? id : null;
+      await saveSettings();
+      this.notify();
+      return state.settings.myWorkoutsDefaultPlanId;
+    },
+    /** Merge backup planning records by stable id (add/update, never delete). */
+    async mwRestoreBackup(mw) {
+      const out = { added: 0, updated: 0 };
+      if (!mw || typeof mw !== "object") return out;
+      const merge = async (store, list, records, sanitizeOne) => {
+        if (!Array.isArray(records)) return;
+        let changed = false;
+        for (const raw of records) {
+          const rec = sanitizeOne(raw);
+          if (!rec) continue;
+          const i = list.findIndex((x) => x.id === rec.id);
+          if (i >= 0) {
+            if (JSON.stringify(list[i]) !== JSON.stringify(rec)) { list[i] = rec; out.updated++; changed = true; }
+          } else { list.push(rec); out.added++; changed = true; }
+        }
+        if (changed) await bulkPut(store, list);
+      };
+      await merge("mw_exercises", state.mwExercises, mw.exercises, sanitizeMwExercise);
+      await merge("mw_groups", state.mwGroups, mw.groups, sanitizeMwGroup);
+      await merge("mw_plans", state.mwPlans, mw.plans, sanitizeMwPlan);
+      await merge("mw_overrides", state.mwOverrides, mw.overrides, sanitizeMwOverride);
+      // A restored default must point at a plan that exists after the merge.
+      const dp = state.settings.myWorkoutsDefaultPlanId;
+      if (dp && !state.mwPlans.some((p) => p.id === dp)) state.settings.myWorkoutsDefaultPlanId = null;
+      return out;
+    },
     /* ----- seed ----- */
     /** Load built-in historical data once (idempotent, dedup-safe). */
     async seedIfNeeded() {
@@ -686,7 +838,13 @@
         }),
         workouts: state.workouts.map((workout) => Object.assign({}, workout)),
         measurements: state.measurements.map((measurement) => Object.assign({}, measurement)),
-        rests: state.rests.map((r) => Object.assign({}, r))
+        rests: state.rests.map((r) => Object.assign({}, r)),
+        myworkouts: {
+          exercises: state.mwExercises.map((r) => Object.assign({}, r)),
+          groups: state.mwGroups.map((r) => Object.assign({}, r)),
+          plans: state.mwPlans.map((r) => Object.assign({}, r, { days: (r.days || []).map((d) => Object.assign({}, d, { items: (d.items || []).map((it) => Object.assign({}, it)) })) })),
+          overrides: state.mwOverrides.map((r) => Object.assign({}, r, { payload: Object.assign({}, r.payload) }))
+        }
       };
     },
 
@@ -719,20 +877,34 @@
       }
       if (prefs.changed.length) {
         Object.assign(state.settings, prefs.values);
+        // A restored default plan must exist locally; otherwise clear it.
+        const dp = state.settings.myWorkoutsDefaultPlanId;
+        if (dp && !state.mwPlans.some((p) => p.id === dp)) state.settings.myWorkoutsDefaultPlanId = null;
         await saveSettings();
         this.notify();
       }
+      // Planning records merge by id after the preferences, so a restored
+      // default-plan pointer resolves against the restored plans.
+      const mwRes = await this.mwRestoreBackup(obj.myworkouts);
+      if (mwRes.added || mwRes.updated) this.notify();
       result.settingsRestored = prefs.changed;
+      result.mwRestored = mwRes;
       return result;
     },
 
     /* ----- reset ----- */
     async resetAll() {
-      await Promise.all([clearStore("workouts"), clearStore("measurements"), clearStore("rests")]);
+      await Promise.all([clearStore("workouts"), clearStore("measurements"), clearStore("rests"),
+        clearStore("mw_exercises"), clearStore("mw_groups"), clearStore("mw_plans"), clearStore("mw_overrides")]);
       state.workouts = [];
       state.measurements = [];
       state.rests = [];
+      state.mwExercises = [];
+      state.mwGroups = [];
+      state.mwPlans = [];
+      state.mwOverrides = [];
       state.settings.dayNotes = {};
+      state.settings.myWorkoutsDefaultPlanId = null;
       await saveSettings();
       this.notify();
     }
@@ -776,6 +948,11 @@
     });
     if (Array.isArray(raw.customTypes)) put("customTypes", raw.customTypes.map(stripTypeEmoji).filter(Boolean));
     if (Array.isArray(raw.removedTypes)) put("removedTypes", raw.removedTypes.map(stripTypeEmoji).filter(Boolean));
+    if (typeof raw.myWorkoutsDefaultPlanId === "string" && raw.myWorkoutsDefaultPlanId) {
+      put("myWorkoutsDefaultPlanId", raw.myWorkoutsDefaultPlanId);
+    } else if (raw.myWorkoutsDefaultPlanId == null && "myWorkoutsDefaultPlanId" in raw) {
+      put("myWorkoutsDefaultPlanId", null);
+    }
     if (raw.dayNotes && typeof raw.dayNotes === "object") put("dayNotes", sanitizeDayNotes(raw.dayNotes));
     if (raw.goals && typeof raw.goals === "object") {
       const g = raw.goals;
@@ -802,6 +979,157 @@
   }
 
   /* ---------------- helpers ---------------- */
+
+  /* ---------------- My Workouts sanitizers (v4) ---------------- */
+
+  function mwUpsert(list, record) {
+    const i = list.findIndex((x) => x.id === record.id);
+    if (i >= 0) list[i] = record; else list.push(record);
+  }
+
+  function mwNormName(name) {
+    const V = window.Focus && window.Focus.MyWorkoutsValidation;
+    if (V) return V.normalizeExerciseName(name);
+    return String(name == null ? "" : name).trim().replace(/\s+/g, " ").toLowerCase();
+  }
+
+  function sanitizeMwExercise(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    if (typeof raw.id !== "string" || !raw.id) return null;
+    const name = String(raw.name == null ? "" : raw.name).trim().replace(/\s+/g, " ").slice(0, 120);
+    if (!name) return null;
+    const diff = Number(raw.difficulty);
+    return {
+      id: raw.id, name, norm: typeof raw.norm === "string" && raw.norm ? raw.norm : mwNormName(name),
+      description: String(raw.description || "").slice(0, 2000),
+      muscles: Array.isArray(raw.muscles) ? raw.muscles.map((m) => String(m).trim()).filter(Boolean).slice(0, 20) : [],
+      difficulty: (raw.difficulty == null || raw.difficulty === "") ? null : (Number.isFinite(diff) && diff >= 1 && diff <= 10 ? Math.floor(diff) : null),
+      equipment: String(raw.equipment || "").slice(0, 200),
+      instructions: String(raw.instructions || "").slice(0, 5000),
+      notes: String(raw.notes != null ? raw.notes : raw.personalNotes || "").slice(0, 5000),
+      archived: raw.archived === true,
+      createdAt: raw.createdAt || nowIso(), updatedAt: raw.updatedAt || nowIso()
+    };
+  }
+
+  function sanitizeMwEntry(raw, fallbackOrder) {
+    if (!raw || typeof raw !== "object") return null;
+    if (typeof raw.exerciseId !== "string" || !raw.exerciseId) return null;
+    const mode = raw.mode === "reps" || raw.mode === "duration" ? raw.mode : null;
+    const numOrNull = (v) => (v == null || v === "" || !isFinite(Number(v)) ? null : Number(v));
+    let reps = numOrNull(raw.reps), durationSec = numOrNull(raw.durationSec);
+    if (mode === "reps") durationSec = null;
+    if (mode === "duration") reps = null;
+    if (mode == null) { reps = null; durationSec = null; }
+    return {
+      refId: typeof raw.refId === "string" && raw.refId ? raw.refId : uid(),
+      exerciseId: raw.exerciseId, order: isFinite(Number(raw.order)) ? Number(raw.order) : fallbackOrder,
+      sets: numOrNull(raw.sets), mode, reps: reps == null ? null : Math.floor(reps),
+      durationSec: durationSec == null ? null : Math.round(durationSec),
+      restSec: numOrNull(raw.restSec), notes: String(raw.notes || "").slice(0, 1000)
+    };
+  }
+
+  function sanitizeMwGroup(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    if (typeof raw.id !== "string" || !raw.id) return null;
+    const name = String(raw.name == null ? "" : raw.name).trim().replace(/\s+/g, " ").slice(0, 120);
+    if (!name) return null;
+    const diff = Number(raw.difficulty);
+    const items = (Array.isArray(raw.items) ? raw.items : [])
+      .map((e, i) => sanitizeMwEntry(e, i)).filter(Boolean)
+      .map((e, i) => Object.assign(e, { order: i }));
+    return {
+      id: raw.id, name,
+      description: String(raw.description || "").slice(0, 2000),
+      muscles: Array.isArray(raw.muscles) ? raw.muscles.map((m) => String(m).trim()).filter(Boolean).slice(0, 20) : [],
+      difficulty: (raw.difficulty == null || raw.difficulty === "") ? null : (Number.isFinite(diff) && diff >= 1 && diff <= 10 ? Math.floor(diff) : null),
+      items, archived: raw.archived === true,
+      createdAt: raw.createdAt || nowIso(), updatedAt: raw.updatedAt || nowIso()
+    };
+  }
+
+  function sanitizeMwPlanItem(raw, fallbackOrder) {
+    if (!raw || typeof raw !== "object") return null;
+    if (typeof raw.itemId !== "string" || !raw.itemId) return null;
+    if (raw.kind !== "group" && raw.kind !== "exercise") return null;
+    if (typeof raw.refId !== "string" || !raw.refId) return null;
+    let config = null;
+    if (raw.kind === "exercise" && raw.config && typeof raw.config === "object") {
+      const cNum = (v) => (v == null || v === "" || !isFinite(Number(v)) ? null : Number(v));
+      const cMode = raw.config.mode === "reps" || raw.config.mode === "duration" ? raw.config.mode : null;
+      config = {
+        sets: cNum(raw.config.sets),
+        mode: cMode,
+        reps: cMode === "reps" ? cNum(raw.config.reps) : null,
+        durationSec: cMode === "duration" ? cNum(raw.config.durationSec) : null,
+        restSec: cNum(raw.config.restSec),
+        notes: String(raw.config.notes || "").slice(0, 1000)
+      };
+    }
+    let instance = null;
+    if (raw.kind === "group" && raw.instance && typeof raw.instance === "object") {
+      instance = {
+        groupId: typeof raw.instance.groupId === "string" ? raw.instance.groupId : raw.refId,
+        groupName: String(raw.instance.groupName || "").slice(0, 120),
+        items: (Array.isArray(raw.instance.items) ? raw.instance.items : [])
+          .map((e, i) => sanitizeMwEntry(e, i)).filter(Boolean)
+          .map((e, i) => Object.assign(e, { order: i }))
+      };
+    }
+    return {
+      itemId: raw.itemId, kind: raw.kind, refId: raw.refId,
+      order: isFinite(Number(raw.order)) ? Number(raw.order) : fallbackOrder,
+      config: config,
+      instance: instance
+    };
+  }
+
+  function sanitizeMwDay(raw) {
+    const d = raw && typeof raw === "object" ? raw : {};
+    const items = (Array.isArray(d.items) ? d.items : [])
+      .map((it, i) => sanitizeMwPlanItem(it, i)).filter(Boolean)
+      .map((it, i) => Object.assign(it, { order: i }));
+    const rest = d.rest === true;
+    return { rest: rest && items.length ? false : rest, notes: String(d.notes || "").slice(0, 1000), items };
+  }
+
+  function sanitizeMwPlan(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    if (typeof raw.id !== "string" || !raw.id) return null;
+    const name = String(raw.name == null ? "" : raw.name).trim().replace(/\s+/g, " ").slice(0, 120);
+    if (!name) return null;
+    const diff = Number(raw.difficulty);
+    const days = [];
+    for (let i = 0; i < 7; i++) days.push(sanitizeMwDay(Array.isArray(raw.days) ? raw.days[i] : null));
+    return {
+      id: raw.id, name,
+      description: String(raw.description || "").slice(0, 2000),
+      difficulty: (raw.difficulty == null || raw.difficulty === "") ? null : (Number.isFinite(diff) && diff >= 1 && diff <= 10 ? Math.floor(diff) : null),
+      days, createdAt: raw.createdAt || nowIso(), updatedAt: raw.updatedAt || nowIso()
+    };
+  }
+
+  function sanitizeMwOverride(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    if (typeof raw.id !== "string" || !raw.id) return null;
+    if (typeof raw.planId !== "string" || !raw.planId) return null;
+    if (typeof raw.weekId !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw.weekId)) return null;
+    const dayIndex = Number(raw.dayIndex);
+    if (!Number.isFinite(dayIndex) || Math.floor(dayIndex) !== dayIndex || dayIndex < 0 || dayIndex > 6) return null;
+    if (typeof raw.op !== "string" || !raw.op) return null;
+    return {
+      id: raw.id, planId: raw.planId, weekId: raw.weekId, dayIndex,
+      op: raw.op, payload: raw.payload && typeof raw.payload === "object" ? raw.payload : {},
+      target: typeof raw.target === "string" && raw.target ? raw.target.slice(0, 200) : "day",
+      createdAt: raw.createdAt || nowIso(), updatedAt: raw.updatedAt || nowIso()
+    };
+  }
+
+  function sanitizeMwExercises(list) { return (Array.isArray(list) ? list : []).map(sanitizeMwExercise).filter(Boolean); }
+  function sanitizeMwGroups(list) { return (Array.isArray(list) ? list : []).map(sanitizeMwGroup).filter(Boolean); }
+  function sanitizeMwPlans(list) { return (Array.isArray(list) ? list : []).map(sanitizeMwPlan).filter(Boolean); }
+  function sanitizeMwOverrides(list) { return (Array.isArray(list) ? list : []).map(sanitizeMwOverride).filter(Boolean); }
 
   /** Keep only valid ISO dates mapped to non-empty strings (capped length). */
   function sanitizeDayNotes(raw) {

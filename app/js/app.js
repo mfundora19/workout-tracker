@@ -11,6 +11,7 @@
     calendar: ["Calendar", "Workout days, intensity and streaks"],
         progress: ["Body Progress", "Measurements & Body Composition"],
     analytics: ["Analytics", "Charts and year-over-year insights"],
+    myworkouts: ["My Workouts", "Reusable exercises, groups and weekly plans"],
     data: ["Data", "Export, backup and restore your data"],
     tools: ["Tools", "BMI, TDEE & weight converter"],
     settings: ["Settings", "Preferences, units and about"]
@@ -229,6 +230,9 @@
   function showView(name) {
     App.currentView = name;
     if (name === "dashboard") Focus.UI.markDashEnter(); // staggered card entrance
+    // Entering My Workouts always starts from the configured default plan;
+    // picking another plan is a temporary view choice, never a default change.
+    if (name === "myworkouts") Focus.UI.state.mwPlanId = null;
     Focus.UI.closeInfoPopover(); // drop any open ⓘ popover when leaving the view
     document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("is-active", b.dataset.view === name));
     document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== "view-" + name));
@@ -236,7 +240,7 @@
     document.getElementById("pageSubtitle").textContent = VIEW_META[name][1];
     // The year picker + Add Workout belong on data-driven views; hide them on
     // Settings and Data where they'd just sit there doing nothing.
-    document.getElementById("topbarRight").hidden = name === "settings" || name === "data";
+    document.getElementById("topbarRight").hidden = name === "settings" || name === "data" || name === "myworkouts";
     if (location.hash !== "#/" + name) {
       try { history.replaceState(null, "", "#/" + name); } catch (e) { /* file:// safe */ }
     }
@@ -252,6 +256,7 @@
     else if (v === "calendar") Focus.UI.renderCalendar();
     else if (v === "progress") Focus.UI.renderProgress();
     else if (v === "analytics") Focus.UI.renderAnalytics();
+    else if (v === "myworkouts") Focus.UI.renderMyWorkouts();
     else if (v === "data") Focus.UI.renderData();
     else if (v === "tools") Focus.UI.renderTools();
     else if (v === "settings") Focus.UI.renderSettings();
@@ -343,6 +348,7 @@
       }
       if (e.target.id === "anaA") { Focus.UI.state.anaA = Number(e.target.value); renderCurrent(); }
       if (e.target.id === "anaB") { Focus.UI.state.anaB = Number(e.target.value); renderCurrent(); }
+      if (e.target.id === "mwPlanSelect") { Focus.UI.state.mwPlanId = e.target.value || null; renderCurrent(); }
     });
 
     // quick add: switch between workout and measurement modes (persisted so
@@ -663,6 +669,23 @@
         case "settings-tab": {
           Focus.UI.state.settingsTab = target.dataset.tab;
           renderCurrent();
+          break;
+        }
+        case "mw-tab": {
+          Focus.UI.state.mwTab = target.dataset.tab;
+          // Entering Daily Plans always loads the configured default plan.
+          if (target.dataset.tab === "daily") Focus.UI.state.mwPlanId = null;
+          renderCurrent();
+          break;
+        }
+        case "mw-set-default": {
+          if (id && window.Focus.MyWorkouts) {
+            window.Focus.MyWorkouts.setDefaultPlan(id).then((res) => {
+              if (!res.ok) Focus.UI.toast(res.message, "warn");
+              else Focus.UI.toast("Default plan updated ★");
+              renderCurrent();
+            });
+          }
           break;
         }
         case "set-workout-reminder": {

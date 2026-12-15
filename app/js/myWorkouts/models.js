@@ -1,0 +1,166 @@
+/* =========================================================================
+ * Focus.MyWorkouts — domain models and factories (pure, DOM-free)
+ * -------------------------------------------------------------------------
+ * Ownership recap:
+ * - Exercise: global metadata only (name, muscles, difficulty, …).
+ * - WorkoutGroup: reusable combination + group-level exercise configs.
+ * - WeeklyPlan: seven-day template; group instances carry their own copy
+ *   of the group composition so plan edits never touch the original group.
+ * - WeeklyOverride: one granular op scoped to (plan, week, day).
+ * ========================================================================= */
+(function () {
+  "use strict";
+
+  var uid = function () {
+    return "mw-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9);
+  };
+  var nowIso = function () { return new Date().toISOString(); };
+
+  /** Suggested muscle tags. Free-form tags are allowed; these are shortcuts. */
+  var MUSCLE_SUGGESTIONS = [
+    "Chest", "Back", "Shoulders", "Biceps", "Triceps", "Forearms",
+    "Legs", "Glutes", "Calves", "Core", "Abs", "Cardio"
+  ];
+
+  var DAY_COUNT = 7;
+
+  function newExercise(clean) {
+    var t = nowIso();
+    return {
+      id: uid(),
+      name: clean.name, norm: clean.norm,
+      description: clean.description || "", muscles: clean.muscles || [],
+      difficulty: clean.difficulty == null ? null : clean.difficulty,
+      equipment: clean.equipment || "", instructions: clean.instructions || "",
+      notes: clean.notes || "",
+      archived: false, createdAt: t, updatedAt: t
+    };
+  }
+
+  /** One reusable group↔exercise relationship (the group owns the config). */
+  function newGroupEntry(cfg, order) {
+    return {
+      refId: uid(),
+      exerciseId: cfg.exerciseId,
+      order: order,
+      sets: cfg.sets == null ? null : cfg.sets,
+      mode: cfg.mode || null,
+      reps: cfg.reps == null ? null : cfg.reps,
+      durationSec: cfg.durationSec == null ? null : cfg.durationSec,
+      restSec: cfg.restSec == null ? null : cfg.restSec,
+      notes: cfg.notes || ""
+    };
+  }
+
+  function newGroup(clean) {
+    var t = nowIso();
+    var items = (clean.items || []).map(function (cfg, i) { return newGroupEntry(cfg, i); });
+    return {
+      id: uid(),
+      name: clean.name, description: clean.description || "",
+      muscles: clean.muscles || [],
+      difficulty: clean.difficulty == null ? null : clean.difficulty,
+      items: items,
+      archived: false, createdAt: t, updatedAt: t
+    };
+  }
+
+  function emptyDay() {
+    return { rest: false, notes: "", items: [] };
+  }
+
+  function newPlan(clean) {
+    var t = nowIso();
+    var days = [];
+    for (var i = 0; i < DAY_COUNT; i++) days.push(emptyDay());
+    return {
+      id: uid(),
+      name: clean.name, description: clean.description || "",
+      difficulty: clean.difficulty == null ? null : clean.difficulty,
+      days: days, createdAt: t, updatedAt: t
+    };
+  }
+
+  /** Standalone exercise entry on a plan day (plan owns the config). */
+  function newPlanExerciseItem(exerciseId, cfg) {
+    cfg = cfg || {};
+    return {
+      itemId: uid(),
+      kind: "exercise", refId: exerciseId, order: 0,
+      config: {
+        sets: cfg.sets == null ? null : cfg.sets,
+        mode: cfg.mode || null,
+        reps: cfg.reps == null ? null : cfg.reps,
+        durationSec: cfg.durationSec == null ? null : cfg.durationSec,
+        restSec: cfg.restSec == null ? null : cfg.restSec,
+        notes: cfg.notes || ""
+      },
+      instance: null
+    };
+  }
+
+  /**
+   * Group reference on a plan day. The instance carries a deep copy of the
+   * group's composition at add time — editing it never mutates the group.
+   */
+  function newPlanGroupItem(group) {
+    return {
+      itemId: uid(),
+      kind: "group", refId: group.id, order: 0,
+      config: null,
+      instance: {
+        groupId: group.id,
+        groupName: group.name,
+        items: (group.items || []).map(function (e) {
+          return {
+            refId: uid(), exerciseId: e.exerciseId, order: e.order,
+            sets: e.sets, mode: e.mode, reps: e.reps,
+            durationSec: e.durationSec, restSec: e.restSec, notes: e.notes || ""
+          };
+        })
+      }
+    };
+  }
+
+  /** One granular temporary change scoped to (plan, week, day). */
+  function newOverride(planId, weekId, dayIndex, op, payload, target) {
+    var t = nowIso();
+    return {
+      id: uid(), planId: planId, weekId: weekId, dayIndex: dayIndex,
+      op: op, payload: payload || {}, target: target || "day",
+      createdAt: t, updatedAt: t
+    };
+  }
+
+  /** Human-readable short target for one exercise config. */
+  function configSummary(cfg) {
+    if (!cfg) return "Not configured";
+    var parts = [];
+    if (cfg.sets != null) parts.push(cfg.sets + " sets");
+    if (cfg.mode === "reps" && cfg.reps != null) parts.push("× " + cfg.reps + " reps");
+    else if (cfg.mode === "duration" && cfg.durationSec != null) parts.push("× " + formatDuration(cfg.durationSec));
+    if (cfg.restSec != null) parts.push("rest " + formatDuration(cfg.restSec));
+    return parts.length ? parts.join(" · ") : "Not configured";
+  }
+
+  function formatDuration(sec) {
+    var s = Math.round(Number(sec));
+    if (!isFinite(s) || s < 0) return "—";
+    if (s < 60) return s + "s";
+    var m = Math.floor(s / 60), r = s % 60;
+    return r ? m + "m " + r + "s" : m + " min";
+  }
+
+  var api = {
+    MUSCLE_SUGGESTIONS: MUSCLE_SUGGESTIONS, DAY_COUNT: DAY_COUNT,
+    newExercise: newExercise, newGroupEntry: newGroupEntry, newGroup: newGroup,
+    emptyDay: emptyDay, newPlan: newPlan,
+    newPlanExerciseItem: newPlanExerciseItem, newPlanGroupItem: newPlanGroupItem,
+    newOverride: newOverride,
+    configSummary: configSummary, formatDuration: formatDuration
+  };
+
+  window.Focus = window.Focus || {};
+  window.Focus.MyWorkoutsModels = api;
+  if (typeof globalThis !== "undefined") globalThis.FocusMyWorkoutsModels = api;
+})();

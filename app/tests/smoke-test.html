@@ -13,7 +13,12 @@
 <script src="../js/seed-data.js"></script>
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=3"></script>
-<script src="../js/store.js?v=17"></script>
+<script src="../js/myWorkouts/dateUtils.js?v=1"></script>
+<script src="../js/myWorkouts/validation.js?v=1"></script>
+<script src="../js/myWorkouts/models.js?v=1"></script>
+<script src="../js/store.js?v=18"></script>
+<script src="../js/myWorkouts/service.js?v=1"></script>
+<script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=17"></script>
 <script src="../js/insightsEngine.js?v=3"></script>
 <script src="../js/progressEngine.js?v=7"></script>
@@ -32,6 +37,7 @@
 <script src="../js/ui/views/progress.js?v=4"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
 <script src="../js/ui/views/analytics.js?v=3"></script>
+<script src="../js/ui/views/myworkouts.js?v=1"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -522,6 +528,125 @@ function dump() {
     ok("pctChange zero base -> null", pct(5, 0) === null, String(pct(5, 0)));
     ok("pctChange both zero -> null", pct(0, 0) === null, String(pct(0, 0)));
     ok("plural 1 -> singular", S.plural(1, "workout") === "1 workout", S.plural(1, "workout"));
+
+    // --- My Workouts foundation: modules, week identity, normalization ---
+    ok("myworkouts modules loaded", !!(Focus.MyWorkoutsDates && Focus.MyWorkoutsValidation && Focus.MyWorkoutsModels && Focus.MyWorkouts), "missing module");
+    const MWD = Focus.MyWorkoutsDates, MWV = Focus.MyWorkoutsValidation, MWM = Focus.MyWorkoutsModels;
+    const MW = Focus.MyWorkouts;
+    ok("weekId monday-first for Wed 2026-08-12", MWD.weekIdOf("2026-08-12", "monday") === "2026-08-10", MWD.weekIdOf("2026-08-12", "monday"));
+    ok("weekId sunday-first for Wed 2026-08-12", MWD.weekIdOf("2026-08-12", "sunday") === "2026-08-09", MWD.weekIdOf("2026-08-12", "sunday"));
+    ok("all seven days always present", MWD.DAY_NAMES.length === 7 && MWD.DAY_NAMES[0] === "Monday" && MWD.DAY_NAMES[6] === "Sunday");
+    ok("exercise name normalization", MWV.normalizeExerciseName("  Pull   UPS ") === "pull ups", JSON.stringify(MWV.normalizeExerciseName("  Pull   UPS ")));
+    ok("empty exercise name rejected", MWV.validateExercise({ name: "   " }).code === "EXERCISE_NAME_REQUIRED");
+    ok("exercise difficulty 11 rejected", MWV.validateExercise({ name: "X", difficulty: 11 }).code === "INVALID_DIFFICULTY");
+    ok("exercise difficulty 1 and 10 accepted", MWV.validateExercise({ name: "X", difficulty: 1 }).ok && MWV.validateExercise({ name: "X", difficulty: 10 }).ok);
+    ok("reps+duration conflict rejected", MWV.validateGroupEntry({ exerciseId: "e1", mode: "reps", reps: 8, durationSec: 60 }).code === "REPS_AND_DURATION_CONFLICT");
+    ok("zero rest is a configured value, not missing", MWM.configSummary({ sets: 3, mode: "reps", reps: 8, restSec: 0 }) === "3 sets · × 8 reps · rest 0s");
+
+    // --- My Workouts exercises: CRUD + case-insensitive duplicates ---
+    const exPull = await MW.createExercise({ name: "Pull Ups", muscles: ["Back"], difficulty: 8 });
+    ok("create exercise with only metadata", exPull.ok && exPull.exercise.norm === "pull ups", JSON.stringify(exPull));
+    const exDup = await MW.createExercise({ name: "  pull  UPS " });
+    ok("duplicate with different case/spacing blocked", exDup.ok === false && exDup.code === "EXERCISE_NAME_DUPLICATE", JSON.stringify(exDup.code));
+    const exRow = await MW.createExercise({ name: "Bent Over Row", muscles: ["Back"] });
+    const exLat = await MW.createExercise({ name: "Lat Pulldown", muscles: ["Back"] });
+    const exPlank = await MW.createExercise({ name: "Plank" });
+    ok("exercises created", exRow.ok && exLat.ok && exPlank.ok);
+    ok("search is case-insensitive", MW.searchExercises("PULL", {}).map((e) => e.name).join(",") === "Lat Pulldown,Pull Ups");
+    ok("Z-A sort works", MW.searchExercises("", { sort: "za" })[0].name === "Pull Ups", MW.searchExercises("", { sort: "za" })[0].name);
+    ok("muscle filter finds each tagged exercise", MW.searchExercises("", { muscle: "Back" }).length === 3);
+    ok("uncategorized filter holds untagged exercises", MW.searchExercises("", { uncategorized: true }).map((e) => e.name).join(",") === "Plank");
+    const exSelf = await MW.updateExercise(exPull.exercise.id, { name: "Pull Ups", difficulty: 9 });
+    ok("editing without renaming is not a self-duplicate", exSelf.ok && exSelf.exercise.difficulty === 9, JSON.stringify(exSelf.code));
+    const exInto = await MW.updateExercise(exPull.exercise.id, { name: "plank" });
+    ok("renaming into another exercise blocked", exInto.ok === false && exInto.code === "EXERCISE_NAME_DUPLICATE");
+
+    // --- My Workouts groups: configs, mutual exclusion, references ---
+    const grpBad = await MW.createGroup({ name: "Bad Group", items: [
+      { exerciseId: exPull.exercise.id, sets: 3, mode: "reps", reps: 8 },
+      { exerciseId: exPull.exercise.id, sets: 3, mode: "reps", reps: 8 }
+    ]});
+    ok("duplicate exercise inside one group blocked", grpBad.ok === false && grpBad.code === "GROUP_EXERCISE_DUPLICATE", grpBad.code);
+    const grpBack = await MW.createGroup({ name: "Back A", muscles: ["Back"], difficulty: 7, items: [
+      { exerciseId: exPull.exercise.id, sets: 3, mode: "reps", reps: 8, restSec: 60 },
+      { exerciseId: exRow.exercise.id, sets: 3, mode: "reps", reps: 10, restSec: 90 }
+    ]});
+    ok("group created with per-exercise configs", grpBack.ok && grpBack.group.items.length === 2, JSON.stringify(grpBack.code));
+    const grpDur = await MW.createGroup({ name: "Core A", items: [{ exerciseId: exPlank.exercise.id, sets: 3, mode: "duration", durationSec: 60 }] });
+    ok("duration mode accepted", grpDur.ok && grpDur.group.items[0].mode === "duration");
+    const grpGhost = await MW.createGroup({ name: "Ghost", items: [{ exerciseId: "no-such-id", sets: 3 }] });
+    ok("dangling exercise reference blocked", grpGhost.ok === false && grpGhost.code === "GROUP_EXERCISE_REFERENCE_INVALID");
+    const usePull = MW.exerciseUsage(exPull.exercise.id);
+    ok("exercise usage lists the group", usePull.groups.length === 1 && usePull.groups[0].name === "Back A", JSON.stringify(usePull.groups));
+    const delBlocked = await MW.deleteExercise(exPull.exercise.id);
+    ok("deleting a referenced exercise is blocked", delBlocked.ok === false && delBlocked.code === "EXERCISE_IN_USE");
+    const moved = await MW.moveGroupEntry(grpBack.group.id, grpBack.group.items[1].refId, 0);
+    ok("group reorder persists", moved.ok && moved.group.items[0].exerciseId === exRow.exercise.id && moved.group.items[0].order === 0);
+    const renamed = await MW.updateGroup(grpBack.group.id, { name: "Back A+" });
+    ok("group rename keeps entries and refs", renamed.ok && renamed.group.items.length === 2 && renamed.group.items.every((it) => !!it.refId));
+
+    // --- My Workouts plans: default policy, template isolation ---
+    const planA = await MW.createPlan({ name: "Typical Week", description: "base template" });
+    ok("first plan becomes default", planA.ok && planA.isDefault && MW.getDefaultPlanId() === planA.plan.id);
+    const planB = await MW.createPlan({ name: "Chill Week" });
+    ok("second plan does not steal the default", planB.ok && MW.getDefaultPlanId() === planA.plan.id);
+    const planT = MW.getPlan(planA.plan.id);
+    ok("template always has seven days", planT.days.length === 7 && planT.days.every((d) => Array.isArray(d.items) && d.rest === false));
+    await MW.setDefaultPlan(planB.plan.id);
+    ok("explicit default change sticks", MW.getDefaultPlanId() === planB.plan.id);
+    const delDefNo = await MW.deletePlan(planB.plan.id);
+    ok("deleting the default without a replacement is blocked", delDefNo.ok === false && delDefNo.code === "PLAN_DEFAULT_REQUIRED" && delDefNo.candidates.length === 1);
+    await MW.setDefaultPlan(planA.plan.id);
+    const delB = await MW.deletePlan(planB.plan.id, { newDefaultId: "nope" });
+    ok("deleting a non-default plan needs no replacement", delB.ok);
+    // permanent add: group instance carries its own copy of the composition
+    const gItem = MW.buildGroupDayItem(renamed.group.id);
+    const addG = await MW.saveDayMutation(planA.plan.id, 0, { op: "add-item", payload: { item: gItem }, target: "day" }, true);
+    ok("permanent group add updates the template", addG.ok && addG.permanent && MW.getPlan(planA.plan.id).days[0].items.length === 1);
+    const tplItem = MW.getPlan(planA.plan.id).days[0].items[0];
+    ok("plan instance copies the group composition", tplItem.kind === "group" && tplItem.instance.items.length === 2 && tplItem.instance.groupId === renamed.group.id);
+    const instRef = tplItem.instance.items[0].refId;
+    const instEdit = await MW.saveDayMutation(planA.plan.id, 0, { op: "update-instance-item", payload: { itemId: tplItem.itemId, refId: instRef, patch: { sets: 5 } }, target: "instance:" + tplItem.itemId + ":" + instRef }, true);
+    ok("instance edit lands on the plan only", instEdit.ok && MW.getPlan(planA.plan.id).days[0].items[0].instance.items[0].sets === 5 && MW.getGroup(renamed.group.id).items.every((e) => e.sets !== 5));
+    const restNo = await MW.saveDayMutation(planA.plan.id, 0, { op: "set-rest", payload: { rest: true }, target: "day" }, true);
+    ok("rest over training needs confirmation", restNo.ok === false && restNo.code === "PLANNED_REST_CONFLICT" && restNo.needsConfirm === true);
+    const restSun = await MW.saveDayMutation(planA.plan.id, 6, { op: "set-rest", payload: { rest: true }, target: "day" }, true);
+    ok("planned rest day saved permanently", restSun.ok && MW.getPlan(planA.plan.id).days[6].rest === true);
+
+    // --- temporary overrides: scoped, persistent, expiring ---
+    const curWeek = MW.weekIdNow();
+    const nextWeek = MWD.addDays(curWeek, 7);
+    const tmpItem = MW.buildExerciseDayItem(exPlank.exercise.id, { sets: 2, mode: "duration", durationSec: 45 });
+    const tmpAdd = await MW.saveDayMutation(planA.plan.id, 1, { op: "add-item", payload: { item: tmpItem }, target: "day" }, false);
+    ok("temporary add stored as override", tmpAdd.ok && tmpAdd.permanent === false && !!tmpAdd.override);
+    const effNow = MW.effectiveDay(planA.plan.id, 1, curWeek);
+    ok("override visible this week, template untouched", effNow.day.items.length === 1 && effNow.overridesApplied === 1 && MW.templateDay(planA.plan.id, 1).items.length === 0);
+    const effNext = MW.effectiveDay(planA.plan.id, 1, nextWeek);
+    ok("next week restores the template", effNext.day.items.length === 0 && effNext.overridesApplied === 0);
+    const tmpNote = await MW.saveDayMutation(planA.plan.id, 1, { op: "set-notes", payload: { notes: "deload" }, target: "day" }, false);
+    ok("second override same day stacks", tmpNote.ok && MW.effectiveDay(planA.plan.id, 1, curWeek).overridesApplied === 2);
+    const permNote = await MW.saveDayMutation(planA.plan.id, 1, { op: "set-notes", payload: { notes: "heavy" }, target: "day" }, true);
+    ok("permanent write drops only superseded overrides", permNote.ok && MW.templateDay(planA.plan.id, 1).notes === "heavy" && MW.planDayOverrides(planA.plan.id, curWeek, 1).length === 0);
+    const bkMW = Focus.Store.exportBackup();
+    ok("backup carries planning data", bkMW.myworkouts && bkMW.myworkouts.plans.length >= 1 && bkMW.myworkouts.exercises.length === 4, "plans=" + bkMW.myworkouts.plans.length);
+    const bkRound = await Focus.Store.importBackup(JSON.parse(JSON.stringify(bkMW)));
+    ok("planning backup round-trips without dupes", bkRound.mwRestored && bkRound.mwRestored.added === 0, JSON.stringify(bkRound.mwRestored));
+    ok("planning never touches training records", Focus.Store.workouts.length === 92, "n=" + Focus.Store.workouts.length);
+    // UI shell renders the plan, seven days and today marker
+    const mwHost = document.createElement("div");
+    mwHost.innerHTML = '<div id="myWorkoutsBody"></div>';
+    document.body.appendChild(mwHost);
+    Focus.UI.renderMyWorkouts();
+    const mwText = document.getElementById("myWorkoutsBody").textContent;
+    ok("myworkouts shell shows plan + all seven days", mwText.includes("Typical Week") && MWD.DAY_NAMES.every((d) => mwText.includes(d)), mwText.slice(0, 120));
+    ok("today is highlighted without hiding days", document.querySelectorAll("#myWorkoutsBody .mw-day").length === 7 && !!document.querySelector("#myWorkoutsBody .mw-day.is-today"));
+    mwHost.remove();
+    // cleanup: leave the suite pristine
+    await MW.deletePlan(planA.plan.id);
+    await MW.deleteGroup(renamed.group.id);
+    await MW.deleteGroup(grpDur.group.id);
+    for (const ex of [exPull.exercise, exRow.exercise, exLat.exercise, exPlank.exercise]) await MW.deleteExercise(ex.id);
+    ok("myworkouts cleanup leaves no residue", MW.exercises().length === 0 && MW.groups().length === 0 && MW.plans().length === 0 && Focus.Store.mwOverrides.length === 0, [MW.exercises().length, MW.groups().length, MW.plans().length, Focus.Store.mwOverrides.length].join("/"));
     ok("plural 3 -> plural", S.plural(3, "workout") === "3 workouts", S.plural(3, "workout"));
     const ma = S.monthlyAnalysis(S.monthlyStats(Focus.Store.workouts, 2026));
     ok("monthlyAnalysis best = Apr", ma && ma.best.label === "Apr", ma && ma.best.label);
@@ -711,6 +836,7 @@ function dump() {
       <div id="progressHead"></div><div class="grid-2 progress-grid"><div class="progress-left"><div id="progressChartCard"></div><div id="progressCompCard"></div></div><div id="progressStatsCard"></div></div><div id="progressTable"></div>
       <div id="analyticsCompare"></div><div id="analyticsCharts"></div>
       <div id="dataBody"></div>
+      <div id="myWorkoutsBody"></div>
       <div id="settingsBody"></div>
       <div id="dashGreeting"></div><div id="backupBanner"></div><div id="dashGrid"></div>
     `);
@@ -778,7 +904,7 @@ function dump() {
     ok("cleanup back to 92 after identity tests", Focus.Store.workouts.length === 92);
     ok("diagnostics healthy at end", Focus.Store.diagnostics().healthy === true, JSON.stringify(Focus.Store.diagnostics()));
 
-    ["renderDashboard", "renderCalendar", "renderTools", "renderProgress", "renderAnalytics", "renderData", "renderSettings"].forEach((fn) => {
+    ["renderDashboard", "renderCalendar", "renderTools", "renderProgress", "renderAnalytics", "renderMyWorkouts", "renderData", "renderSettings"].forEach((fn) => {
       try {
         Focus.UI[fn]();
         ok("UI " + fn + " renders", true);

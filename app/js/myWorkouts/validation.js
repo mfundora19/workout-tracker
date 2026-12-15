@@ -1,0 +1,303 @@
+/* =========================================================================
+ * Focus.MyWorkouts — centralized validation (pure, DOM-free)
+ * -------------------------------------------------------------------------
+ * Every business rule for exercises, groups, plans and overrides lives
+ * here. UI layers call these and render the returned { ok, code, message }
+ * results; persistence layers re-check them so rules hold even if the UI
+ * is bypassed. Error codes are stable strings for tests and messages.
+ * ========================================================================= */
+(function () {
+  "use strict";
+
+  var D = function () {
+    if (typeof window !== "undefined" && window.Focus && window.Focus.MyWorkoutsDates) {
+      return window.Focus.MyWorkoutsDates;
+    }
+    return (typeof globalThis !== "undefined" && globalThis.FocusMyWorkoutsDates) || null;
+  };
+
+  /* ---------------- exercise name normalization ---------------- */
+
+  /**
+   * Stable comparison key: Unicode-normalize, trim, collapse repeated
+   * internal whitespace, locale-independent case fold. Display spelling is
+   * preserved separately — only this key is compared.
+   */
+  function normalizeExerciseName(name) {
+    var s = String(name == null ? "" : name);
+    if (s.normalize) s = s.normalize("NFC");
+    s = s.trim().replace(/\s+/g, " ");
+    return s.toLocaleLowerCase("en-US");
+  }
+
+  function fail(code, message, field) {
+    return { ok: false, code: code, message: message, field: field || null };
+  }
+
+  function pass(value) {
+    return { ok: true, code: "OK", value: value === undefined ? null : value };
+  }
+
+  /* ---------------- shared field checks ---------------- */
+
+  function checkDifficulty(v) {
+    if (v == null || v === "") return pass(null);
+    var n = Number(v);
+    if (!isFinite(n) || Math.floor(n) !== n || n < 1 || n > 10) {
+      return fail("INVALID_DIFFICULTY", "Difficulty must be a whole number from 1 to 10.", "difficulty");
+    }
+    return pass(n);
+  }
+
+  function checkMuscles(v) {
+    if (v == null) return pass([]);
+    var list = Array.isArray(v) ? v : String(v).split(",");
+    var out = [];
+    list.forEach(function (m) {
+      var t = String(m == null ? "" : m).trim().replace(/\s+/g, " ");
+      if (t && out.indexOf(t) === -1) out.push(t);
+    });
+    return pass(out);
+  }
+
+  function checkSets(v) {
+    if (v == null || v === "") return pass(null);
+    var n = Number(v);
+    if (!isFinite(n) || Math.floor(n) !== n || n < 1 || n > 100) {
+      return fail("INVALID_SET_COUNT", "Sets must be a whole number from 1 to 100.", "sets");
+    }
+    return pass(n);
+  }
+
+  function checkReps(v) {
+    if (v == null || v === "") return pass(null);
+    var n = Number(v);
+    if (!isFinite(n) || Math.floor(n) !== n || n < 1 || n > 10000) {
+      return fail("INVALID_REPETITION_COUNT", "Reps must be a whole number from 1 to 10000.", "reps");
+    }
+    return pass(n);
+  }
+
+  function checkDurationSec(v) {
+    if (v == null || v === "") return pass(null);
+    var n = Number(v);
+    if (!isFinite(n) || n <= 0 || n > 24 * 3600) {
+      return fail("INVALID_DURATION", "Duration must be a positive number of seconds (max 24h).", "durationSec");
+    }
+    return pass(Math.round(n));
+  }
+
+  function checkRestSec(v) {
+    if (v == null || v === "") return pass(null);
+    var n = Number(v);
+    if (!isFinite(n) || Math.floor(n) !== n || n < 0 || n > 3600) {
+      return fail("INVALID_REST_INTERVAL", "Rest must be a whole number of seconds from 0 to 3600.", "restSec");
+    }
+    return pass(n);
+  }
+
+  /* ---------------- exercises ---------------- */
+
+  /**
+   * Validate exercise fields. `isDuplicate(norm, excludeId)` is injected by
+   * the caller (service layer) so this module stays persistence-free.
+   */
+  function validateExercise(input, opts) {
+    opts = opts || {};
+    var name = String((input && input.name) == null ? "" : input.name).trim().replace(/\s+/g, " ");
+    if (!name) return fail("EXERCISE_NAME_REQUIRED", "Give the exercise a name.", "name");
+    if (name.length > 120) return fail("EXERCISE_NAME_TOO_LONG", "Exercise names are limited to 120 characters.", "name");
+    var norm = normalizeExerciseName(name);
+    if (!norm) return fail("EXERCISE_NAME_REQUIRED", "Give the exercise a name.", "name");
+    if (typeof opts.isDuplicate === "function" && opts.isDuplicate(norm, input && input.id)) {
+      return fail("EXERCISE_NAME_DUPLICATE", "An exercise with this name already exists.", "name");
+    }
+    var diff = checkDifficulty(input && input.difficulty);
+    if (!diff.ok) return diff;
+    var muscles = checkMuscles(input && input.muscles);
+    var clean = {
+      name: name,
+      norm: norm,
+      description: String((input && input.description) || "").trim().slice(0, 2000),
+      muscles: muscles.value,
+      difficulty: diff.value,
+      equipment: String((input && input.equipment) || "").trim().slice(0, 200),
+      instructions: String((input && input.instructions) || "").trim().slice(0, 5000),
+      notes: String((input && (input.notes != null ? input.notes : input.personalNotes)) || "").trim().slice(0, 5000)
+    };
+    return { ok: true, code: "OK", value: clean };
+  }
+
+  /* ---------------- group exercise configs ---------------- */
+
+  /**
+   * Validate one per-group exercise configuration. Reps and duration are
+   * mutually exclusive: `mode` is "reps", "duration" or null (not configured).
+   */
+  function validateGroupEntry(input) {
+    if (!input || typeof input.exerciseId !== "string" || !input.exerciseId) {
+      return fail("GROUP_EXERCISE_REFERENCE_INVALID", "Each group entry must reference an existing exercise.", "exerciseId");
+    }
+    var sets = checkSets(input.sets);
+    if (!sets.ok) return sets;
+    var mode = input.mode == null || input.mode === "" ? null : String(input.mode);
+    if (mode !== null && mode !== "reps" && mode !== "duration") {
+      return fail("INVALID_MEASUREMENT_MODE", "Measurement mode must be repetitions or duration.", "mode");
+    }
+    var reps = pass(null), durationSec = pass(null);
+    if (mode === "reps") {
+      reps = checkReps(input.reps);
+      if (!reps.ok) return reps;
+      if (input.durationSec != null && input.durationSec !== "") {
+        return fail("REPS_AND_DURATION_CONFLICT", "Use repetitions or duration — not both — for one exercise.", "durationSec");
+      }
+    } else if (mode === "duration") {
+      durationSec = checkDurationSec(input.durationSec);
+      if (!durationSec.ok) return durationSec;
+      if (input.reps != null && input.reps !== "") {
+        return fail("REPS_AND_DURATION_CONFLICT", "Use repetitions or duration — not both — for one exercise.", "reps");
+      }
+    } else {
+      // No mode: neither target may be set silently.
+      if (input.reps != null && input.reps !== "") {
+        return fail("REPS_WITHOUT_MODE", "Choose the repetitions mode to set a rep target.", "reps");
+      }
+      if (input.durationSec != null && input.durationSec !== "") {
+        return fail("DURATION_WITHOUT_MODE", "Choose the duration mode to set a time target.", "durationSec");
+      }
+    }
+    var rest = checkRestSec(input.restSec);
+    if (!rest.ok) return rest;
+    return {
+      ok: true, code: "OK",
+      value: {
+        exerciseId: input.exerciseId,
+        sets: sets.value, mode: mode,
+        reps: reps.value, durationSec: durationSec.value, restSec: rest.value,
+        notes: String(input.notes || "").trim().slice(0, 1000)
+      }
+    };
+  }
+
+  function validateGroup(input, opts) {
+    opts = opts || {};
+    var name = String((input && input.name) == null ? "" : input.name).trim().replace(/\s+/g, " ");
+    if (!name) return fail("GROUP_NAME_REQUIRED", "Give the group a name.", "name");
+    if (name.length > 120) return fail("GROUP_NAME_TOO_LONG", "Group names are limited to 120 characters.", "name");
+    var diff = checkDifficulty(input && input.difficulty);
+    if (!diff.ok) return diff;
+    var muscles = checkMuscles(input && input.muscles);
+    var items = Array.isArray(input && input.items) ? input.items : [];
+    var seen = {};
+    for (var i = 0; i < items.length; i++) {
+      var r = validateGroupEntry(items[i]);
+      if (!r.ok) return r;
+      if (seen[r.value.exerciseId]) {
+        return fail("GROUP_EXERCISE_DUPLICATE", "An exercise can appear only once in a group.", "items");
+      }
+      seen[r.value.exerciseId] = true;
+      if (typeof opts.exerciseExists === "function" && !opts.exerciseExists(r.value.exerciseId)) {
+        return fail("GROUP_EXERCISE_REFERENCE_INVALID", "One entry references an exercise that no longer exists.", "items");
+      }
+    }
+    return {
+      ok: true, code: "OK",
+      value: {
+        name: name,
+        description: String((input && input.description) || "").trim().slice(0, 2000),
+        muscles: muscles.value, difficulty: diff.value, items: items.map(function (it) { return validateGroupEntry(it).value; })
+      }
+    };
+  }
+
+  /* ---------------- weekly plans ---------------- */
+
+  function validatePlan(input) {
+    var name = String((input && input.name) == null ? "" : input.name).trim().replace(/\s+/g, " ");
+    if (!name) return fail("PLAN_NAME_REQUIRED", "Give the weekly plan a name.", "name");
+    if (name.length > 120) return fail("PLAN_NAME_TOO_LONG", "Plan names are limited to 120 characters.", "name");
+    var diff = checkDifficulty(input && input.difficulty);
+    if (!diff.ok) return diff;
+    return {
+      ok: true, code: "OK",
+      value: {
+        name: name,
+        description: String((input && input.description) || "").trim().slice(0, 2000),
+        difficulty: diff.value
+      }
+    };
+  }
+
+  /**
+   * A day is either planned rest (exclusive) or a training day. Returns the
+   * normalized day or a PLANNED_REST_CONFLICT failure.
+   */
+  function validatePlanDay(day) {
+    var d = day || {};
+    var rest = d.rest === true;
+    var notes = String(d.notes || "").trim().slice(0, 1000);
+    var items = Array.isArray(d.items) ? d.items : [];
+    if (rest && items.length) {
+      return fail("PLANNED_REST_CONFLICT", "A planned rest day cannot hold groups or exercises. Remove them first, or switch the day back to training.", "rest");
+    }
+    return { ok: true, code: "OK", value: { rest: rest, notes: notes, items: items } };
+  }
+
+  function validatePlanItemKind(kind) {
+    if (kind !== "group" && kind !== "exercise") {
+      return fail("PLAN_ITEM_REFERENCE_INVALID", "A day item must be a workout group or an individual exercise.", "kind");
+    }
+    return pass(kind);
+  }
+
+  /* ---------------- overrides ---------------- */
+
+  var OVERRIDE_OPS = [
+    "add-item", "remove-item", "update-item", "move-item",
+    "set-rest", "set-notes",
+    "add-instance-item", "remove-instance-item", "update-instance-item",
+    "move-instance-item", "replace-instance-item"
+  ];
+
+  function validateOverride(input, weekStartsOn) {
+    if (!input || typeof input.planId !== "string" || !input.planId) {
+      return fail("WEEKLY_OVERRIDE_INVALID", "An override must belong to a weekly plan.", "planId");
+    }
+    var dd = D();
+    var weekId = String(input.weekId || "");
+    if (!dd || !dd.validISO(weekId)) {
+      return fail("WEEKLY_OVERRIDE_INVALID", "An override needs a valid local week identifier.", "weekId");
+    }
+    var dayIndex = Number(input.dayIndex);
+    if (!isFinite(dayIndex) || Math.floor(dayIndex) !== dayIndex || dayIndex < 0 || dayIndex > 6) {
+      return fail("WEEKLY_OVERRIDE_INVALID", "An override must target one of the seven weekdays.", "dayIndex");
+    }
+    if (OVERRIDE_OPS.indexOf(input.op) === -1) {
+      return fail("WEEKLY_OVERRIDE_INVALID", "Unknown override operation.", "op");
+    }
+    if (input.op === "set-rest") {
+      var v = input.payload && input.payload.rest;
+      if (v !== true && v !== false) return fail("PLANNED_REST_CONFLICT", "A rest change must be true or false.", "rest");
+    }
+    return pass(true);
+  }
+
+  var api = {
+    normalizeExerciseName: normalizeExerciseName,
+    validateExercise: validateExercise,
+    validateGroupEntry: validateGroupEntry,
+    validateGroup: validateGroup,
+    validatePlan: validatePlan,
+    validatePlanDay: validatePlanDay,
+    validatePlanItemKind: validatePlanItemKind,
+    validateOverride: validateOverride,
+    OVERRIDE_OPS: OVERRIDE_OPS,
+    checkDifficulty: checkDifficulty, checkMuscles: checkMuscles,
+    checkSets: checkSets, checkReps: checkReps,
+    checkDurationSec: checkDurationSec, checkRestSec: checkRestSec
+  };
+
+  window.Focus = window.Focus || {};
+  window.Focus.MyWorkoutsValidation = api;
+  if (typeof globalThis !== "undefined") globalThis.FocusMyWorkoutsValidation = api;
+})();
