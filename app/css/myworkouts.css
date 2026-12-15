@@ -76,7 +76,7 @@
 .mw-addrow { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 7px 10px; cursor: pointer; color: var(--text); font-size: 13px; }
 .mw-addrow:hover { border-color: var(--accent); }
 .mw-addrow span { color: var(--text-dim); font-size: 12px; }
-.mw-addrow .mw-add { margin-left: auto; color: var(--accent); font-weight: 600; }
+.mw-addrow .mw-add { margin-left: auto; color: var(--text); font-weight: 600; }
 .mw-entry { display: flex; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; margin-bottom: 8px; }
 .mw-grip { cursor: grab; color: var(--text-faint); letter-spacing: 1px; padding-top: 2px; touch-action: none; user-select: none; }
 .mw-entry-main { flex: 1; min-width: 0; }
