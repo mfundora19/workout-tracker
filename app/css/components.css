@@ -136,27 +136,30 @@ html:not(.no-anim) .type-picker-body:not([hidden]) { animation: picker-in .18s e
 @keyframes picker-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .type-picker { display: flex; flex-wrap: wrap; gap: 7px; }
 .type-chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 13px; border-radius: 99px; border: 1px solid var(--border);
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 11px 7px 14px; border-radius: 99px; border: 1px solid var(--border);
   background: var(--surface-2); color: var(--text-dim); font-size: 12.5px; font-weight: 600;
   cursor: pointer; transition: all .15s;
 }
 .type-chip:hover { border-color: var(--tc, var(--accent)); color: var(--text); transform: translateY(-1px); }
-.type-chip .tcdot { width: 7px; height: 7px; border-radius: 50%; background: var(--tc, var(--accent)); opacity: .45; transition: opacity .15s; }
+.type-chip .tcdot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--tc, var(--accent)); opacity: .45; transition: opacity .15s; }
 .type-chip.is-on { background: color-mix(in srgb, var(--tc, var(--accent)) 16%, transparent); border-color: var(--tc, var(--accent)); color: var(--text); }
 .type-chip.is-on .tcdot { opacity: 1; }
 /* ✕ only appears on unselected custom chips — it manages the picker list, so
    it must never look like it can remove a type from the workout being edited. */
 .type-chip.is-on .type-chip-x { display: none; }
+/* The ✕ sits inside the chip label with its own padded hit area, so the
+   text never crowds it and it never looks like part of the workout. */
 .type-chip-x {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 15px; height: 15px; margin-left: 4px; border-radius: 50%;
-  background: var(--surface-3); color: var(--text-faint); font-size: 10px; line-height: 1;
-  cursor: pointer; transition: background .15s, color .15s;
+  width: 20px; height: 20px; margin-left: 2px; flex: none; border-radius: 50%;
+  background: var(--surface-3); color: var(--text-faint); font-size: 11px; line-height: 1;
+  cursor: pointer; transition: background .15s, color .15s, transform .15s;
 }
-.type-chip-x:hover { background: var(--danger); color: var(--accent-contrast); }
-.type-custom-row { display: flex; gap: 8px; margin-top: 9px; }
-.type-custom-row .input { flex: 1; }
+.type-chip-x:hover { background: var(--danger); color: #fff; transform: scale(1.08); }
+.type-custom-row { display: flex; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+.type-custom-row .input { flex: 1; min-width: 140px; }
+.type-custom-emoji { flex: 0 0 auto; width: auto; font-size: 16px; padding-left: 8px; padding-right: 8px; }
 .type-badges { display: inline-flex; gap: 5px; flex-wrap: wrap; align-items: center; }
 
 /* ---------- Badges ---------- */

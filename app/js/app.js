@@ -579,7 +579,9 @@
           const stg = Focus.Store.settings;
           const customTypes = (stg.customTypes || []).filter((x) => x !== t);
           const removedTypes = [...(stg.removedTypes || []).filter((x) => x !== t), t];
-          Focus.Store.setSettings({ customTypes, removedTypes });
+          const meta = Object.assign({}, stg.customTypeMeta || {});
+          delete meta[t];
+          Focus.Store.setSettings({ customTypes, removedTypes, customTypeMeta: meta });
           const container = document.getElementById(picker + "Picker");
           if (container) container.querySelectorAll(".type-chip").forEach((c) => { if (c.dataset.type === t) c.remove(); });
           break;
@@ -592,11 +594,17 @@
           const hidden = document.getElementById(picker + "Type");
           const container = document.getElementById(picker + "Picker");
           if (!hidden || !container) break;
-          // Persist the custom type so it shows up in every picker.
+          // Persist the custom type so it shows up in every picker, together
+          // with the user-chosen emoji (saved first so the chip below
+          // renders with it instead of a second color dot).
           const stg = Focus.Store.settings;
           const customTypes = [...(stg.customTypes || []).filter((x) => x !== name), name];
           const removedTypes = (stg.removedTypes || []).filter((x) => x !== name);
-          Focus.Store.setSettings({ customTypes, removedTypes });
+          const emojiSel = document.getElementById(picker + "CustomEmoji");
+          const emoji = (emojiSel && emojiSel.value ? emojiSel.value : "💪").trim().slice(0, 12) || "💪";
+          const meta = Object.assign({}, stg.customTypeMeta || {});
+          meta[name] = { emoji };
+          Focus.Store.setSettings({ customTypes, removedTypes, customTypeMeta: meta });
           const cur = new Set((hidden.value || "").split(",").map((s2) => s2.trim()).filter(Boolean));
           let exists = false;
           container.querySelectorAll(".type-chip").forEach((c) => { if (c.dataset.type === name) exists = true; });

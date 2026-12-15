@@ -19,7 +19,7 @@
   /* ---------------- workout form ---------------- */
 
   /** Preferred default order — defaults always come first in the picker. */
-  const TYPE_OPTIONS = ["Back", "Triceps", "Chest", "Biceps", "Legs", "Forearms", "Abs", "Walk", "Bike", "Cardio", "HIIT", "Other"];
+  const TYPE_OPTIONS = ["Back", "Triceps", "Chest", "Biceps", "Shoulders", "Legs", "Forearms", "Abs", "Walk", "Bike", "Cardio", "HIIT", "Other"];
 
   /** Ordered picker list: defaults, then user-added custom types (persisted in
    *  settings.customTypes), then any types still found in the data. Types the
@@ -43,6 +43,13 @@
     }).join("");
   }
 
+  /** Emoji choices for a new custom type — the user picks one when adding it,
+   *  so the chip shows one color dot plus the chosen emoji like defaults do. */
+  const TYPE_EMOJI_OPTIONS = ["💪", "🏋️", "🦵", "🏃", "🚴", "🏊", "🤸", "🧘", "🧗", "⚡", "🔥", "❤️", "⭐", "🎯", "🚶", "🏀", "🥊", "🤷"];
+  function typeEmojiOptsHTML() {
+    return TYPE_EMOJI_OPTIONS.map((e) => `<option value="${e}">${e}</option>`).join("");
+  }
+
   /** Collapsed-by-default toggle + chip multi-select for workout types.
    *  `prefix` scopes the ids ("wf" for the modal form, "qa" for quick add).
    *  Non-default chips carry a small ✕ so users can add/remove their own types. */
@@ -63,7 +70,8 @@
         <div class="type-picker-body" id="${prefix}Picker" hidden>
           <div class="type-picker">${chips}</div>
           <div class="type-custom-row">
-            <input class="input" id="${prefix}CustomType" type="text" placeholder="Add a custom type…">
+            <input class="input" id="${prefix}CustomType" type="text" placeholder="Add a custom type…" maxlength="40" aria-label="New custom type name">
+            <select class="select type-custom-emoji" id="${prefix}CustomEmoji" aria-label="Emoji for the new type" title="Pick an emoji for the new type">${typeEmojiOptsHTML()}</select>
             <button type="button" class="btn btn-ghost btn-sm" data-action="add-type" data-picker="${prefix}">Add</button>
           </div>
         </div>

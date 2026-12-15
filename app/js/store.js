@@ -50,6 +50,21 @@
     return String(t == null ? "" : t).replace(EMOJI_LEAD, "").trim();
   }
 
+  /** Validate the per-type emoji metadata ({ name: { emoji } }). Anything
+   *  malformed is dropped so rendering always falls back to the default
+   *  glyph — a bad backup can never break the type picker. */
+  function sanitizeCustomTypeMeta(raw) {
+    const out = {};
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+    Object.keys(raw).forEach((k) => {
+      const v = raw[k];
+      if (typeof k === "string" && k && v && typeof v.emoji === "string" && v.emoji.trim()) {
+        out[k] = { emoji: v.emoji.trim().slice(0, 12) };
+      }
+    });
+    return out;
+  }
+
   function makeWorkout(data) {
     const t = nowIso();
     return {
@@ -315,7 +330,7 @@
       state.workouts = w.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.measurements = m.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.rests = (rests || []).filter((r) => r && typeof r.date === "string").sort((a, b) => a.date < b.date ? -1 : 1);
-      const defaults = { theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null, seedVersion: 0, weightUnit: "lb", sex: "male", height: null, heightUnit: "cm", age: null, neck: null, neckUnit: "cm", ctheme: "ember", accent: "violet", animations: true, backupReminder: true, backupReminderDays: 10, workoutReminder: false, workoutReminderTime: "18:00", weekStartsOn: "monday", customTypes: [], removedTypes: [], dayNotes: {}, myWorkoutsDefaultPlanId: null, goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } };
+      const defaults = { theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null, seedVersion: 0, weightUnit: "lb", sex: "male", height: null, heightUnit: "cm", age: null, neck: null, neckUnit: "cm", ctheme: "ember", accent: "violet", animations: true, backupReminder: true, backupReminderDays: 10, workoutReminder: false, workoutReminderTime: "18:00", weekStartsOn: "monday", customTypes: [], removedTypes: [], customTypeMeta: {}, dayNotes: {}, myWorkoutsDefaultPlanId: null, goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } };
       state.settings = Object.assign({}, defaults, s);
       // Color theme: retired Blaze/Custom ids migrate to Cyan. Installs with
       // no ctheme (or a stale value) fall back to Ember, the default theme.
@@ -437,6 +452,14 @@
           removedTypes.join("\u0000") !== (state.settings.removedTypes || []).join("\u0000")) {
         state.settings.customTypes = customTypes;
         state.settings.removedTypes = removedTypes;
+        touched++;
+      }
+      // Emoji metadata for user-added types: keep only well-formed entries,
+      // and drop metadata for removed types so a re-added type starts fresh.
+      const cleanMeta = sanitizeCustomTypeMeta(state.settings.customTypeMeta);
+      removedTypes.forEach((t) => { delete cleanMeta[t]; });
+      if (JSON.stringify(cleanMeta) !== JSON.stringify(state.settings.customTypeMeta || {})) {
+        state.settings.customTypeMeta = cleanMeta;
         touched++;
       }
       if (touched || recoveryTouched) {
@@ -960,6 +983,7 @@
           goals: Object.assign({}, state.settings.goals),
           customTypes: (state.settings.customTypes || []).slice(),
           removedTypes: (state.settings.removedTypes || []).slice(),
+          customTypeMeta: sanitizeCustomTypeMeta(state.settings.customTypeMeta),
           dayNotes: Object.assign({}, state.settings.dayNotes || {}),
           recovery: Object.assign({}, state.settings.recovery, { history: ((state.settings.recovery && state.settings.recovery.history) || []).slice() })
         }),
@@ -1078,6 +1102,7 @@
     });
     if (Array.isArray(raw.customTypes)) put("customTypes", raw.customTypes.map(stripTypeEmoji).filter(Boolean));
     if (Array.isArray(raw.removedTypes)) put("removedTypes", raw.removedTypes.map(stripTypeEmoji).filter(Boolean));
+    if (raw.customTypeMeta && typeof raw.customTypeMeta === "object") put("customTypeMeta", sanitizeCustomTypeMeta(raw.customTypeMeta));
     if (typeof raw.myWorkoutsDefaultPlanId === "string" && raw.myWorkoutsDefaultPlanId) {
       put("myWorkoutsDefaultPlanId", raw.myWorkoutsDefaultPlanId);
     } else if (raw.myWorkoutsDefaultPlanId == null && "myWorkoutsDefaultPlanId" in raw) {

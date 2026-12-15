@@ -91,7 +91,7 @@ bundled Unicode font keeps symbols legible.
 ## How workouts work
 
 - **Multiple workouts per day** are allowed — a day with 2 workouts shows both as compact cards, and daily totals are summed automatically.
-- **A workout can have several types** — pick as many as you want (e.g. **Back + Biceps**); each gets its own colored badge and Analytics counts them separately. Preset types: **Back, Chest, Legs, Biceps, Triceps, Forearms, Abs, Cardio, HIIT** plus **➕ custom** types. Old "Other"/"Strength" records keep their styling.
+- **A workout can have several types** — pick as many as you want (e.g. **Back + Biceps**); each gets its own colored badge and Analytics counts them separately. Preset types: **Back, Chest, Legs, Biceps, Triceps, Shoulders, Forearms, Abs, Cardio, HIIT** plus **➕ custom** types (each with an emoji you choose). Old "Other"/"Strength" records keep their styling.
 - A **workout day** = a calendar day with at least one workout; for streaks, 2 workouts on the same day still count as **one** day.
 - **Current streak**: consecutive workout days ending today — or yesterday if today has none yet (the streak stays alive until today ends).
 - Entry requires only **date + type**; duration, calories and notes are optional. Negative values and invalid dates are rejected.

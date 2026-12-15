@@ -42,6 +42,7 @@
     Chest: { color: "#6366f1", emoji: "🏋️" },
     Legs: { color: "#1e40af", emoji: "🦵" },
     Biceps: { color: "#ec4899", emoji: "💪" },
+    Shoulders: { color: "#f59e0b", emoji: "🤷" },
     Triceps: { color: "#0ea5e9", emoji: "🦾" },
     Forearms: { color: "#06b6d4", emoji: "🤜" },
     Abs: { color: "#f97316", emoji: "🧘" },
@@ -63,9 +64,18 @@
 
   function typeStyle(type) {
     if (TYPE_STYLES[type]) return TYPE_STYLES[type];
+    // User-added types render a user-chosen emoji (settings.customTypeMeta)
+    // instead of the default glyph, so one chip never shows two color dots.
+    let emoji = "🔹";
+    try {
+      const meta = Store().settings.customTypeMeta;
+      if (meta && meta[type] && typeof meta[type].emoji === "string" && meta[type].emoji.trim()) {
+        emoji = meta[type].emoji.trim();
+      }
+    } catch (e) { /* fall back to the default glyph */ }
     let h = 0;
     for (let i = 0; i < type.length; i++) h = (h * 31 + type.charCodeAt(i)) >>> 0;
-    return { color: PALETTE[h % PALETTE.length], emoji: "🔹" };
+    return { color: PALETTE[h % PALETTE.length], emoji };
   }
 
   /** Share label for the Workout types card: whole % normally, but a type
