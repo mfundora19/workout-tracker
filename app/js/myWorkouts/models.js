@@ -32,7 +32,7 @@
       description: clean.description || "", muscles: clean.muscles || [],
       difficulty: clean.difficulty == null ? null : clean.difficulty,
       equipment: clean.equipment || "", instructions: clean.instructions || "",
-      notes: clean.notes || "",
+      notes: clean.notes || "", videoUrl: clean.videoUrl || "",
       archived: false, createdAt: t, updatedAt: t
     };
   }
