@@ -74,20 +74,46 @@
 
   /* ---------------- boot ---------------- */
 
+  /* A storage upgrade can wait forever behind an older Focus tab that is
+   * still open in another tab or window. The page then looks frozen with no
+   * message. Show a clear notice instead; boot continues by itself as soon as
+   * that tab closes or reloads. */
+  function showBootNotice() {
+    if (document.getElementById("bootNotice")) return;
+    const box = document.createElement("div");
+    box.id = "bootNotice";
+    box.setAttribute("role", "alert");
+    box.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(10,14,24,.72);padding:24px;";
+    box.innerHTML =
+      '<div style="max-width:460px;background:#1b2233;color:#e8edf7;border:1px solid #3a4763;border-radius:14px;padding:22px 24px;font:15px/1.5 system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.45)">' +
+      '<h2 style="margin:0 0 10px;font-size:18px">Focus is waiting for another open tab</h2>' +
+      '<p style="margin:0 0 14px">An older Focus tab still holds the database. Close every other Focus tab or window, then reload this page. If this is the only Focus tab, just reload. Your data stays safe.</p>' +
+      '<button type="button" id="bootNoticeReload" style="background:#4f7cff;color:#fff;border:0;border-radius:9px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer">Reload</button>' +
+      '</div>';
+    document.body.appendChild(box);
+    const btn = document.getElementById("bootNoticeReload");
+    if (btn) btn.addEventListener("click", () => window.location.reload());
+  }
+
+  function hideBootNotice() {
+    const box = document.getElementById("bootNotice");
+    if (box) box.remove();
+  }
+
   async function boot() {
-    // A storage upgrade can be blocked by an older Focus tab still open in
-    // another tab or window. Show that instead of a silent frozen page; boot
-    // continues by itself when that tab closes or reloads.
-    window.addEventListener("focus:storage-blocked", () => {
-      const sub = document.getElementById("pageSubtitle");
-      if (sub) sub.textContent = "Waiting for another Focus tab to release old storage… close other Focus tabs to finish loading.";
-    });
+    window.addEventListener("focus:storage-blocked", showBootNotice);
+    // If the open request waits silently (a pending upgrade from an older
+    // tab), show the same notice after a short delay.
+    const noticeTimer = setTimeout(showBootNotice, 2500);
     try {
       await Focus.Store.init();
     } catch (e) {
+      clearTimeout(noticeTimer);
       document.getElementById("pageSubtitle").textContent = "Storage unavailable: " + (e && e.message ? e.message : e);
       return;
     }
+    clearTimeout(noticeTimer);
+    hideBootNotice();
 
     let seeded = null;
     try {
