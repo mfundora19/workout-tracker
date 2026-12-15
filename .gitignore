@@ -2,8 +2,16 @@
 desktop-v2.db
 desktop-v2.db-shm
 desktop-v2.db-wal
+# Version-bump state (machine-local baseline, see app/tools/bump-version.py)
 .version-state.json
 __pycache__/
+*.log
+
+# User export/backup files kept in app/data/ (see app/data/README.md) —
+# private data, never commit (the README itself stays tracked)
+app/data/focus-export-*
+app/data/focus-workout-*
+app/data/focus-workouts-*
 
 # Windows NUL device artifact: Git Bash `> nul` creates a real file
 nul
