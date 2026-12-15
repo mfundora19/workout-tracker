@@ -259,7 +259,7 @@
                 <span class="suffix">days</span>
               </div>
             </div>
-            <div class="goal-field">
+            <div class="goal-field goal-field-wide">
               <label for="goalWeight">Target weight</label>
               <div class="input-with-unit">
                 <input class="input" id="goalWeight" type="number" min="0" step="any" placeholder="Optional" value="${targetWeightValue}">
