@@ -111,16 +111,20 @@
 
     wireDrop(document.getElementById("dropExcel"), document.getElementById("fileExcel"), (file) => {
       file.arrayBuffer().then((buf) => {
-        try {
-          const parsed = Focus.Excel.parseWorkbook(buf);
-          if (!parsed.workouts.length && !parsed.measurements.length) {
-            toast(parsed.errors.length ? "This file was recognized but every row was invalid: " + parsed.errors[0] : "No recognizable workout or measurement rows found in this file.", "error", 5500);
-            return;
+        Focus.App.ensureLibs(["xlsx"]).then(() => {
+          try {
+            const parsed = Focus.Excel.parseWorkbook(buf);
+            if (!parsed.workouts.length && !parsed.measurements.length) {
+              toast(parsed.errors.length ? "This file was recognized but every row was invalid: " + parsed.errors[0] : "No recognizable workout or measurement rows found in this file.", "error", 5500);
+              return;
+            }
+            showImportPreview(parsed.workouts, parsed.measurements, parsed.errors, parsed);
+          } catch (e) {
+            toast(e.message || "Could not read this Excel file.", "error", 5000);
           }
-          showImportPreview(parsed.workouts, parsed.measurements, parsed.errors, parsed);
-        } catch (e) {
-          toast(e.message || "Could not read this Excel file.", "error", 5000);
-        }
+        }).catch(() => {
+          toast("Could not load the Excel reader.", "error", 5000);
+        });
       });
     });
     wireDrop(document.getElementById("dropJson"), document.getElementById("fileJson"), (file) => {
