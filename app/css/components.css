@@ -82,7 +82,7 @@ html[data-theme="dark"] .select, html[data-theme="dark"] .year-select, html[data
 .stepper-btn {
   position: absolute; right: 3px; width: 26px;
   display: flex; align-items: center; justify-content: center;
-  border: 0; background: transparent; color: var(--text-faint);
+  border: 0; background: transparent; color: var(--text-dim);
   cursor: pointer; padding: 0; z-index: 1;
   transition: background .15s, color .15s;
 }
@@ -120,7 +120,7 @@ html[data-theme="dark"] .select, html[data-theme="dark"] .year-select, html[data
 }
 .type-picker-toggle:hover { border-color: var(--accent); color: var(--text); background: var(--surface); }
 .type-picker-toggle .tpt-value { flex: 1; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-width: 0; text-align: left; }
-.type-picker-toggle .tpt-placeholder { opacity: .65; font-weight: 500; }
+.type-picker-toggle .tpt-placeholder { opacity: .85; font-weight: 500; }
 .type-picker-toggle .tpt-chev { font-size: 11px; opacity: .6; transition: transform .18s; }
 .type-picker-toggle.is-open .tpt-chev { transform: rotate(180deg); }
 .tpt-badge {
@@ -153,10 +153,10 @@ html:not(.no-anim) .type-picker-body:not([hidden]) { animation: picker-in .18s e
 .type-chip-x {
   display: inline-flex; align-items: center; justify-content: center;
   width: 20px; height: 20px; margin-left: 2px; flex: none; border-radius: 50%;
-  background: var(--surface-3); color: var(--text-faint); font-size: 11px; line-height: 1;
+  background: var(--surface-3); color: var(--text-dim); font-size: 11px; line-height: 1;
   cursor: pointer; transition: background .15s, color .15s, transform .15s;
 }
-.type-chip-x:hover { background: var(--danger); color: #fff; transform: scale(1.08); }
+.type-chip-x:hover { background: var(--danger); color: var(--accent-contrast); transform: scale(1.08); }
 .type-custom-row { display: flex; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
 .type-custom-row .input { flex: 1; min-width: 140px; }
 .type-custom-emoji { flex: 0 0 auto; width: auto; font-size: 16px; padding-left: 8px; padding-right: 8px; }
@@ -182,4 +182,11 @@ html:not(.no-anim) .type-picker-body:not([hidden]) { animation: picker-in .18s e
 .qa-meas-row[data-qa-row="0"] .qa-meas-remove { display: none; }
 .qa-meas-remove { margin-top: 24px; width: 32px; height: 32px; flex: none; }
 .qa-meas-row + .qa-meas-row { padding-top: 12px; border-top: 1px dashed var(--border); }
+/* Classic dark: the accent fails on its own soft tint, so text sitting on
+   soft surfaces uses the body text instead (icons and rings stay accent). */
+html[data-theme="dark"][data-ctheme="focus-classic"] .nav-item.is-active,
+html[data-theme="dark"][data-ctheme="focus-classic"] .chip.is-active,
+html[data-theme="dark"][data-ctheme="focus-classic"] .best-chip,
+html[data-theme="dark"][data-ctheme="focus-classic"] .type-hint,
+html[data-theme="dark"][data-ctheme="focus-classic"] .bf-hint { color: var(--text); }
 

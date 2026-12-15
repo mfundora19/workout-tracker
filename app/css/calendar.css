@@ -36,10 +36,54 @@
 .heat .day.lvl-2 { background: var(--heat-2); }
 .heat .day.lvl-3 { background: var(--heat-3); }
 .heat .day.lvl-4 { background: var(--heat-4); }
-.heat .day.has-workout { color: var(--accent-contrast); font-weight: 700; border: 0; }
+.heat .day.has-workout { color: var(--text); font-weight: 700; border: 0; }
 .heat .day.today { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Best day of the year (most calories) — subtle inner accent ring. */
 .heat .day.best-day { box-shadow: inset 0 0 0 1.5px var(--accent); }
+/* Deep-tint numbers: the body text fails on the darkest cells, so each
+   theme/mode pins the ink that passes there (white on green/rose cells in
+   light mode, black on blue/lime/cyan ones; see the contrast audit). */
+html:not([data-theme="dark"]) .day-cell.lvl-4 .dnum,
+html:not([data-theme="dark"]) .day-cell.lvl-4 .kcal,
+html:not([data-theme="dark"]) .heat .day.has-workout.lvl-4 { color: #000; }
+html[data-ctheme="forest"]:not([data-theme="dark"]) .day-cell.lvl-4 .dnum,
+html[data-ctheme="forest"]:not([data-theme="dark"]) .day-cell.lvl-4 .kcal,
+html[data-ctheme="forest"]:not([data-theme="dark"]) .heat .day.has-workout.lvl-4,
+html[data-ctheme="pulse"]:not([data-theme="dark"]) .day-cell.lvl-4 .dnum,
+html[data-ctheme="pulse"]:not([data-theme="dark"]) .day-cell.lvl-4 .kcal,
+html[data-ctheme="pulse"]:not([data-theme="dark"]) .heat .day.has-workout.lvl-4 { color: #fff; }
+/* Dark mode, medium tint: white numbers (the theme accent fails here). */
+html[data-theme="dark"] .day-cell.lvl-2 .dnum,
+html[data-theme="dark"] .day-cell.lvl-2 .kcal,
+html[data-theme="dark"] .heat .day.has-workout.lvl-2 { color: #fff; }
+/* Dark mode, medium lime tint (monokai year cells): black numbers. */
+html[data-theme="dark"][data-ctheme="monokai"] .heat .day.has-workout.lvl-2 { color: #000; }
+/* Dark mode, strong tint: the theme contrast ink — dark ink on bright
+   gradients, white on deep ones — except ember/forest (black) and
+   classic/pulse (white), where the contrast ink falls short. */
+html[data-theme="dark"] .day-cell.lvl-3 .dnum,
+html[data-theme="dark"] .day-cell.lvl-3 .kcal,
+html[data-theme="dark"] .heat .day.has-workout.lvl-3 { color: var(--accent-contrast); }
+html[data-theme="dark"][data-ctheme="ember"] .day-cell.lvl-3 .dnum,
+html[data-theme="dark"][data-ctheme="ember"] .day-cell.lvl-3 .kcal,
+html[data-theme="dark"][data-ctheme="ember"] .heat .day.has-workout.lvl-3,
+html[data-theme="dark"][data-ctheme="forest"] .day-cell.lvl-3 .dnum,
+html[data-theme="dark"][data-ctheme="forest"] .day-cell.lvl-3 .kcal,
+html[data-theme="dark"][data-ctheme="forest"] .heat .day.has-workout.lvl-3 { color: #000; }
+html[data-theme="dark"][data-ctheme="focus-classic"] .day-cell.lvl-3 .dnum,
+html[data-theme="dark"][data-ctheme="focus-classic"] .day-cell.lvl-3 .kcal,
+html[data-theme="dark"][data-ctheme="focus-classic"] .heat .day.has-workout.lvl-3,
+html[data-theme="dark"][data-ctheme="pulse"] .day-cell.lvl-3 .dnum,
+html[data-theme="dark"][data-ctheme="pulse"] .day-cell.lvl-3 .kcal,
+html[data-theme="dark"][data-ctheme="pulse"] .heat .day.has-workout.lvl-3 { color: #fff; }
+/* Dark mode, deepest tint: the theme contrast ink, except pulse's rose
+   cells, which take black. */
+html[data-theme="dark"] .day-cell.lvl-4 .dnum,
+html[data-theme="dark"] .day-cell.lvl-4 .kcal,
+html[data-theme="dark"] .heat .day.has-workout.lvl-4 { color: var(--accent-contrast); }
+html[data-theme="dark"][data-ctheme="pulse"] .day-cell.lvl-4 .dnum,
+html[data-theme="dark"][data-ctheme="pulse"] .day-cell.lvl-4 .kcal,
+html[data-theme="dark"][data-ctheme="pulse"] .heat .day.has-workout.lvl-4 { color: #000; }
 
 /* Month detail view */
 .month-detail { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
@@ -60,12 +104,13 @@
 .day-cell.lvl-3 { background: var(--heat-3); }
 .day-cell.lvl-4 { background: var(--heat-4); }
 .day-cell .dnum { font-size: 11.5px; font-weight: 700; color: var(--text-faint); }
-.day-cell.has-wk .dnum { color: var(--accent); }
-.day-cell.lvl-3 .dnum, .day-cell.lvl-4 .dnum { color: var(--accent-contrast); }
-.day-cell.today .dnum { color: var(--accent); }
+/* Workout-day numbers sit on tinted cells, so they use ink picked for each
+   tint (verified per theme/mode) instead of the accent: body text on light
+   and medium tints, solid inks on the deepest ones. */
+.day-cell.has-wk .dnum, .day-cell .kcal { color: var(--text); }
+.day-cell.today .dnum { color: var(--text); }
 .day-cell.empty { background: transparent; border-color: transparent; cursor: default; }
-.day-cell .kcal { font-size: 10.5px; font-weight: 700; color: var(--accent); }
-.day-cell.lvl-3 .kcal, .day-cell.lvl-4 .kcal { color: var(--accent-contrast); }
+.day-cell .kcal { font-size: 10.5px; font-weight: 700; color: var(--text); }
 .day-cell.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Best day of the month (most calories) — subtle inner accent ring. */
 .day-cell.best-day { box-shadow: inset 0 0 0 1.5px var(--accent); }
@@ -112,17 +157,15 @@
   background: color-mix(in srgb, var(--rest) 42%, var(--surface-2));
   border-color: color-mix(in srgb, var(--rest) 60%, transparent);
 }
-.day-cell.has-rest .dnum { color: var(--rest); font-weight: 800; }
-html[data-theme="dark"] .day-cell.has-rest .dnum { color: var(--rest-hover); }
+.day-cell.has-rest .dnum { color: var(--text); font-weight: 800; }
 .day-cell.has-rest .rest-mark {
   position: absolute; bottom: 4px; right: 6px; font-size: 12px; line-height: 1;
 }
 .heat .day.has-rest {
   background: color-mix(in srgb, var(--rest) 45%, var(--surface-3));
-  color: var(--rest);
+  color: var(--text);
   font-weight: 700;
 }
-html[data-theme="dark"] .heat .day.has-rest { color: var(--rest-hover); }
 .day-cell.is-missed { border-style: dashed; }
 .day-cell.is-missed .dnum { color: var(--text-faint); font-weight: 600; }
 .day-cell.is-missed::after {

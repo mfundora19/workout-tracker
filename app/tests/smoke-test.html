@@ -1364,10 +1364,10 @@ function dump() {
     const cyanAccent = resolveTok("--accent");
     document.documentElement.setAttribute("data-ctheme", "ember");
     const emberAccent = resolveTok("--accent");
-    ok("switching ctheme changes the live palette", cyanAccent === "#0e7c9b" && emberAccent === "#b06a1f", cyanAccent + " vs " + emberAccent);
-    ok("monokai primary is green, not red", (() => { document.documentElement.setAttribute("data-ctheme", "monokai"); const a = resolveTok("--accent"); document.documentElement.setAttribute("data-ctheme", "ember"); return a === "#4d7c0f"; })());
-    ok("monokai primary buttons are pure green, no purple mix", (() => { const b = document.createElement("button"); b.className = "btn btn-primary"; b.textContent = "x"; document.body.appendChild(b); document.documentElement.setAttribute("data-ctheme", "monokai"); const bg = getComputedStyle(b).backgroundImage; document.documentElement.setAttribute("data-ctheme", "ember"); b.remove(); return bg.includes("77, 124, 15") && !bg.includes("109, 40, 217") && !bg.includes("174, 129, 255"); })());
-    ok("rest accents are theme-specific (cyan orange, pulse jade, no repeats)", (() => { const r = document.documentElement; const out = {}; ["ember", "monokai", "pulse", "cyan", "focus-classic", "forest"].forEach((id) => { r.setAttribute("data-ctheme", id); out[id] = resolveTok("--rest"); }); r.setAttribute("data-ctheme", "ember"); return out.ember === "#4a7ba6" && out.monokai === "#6d28d9" && out.pulse === "#3e8e6b" && out.cyan === "#c2410c" && out.forest === "#7a5a78" && new Set(Object.values(out)).size === 6; })());
+    ok("switching ctheme changes the live palette", cyanAccent === "#0d718d" && emberAccent === "#94591a", cyanAccent + " vs " + emberAccent);
+    ok("monokai primary is green, not red", (() => { document.documentElement.setAttribute("data-ctheme", "monokai"); const a = resolveTok("--accent"); document.documentElement.setAttribute("data-ctheme", "ember"); return a === "#48730e"; })());
+    ok("monokai primary buttons are pure green, no purple mix", (() => { const b = document.createElement("button"); b.className = "btn btn-primary"; b.textContent = "x"; document.body.appendChild(b); document.documentElement.setAttribute("data-ctheme", "monokai"); const bg = getComputedStyle(b).backgroundImage; document.documentElement.setAttribute("data-ctheme", "ember"); b.remove(); return bg.includes("72, 115, 14") && !bg.includes("109, 40, 217") && !bg.includes("174, 129, 255"); })());
+    ok("rest accents are theme-specific (cyan orange, pulse jade, no repeats)", (() => { const r = document.documentElement; const out = {}; ["ember", "monokai", "pulse", "cyan", "focus-classic", "forest"].forEach((id) => { r.setAttribute("data-ctheme", id); out[id] = resolveTok("--rest"); }); r.setAttribute("data-ctheme", "ember"); return out.ember === "#497aa4" && out.monokai === "#6d28d9" && out.pulse === "#3a8464" && out.cyan === "#c2410c" && out.forest === "#7a5a78" && new Set(Object.values(out)).size === 6; })());
     ok("retired blaze preference migrates to cyan", (() => { const prev = Focus.Store.settings.ctheme; Focus.Store.settings.ctheme = "blaze"; const got = Focus.UI.currentCtheme(); Focus.Store.settings.ctheme = prev; const prev2 = Focus.Store.settings.ctheme; Focus.Store.settings.ctheme = "custom"; const got2 = Focus.UI.currentCtheme(); Focus.Store.settings.ctheme = prev2; return got === "cyan" && got2 === "cyan"; })());
     ok("backup restore maps retired blaze and custom to cyan", (() => { const a = Focus.Store.planBackupSettings({ ctheme: "blaze" }); const b = Focus.Store.planBackupSettings({ ctheme: "custom" }); return a.values.ctheme === "cyan" && b.values.ctheme === "cyan"; })());
     // --- semantic color contract (no user palettes) ---
@@ -1408,8 +1408,65 @@ function dump() {
       if (prevC) r.setAttribute("data-ctheme", prevC);
       return okAll || false;
     })());
-    ok("workouts role follows the primary accent (ember reference mapping)", (() => { const r = document.documentElement; const prev = r.getAttribute("data-ctheme"); r.setAttribute("data-ctheme", "ember"); const cs = getComputedStyle(r); const w = cs.getPropertyValue("--chart-workouts").trim().toLowerCase(); const c = cs.getPropertyValue("--chart-calories").trim().toLowerCase(); const d = cs.getPropertyValue("--chart-duration").trim().toLowerCase(); if (prev) r.setAttribute("data-ctheme", prev); return (w === "#e6a04b" || w === "#b06a1f") && c !== w && d !== w; })());
+    ok("workouts role follows the primary accent (ember reference mapping)", (() => { const r = document.documentElement; const prev = r.getAttribute("data-ctheme"); r.setAttribute("data-ctheme", "ember"); const cs = getComputedStyle(r); const w = cs.getPropertyValue("--chart-workouts").trim().toLowerCase(); const c = cs.getPropertyValue("--chart-calories").trim().toLowerCase(); const d = cs.getPropertyValue("--chart-duration").trim().toLowerCase(); if (prev) r.setAttribute("data-ctheme", prev); return (w === "#e6a04b" || w === "#b06a1f" || w === "#94591a") && c !== w && d !== w; })());
     ok("recovery roles stay orange/blue/gray in designed themes", (() => { const r = document.documentElement; const prev = r.getAttribute("data-ctheme"); let all = true; ["ember", "monokai", "pulse", "forest", "focus-classic", "cyan"].forEach((id) => { r.setAttribute("data-ctheme", id); const cs = getComputedStyle(r); if (cs.getPropertyValue("--chart-recovery-workout").trim().toLowerCase() !== "#f97316" || cs.getPropertyValue("--chart-recovery-rest").trim().toLowerCase() !== "#0ea5e9" || cs.getPropertyValue("--chart-recovery-missed").trim().toLowerCase() !== "#94a3b8") all = false; }); if (prev) r.setAttribute("data-ctheme", prev); return all; })());
+    // --- text contrast guard (WCAG AA): body/dim/faint text, accents and
+    // status colors stay readable on their surfaces in every theme and mode,
+    // and heat-day numbers use the verified ink on each tint (not the accent).
+    ok("text contrast holds AA in every theme and mode", (() => {
+      const r = document.documentElement;
+      const prevC = r.getAttribute("data-ctheme");
+      const prevT = r.getAttribute("data-theme");
+      const parse = (s) => {
+        s = String(s).trim().toLowerCase();
+        let m = /^#([0-9a-f]{3})$/.exec(s);
+        if (m) return [0, 1, 2].map((i) => parseInt(m[1][i] + m[1][i], 16));
+        m = /^#([0-9a-f]{6})$/.exec(s);
+        if (m) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+        m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/.exec(s);
+        return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+      };
+      const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+      const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const pairs = [["--text", "--surface"], ["--text-dim", "--surface-2"], ["--accent", "--surface"],
+        ["--accent-contrast", "--accent"], ["--success", "--surface"], ["--danger", "--surface"],
+        ["--rest-foreground", "--rest"]];
+      let worst = "";
+      ["ember", "focus-classic", "monokai", "pulse", "forest", "cyan"].forEach((id) => {
+        r.setAttribute("data-ctheme", id);
+        ["light", "dark"].forEach((mode) => {
+          if (mode === "dark") r.setAttribute("data-theme", "dark"); else r.removeAttribute("data-theme");
+          pairs.forEach(([fg, bg]) => {
+            const a = parse(resolveTok(fg)), b = parse(resolveTok(bg));
+            const q = a && b ? ratio(a, b) : 0;
+            if (!(q >= 4.5)) worst = worst || (id + " " + mode + " " + fg + " on " + bg + " = " + q.toFixed(2));
+          });
+          // Deep-tint day numbers: the computed ink on lvl-2/lvl-4 cells must
+          // stay readable (the calendar pins a verified ink per theme/mode).
+          // NOTE: the dnum ink is read, not the cell's: body text transitions
+          // between themes (.3s), so inherited colors lag one frame behind.
+          [2, 4].forEach((lvl) => {
+            const cell = document.createElement("div");
+            cell.className = "day-cell has-wk lvl-" + lvl;
+            cell.innerHTML = "<span class='dnum'>1</span>";
+            document.body.appendChild(cell);
+            const ink = parse(getComputedStyle(cell.querySelector(".dnum")).color);
+            const heat = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)$/.exec(getComputedStyle(cell).backgroundColor);
+            const base = parse(resolveTok("--surface-2"));
+            cell.remove();
+            if (!ink || !heat || !base) { worst = worst || (id + " " + mode + " lvl-" + lvl + " unreadable"); return; }
+            const al = Number(heat[4]);
+            const eff = [0, 1, 2].map((i) => Number(heat[i + 1]) * al + base[i] * (1 - al));
+            const q = ratio(ink, eff);
+            if (!(q >= 4.5)) worst = worst || (id + " " + mode + " lvl-" + lvl + " dnum = " + q.toFixed(2));
+          });
+        });
+      });
+      if (prevC) r.setAttribute("data-ctheme", prevC); else r.removeAttribute("data-ctheme");
+      if (prevT) r.setAttribute("data-theme", prevT); else r.removeAttribute("data-theme");
+      window.__a11yDetail = worst;
+      return worst === "";
+    })(), window.__a11yDetail);
     ok("backup carries ctheme and a self-import keeps it", Focus.Store.exportBackup().settings.ctheme === "ember" && await Focus.Store.importBackup(Focus.Store.exportBackup()).then((r) => r.added === 0 && Focus.Store.settings.ctheme === "ember"));
     Focus.UI.state.settingsTab = "preferences";
     Focus.UI.state.cthemeOpen = false;
