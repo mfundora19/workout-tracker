@@ -12,6 +12,8 @@
 .mw-planbar-row { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
 .mw-planbar .desc { margin: 8px 0 0; font-size: 13px; color: var(--text-dim); }
 .mw-default-badge { background: var(--accent-soft); color: var(--accent); align-self: center; }
+.mw-plan-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.mw-danger-link { color: var(--danger); }
 .mw-today-badge { background: var(--info-soft); color: var(--info); }
 
 /* Seven-day grid: always all seven days, wraps on narrow screens. */

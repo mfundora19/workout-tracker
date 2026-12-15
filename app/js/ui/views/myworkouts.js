@@ -47,7 +47,7 @@
   function dailyHTML() {
     var plans = MW().plans();
     if (!plans.length) {
-      return "<div class=\"empty-state card big-card\">\n        <div class=\"es-icon\">" + icon("calendar") + "</div>\n        <h3>No weekly plans yet</h3>\n        <p>Create your first reusable week — for example “Typical Week” — then fill its seven days with groups and exercises.</p>\n      </div>";
+      return "<div class=\"empty-state card big-card\">\n        <div class=\"es-icon\">" + icon("calendar") + "</div>\n        <h3>No weekly plans yet</h3>\n        <p>Create your first reusable week — for example “Typical Week” — then fill its seven days with groups and exercises. The first plan automatically becomes your default.</p>\n        <p><button class=\"btn btn-primary\" data-action=\"mw-plan-create\">" + icon("plus") + " Create my first plan</button></p>\n      </div>";
     }
     var plan = currentPlan() || plans[0];
     var weekId = MW().weekIdNow();
@@ -60,7 +60,7 @@
     var days = eff.days.map(function (day, i) { return dayCardHTML(plan, i, day, i === todayIdx); }).join("");
     return "\n      <div class=\"card mw-planbar\">\n        <div class=\"mw-planbar-row\">\n          <label class=\"field\" style=\"margin:0;flex:1;min-width:180px\"><span>Weekly Plan</span>\n            <select class=\"select\" id=\"mwPlanSelect\">" + opts + "</select>\n          </label>\n          " + (isDefault
             ? "<span class=\"badge mw-default-badge\">★ Default</span>"
-            : "<button class=\"btn btn-ghost btn-sm\" data-action=\"mw-set-default\" data-id=\"" + esc(plan.id) + "\">Set as Default</button>") + "\n        </div>\n        " + (plan.description ? "<p class=\"desc\">" + esc(plan.description) + "</p>" : "") + "\n      </div>\n      <div class=\"mw-week\">" + days + "</div>";
+            : "<button class=\"btn btn-ghost btn-sm\" data-action=\"mw-set-default\" data-id=\"" + esc(plan.id) + "\">Set as Default</button>") + "\n        </div>\n        " + (plan.description ? "<p class=\"desc\">" + esc(plan.description) + "</p>" : "") + "\n        <div class=\"mw-plan-actions\">\n          <button class=\"btn btn-ghost btn-sm\" data-action=\"mw-plan-create\">" + icon("plus") + " New</button>\n          <button class=\"btn btn-ghost btn-sm\" data-action=\"mw-plan-edit\" data-id=\"" + esc(plan.id) + "\">" + icon("pencil") + " Edit</button>\n          <button class=\"btn btn-ghost btn-sm\" data-action=\"mw-plan-duplicate\" data-id=\"" + esc(plan.id) + "\">⧉ Duplicate</button>\n          <button class=\"btn btn-ghost btn-sm mw-danger-link\" data-action=\"mw-plan-delete\" data-id=\"" + esc(plan.id) + "\">" + icon("trash") + " Delete</button>\n        </div>\n      </div>\n      <div class=\"mw-week\">" + days + "</div>";
   }
 
   function weekdayToday() {
@@ -474,6 +474,83 @@
     });
   }
 
+  /* ---------------- Weekly plan templates (Stage 4: CRUD + default) ---------------- */
+
+  function planFormHTML(values) {
+    values = values || {};
+    var diffOpts = ["<option value=\"\">Not set</option>"]
+      .concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) {
+        return "<option value=\"" + n + "\"" + (Number(values.difficulty) === n ? " selected" : "") + ">" + n + " / 10</option>";
+      })).join("");
+    return "\n      <h2>" + (values.id ? "Edit weekly plan" : "New weekly plan") + "</h2>\n      <p class=\"modal-sub\">A reusable seven-day template — not a calendar assignment. You fill the days after creating it.</p>\n      <form id=\"mwPlanForm\">\n        <div class=\"field\"><label for=\"mwPlanName\">Plan name *</label>\n          <input class=\"input\" id=\"mwPlanName\" type=\"text\" maxlength=\"120\" required value=\"" + esc(values.name || "") + "\" placeholder=\"e.g. Typical Week\"></div>\n        <div class=\"field\"><label for=\"mwPlanDiff\">General difficulty <span class=\"mw-opt\">(optional)</span></label>\n          <select class=\"select\" id=\"mwPlanDiff\">" + diffOpts + "</select></div>\n        <div class=\"field\"><label for=\"mwPlanDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwPlanDesc\" rows=\"2\" maxlength=\"2000\" placeholder=\"What is this week for…\">" + esc(values.description || "") + "</textarea></div>\n        <p class=\"form-error\" id=\"mwPlanError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (values.id ? "Save plan" : "Create plan") + "</button>\n        </div>\n      </form>";
+  }
+
+  function openPlanForm(values) {
+    Focus.UI.openModal(planFormHTML(values || {}), {
+      onSubmit: function (f, ctl) {
+        var err = f.querySelector("#mwPlanError");
+        var payload = {
+          name: f.querySelector("#mwPlanName").value,
+          description: f.querySelector("#mwPlanDesc").value,
+          difficulty: f.querySelector("#mwPlanDiff").value
+        };
+        var done = function (res) {
+          if (!res.ok) { err.textContent = res.message; err.hidden = false; return; }
+          ctl.close();
+          if (!values || !values.id) state.mwPlanId = res.plan.id;
+          Focus.UI.toast(values && values.id ? "Plan updated" : (res.isDefault ? "Plan created ★ — your default week" : "Plan created"));
+        };
+        if (values && values.id) MW().updatePlan(values.id, payload).then(done);
+        else MW().createPlan(payload).then(done);
+      }
+    });
+  }
+
+  function deletePlanFlow(id) {
+    var p = MW().getPlan(id);
+    if (!p) return;
+    var others = MW().plans().filter(function (x) { return x.id !== id; });
+    var isDefault = MW().getDefaultPlanId() === id;
+    if (isDefault && others.length) {
+      var opts = others.map(function (o) { return "<option value=\"" + esc(o.id) + "\">" + esc(o.name) + "</option>"; }).join("");
+      Focus.UI.openModal("\n        <h2>Delete default plan?</h2>\n        <p class=\"modal-sub\">“" + esc(p.name) + "” is your default week. Pick which plan becomes the default — its training content stays untouched, and this plan's temporary tweaks for the current week disappear with it.</p>\n        <form id=\"mwPlanDelForm\">\n          <div class=\"field\"><label for=\"mwPlanDelNext\">New default plan</label>\n            <select class=\"select\" id=\"mwPlanDelNext\">" + opts + "</select></div>\n          <p class=\"form-error\" id=\"mwPlanDelError\" hidden></p>\n          <div class=\"modal-actions\">\n            <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n            <button type=\"submit\" class=\"btn btn-danger\">Delete & switch default</button>\n          </div>\n        </form>", {
+        onSubmit: function (f, ctl) {
+          var next = f.querySelector("#mwPlanDelNext").value;
+          MW().deletePlan(id, { newDefaultId: next }).then(function (res) {
+            if (!res.ok) { var e2 = f.querySelector("#mwPlanDelError"); e2.textContent = res.message; e2.hidden = false; return; }
+            ctl.close();
+            state.mwPlanId = next;
+            Focus.UI.toast("Plan deleted — default moved ★");
+          });
+        }
+      });
+      return;
+    }
+    Focus.UI.confirmDialog({
+      title: "Delete plan?",
+      message: isDefault
+        ? "“" + p.name + "” is your only plan. Deleting it clears the default; its current-week tweaks go with it. Groups and exercises stay in the library."
+        : "“" + p.name + "” will be removed along with its current-week tweaks. Groups and exercises stay in the library.",
+      danger: true,
+      onConfirm: function () {
+        MW().deletePlan(id).then(function () {
+          if (state.mwPlanId === id) state.mwPlanId = null;
+          Focus.UI.toast("Plan deleted");
+        });
+      }
+    });
+  }
+
+  function duplicatePlanFlow(id) {
+    var p = MW().getPlan(id);
+    if (!p) return Promise.resolve(null);
+    return MW().duplicatePlan(id, p.name + " (copy)").then(function (res) {
+      if (!res.ok) { Focus.UI.toast(res.message, "warn"); return; }
+      state.mwPlanId = res.plan.id;
+      Focus.UI.toast("Plan duplicated — the copy is not your default");
+    });
+  }
+
   Object.assign(Focus.UI, {
     renderMyWorkouts: renderMyWorkouts, mwCurrentTab: currentTab, mwCurrentPlan: currentPlan,
     refreshMwExList: refreshExList, refreshMwGrList: refreshGrList,
@@ -481,6 +558,7 @@
     mwDeleteExercise: deleteExerciseFlow, mwArchiveExercise: archiveExerciseFlow,
     mwOpenGroupEditor: openGroupEditor, mwDeleteGroup: deleteGroupFlow, mwArchiveGroup: archiveGroupFlow,
     mwMoveEntryRow: moveEntryRow, mwGroupBlankEntry: blankEntry, mwGroupEntryRowHTML: entryRowHTML,
-    mwRefreshGrAddResults: refreshGrAddResults
+    mwRefreshGrAddResults: refreshGrAddResults,
+    mwOpenPlanForm: openPlanForm, mwDeletePlan: deletePlanFlow, mwDuplicatePlan: duplicatePlanFlow
   });
 })(window.Focus);

@@ -37,7 +37,7 @@
 <script src="../js/ui/views/progress.js?v=4"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
 <script src="../js/ui/views/analytics.js?v=3"></script>
-<script src="../js/ui/views/myworkouts.js?v=3"></script>
+<script src="../js/ui/views/myworkouts.js?v=4"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -755,7 +755,55 @@ function dump() {
     await MW.deleteExercise(mwE3.exercise.id);
     mwHost3.remove();
     Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwGrSearch = "";
-    ok("stage3 cleanup removes fixtures", mwDelG.ok && MW.groups(true).length === 0 && MW.exercises(true).length === 0);    ok("plural 3 -> plural", S.plural(3, "workout") === "3 workouts", S.plural(3, "workout"));
+    ok("stage3 cleanup removes fixtures", mwDelG.ok && MW.groups(true).length === 0 && MW.exercises(true).length === 0);
+
+    // --- My Workouts Stage 4: plan templates UI + default management ---
+    const mwP4a = await MW.createPlan({ name: "MW4 Alpha" });
+    const mwP4b = await MW.createPlan({ name: "MW4 Beta" });
+    ok("stage4 fixtures created", mwP4a.ok && mwP4b.ok);
+    const mwHost4 = document.createElement("div");
+    mwHost4.innerHTML = '<div id="myWorkoutsBody"></div><div id="modalBackdrop" hidden><div id="modal"></div></div><div id="toastRegion"></div>';
+    document.body.appendChild(mwHost4);
+    Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwPlanId = mwP4a.plan.id;
+    Focus.UI.renderMyWorkouts();
+    ok("plan bar offers manage actions", ["mw-plan-create", "mw-plan-edit", "mw-plan-duplicate", "mw-plan-delete"].every((a) => document.querySelector('[data-action="' + a + '"]')));
+    ok("default badge on the default plan", document.querySelector(".mw-week") && document.getElementById("myWorkoutsBody").textContent.includes("★ Default"));
+    Focus.UI.state.mwPlanId = mwP4b.plan.id;
+    Focus.UI.renderMyWorkouts();
+    ok("non-default plan offers Set as Default", !!document.querySelector('[data-action="mw-set-default"]'));
+    Focus.UI.mwOpenPlanForm(null);
+    ok("plan form keeps name the only requirement", !!document.getElementById("mwPlanForm") && document.getElementById("mwPlanName").required && !document.getElementById("mwPlanDiff").required);
+    document.getElementById("mwPlanName").value = "MW4 Gamma";
+    document.getElementById("mwPlanForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 60));
+    const mwP4c = MW.plans().find((p) => p.name === "MW4 Gamma");
+    ok("plan form submit creates the plan", !!mwP4c && document.getElementById("modalBackdrop").hidden);
+    await Focus.UI.mwDuplicatePlan(mwP4a.plan.id);
+    const mwP4copy = MW.plans().find((p) => p.name === "MW4 Alpha (copy)");
+    ok("duplicate copies structure without stealing default", !!mwP4copy && MW.getDefaultPlanId() === mwP4a.plan.id && (mwP4copy.days || []).length === 7);
+    Focus.UI.mwDeletePlan(mwP4b.plan.id);
+    ok("non-default delete asks for confirmation", document.getElementById("modal").textContent.includes("Delete plan?"));
+    document.getElementById("confirmBtn").click();
+    await new Promise((r) => setTimeout(r, 60));
+    ok("confirmed delete removes the plan", !MW.getPlan(mwP4b.plan.id) && document.getElementById("modalBackdrop").hidden);
+    Focus.UI.mwDeletePlan(mwP4a.plan.id);
+    ok("deleting the default offers a replacement", !!document.getElementById("mwPlanDelForm"));
+    document.getElementById("mwPlanDelNext").value = mwP4copy.id;
+    document.getElementById("mwPlanDelForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 60));
+    ok("default moves to the replacement", !MW.getPlan(mwP4a.plan.id) && MW.getDefaultPlanId() === mwP4copy.id);
+    Focus.UI.mwDeletePlan(mwP4c.id);
+    document.getElementById("confirmBtn").click();
+    await new Promise((r) => setTimeout(r, 60));
+    Focus.UI.mwDeletePlan(mwP4copy.id);
+    document.getElementById("confirmBtn").click();
+    await new Promise((r) => setTimeout(r, 60));
+    ok("deleting the last plan clears the default", MW.plans().length === 0 && MW.getDefaultPlanId() === null);
+    Focus.UI.state.mwPlanId = null;
+    Focus.UI.renderMyWorkouts();
+    ok("empty state offers first-plan creation", !!document.querySelector('[data-action="mw-plan-create"]'));
+    mwHost4.remove();
+    Focus.UI.state.mwTab = "daily";    ok("plural 3 -> plural", S.plural(3, "workout") === "3 workouts", S.plural(3, "workout"));
     const ma = S.monthlyAnalysis(S.monthlyStats(Focus.Store.workouts, 2026));
     ok("monthlyAnalysis best = Apr", ma && ma.best.label === "Apr", ma && ma.best.label);
     ok("monthlyAnalysis bestMom jump", ma && ma.bestMom && ma.bestMom.delta > 0 && ma.bestMom.cur.label === "Apr", JSON.stringify(ma && ma.bestMom));

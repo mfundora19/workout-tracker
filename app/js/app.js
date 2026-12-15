@@ -750,6 +750,20 @@
           Focus.UI.state.mwTab = "exercises";
           renderCurrent();
           break;
+        case "mw-plan-create":
+          Focus.UI.mwOpenPlanForm(null);
+          break;
+        case "mw-plan-edit": {
+          const pex = window.Focus.MyWorkouts.getPlan(id);
+          if (pex) Focus.UI.mwOpenPlanForm(pex);
+          break;
+        }
+        case "mw-plan-delete":
+          Focus.UI.mwDeletePlan(id);
+          break;
+        case "mw-plan-duplicate":
+          Focus.UI.mwDuplicatePlan(id);
+          break;
         case "set-workout-reminder": {
           const on = target.dataset.setWorkoutReminder === "on";
           const apply = () => Focus.Store.setSetting("workoutReminder", on).then(() => {
