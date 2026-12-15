@@ -12,7 +12,7 @@
   const DB_VERSION = 3;
 
   /* Curated color-theme ids (mirrors Focus.UI.COLOR_THEMES). */
-  const CTHEMES = ["ember", "focus-classic", "monokai", "pulse", "forest", "custom"];
+  const CTHEMES = ["ember", "focus-classic", "monokai", "pulse", "forest", "cyan"];
 
   let db = null;
   const state = {
@@ -190,24 +190,19 @@
       state.workouts = w.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.measurements = m.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.rests = (rests || []).filter((r) => r && typeof r.date === "string").sort((a, b) => a.date < b.date ? -1 : 1);
-      const defaults = { theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null, seedVersion: 0, weightUnit: "lb", sex: "male", height: null, heightUnit: "cm", age: null, neck: null, neckUnit: "cm", ctheme: "ember", accent: "violet", customPalette: null, animations: true, backupReminder: true, backupReminderDays: 10, workoutReminder: false, workoutReminderTime: "18:00", weekStartsOn: "monday", customTypes: [], removedTypes: [], goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } };
+      const defaults = { theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null, seedVersion: 0, weightUnit: "lb", sex: "male", height: null, heightUnit: "cm", age: null, neck: null, neckUnit: "cm", ctheme: "ember", accent: "violet", animations: true, backupReminder: true, backupReminderDays: 10, workoutReminder: false, workoutReminderTime: "18:00", weekStartsOn: "monday", customTypes: [], removedTypes: [], dayNotes: {}, goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } };
       state.settings = Object.assign({}, defaults, s);
-      // Color theme: the retired Blaze id migrates to Custom (same palette,
-      // new name). Installs with no ctheme (or a stale value) fall back to
-      // Ember, the default theme. A stored Focus Classic is kept as-is.
+      // Color theme: retired Blaze/Custom ids migrate to Cyan. Installs with
+      // no ctheme (or a stale value) fall back to Ember, the default theme.
+      // A stored Focus Classic is kept as-is. Any stored customPalette from
+      // the retired Custom theme is dropped.
       // The legacy `accent` key is left untouched (harmless) but no longer read.
-      if (state.settings.ctheme === "blaze") state.settings.ctheme = "custom";
+      if (state.settings.ctheme === "blaze" || state.settings.ctheme === "custom") state.settings.ctheme = "cyan";
       if (!CTHEMES.includes(state.settings.ctheme)) state.settings.ctheme = "ember";
-      // Custom palette: keep only known sections/fields with valid colors.
-      // Anything corrupt falls back to the defaults instead of breaking CSS.
-      const CustomColors = (window.Focus && window.Focus.Custom) || null;
-      if (CustomColors && state.settings.customPalette) {
-        state.settings.customPalette = CustomColors.resolveCustomPalette(state.settings.customPalette);
-      } else if (!CustomColors) {
-        state.settings.customPalette = null;
-      }
+      if ("customPalette" in state.settings) delete state.settings.customPalette;
       if (state.settings.weekStartsOn !== "sunday" && state.settings.weekStartsOn !== "monday") state.settings.weekStartsOn = "monday";
       state.settings.goals = Object.assign({}, defaults.goals, s.goals || {});
+      state.settings.dayNotes = sanitizeDayNotes(state.settings.dayNotes);
 
       // ----- Weekly Recovery activation (v3, idempotent) -----
       // The recovery system begins the first time the app boots after this
@@ -501,6 +496,21 @@
       Object.assign(state.settings, obj);
       await saveSettings();
     },
+    /* ----- day notes (Calendar day card) ----- */
+    getDayNote(date) {
+      const notes = state.settings.dayNotes;
+      return notes && typeof notes[date] === "string" ? notes[date] : "";
+    },
+    /** Save (or remove, when empty) the note for one calendar day. */
+    async setDayNote(date, text) {
+      if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+      const clean = String(text == null ? "" : text).trim().slice(0, 1000);
+      const notes = Object.assign({}, state.settings.dayNotes || {});
+      if (clean) notes[date] = clean; else delete notes[date];
+      state.settings.dayNotes = notes;
+      await saveSettings();
+      return clean;
+    },
     /* ----- seed ----- */
     /** Load built-in historical data once (idempotent, dedup-safe). */
     async seedIfNeeded() {
@@ -671,6 +681,7 @@
           goals: Object.assign({}, state.settings.goals),
           customTypes: (state.settings.customTypes || []).slice(),
           removedTypes: (state.settings.removedTypes || []).slice(),
+          dayNotes: Object.assign({}, state.settings.dayNotes || {}),
           recovery: Object.assign({}, state.settings.recovery, { history: ((state.settings.recovery && state.settings.recovery.history) || []).slice() })
         }),
         workouts: state.workouts.map((workout) => Object.assign({}, workout)),
@@ -721,6 +732,8 @@
       state.workouts = [];
       state.measurements = [];
       state.rests = [];
+      state.settings.dayNotes = {};
+      await saveSettings();
       this.notify();
     }
   };
@@ -745,8 +758,8 @@
     };
 
     putEnum("theme", ["light", "dark", "system"]);
-    // Retired Blaze backups migrate to Custom (same red palette).
-    if (raw.ctheme === "blaze") out.ctheme = "custom";
+    // Retired Blaze/Custom backups migrate to Cyan.
+    if (raw.ctheme === "blaze" || raw.ctheme === "custom") out.ctheme = "cyan";
     putEnum("ctheme", CTHEMES);
     putEnum("weightUnit", ["kg", "lb"]);
     putEnum("sex", ["male", "female"]);
@@ -761,15 +774,9 @@
     ["animations", "backupReminder", "workoutReminder"].forEach((k) => {
       if (typeof raw[k] === "boolean") put(k, raw[k]);
     });
-    // Custom palette: validated through the color module, so an old or
-    // hand-edited backup can never write a bad color into the CSS layer.
-    // Backups without the key keep the local palette.
-    if (raw.customPalette && typeof raw.customPalette === "object") {
-      const CustomColors = (window.Focus && window.Focus.Custom) || null;
-      if (CustomColors) put("customPalette", CustomColors.resolveCustomPalette(raw.customPalette));
-    }
     if (Array.isArray(raw.customTypes)) put("customTypes", raw.customTypes.map(stripTypeEmoji).filter(Boolean));
     if (Array.isArray(raw.removedTypes)) put("removedTypes", raw.removedTypes.map(stripTypeEmoji).filter(Boolean));
+    if (raw.dayNotes && typeof raw.dayNotes === "object") put("dayNotes", sanitizeDayNotes(raw.dayNotes));
     if (raw.goals && typeof raw.goals === "object") {
       const g = raw.goals;
       out.goals = {
@@ -795,6 +802,19 @@
   }
 
   /* ---------------- helpers ---------------- */
+
+  /** Keep only valid ISO dates mapped to non-empty strings (capped length). */
+  function sanitizeDayNotes(raw) {
+    const out = {};
+    if (!raw || typeof raw !== "object") return out;
+    Object.keys(raw).forEach((k) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
+      if (typeof raw[k] !== "string") return;
+      const t = raw[k].trim().slice(0, 1000);
+      if (t) out[k] = t;
+    });
+    return out;
+  }
 
   function byDateThenId(a, b) {
     if (a.date !== b.date) return a.date < b.date ? -1 : 1;

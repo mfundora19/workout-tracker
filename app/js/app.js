@@ -142,23 +142,17 @@
   }
 
   /* Curated color-theme ids (mirrors Focus.UI.COLOR_THEMES). */
-  const COLOR_THEME_IDS = ["ember", "focus-classic", "monokai", "pulse", "forest", "custom"];
+  const COLOR_THEME_IDS = ["ember", "focus-classic", "monokai", "pulse", "forest", "cyan"];
 
   function currentCthemeId() {
     const raw = Focus.Store.settings.ctheme;
-    const id = raw === "blaze" ? "custom" : raw; // retired Blaze → Custom
+    const id = raw === "blaze" || raw === "custom" ? "cyan" : raw; // retired Blaze/Custom → Cyan
     return COLOR_THEME_IDS.includes(id) ? id : "ember";
   }
 
-  /** Apply a color theme. Custom adds its saved palette as inline overrides
-   *  on top of the base block; every other theme clears them first, so the
-   *  stylesheet value shows through again. */
+  /** Apply a color theme (all palettes live in CSS tokens). */
   function applyCtheme(id) {
     document.documentElement.setAttribute("data-ctheme", id);
-    const C = window.Focus && window.Focus.Custom;
-    if (!C) return;
-    C.clearCustomPalette();
-    if (id === "custom") C.applyCustomPalette(C.resolveCustomPalette(Focus.Store.settings.customPalette));
   }
 
   function applyMotionPref() {
@@ -621,6 +615,9 @@
           });
           break;
         }
+        case "open-day-note":
+          Focus.UI.openDayNote(target.dataset.date);
+          break;
         case "add-measurement":
           Focus.UI.openMeasurementForm({ date: target.dataset.date || S().todayISO() });
           break;
@@ -957,7 +954,7 @@
         Focus.UI.renderCalendar();
       } else if (
         Focus.UI.state.calDay &&
-        !e.target.closest("[data-action], [data-cal-mode], button, a, input, select, textarea, label, #modalBackdrop")
+        !e.target.closest("[data-action], [data-cal-mode], button, a, input, select, textarea, label, .day-note-row, #modalBackdrop")
       ) {
         Focus.UI.state.calDay = null;
         Focus.UI.renderCalendar();

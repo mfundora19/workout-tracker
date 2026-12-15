@@ -28,8 +28,6 @@
     qaMode: "workout",
     qaMeasTypes: ["Weight"],
     cthemeOpen: false,
-    cthemeEditorOpen: false,
-    customDraft: null,
     dashEnter: false
   };
 
@@ -146,14 +144,15 @@
     { id: "monokai", name: "Monokai", tag: "Green · Classic", preview: { bg: "#272822", surface: "#414339", text: "#F8F8F2", accent: "#A6E22E", accent2: "#AE81FF" } },
     { id: "pulse", name: "Pulse", tag: "Bold · Rose", preview: { bg: "#201318", surface: "#352028", text: "#FCEBF2", accent: "#CE3372", accent2: "#F783AC" } },
     { id: "forest", name: "Forest", tag: "Natural · Green", preview: { bg: "#101A16", surface: "#1F3027", text: "#E8F1EA", accent: "#78B889", accent2: "#A3BE8C" } },
-    { id: "custom", name: "Custom", tag: "Your colors", preview: { bg: "#1E1315", surface: "#332026", text: "#FBEDEB", accent: "#D6333C", accent2: "#E8845C" } }
+    { id: "cyan", name: "Cyan", tag: "Cool · Fresh", preview: { bg: "#0B1D25", surface: "#14313B", text: "#E9F6FA", accent: "#22D3EE", accent2: "#2DD4BF" } }
   ];
 
   /** Stored theme id, falling back to Ember (the default) when missing.
-   *  The retired Blaze id migrates to Custom (same palette, new name). */
+   *  Retired Blaze/Custom ids migrate to Cyan. */
   function currentCtheme() {
     const raw = Store().settings.ctheme;
-    const id = raw === "blaze" ? "custom" : raw;
+    const rawId = raw === "blaze" || raw === "custom" ? "cyan" : raw;
+    const id = rawId;
     return COLOR_THEMES.some((t) => t.id === id) ? id : "ember";
   }
 

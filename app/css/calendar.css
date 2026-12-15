@@ -43,6 +43,7 @@
 
 /* Month detail view */
 .month-detail { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+.month-detail > #dayPanel { border-radius: var(--radius); }
 .weekdays, .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .weekdays { margin-bottom: 6px; }
 .weekdays span { font-size: 11px; font-weight: 700; color: var(--text-faint); text-align: center; text-transform: uppercase; }
@@ -182,8 +183,18 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
 .day-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
 .day-panel > *, .month-summary > * { min-width: 0; }
 .day-panel h3 { margin: 0 0 2px; font-size: 16px; }
+.day-panel .chart-empty { padding: 10px 4px; }
+.day-note-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.day-note-preview { flex: 1; min-width: 0; font-size: 12px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.day-note-btn { flex: none; margin-left: auto; }
+.rest-note-preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .day-actions { display: flex; gap: 10px; margin-top: 12px; }
 .day-actions .btn { flex: 1; }
+/* Day-panel actions: Add workout and its rest variant share one equal row,
+   while Add measurement spans the full combined width below them. */
+.day-actions-trio { flex-direction: column; }
+.day-actions-pair { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.day-actions-pair .btn, .day-actions-trio .day-actions-full { width: 100%; min-width: 0; }
 .month-summary .day-total + .day-total { margin-top: 8px; }
 #dayPanel .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .day-total { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -196,16 +207,12 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
   padding: 10px 12px; transition: border-color .15s;
 }
 .wk-item:hover { border-color: var(--accent); }
-.wk-item .grow { flex: 1; min-width: 0; }
-.wk-item .grow b { font-size: 14px; }
-.wk-item .grow p { margin: 1px 0 0; font-size: 12px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Calendar day panel: workouts as compact horizontal cards so a busy day
-   doesn't stretch the right pane into a long vertical list. */
+/* Calendar day panel: only the exercise types stay in each workout card;
+   calories and time are already summed in the day totals above. */
 .day-wk-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.day-wk-list .wk-item { flex: 1 1 190px; min-width: 170px; max-width: 320px; flex-direction: column; align-items: stretch; gap: 6px; }
-.day-wk-list .wk-item .grow b { font-size: 13.5px; }
-.day-wk-list .wk-item .grow p { font-size: 11.5px; }
-.day-wk-list .wk-actions { justify-content: flex-end; margin-top: auto; }
+.day-wk-list .wk-item { flex: 1 1 190px; min-width: 170px; max-width: 320px; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.day-wk-list .wk-item .type-badges { min-width: 0; }
+.day-wk-list .wk-item .wk-actions { flex: none; margin-left: auto; }
 .wk-actions { display: flex; gap: 6px; }
 .mini-btn {
   width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border);

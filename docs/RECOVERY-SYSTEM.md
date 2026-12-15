@@ -207,6 +207,8 @@ Main Calendar and Dashboard Calendar share the same engine classification:
   missed `#94a3b8` gray (identical in legend, segments and tooltip swatches).
 - Stack totals = eligible days per weekday; hovering any segment shows the
   whole column: workout/rest/missed counts + rates and the eligible denominator.
+- Today is included once it is already classified as `WORKOUT` or `REST`;
+  an unfinished `PENDING` today stays out.
 - Year filter applies; years fully before activation (or with zero eligible
   days) render an empty state naming the year and the tracking start.
 - Implemented via a `stackTip(i, label, series, colors)` hook in
@@ -254,7 +256,7 @@ Coverage (all in `app/tests/smoke-test.html`, engine tests DOM-free):
 - Calendars: both views, three states, theme-derived color, legend, correction actions.
 - Dashboard: streak tiles, year totals, consistency/frequency with rest,
   training-only invariants, goals quota, tooltips.
-- Analytics: placement, order, colors, legend, totals, tooltip counts/rates,
+- Analytics: placement, order, colors, legend, totals, current-day workout/rest inclusion, pending-today exclusion, tooltip counts/rates,
   year filter, pre-activation empty state, responsive viewBox charts.
 - Regression: full existing suite (imports, exports, PDF, themes, body
   measurements, progress engine) runs unchanged.

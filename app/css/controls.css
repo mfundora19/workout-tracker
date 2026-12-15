@@ -9,8 +9,11 @@
 .btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .btn:hover { background: var(--surface-2); border-color: var(--accent); }
 .btn:active { transform: translateY(1px); }
-.btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--accent-contrast); box-shadow: 0 6px 18px -6px var(--accent-shadow); }
+/* Primary buttons: no hard border — the gradient runs to the edge and a
+   soft blurred glow gives the rounded shape its edge (never a white line). */
+.btn-primary { border: 0; padding: 10px 17px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-contrast); box-shadow: 0 6px 18px -6px var(--accent-shadow), 0 0 12px -2px color-mix(in srgb, var(--accent) 45%, transparent); }
 .btn-primary:hover { filter: brightness(1.07); background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+.btn-primary.btn-sm { padding: 7px 12px; }
 /* Monokai: primary actions stay pure green (accent -> accent-hover),
    never a green-to-purple mix. Purple remains only the REST identity. */
 html[data-ctheme="monokai"] .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-hover)); }

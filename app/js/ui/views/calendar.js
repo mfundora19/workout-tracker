@@ -301,6 +301,14 @@
     return rows.length ? `<div class="goal-block">${rows.join("")}</div>` : "";
   }
 
+  /** One-line note preview: first line only, plus "..." when more follows. */
+  function notePreview(text) {
+    const lines = String(text || "").split(/\r?\n/);
+    const first = lines[0].trim();
+    const more = lines.slice(1).join("\n").trim().length > 0;
+    return more ? first + " . . ." : first;
+  }
+
   function dayPanelHTML(iso) {
     const all = Store().workouts.filter((w) => w.date === iso);
     const rest = Store().rests ? Store().rests.find((r) => r.date === iso) : null;
@@ -311,7 +319,7 @@
     const restBlock = rest ? `
       <div class="goal-block" style="margin-top:8px">
         <div class="goal-row ok"><span>🛌 Rest Day</span><b>${all.length ? "inactive — workout wins" : "planned recovery"}</b></div>
-        ${rest.notes ? `<div class="goal-row"><span>Notes</span><b>${esc(rest.notes)}</b></div>` : ""}
+        ${rest.notes ? `<div class="goal-row"><span>Notes</span><b class="rest-note-preview" title="${esc(rest.notes)}">${esc(notePreview(rest.notes))}</b></div>` : ""}
       </div>` : "";
     // One path to train on a rest day: "Add workout" opens the workout form
     // and saving converts the rest (notes kept) — no duplicate button.
@@ -319,6 +327,7 @@
       ? `<button class="btn btn-ghost" data-action="delete-rest" data-date="${iso}">Remove rest</button>`
       : (!all.length ? `<button class="btn btn-ghost" data-action="quick-rest" data-date="${iso}">🛌 Add rest day</button>` : "");
     const convertAction = all.length ? `<button class="btn btn-ghost" data-action="convert-workout-rest" data-date="${iso}">🛌 Convert to rest</button>` : "";
+    const dayNote = Store().getDayNote ? Store().getDayNote(iso) : "";
     return `
       <div class="card day-panel">
         <div>
@@ -337,29 +346,59 @@
             return `
             <div class="wk-item">
               <span class="type-badges">${typeBadgesHTML(w.type)}</span>
-              <div class="grow"><b>${w.calories != null ? St().fmtNum(w.calories) + " kcal" : ""}${w.duration != null ? " · " + w.duration + " min" : ""}</b>
-                <p>${w.notes ? esc(w.notes) : "—"}</p></div>
               <div class="wk-actions">
                 <button class="mini-btn" data-action="edit-workout" data-id="${w.id}" title="Edit">${ICONS.pencil}</button>
                 <button class="mini-btn danger" data-action="delete-workout" data-id="${w.id}" title="Delete">${ICONS.trash}</button>
               </div>
             </div>`;
-          }).join("") || `<div class="chart-empty">No workouts on this day.</div>`}
+          }).join("") || (rest ? "" : `<div class="chart-empty">No workouts on this day.</div>`)}
         </div>
-        <div class="day-actions">
-          <button class="btn btn-primary" data-action="quick-add" data-date="${iso}">${ICONS.plus} Add workout</button>
-          ${restActions}
-          ${convertAction}
-          <button class="btn btn-ghost" data-action="add-measurement" data-date="${iso}">${ICONS.scale} Add measurement</button>
+        <div class="day-note-row">
+          ${dayNote ? `<span class="day-note-preview" title="${esc(dayNote)}">${esc(notePreview(dayNote))}</span>` : ""}
+          <button class="btn btn-ghost btn-sm day-note-btn" data-action="open-day-note" data-date="${iso}">📝 ${dayNote ? "Notes" : "Add note"}</button>
+        </div>
+        <div class="day-actions day-actions-trio">
+          <div class="day-actions-pair">
+            <button class="btn btn-primary" data-action="quick-add" data-date="${iso}">${ICONS.plus} Add workout</button>
+            ${restActions}
+            ${convertAction}
+          </div>
+          <button class="btn btn-ghost day-actions-full" data-action="add-measurement" data-date="${iso}">${ICONS.scale} Add measurement</button>
         </div>
       </div>`;
   }
 
 
+  /** Full day note in a popup: the day card only shows a one-line preview. */
+  function openDayNote(iso) {
+    const note = Store().getDayNote ? Store().getDayNote(iso) : "";
+    Focus.UI.openModal(`
+      <h2>📝 Day notes</h2>
+      <p class="modal-sub">${esc(St().prettyDate(iso))} · saved on this device</p>
+      <form id="dayNoteForm">
+        <div class="field">
+          <label for="dayNoteFull">Notes</label>
+          <textarea class="textarea" id="dayNoteFull" name="note" rows="6" maxlength="1000" placeholder="Add a note for this day…">${esc(note)}</textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+          <button type="submit" class="btn btn-primary">Save note</button>
+        </div>
+      </form>`, {
+      onSubmit: (f, { close }) => {
+        Store().setDayNote(iso, f.querySelector("#dayNoteFull").value).then((saved) => {
+          close();
+          Focus.UI.toast(saved ? "Day note saved 📝" : "Day note removed");
+          if (Focus.App && Focus.App.currentView === "calendar") Focus.UI.renderCalendar();
+        });
+      }
+    });
+  }
+
   /* ---------------- public ---------------- */
 
   Object.assign(Focus.UI, {
     renderCalendar, yearHeatGrid, monthCellsHTML,
-    renderMonthView, dayPanelHTML
+    renderMonthView, dayPanelHTML, openDayNote
   });
 })(window.Focus);

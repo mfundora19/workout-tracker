@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=35">
+<link rel="stylesheet" href="../css/app.css?v=40">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -12,8 +12,8 @@
 <script src="../lib/fonts/fonts.js"></script>
 <script src="../js/seed-data.js"></script>
 <script src="../js/version.js"></script>
-<script src="../js/recoveryEngine.js?v=2"></script>
-<script src="../js/store.js?v=15"></script>
+<script src="../js/recoveryEngine.js?v=3"></script>
+<script src="../js/store.js?v=17"></script>
 <script src="../js/stats.js?v=17"></script>
 <script src="../js/insightsEngine.js?v=3"></script>
 <script src="../js/progressEngine.js?v=7"></script>
@@ -22,12 +22,11 @@
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
 <script src="../js/ui/core.js?v=1"></script>
-<script src="../js/ui/custom.js?v=1"></script>
 <script src="../js/ui/shared/components.js?v=1"></script>
 <script src="../js/ui/shared/dialogs.js?v=2"></script>
 <script src="../js/ui/shared/forms.js?v=3"></script>
 <script src="../js/ui/views/dashboard.js?v=9"></script>
-<script src="../js/ui/views/calendar.js?v=3"></script>
+<script src="../js/ui/views/calendar.js?v=10"></script>
 <script src="../js/ui/views/tools.js?v=3"></script>
 <script src="../js/ui/views/settings.js?v=2"></script>
 <script src="../js/ui/views/progress.js?v=4"></script>
@@ -845,11 +844,10 @@ function dump() {
     const recSvg = recCard && recCard.querySelector("#acRecoveryDow svg");
     ok("recovery chart stacks orange workout, blue rest, gray missed", (() => {
       if (!recSvg) return false;
-      const roles = { recoveryWorkout: "#f97316", recoveryRest: "#0ea5e9", recoveryMissed: "#94a3b8" };
+      const roles = { "--chart-recovery-workout": "#f97316", "--chart-recovery-rest": "#0ea5e9", "--chart-recovery-missed": "#94a3b8" };
       const cs = getComputedStyle(document.documentElement);
-      return Object.keys(roles).every((k) => {
-        const v = Focus.Custom.CHART_VAR[k];
-        return recSvg.querySelector(`[fill="var(${v})"]`) && cs.getPropertyValue(v).trim().toLowerCase() === roles[k];
+      return Object.keys(roles).every((v) => {
+        return recSvg.querySelector(`[fill="var(${v})"]`) && cs.getPropertyValue(v).trim().toLowerCase() === roles[v];
       });
     })(), recSvg ? recSvg.innerHTML.length + " chars" : "no svg");
     ok("recovery legend names all three states", !!recCard && ["Workout", "Rest", "Missed"].every((t) => recCard.querySelector(".stack-legend").textContent.includes(t)), recCard && recCard.querySelector(".stack-legend").textContent.trim());
@@ -870,20 +868,20 @@ function dump() {
     Focus.UI.renderAnalytics();
     // --- color theme system ---
     ok("six curated color themes, ember default", Focus.UI.COLOR_THEMES.length === 6 && Focus.UI.currentCtheme() === "ember" && Focus.Store.settings.ctheme === "ember", Focus.UI.COLOR_THEMES.map((t) => t.id).join(","));
-    ok("theme order is ember, focus-classic, monokai, pulse, forest, custom", JSON.stringify(Focus.UI.COLOR_THEMES.map((t) => t.id)) === JSON.stringify(["ember", "focus-classic", "monokai", "pulse", "forest", "custom"]), Focus.UI.COLOR_THEMES.map((t) => t.id).join(","));
+    ok("theme order is ember, focus-classic, monokai, pulse, forest, cyan", JSON.stringify(Focus.UI.COLOR_THEMES.map((t) => t.id)) === JSON.stringify(["ember", "focus-classic", "monokai", "pulse", "forest", "cyan"]), Focus.UI.COLOR_THEMES.map((t) => t.id).join(","));
     ok("theme tokens resolve from CSS", ["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5", "--accent-contrast", "--overlay"].every((v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() !== ""));
     const resolveTok = (name) => { let v = getComputedStyle(document.documentElement).getPropertyValue(name).trim().toLowerCase(); const m = /^var\((--[a-z0-9-]+)\)$/.exec(v); if (m) v = getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim().toLowerCase(); return v; };
-    document.documentElement.setAttribute("data-ctheme", "custom");
-    const customAccent = resolveTok("--accent");
+    document.documentElement.setAttribute("data-ctheme", "cyan");
+    const cyanAccent = resolveTok("--accent");
     document.documentElement.setAttribute("data-ctheme", "ember");
     const emberAccent = resolveTok("--accent");
-    ok("switching ctheme changes the live palette", customAccent === "#b02a31" && emberAccent === "#b06a1f", customAccent + " vs " + emberAccent);
+    ok("switching ctheme changes the live palette", cyanAccent === "#0e7c9b" && emberAccent === "#b06a1f", cyanAccent + " vs " + emberAccent);
     ok("monokai primary is green, not red", (() => { document.documentElement.setAttribute("data-ctheme", "monokai"); const a = resolveTok("--accent"); document.documentElement.setAttribute("data-ctheme", "ember"); return a === "#4d7c0f"; })());
     ok("monokai primary buttons are pure green, no purple mix", (() => { const b = document.createElement("button"); b.className = "btn btn-primary"; b.textContent = "x"; document.body.appendChild(b); document.documentElement.setAttribute("data-ctheme", "monokai"); const bg = getComputedStyle(b).backgroundImage; document.documentElement.setAttribute("data-ctheme", "ember"); b.remove(); return bg.includes("77, 124, 15") && !bg.includes("109, 40, 217") && !bg.includes("174, 129, 255"); })());
-    ok("rest accents are theme-specific (custom teal, pulse green, no repeats)", (() => { const r = document.documentElement; const out = {}; ["ember", "monokai", "pulse", "custom", "focus-classic", "forest"].forEach((id) => { r.setAttribute("data-ctheme", id); out[id] = resolveTok("--rest"); }); r.setAttribute("data-ctheme", "ember"); return out.ember === "#4a7ba6" && out.monokai === "#6d28d9" && out.pulse === "#4e7e53" && out.custom === "#2e7d77" && out.forest === "#7a5a78" && new Set(Object.values(out)).size === 6; })());
-    ok("retired blaze preference migrates to custom", (() => { const prev = Focus.Store.settings.ctheme; Focus.Store.settings.ctheme = "blaze"; const got = Focus.UI.currentCtheme(); Focus.Store.settings.ctheme = prev; return got === "custom"; })());
-    ok("backup restore maps retired blaze to custom", (() => { const plan = Focus.Store.planBackupSettings({ ctheme: "blaze" }); return plan.values.ctheme === "custom"; })());
-    // --- centralized color system (Focus.Custom) ---
+    ok("rest accents are theme-specific (cyan orange, pulse jade, no repeats)", (() => { const r = document.documentElement; const out = {}; ["ember", "monokai", "pulse", "cyan", "focus-classic", "forest"].forEach((id) => { r.setAttribute("data-ctheme", id); out[id] = resolveTok("--rest"); }); r.setAttribute("data-ctheme", "ember"); return out.ember === "#4a7ba6" && out.monokai === "#6d28d9" && out.pulse === "#3e8e6b" && out.cyan === "#c2410c" && out.forest === "#7a5a78" && new Set(Object.values(out)).size === 6; })());
+    ok("retired blaze preference migrates to cyan", (() => { const prev = Focus.Store.settings.ctheme; Focus.Store.settings.ctheme = "blaze"; const got = Focus.UI.currentCtheme(); Focus.Store.settings.ctheme = prev; const prev2 = Focus.Store.settings.ctheme; Focus.Store.settings.ctheme = "custom"; const got2 = Focus.UI.currentCtheme(); Focus.Store.settings.ctheme = prev2; return got === "cyan" && got2 === "cyan"; })());
+    ok("backup restore maps retired blaze and custom to cyan", (() => { const a = Focus.Store.planBackupSettings({ ctheme: "blaze" }); const b = Focus.Store.planBackupSettings({ ctheme: "custom" }); return a.values.ctheme === "cyan" && b.values.ctheme === "cyan"; })());
+    // --- semantic color contract (no user palettes) ---
     ok("every theme defines the semantic color contract", (() => {
       const r = document.documentElement;
       const prevC = r.getAttribute("data-ctheme");
@@ -902,30 +900,8 @@ function dump() {
       if (prevT) r.setAttribute("data-theme", prevT); else r.removeAttribute("data-theme");
       return all;
     })());
-    ok("normalizeHex accepts #RGB, #RRGGBB and bare hex", Focus.Custom.normalizeHex("#abc") === "#AABBCC" && Focus.Custom.normalizeHex("aBcDeF") === "#ABCDEF" && Focus.Custom.normalizeHex("#123456") === "#123456");
-    ok("normalizeHex rejects junk and injection", ["xyz", "#12", "#12345", "", "red", "#gggggg", "#1234567", "javascript:alert(1)", "#fff;} evil{"].every((v) => Focus.Custom.normalizeHex(v) === null) && Focus.Custom.normalizeHex(null) === null);
-    ok("resolveCustomPalette merges over Blaze defaults and ignores invalid", (() => {
-      const d = Focus.Custom.resolveCustomPalette(null);
-      const m = Focus.Custom.resolveCustomPalette({ version: 99, interface: { primary: "#ffffff", secondary: "nope" }, charts: { workouts: "zzz" }, rest: {} });
-      return d.version === 1 && d.interface.primary === "#D6333C" && d.rest.accent === "#4EA8A0" && d.charts.recoveryRest === "#0EA5E9" &&
-        m.version === 1 && m.interface.primary === "#FFFFFF" && m.interface.secondary === "#E8845C" && m.charts.workouts === "#D6333C";
-    })());
-    ok("mix and ink utilities stay consistent", Focus.Custom.mixHex("#000000", "#FFFFFF", 0.5) === "#808080" && Focus.Custom.inkFor("#000000") === "#FFFFFF" && Focus.Custom.inkFor("#FFFFFF") === "#14181D" && Focus.Custom.hoverFor("#D6333C") !== "#D6333C");
-    ok("applyCustomPalette overrides and clears cleanly", (() => {
-      const r = document.documentElement;
-      const prevC = r.getAttribute("data-ctheme");
-      r.setAttribute("data-ctheme", "custom");
-      Focus.Custom.applyCustomPalette(Focus.Custom.resolveCustomPalette({ interface: { primary: "#123456" } }));
-      const got = getComputedStyle(r).getPropertyValue("--color-primary").trim().toLowerCase();
-      const hov = getComputedStyle(r).getPropertyValue("--color-primary-hover").trim().toLowerCase();
-      Focus.Custom.clearCustomPalette();
-      const cleared = r.style.getPropertyValue("--color-primary") === "";
-      if (prevC) r.setAttribute("data-ctheme", prevC); else r.removeAttribute("data-ctheme");
-      return got === "#123456" && hov !== "" && hov !== "#123456" && cleared;
-    })());
     ok("charts default to the theme chart palette", (() => { const d = document.createElement("div"); document.body.appendChild(d); Focus.Charts.barChart(d, ["Jan", "Feb"], [{ name: "w", values: [3, 5] }], { height: 60 }); const bar = d.querySelector("path"); const want = getComputedStyle(document.documentElement).getPropertyValue("--chart-1").trim(); return bar && bar.getAttribute("fill") === want; })());
-    // --- centralized chart roles: one metric, one color, in every theme ---
-    ok("chart roles resolve centrally through chartVar", ["workouts", "calories", "duration", "recoveryWorkout", "recoveryRest", "recoveryMissed"].every((k) => Focus.Custom.chartVar(k) === "var(" + Focus.Custom.CHART_VAR[k] + ")") && Focus.Custom.chartVar("nope") === null);
+    // --- chart roles: one metric, one color, in every theme ---
     ok("every theme keeps workouts/calories/duration distinct", (() => {
       const r = document.documentElement;
       const prevC = r.getAttribute("data-ctheme");
@@ -944,81 +920,7 @@ function dump() {
       return okAll || false;
     })());
     ok("workouts role follows the primary accent (ember reference mapping)", (() => { const r = document.documentElement; const prev = r.getAttribute("data-ctheme"); r.setAttribute("data-ctheme", "ember"); const cs = getComputedStyle(r); const w = cs.getPropertyValue("--chart-workouts").trim().toLowerCase(); const c = cs.getPropertyValue("--chart-calories").trim().toLowerCase(); const d = cs.getPropertyValue("--chart-duration").trim().toLowerCase(); if (prev) r.setAttribute("data-ctheme", prev); return (w === "#e6a04b" || w === "#b06a1f") && c !== w && d !== w; })());
-    ok("recovery roles stay orange/blue/gray in designed themes", (() => { const r = document.documentElement; const prev = r.getAttribute("data-ctheme"); let all = true; ["ember", "monokai", "pulse", "forest", "focus-classic", "custom"].forEach((id) => { r.setAttribute("data-ctheme", id); const cs = getComputedStyle(r); if (cs.getPropertyValue("--chart-recovery-workout").trim().toLowerCase() !== "#f97316" || cs.getPropertyValue("--chart-recovery-rest").trim().toLowerCase() !== "#0ea5e9" || cs.getPropertyValue("--chart-recovery-missed").trim().toLowerCase() !== "#94a3b8") all = false; }); if (prev) r.setAttribute("data-ctheme", prev); return all; })());
-    ok("custom chart roles override the theme at runtime", (() => { const r = document.documentElement; const prev = r.getAttribute("data-ctheme"); r.setAttribute("data-ctheme", "custom"); Focus.Custom.applyCustomPalette(Focus.Custom.resolveCustomPalette({ charts: { workouts: "#112233", calories: "#445566", duration: "#778899" } })); const cs = getComputedStyle(r); const got = [cs.getPropertyValue("--chart-workouts").trim(), cs.getPropertyValue("--chart-calories").trim(), cs.getPropertyValue("--chart-duration").trim()]; Focus.Custom.clearCustomPalette(); if (prev) r.setAttribute("data-ctheme", prev); return JSON.stringify(got) === JSON.stringify(["#112233", "#445566", "#778899"]); })());
-    // --- Custom theme color editor (Settings > Preferences) ---
-    const tick = () => new Promise((r) => setTimeout(r, 40));
-    const openEditor = () => {
-      Focus.UI.state.settingsTab = "preferences";
-      Focus.UI.state.cthemeOpen = false;
-      Focus.UI.renderSettings();
-      const btn = document.getElementById("customEditBtn");
-      if (btn && !document.getElementById("customThemeEditor")) btn.click();
-      return document.getElementById("customThemeEditor");
-    };
-    const setHex = (path, value) => {
-      const row = document.querySelector('[data-cfield-row="' + path + '"]');
-      const inp = row && row.querySelector(".chex");
-      if (!inp) return null;
-      inp.value = value;
-      inp.dispatchEvent(new Event("input", { bubbles: true }));
-      return row;
-    };
-    Focus.UI.state.cthemeEditorOpen = false;
-    Focus.UI.state.customDraft = null;
-    Focus.UI.state.settingsTab = "preferences";
-    Focus.UI.renderSettings();
-    ok("custom editor stays closed until requested", !document.getElementById("customThemeEditor") && !!document.getElementById("customEditBtn"));
-    const editor = openEditor();
-    ok("custom editor opens with grouped sections and every color control", !!editor && document.querySelectorAll(".cedit-section").length === 4 && document.querySelectorAll(".cfield").length === 19 && document.querySelectorAll(".cpreset").length === 19 * 12, document.querySelectorAll(".cfield").length + " fields");
-    ok("every color control has a label, a picker and a HEX field", (() => { const rows = [...document.querySelectorAll(".cfield")]; return rows.every((r) => { const lab = r.querySelector(".cfield-label b"); const pick = r.querySelector('input[type="color"]'); const hex = r.querySelector(".chex"); return !!lab && lab.textContent.trim() !== "" && !!pick && /^#[0-9a-f]{6}$/i.test(pick.value) && !!hex && /^#[0-9a-f]{6}$/i.test(hex.value); }); })());
-    const primaryRow = setHex("interface.primary", "#123456");
-    ok("HEX input updates the swatch and the live preview", !!primaryRow && !primaryRow.classList.contains("is-invalid") && getComputedStyle(primaryRow.querySelector(".cswatch")).backgroundColor === "rgb(18, 52, 86)" && document.getElementById("customPreview").innerHTML.includes("#123456"));
-    const badRow = setHex("interface.primary", "not-a-color");
-    ok("invalid HEX shows feedback and never reaches the draft", !!badRow && badRow.classList.contains("is-invalid") && badRow.querySelector(".cfield-error").textContent !== "" && Focus.UI.state.customDraft.interface.primary === "#123456");
-    setHex("interface.primary", "#654321");
-    ok("correcting the HEX clears the error state", !badRow.classList.contains("is-invalid") && badRow.querySelector(".cfield-error").textContent === "" && Focus.UI.state.customDraft.interface.primary === "#654321");
-    ok("native color picker updates the HEX field", (() => { const row = document.querySelector('[data-cfield-row="interface.secondary"]'); const pick = row.querySelector('input[type="color"]'); pick.value = "#00aa55"; pick.dispatchEvent(new Event("input", { bubbles: true })); return row.querySelector(".chex").value === "#00AA55" && Focus.UI.state.customDraft.interface.secondary === "#00AA55"; })());
-    ok("preset swatches set the value", (() => { const row = document.querySelector('[data-cfield-row="charts.duration"]'); const sw = row.querySelector('[data-value="#0EA5E9"]'); sw.click(); return row.querySelector(".chex").value === "#0EA5E9" && Focus.UI.state.customDraft.charts.duration === "#0EA5E9" && document.getElementById("customPreview").innerHTML.includes("#0EA5E9"); })());
-    document.querySelector('[data-caction="save"]').click();
-    await tick();
-    ok("Save persists the palette and closes the editor", Focus.Store.settings.customPalette && Focus.Store.settings.customPalette.interface.primary === "#654321" && Focus.Store.settings.customPalette.version === 1 && !document.getElementById("customThemeEditor"), JSON.stringify(Focus.Store.settings.customPalette && Focus.Store.settings.customPalette.interface));
-    const savedPrimary = Focus.Store.settings.customPalette.interface.primary;
-    openEditor();
-    setHex("interface.primary", "#111111");
-    document.querySelector('[data-caction="cancel"]').click();
-    await tick();
-    ok("Cancel discards the draft and keeps the saved palette", Focus.Store.settings.customPalette.interface.primary === savedPrimary && Focus.UI.state.customDraft === null && !document.getElementById("customThemeEditor"), Focus.Store.settings.customPalette.interface.primary);
-    openEditor();
-    const realConfirm = window.confirm;
-    window.confirm = () => true;
-    document.querySelector('[data-caction="reset"]').click();
-    await tick();
-    window.confirm = realConfirm;
-    ok("Reset restores the default palette without saving it yet", Focus.UI.state.customDraft && Focus.UI.state.customDraft.interface.primary === Focus.Custom.DEFAULT_CUSTOM_PALETTE.interface.primary && document.querySelector('[data-cfield-row="interface.primary"] .chex').value === Focus.Custom.DEFAULT_CUSTOM_PALETTE.interface.primary && Focus.Store.settings.customPalette.interface.primary === savedPrimary, JSON.stringify({ draft: Focus.UI.state.customDraft && Focus.UI.state.customDraft.interface.primary, hex: (document.querySelector('[data-cfield-row="interface.primary"] .chex') || {}).value, saved: Focus.Store.settings.customPalette.interface.primary, def: Focus.Custom.DEFAULT_CUSTOM_PALETTE.interface.primary }));
-    document.querySelector('[data-caction="save"]').click();
-    await tick();
-    ok("saving the reset palette persists the defaults", Focus.Store.settings.customPalette.interface.primary === Focus.Custom.DEFAULT_CUSTOM_PALETTE.interface.primary);
-    const editorBefore = JSON.stringify(Focus.Store.settings.customPalette);
-    Focus.UI.state.cthemeEditorOpen = true;
-    Focus.UI.renderSettings();
-    ok("editor renders in any active theme", (() => { const prev = document.documentElement.getAttribute("data-ctheme"); let all = true; Focus.UI.COLOR_THEMES.forEach((t) => { document.documentElement.setAttribute("data-ctheme", t.id); Focus.UI.state.cthemeEditorOpen = true; Focus.UI.renderSettings(); if (!document.querySelector('[data-cfield-row="interface.primary"] .chex')) all = false; }); if (prev) document.documentElement.setAttribute("data-ctheme", prev); return all; })());
-    Focus.UI.state.cthemeEditorOpen = false;
-    Focus.UI.state.customDraft = null;
-    Focus.UI.renderSettings();
-    ok("editor tests leave the saved palette untouched", JSON.stringify(Focus.Store.settings.customPalette) === editorBefore);
-    // --- Custom palette persistence, backup and switching ---
-    const customSavedPrev = Focus.Store.settings.customPalette;
-    const testPalette = Focus.Custom.resolveCustomPalette({ interface: { primary: "#0A0B0C" }, charts: { workouts: "#0D0E0F" } });
-    await Focus.Store.setSetting("customPalette", testPalette);
-    ok("custom palette persists in settings", Focus.Store.settings.customPalette.interface.primary === "#0A0B0C" && Focus.Store.settings.customPalette.charts.workouts === "#0D0E0F");
-    ok("JSON backup carries the custom palette", (() => { const exp = Focus.Store.exportBackup(); return exp.settings.customPalette && exp.settings.customPalette.interface.primary === "#0A0B0C"; })());
-    ok("backup restore keeps a valid custom palette", (() => { const plan = Focus.Store.planBackupSettings(Focus.Store.exportBackup().settings); return plan.values.customPalette && plan.values.customPalette.interface.primary === "#0A0B0C"; })());
-    ok("restored palette fills missing fields from the defaults", (() => { const plan = Focus.Store.planBackupSettings({ customPalette: { interface: { primary: "#102030" } } }); const p = plan.values.customPalette; return p.interface.primary === "#102030" && p.interface.secondary === Focus.Custom.DEFAULT_CUSTOM_PALETTE.interface.secondary && p.charts.recoveryMissed === Focus.Custom.DEFAULT_CUSTOM_PALETTE.charts.recoveryMissed; })());
-    ok("an old backup without a palette leaves the local one alone", (() => { const plan = Focus.Store.planBackupSettings({ ctheme: "ember" }); return !("customPalette" in plan.values); })());
-    ok("an invalid palette in a backup falls back to defaults", (() => { const plan = Focus.Store.planBackupSettings({ customPalette: { interface: { primary: "#zzzzzz" }, charts: { workouts: "not a color" } } }); const p = plan.values.customPalette; return p.interface.primary === Focus.Custom.DEFAULT_CUSTOM_PALETTE.interface.primary && p.charts.workouts === Focus.Custom.DEFAULT_CUSTOM_PALETTE.charts.workouts; })());
-    ok("switching to Custom applies the saved palette, switching away clears it", (() => { const r = document.documentElement; const prev = r.getAttribute("data-ctheme"); r.setAttribute("data-ctheme", "custom"); Focus.Custom.applyCustomPalette(Focus.Custom.resolveCustomPalette(Focus.Store.settings.customPalette)); const on = getComputedStyle(r).getPropertyValue("--color-primary").trim().toLowerCase(); Focus.Custom.clearCustomPalette(); r.setAttribute("data-ctheme", "ember"); const off = getComputedStyle(r).getPropertyValue("--color-primary").trim().toLowerCase(); const kept = Focus.Store.settings.customPalette.interface.primary === "#0A0B0C"; if (prev) r.setAttribute("data-ctheme", prev); else r.removeAttribute("data-ctheme"); return on === "#0a0b0c" && (off === "#e6a04b" || off === "#b06a1f") && kept; })());
-    await Focus.Store.setSetting("customPalette", customSavedPrev);
+    ok("recovery roles stay orange/blue/gray in designed themes", (() => { const r = document.documentElement; const prev = r.getAttribute("data-ctheme"); let all = true; ["ember", "monokai", "pulse", "forest", "focus-classic", "cyan"].forEach((id) => { r.setAttribute("data-ctheme", id); const cs = getComputedStyle(r); if (cs.getPropertyValue("--chart-recovery-workout").trim().toLowerCase() !== "#f97316" || cs.getPropertyValue("--chart-recovery-rest").trim().toLowerCase() !== "#0ea5e9" || cs.getPropertyValue("--chart-recovery-missed").trim().toLowerCase() !== "#94a3b8") all = false; }); if (prev) r.setAttribute("data-ctheme", prev); return all; })());
     ok("backup carries ctheme and a self-import keeps it", Focus.Store.exportBackup().settings.ctheme === "ember" && await Focus.Store.importBackup(Focus.Store.exportBackup()).then((r) => r.added === 0 && Focus.Store.settings.ctheme === "ember"));
     Focus.UI.state.settingsTab = "preferences";
     Focus.UI.state.cthemeOpen = false;
@@ -1332,13 +1234,75 @@ function dump() {
     ok("recent rows show the date first, then the workout types", dashRecentRows.every((r) => r.firstElementChild && r.firstElementChild.classList.contains("wk-date")), dashRecentRows.length ? dashRecentRows[0].firstElementChild.className : "no rows");
     const dayPanel = Focus.UI.dayPanelHTML("2026-08-07");
     ok("day panel edits that day's logs and adds new ones", dayPanel.includes('data-action="edit-workout"') && dayPanel.includes('data-action="quick-add" data-date="2026-08-07"') && dayPanel.includes('data-action="add-measurement" data-date="2026-08-07"'), dayPanel.slice(0, 120));
+    const workoutPairStart = dayPanel.indexOf('<div class="day-actions-pair">');
+    const workoutPairEnd = dayPanel.indexOf("</div>", workoutPairStart);
+    const workoutPair = workoutPairStart === -1 ? "" : dayPanel.slice(workoutPairStart, workoutPairEnd);
+    ok("workout day pairs Add workout with Convert above full-width measurement", workoutPair.includes('data-action="quick-add"') && workoutPair.includes('data-action="convert-workout-rest"') && !workoutPair.includes('data-action="add-measurement"') && dayPanel.indexOf('class="btn btn-ghost day-actions-full"') > workoutPairEnd, workoutPair.slice(0, 160));
+    const emptyPanel = Focus.UI.dayPanelHTML("2026-08-06");
+    const emptyPairStart = emptyPanel.indexOf('<div class="day-actions-pair">');
+    const emptyPairEnd = emptyPanel.indexOf("</div>", emptyPairStart);
+    const emptyPair = emptyPairStart === -1 ? "" : emptyPanel.slice(emptyPairStart, emptyPairEnd);
+    ok("empty day pairs Add workout with Add rest above full-width measurement", emptyPair.includes('data-action="quick-add"') && emptyPair.includes('data-action="quick-rest"') && !emptyPair.includes('data-action="add-measurement"') && emptyPanel.indexOf('class="btn btn-ghost day-actions-full"') > emptyPairEnd, emptyPair.slice(0, 160));
     const restPanelActPrev = Focus.Store.settings.recovery.activationDate;
     Focus.Store.settings.recovery.activationDate = "2026-08-01";
-    await Focus.Store.addRest({ date: "2026-08-05", notes: "panel probe" });
+    await Focus.Store.addRest({ date: "2026-08-05", notes: "panel probe\nsecond line" });
     const restPanel = Focus.UI.dayPanelHTML("2026-08-05");
-    ok("rest day panel offers one train path, no duplicate button", restPanel.includes('data-action="quick-add" data-date="2026-08-05"') && !restPanel.includes("convert-rest-workout") && !restPanel.includes("Log workout instead"), restPanel.slice(0, 200));
+    const restPairStart = restPanel.indexOf('<div class="day-actions-pair">');
+    const restPairEnd = restPanel.indexOf("</div>", restPairStart);
+    const restPair = restPairStart === -1 ? "" : restPanel.slice(restPairStart, restPairEnd);
+    ok("rest day pairs Add workout with Remove rest above full-width measurement", restPanel.includes('data-action="quick-add" data-date="2026-08-05"') && restPair.includes('data-action="delete-rest"') && !restPair.includes("convert-workout-rest") && !restPair.includes('data-action="add-measurement"') && restPanel.indexOf('class="btn btn-ghost day-actions-full"') > restPairEnd && !restPanel.includes("Log workout instead"), restPair.slice(0, 160));
+    ok("rest day card drops the empty-workouts message", !restPanel.includes("No workouts on this day."));
+    const restNoteWrap = document.createElement("div");
+    restNoteWrap.innerHTML = restPanel;
+    const restNotePreview = restNoteWrap.querySelector(".rest-note-preview");
+    ok("rest note preview shows only the first line with ellipsis", !!restNotePreview && restNotePreview.textContent === "panel probe . . ." && restNotePreview.title === "panel probe\nsecond line", restNotePreview ? JSON.stringify(restNotePreview.textContent) : "no rest note preview");
     await Focus.Store.deleteRest("2026-08-05");
     Focus.Store.settings.recovery.activationDate = restPanelActPrev;
+    // --- day notes: one-line preview + popup editor ---
+    const dayNotesPrev = JSON.parse(JSON.stringify(Focus.Store.settings.dayNotes || {}));
+    const noteSaved = await Focus.Store.setDayNote("2026-08-06", "  Felt great after training  ");
+    ok("day note saves trimmed per date", noteSaved === "Felt great after training" && Focus.Store.getDayNote("2026-08-06") === "Felt great after training", JSON.stringify(noteSaved));
+    const notePanel = Focus.UI.dayPanelHTML("2026-08-06");
+    ok("day card shows a one-line note preview and a notes button", notePanel.includes('class="day-note-preview"') && notePanel.includes('data-action="open-day-note" data-date="2026-08-06"') && notePanel.includes("Felt great after training"));
+    await Focus.Store.setDayNote("2026-08-06", "<b>hi</b> & <script>");
+    const escapedPanel = Focus.UI.dayPanelHTML("2026-08-06");
+    ok("day note preview is escaped", escapedPanel.includes("&lt;b&gt;hi&lt;/b&gt; &amp; &lt;script&gt;") && !escapedPanel.includes("<b>hi</b>"));
+    await Focus.Store.setDayNote("2026-08-06", "First line\nSecond line");
+    const multiWrap = document.createElement("div");
+    multiWrap.innerHTML = Focus.UI.dayPanelHTML("2026-08-06");
+    const multiPreview = multiWrap.querySelector(".day-note-preview");
+    ok("day note preview shows only the first line with ellipsis", !!multiPreview && multiPreview.textContent === "First line . . ." && multiPreview.title === "First line\nSecond line", multiPreview ? JSON.stringify(multiPreview.textContent) : "no preview");
+    await Focus.Store.setDayNote("2026-08-06", "<b>hi</b> & <script>");
+    ok("day note rejects invalid dates", (await Focus.Store.setDayNote("not-a-date", "x")) === null);
+    const dayNoteExport = Focus.Store.exportBackup();
+    ok("JSON backup carries day notes", dayNoteExport.settings.dayNotes && dayNoteExport.settings.dayNotes["2026-08-06"] === "<b>hi</b> & <script>");
+    ok("day notes restore validates entries", (() => {
+      const p = Focus.Store.planBackupSettings({ dayNotes: { "2026-08-06": " ok ", bad: "x", "2026-08-07": 7 } });
+      return p.values.dayNotes && p.values.dayNotes["2026-08-06"] === "ok" && !("bad" in p.values.dayNotes) && !("2026-08-07" in p.values.dayNotes);
+    })());
+    Focus.UI.state.calMode = "month";
+    Focus.UI.state.calMonth = 8;
+    Focus.UI.state.calDay = "2026-08-06";
+    Focus.UI.renderCalendar();
+    const dayPanelEl = document.getElementById("dayPanel");
+    const previewEl = dayPanelEl.querySelector(".day-note-preview");
+    ok("day panel has no inner scrollbar", getComputedStyle(dayPanelEl).overflowY !== "auto" && getComputedStyle(dayPanelEl).maxHeight === "none", getComputedStyle(dayPanelEl).overflowY + " / " + getComputedStyle(dayPanelEl).maxHeight);
+    ok("day note preview stays on one line", !!previewEl && getComputedStyle(previewEl).whiteSpace === "nowrap" && getComputedStyle(previewEl).textOverflow === "ellipsis");
+    Focus.UI.openDayNote("2026-08-06");
+    const noteModal = document.getElementById("modal");
+    const noteFull = noteModal.querySelector("#dayNoteFull");
+    ok("notes button opens a popup with the full note", !!noteFull && noteFull.value === "<b>hi</b> & <script>");
+    noteFull.value = "Full note from popup";
+    noteModal.querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 30));
+    ok("popup saves the full note", Focus.Store.getDayNote("2026-08-06") === "Full note from popup", Focus.Store.getDayNote("2026-08-06"));
+    Focus.UI.closeModal();
+    await Focus.Store.setDayNote("2026-08-06", "");
+    ok("clearing the note removes it", Focus.Store.getDayNote("2026-08-06") === "" && !("2026-08-06" in Focus.Store.settings.dayNotes));
+    const typeOnlyPanel = Focus.UI.dayPanelHTML("2026-08-07");
+    ok("day workout cards show only exercise types", typeOnlyPanel.includes('class="type-badges"') && !typeOnlyPanel.includes('class="grow"'));
+    await Focus.Store.setSetting("dayNotes", dayNotesPrev);
+    Focus.UI.state.calDay = null;
     // Day panels never scroll sideways, even with long unbroken notes.
     const ovActPrev = Focus.Store.settings.recovery.activationDate;
     Focus.Store.settings.recovery.activationDate = "2026-08-01";
@@ -1352,6 +1316,10 @@ function dump() {
       const overflowing = [...document.querySelectorAll("#calendarBody *")].filter((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1).map((el) => el.tagName + "." + String(typeof el.className === "string" ? el.className : "").slice(0, 30));
       ok("day panel never overflows horizontally (" + od + ", long notes)", overflowing.length === 0, overflowing.slice(0, 4).join(" | "));
     }
+    const trioPairEl = document.querySelector("#dayPanel .day-actions-pair");
+    const trioBtns = trioPairEl ? [...trioPairEl.querySelectorAll(".btn")] : [];
+    const trioFullEl = document.querySelector("#dayPanel .day-actions-full");
+    ok("paired day buttons share one row and measurement spans both", trioPairEl && getComputedStyle(trioPairEl).display === "grid" && trioBtns.length === 2 && Math.abs(trioBtns[0].offsetWidth - trioBtns[1].offsetWidth) <= 2 && trioFullEl && Math.abs(trioFullEl.offsetWidth - trioPairEl.offsetWidth) <= 2, trioPairEl && trioFullEl ? trioBtns.map((b) => b.offsetWidth).join(",") + " vs " + trioFullEl.offsetWidth : "no day-action pair");
     Focus.UI.state.calDay = ovCalDayPrev;
     await Focus.Store.deleteRest("2026-08-05");
     Focus.Store.settings.recovery.activationDate = ovActPrev;
@@ -1953,6 +1921,14 @@ function dump() {
     ok("year stats count rest=1 and missed excludes today", yrs.restDays === 1 && yrs.missedDays === 9, JSON.stringify(yrs));
     const bd = R.weekdayBreakdown(2026, yctx, "monday");
     ok("weekday breakdown has Mon..Sun and eligible denominators", bd.days[0] === "Monday" && bd.days.length === 7, JSON.stringify(bd.days));
+    const todayDow = R.parse("2026-08-12").getDay();
+    const workoutTodayCtx = Object.assign({}, yctx, { workoutSet: new Set([...yctx.workoutSet, "2026-08-12"]) });
+    const workoutTodayBd = R.weekdayBreakdown(2026, workoutTodayCtx, "monday");
+    ok("weekday breakdown includes today's workout", R.classifyDay("2026-08-12", workoutTodayCtx) === "WORKOUT" && workoutTodayBd.per[todayDow].workout === bd.per[todayDow].workout + 1 && workoutTodayBd.per[todayDow].eligible === bd.per[todayDow].eligible + 1, JSON.stringify({ before: bd.per[todayDow], after: workoutTodayBd.per[todayDow] }));
+    const restTodayCtx = Object.assign({}, yctx, { restSet: new Set([...yctx.restSet, "2026-08-12"]) });
+    const restTodayBd = R.weekdayBreakdown(2026, restTodayCtx, "monday");
+    ok("weekday breakdown includes today's stored rest", R.classifyDay("2026-08-12", restTodayCtx) === "REST" && restTodayBd.per[todayDow].rest === bd.per[todayDow].rest + 1 && restTodayBd.per[todayDow].eligible === bd.per[todayDow].eligible + 1, JSON.stringify({ before: bd.per[todayDow], after: restTodayBd.per[todayDow] }));
+    ok("weekday breakdown leaves pending today out", R.classifyDay("2026-08-12", yctx) === "PENDING", R.classifyDay("2026-08-12", yctx));
     await Focus.Store.setAllowedRest(2);
     ok("store setAllowedRest(2) persists", Focus.Store.getRecovery().allowedPerWeek === 2);
     const addR = await Focus.Store.addRest({ date: "2026-08-12", notes: "recovery test" });

@@ -316,17 +316,19 @@
   /**
    * Weekday breakdown for analytics: per weekday (Mon..Sun in configured
    * order) counts of WORKOUT / REST / MISSED + eligible denominator.
-   * Counts unique calendar dates once. Excludes PRE / FUTURE / PENDING.
+   * Counts unique calendar dates once. Excludes PRE / FUTURE / PENDING, so a
+   * pending today stays out until it has a workout or a stored rest.
    */
   function weekdayBreakdown(year, ctx, weekStartsOn) {
     var c = ctx || {};
     var today = validISO(c.today) ? c.today : todayISO();
     var activation = c.activationDate;
-    var yesterday = addDays(today, -1);
     var start = year + "-01-01", end = year + "-12-31";
     if (validISO(activation) && end < activation) return emptyBreakdown(weekStartsOn);
     if (validISO(activation) && start < activation) start = activation;
-    if (end > yesterday) end = yesterday;
+    // Today counts once it is already WORKOUT or REST. A pending or future
+    // today is ignored by the WORKOUT/REST/MISSED filter below.
+    if (end > today) end = today;
     var order = weekOrder(weekStartsOn);
     var names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
     var per = {};

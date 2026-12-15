@@ -47,56 +47,6 @@
 .setting-row .input-with-unit { flex: 1 1 200px; max-width: 280px; min-width: 170px; }
 .setting-label b { display: block; font-size: 14px; }
 .setting-label span { font-size: 12.5px; color: var(--text-dim); }
-/* ---------- Custom theme color editor ---------- */
-.custom-editor { margin-top: 4px; }
-.custom-editor-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 12px; }
-.custom-editor-fields { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.cedit-section { border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); padding: 0 12px; }
-.cedit-section > summary { cursor: pointer; font-size: 13px; font-weight: 700; padding: 10px 0; list-style: none; display: flex; align-items: center; gap: 8px; min-height: 40px; }
-.cedit-section > summary::-webkit-details-marker { display: none; }
-.cedit-section > summary::before { content: "▸"; color: var(--text-faint); font-size: 11px; }
-.cedit-section[open] > summary::before { content: "▾"; }
-.cedit-section > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-.cedit-hint { margin: 0 0 10px; font-size: 12px; color: var(--text-dim); line-height: 1.45; }
-.cfield { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 9px 0; border-top: 1px solid var(--border); align-items: center; }
-.cfield:first-of-type { border-top: 0; }
-.cfield-label { display: block; flex: 1 1 160px; min-width: 0; }
-.cfield-label b { display: block; font-size: 13px; }
-.cfield-label span { font-size: 11.5px; color: var(--text-faint); }
-.cfield-controls { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; margin-left: auto; }
-.cswatch { position: relative; width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--border-strong); cursor: pointer; flex: none; overflow: hidden; }
-.cswatch input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: transparent; cursor: pointer; opacity: 0; }
-.cswatch:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-.chex { width: 104px; min-width: 104px; font-family: var(--mono); font-size: 13px; text-transform: uppercase; }
-.cfield.is-invalid .chex { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
-.cfield-error { font-size: 11px; color: var(--danger); font-weight: 600; min-width: 0; }
-.cpresets { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; }
-.cpreset { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border-strong); padding: 0; cursor: pointer; }
-.cpreset:hover { transform: scale(1.12); }
-.cpreset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.custom-editor-preview { position: sticky; top: 12px; min-width: 0; }
-.cpreview { border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
-.cpv-surface { border: 1px solid var(--border); border-radius: 11px; padding: 12px; }
-.cpv-title { font-size: 13px; font-weight: 700; }
-.cpv-text { font-size: 12px; margin-top: 2px; }
-.cpv-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
-.cpv-btn { font-size: 11.5px; font-weight: 700; border-radius: 8px; padding: 6px 10px; }
-.cpv-progress { height: 8px; border-radius: 99px; overflow: hidden; margin-bottom: 12px; }
-.cpv-progress span { display: block; height: 100%; border-radius: 99px; }
-.cpv-chart { display: flex; align-items: flex-end; gap: 4px; height: 64px; margin-bottom: 8px; }
-.cpv-chart span { flex: 1; border-radius: 3px 3px 0 0; display: block; }
-.cpv-legend { display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 11px; margin-top: 4px; }
-.cpv-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
-.cedit-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
-@media (max-width: 1180px) {
-  .custom-editor-grid { grid-template-columns: minmax(0, 1fr); }
-  .custom-editor-preview { position: static; order: -1; }
-}
-@media (max-width: 560px) {
-  .cfield-controls { margin-left: 0; flex: 1 1 100%; }
-  .chex { flex: 1 1 auto; width: auto; }
-  .cpreset { width: 28px; height: 28px; }
-}
 .about-list { margin: 0; padding-left: 2px; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; color: var(--text-dim); }
 .about-list code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; font-family: var(--mono); font-size: 12px; color: var(--text); }
 

@@ -16,7 +16,6 @@
   const currentCtheme = Focus.UI.currentCtheme;
   const toast = Focus.UI.toast;
   const openInfoPop = Focus.UI.openInfoPop;
-  const Custom = () => Focus.Custom;
 
   /* =====================================================================
    * SETTINGS
@@ -38,284 +37,6 @@
       `<span class="pv-bar" style="height:45%;background:${p.accent2}"></span>` +
       `<span class="pv-side"><span class="pv-line" style="width:100%"></span><span class="pv-line" style="width:70%"></span></span></span></span>` +
       `<span class="tc-name">${esc(t.name)}</span><span class="tc-tag">${esc(t.tag)}</span></button>`;
-  }
-
-  /* ===================================================================
-   * CUSTOM THEME COLOR EDITOR
-   * Every color control is one row: swatch picker + HEX field + presets.
-   * The draft lives in state.customDraft; nothing is persisted until Save.
-   * ================================================================= */
-
-  /* Quick palette: one tone per family so any role can be set fast. */
-  const CUSTOM_PRESETS = [
-    "#E5352B", "#E8845C", "#FBBF24", "#A3E635", "#34D399", "#4EA8A0",
-    "#0EA5E9", "#5B8DEF", "#6D28D9", "#CE3372", "#94A3B8", "#FFFFFF"
-  ];
-
-  const CUSTOM_SECTIONS = [
-    {
-      id: "interface", title: "Main interface colors", open: true,
-      hint: "Primary drives main actions and the heat calendar. Secondary is the complementary accent. Tertiary and extra accent cover supporting highlights.",
-      fields: [
-        ["primary", "Primary", "Primary buttons, active states, heat calendar"],
-        ["secondary", "Secondary", "Secondary actions and complementary accents"],
-        ["tertiary", "Tertiary", "Supporting highlights and badges"],
-        ["quaternary", "Extra accent", "Fourth accent for charts and details"]
-      ]
-    },
-    {
-      id: "surfaces", title: "Background, surfaces and text", open: false,
-      hint: "Structural colors. Keep text readable on the background you choose.",
-      fields: [
-        ["background", "Background", "App background"],
-        ["backgroundSecondary", "Background secondary", "Alternating panels"],
-        ["surface", "Card surface", "Cards and containers"],
-        ["elevated", "Elevated surface", "Dialogs and popups"],
-        ["border", "Border", "Borders and dividers"],
-        ["textPrimary", "Text primary", "Main text"],
-        ["textSecondary", "Text secondary", "Secondary text"],
-        ["textMuted", "Text muted", "Faint labels"]
-      ]
-    },
-    {
-      id: "charts", title: "Chart colors", open: false,
-      hint: "One color per metric, used by every chart that shows it.",
-      fields: [
-        ["workouts", "Workouts per month", "Workout counts and comparisons"],
-        ["calories", "Calories per month", "Calories and average calories"],
-        ["duration", "Workout duration", "Minutes and average minutes"],
-        ["recoveryWorkout", "Recovery: workout", "Workout segment in the day-of-week chart"],
-        ["recoveryRest", "Recovery: rest", "Rest segment"],
-        ["recoveryMissed", "Recovery: missed", "Missed segment"]
-      ]
-    },
-    {
-      id: "rest", title: "REST and recovery action", open: false,
-      hint: "The complementary color for Rest Day actions. Keep it distinct from the primary color so rest never reads as a workout.",
-      fields: [
-        ["accent", "REST color", "Rest Day buttons, tabs and calendar tint"]
-      ]
-    }
-  ];
-
-  function colorControlHTML(section, field, label, hint, value) {
-    const id = "cfield-" + section + "-" + field;
-    const path = section + "." + field;
-    return `<div class="cfield" data-cfield-row="${path}">
-      <label class="cfield-label" for="${id}"><b>${esc(label)}</b><span>${esc(hint)}</span></label>
-      <div class="cfield-controls">
-        <label class="cswatch" style="background:${value}" title="Pick ${esc(label)} color">
-          <input type="color" value="${value}" data-cfield="${path}" aria-label="${esc(label)} color picker">
-        </label>
-        <input class="input chex" id="${id}" type="text" value="${value}" maxlength="7" spellcheck="false" inputmode="text" data-cfield="${path}" aria-label="${esc(label)} hex value" aria-describedby="${id}-err">
-        <span class="cfield-error" id="${id}-err" role="status" aria-live="polite"></span>
-      </div>
-      <div class="cpresets" role="group" aria-label="${esc(label)} presets">
-        ${CUSTOM_PRESETS.map((c) => `<button type="button" class="cpreset" data-cpreset="${path}" data-value="${c}" style="background:${c}" aria-label="Set ${esc(label)} to ${c}" title="${c}"></button>`).join("")}
-      </div>
-    </div>`;
-  }
-
-  function customPreviewHTML(p) {
-    const ink = Custom().inkFor(p.interface.primary);
-    const restInk = Custom().inkFor(p.rest.accent);
-    const max = 10;
-    const bar = (v, color) => `<span style="height:${Math.round((v / max) * 100)}%;background:${color}"></span>`;
-    return `<div class="cpreview" style="background:${p.surfaces.background};border-color:${p.surfaces.border};color:${p.surfaces.textPrimary}">
-      <div class="cpv-surface" style="background:${p.surfaces.surface};border-color:${p.surfaces.border}">
-        <div class="cpv-title">Live preview</div>
-        <div class="cpv-text" style="color:${p.surfaces.textSecondary}">Secondary text sample</div>
-        <div class="cpv-btns">
-          <span class="cpv-btn" style="background:${p.interface.primary};color:${ink}">Primary</span>
-          <span class="cpv-btn" style="background:${p.interface.secondary};color:${Custom().inkFor(p.interface.secondary)}">Secondary</span>
-          <span class="cpv-btn" style="background:${p.interface.tertiary};color:${Custom().inkFor(p.interface.tertiary)}">Tertiary</span>
-          <span class="cpv-btn" style="background:${p.rest.accent};color:${restInk}">Rest</span>
-        </div>
-        <div class="cpv-progress" style="background:${p.surfaces.backgroundSecondary}"><span style="width:64%;background:${p.interface.primary}"></span></div>
-        <div class="cpv-chart">
-          ${bar(7, p.charts.workouts)}${bar(9, p.charts.workouts)}${bar(4, p.charts.workouts)}
-          ${bar(5, p.charts.calories)}${bar(8, p.charts.calories)}${bar(6, p.charts.calories)}
-          ${bar(3, p.charts.duration)}${bar(6, p.charts.duration)}${bar(5, p.charts.duration)}
-        </div>
-        <div class="cpv-legend">
-          <span><i style="background:${p.charts.workouts}"></i>Workouts</span>
-          <span><i style="background:${p.charts.calories}"></i>Calories</span>
-          <span><i style="background:${p.charts.duration}"></i>Duration</span>
-        </div>
-        <div class="cpv-legend">
-          <span><i style="background:${p.charts.recoveryWorkout}"></i>Workout</span>
-          <span><i style="background:${p.charts.recoveryRest}"></i>Rest</span>
-          <span><i style="background:${p.charts.recoveryMissed}"></i>Missed</span>
-        </div>
-      </div>
-    </div>`;
-  }
-
-  function customEditorHTML(p) {
-    return `<div class="card data-card custom-editor" id="customThemeEditor">
-      <h3>🎨 Custom theme colors</h3>
-      <p class="desc">Choose every color of the Custom theme. Pick a swatch, type a HEX code, or tap a preset. Nothing changes until you save.</p>
-      <div class="custom-editor-grid">
-        <div class="custom-editor-fields">
-          ${CUSTOM_SECTIONS.map((sec) => `
-            <details class="cedit-section" ${sec.open ? "open" : ""}>
-              <summary>${esc(sec.title)}</summary>
-              <p class="cedit-hint">${esc(sec.hint)}</p>
-              ${sec.fields.filter((f) => f[1] && p[sec.id][f[0]] != null).map(([key, label, hint]) => colorControlHTML(sec.id, key, label, hint, p[sec.id][key])).join("")}
-            </details>`).join("")}
-        </div>
-        <div class="custom-editor-preview">
-          <div id="customPreview">${customPreviewHTML(p)}</div>
-        </div>
-      </div>
-      <div class="cedit-actions">
-        <button type="button" class="btn btn-primary" data-caction="save">${ICONS.check} Save colors</button>
-        <button type="button" class="btn" data-caction="cancel">Cancel</button>
-        <button type="button" class="btn btn-ghost" data-caction="reset">Reset to defaults</button>
-      </div>
-    </div>`;
-  }
-
-  /** Current working palette: the draft while editing, else the saved one. */
-  function customDraft() {
-    if (!state.customDraft) {
-      state.customDraft = Custom().resolveCustomPalette(Store().settings.customPalette);
-    }
-    return state.customDraft;
-  }
-
-  function refreshCustomPreview() {
-    const box = document.getElementById("customPreview");
-    if (box) box.innerHTML = customPreviewHTML(customDraft());
-  }
-
-  /** Rebuild every control from the draft (used after Reset). */
-  function refreshCustomInputs() {
-    const p = customDraft();
-    Array.from(document.querySelectorAll("[data-cfield]"))
-      .filter((el) => el.tagName === "INPUT")
-      .forEach((input) => {
-        const [section, field] = input.dataset.cfield.split(".");
-        const value = p[section][field];
-        input.value = value;
-        if (input.type === "color") {
-          const sw = input.closest(".cswatch");
-          if (sw) sw.style.background = value;
-        }
-        const row = input.closest(".cfield");
-        if (row) {
-          row.classList.remove("is-invalid");
-          const err = row.querySelector(".cfield-error");
-          if (err) err.textContent = "";
-        }
-      });
-    refreshCustomPreview();
-  }
-
-  /** Bind the editor once per render: live updates, presets, save/cancel/reset. */
-  function bindCustomEditor() {
-    const card = document.getElementById("customThemeEditor");
-    if (!card) return;
-
-    // Typing a HEX code or picking in the native picker updates draft + preview.
-    card.addEventListener("input", (e) => {
-      const path = e.target.dataset.cfield;
-      if (!path) return;
-      const [section, field] = path.split(".");
-      const row = e.target.closest(".cfield");
-      const draft = customDraft();
-      const err = row && row.querySelector(".cfield-error");
-      if (e.target.type === "color") {
-        const value = Custom().normalizeHex(e.target.value);
-        if (!value) return;
-        draft[section][field] = value;
-        if (err) err.textContent = "";
-        if (row) {
-          row.classList.remove("is-invalid");
-          const hex = row.querySelector(".chex");
-          if (hex) hex.value = value;
-        }
-        refreshCustomPreview();
-        return;
-      }
-      // HEX text field: validate first, never write a bad value anywhere.
-      const raw = e.target.value.trim();
-      const value = Custom().normalizeHex(raw);
-      if (!value) {
-        if (row) row.classList.add("is-invalid");
-        if (err) err.textContent = raw === "" ? "Enter a color" : "Use #RGB or #RRGGBB";
-        return;
-      }
-      if (row) row.classList.remove("is-invalid");
-      if (err) err.textContent = "";
-      draft[section][field] = value;
-      const sw = row && row.querySelector(".cswatch");
-      if (sw) sw.style.background = value;
-      const picker = row && row.querySelector('input[type="color"]');
-      if (picker) picker.value = value;
-      refreshCustomPreview();
-    });
-
-    // Normalize the typed text on blur ("abc" -> "#AABBCC").
-    card.addEventListener("change", (e) => {
-      if (e.target.classList.contains("chex")) {
-        const norm = Custom().normalizeHex(e.target.value);
-        if (norm) e.target.value = norm;
-      }
-    });
-
-    card.addEventListener("click", (e) => {
-      const preset = e.target.closest("[data-cpreset]");
-      if (preset) {
-        const [section, field] = preset.dataset.cpreset.split(".");
-        const value = Custom().normalizeHex(preset.dataset.value);
-        if (!value) return;
-        customDraft()[section][field] = value;
-        const row = preset.closest(".cfield");
-        if (row) {
-          row.classList.remove("is-invalid");
-          const err = row.querySelector(".cfield-error");
-          if (err) err.textContent = "";
-          const hex = row.querySelector(".chex");
-          if (hex) hex.value = value;
-          const sw = row.querySelector(".cswatch");
-          if (sw) sw.style.background = value;
-          const picker = row.querySelector('input[type="color"]');
-          if (picker) picker.value = value;
-        }
-        refreshCustomPreview();
-        return;
-      }
-      const act = e.target.closest("[data-caction]");
-      if (!act) return;
-      const action = act.dataset.caction;
-      if (action === "cancel") {
-        state.customDraft = null;
-        state.cthemeEditorOpen = false;
-        renderSettings();
-        toast("Custom colors: changes discarded");
-        return;
-      }
-      if (action === "reset") {
-        if (!window.confirm("Reset the Custom palette to its default colors? Your current Custom colors will be replaced.")) return;
-        state.customDraft = Custom().clonePalette(Custom().DEFAULT_CUSTOM_PALETTE);
-        refreshCustomInputs();
-        toast("Custom palette reset to defaults");
-        return;
-      }
-      if (action === "save") {
-        const palette = Custom().resolveCustomPalette(customDraft());
-        palette.version = Custom().VERSION;
-        state.customDraft = Custom().clonePalette(palette);
-        Store().setSetting("customPalette", palette).then(() => {
-          if (currentCtheme() === "custom") Custom().applyCustomPalette(palette);
-          state.cthemeEditorOpen = false;
-          state.customDraft = null;
-          toast("Custom colors saved 🎨");
-          renderSettings();
-        });
-      }
-    });
   }
 
   /* Per-unit maximum interval for the backup reminder. */
@@ -440,7 +161,7 @@
             </div>
           </div>
           <div class="setting-row">
-            <div class="setting-label"><b>Color theme</b><span>Six themes — five designed palettes plus your Custom colors. Surfaces, charts and heat follow the theme. Works with dark, light or system mode.</span></div>
+            <div class="setting-label"><b>Color theme</b><span>Six designed palettes. Surfaces, charts and heat follow the theme. Works with dark, light or system mode.</span></div>
             <div class="seg theme-seg" role="group" aria-label="Color theme">
               <span class="seg-btn is-active seg-static"><span class="theme-dot" style="background:${cthemeMeta.preview.accent}"></span>${esc(cthemeMeta.name)}</span>
               <button type="button" class="seg-btn ${state.cthemeOpen ? "is-active" : ""}" data-action="toggle-ctheme" aria-expanded="${state.cthemeOpen ? "true" : "false"}" aria-label="${state.cthemeOpen ? "Collapse" : "Change"} color theme">Change</button>
@@ -450,11 +171,6 @@
           <div class="theme-grid" role="radiogroup" aria-label="Color theme">
             ${COLOR_THEMES.map((t) => themeCardHTML(t, ctheme)).join("")}
           </div>` : ""}
-          <div class="setting-row">
-            <div class="setting-label"><b>Custom colors</b><span>Design your own palette. Every color is editable and stays saved on this device.</span></div>
-            <button type="button" class="btn btn-sm" id="customEditBtn" aria-expanded="${state.cthemeEditorOpen ? "true" : "false"}">🎨 ${state.cthemeEditorOpen ? "Hide editor" : "Edit Custom colors"}</button>
-          </div>
-          ${state.cthemeEditorOpen ? customEditorHTML(customDraft()) : ""}
           <div class="setting-row">
             <div class="setting-label"><b>Animations</b><span>Ambient background glows, card highlights, chart draw-ins and entrance animations. Respects your system's reduced-motion preference.</span></div>
             <div class="seg" role="group" aria-label="Animations">
@@ -627,16 +343,6 @@
     // physically the same (175 cm -> 68.9 in), not 175 inches.
     bindLengthUnitConversion("setHeight", "setHeightUnit");
     bindLengthUnitConversion("setNeck", "setNeckUnit");
-    // Custom theme color editor: open/close toggle plus live bindings.
-    const customBtn = document.getElementById("customEditBtn");
-    if (customBtn) {
-      customBtn.addEventListener("click", () => {
-        state.cthemeEditorOpen = !state.cthemeEditorOpen;
-        if (!state.cthemeEditorOpen) state.customDraft = null;
-        renderSettings();
-      });
-    }
-    bindCustomEditor();
     // Privacy details live behind the ⓘ button to keep the card compact.
     const privacyBtn = document.getElementById("privacyInfoBtn");
     if (privacyBtn) {
