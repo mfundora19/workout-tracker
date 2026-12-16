@@ -1,35 +1,30 @@
-> **Title format:** `type: short description` — e.g. `feat: add weekly workout plan selection`
-> Types: `feat` | `fix` | `ui` | `refactor` | `perf` | `test` | `docs` | `chore` | `style`
-> Keep the PR as **Draft** until the creator finishes local testing.
-
 ## Summary
 
-_Brief description of the development task._
+Describe here what this PR does, in 2-3 lines.
 
 ## Changes
 
-- _Change 1._
-- _Change 2._
-- _Change 3._
+- Change 1.
+- Change 2.
+- Change 3.
 
 ## Commits
 
-- _`hash` message — one line per logical change._
-- _`hash` message._
+- List each commit: hash + message, one per line.
 
 ## Technical Validation
 
-- _Tests executed and results (suite must read pass=X fail=0)._
-- _Regression checks._
+- Tests run and result. Must read pass=X fail=0.
+- Regression checks.
 
 ## Manual Testing Required
 
-- [ ] _What the creator should verify locally on their computer._
+- [ ] What to verify locally on your computer.
 
 ## Known Issues and Limitations
 
-- _Unresolved problems, or `None`._
+- Unresolved problems, or None.
 
 ## Risk Assessment
 
-- _Potential impact on existing app functionality._
+- Possible impact on existing app functions.
