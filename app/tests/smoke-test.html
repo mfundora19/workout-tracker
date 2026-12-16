@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=83">
+<link rel="stylesheet" href="../css/app.css?v=84">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=38"></script>
+  <script src="../js/ui/views/myworkouts.js?v=39"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -979,6 +979,7 @@ function dump() {
       const gear = sw && sw.querySelector("#mwPlanOptions > summary.mw-gear-btn");
       return !!head && !document.querySelector(".mw-planbar") && !!sw && !!select && !!gear &&
         !!gear.querySelector("svg") && getComputedStyle(head).justifyContent === "flex-end" &&
+        getComputedStyle(select).textAlign === "center" && getComputedStyle(select).textAlignLast === "center" &&
         select.options[select.selectedIndex].textContent === "MW4 Alpha";
     })());
     ok("gear menu offers New, Edit, Duplicate and Delete actions",
@@ -987,15 +988,16 @@ function dump() {
       document.querySelector('#mwPlanOptions .mw-plan-menu [data-action="mw-plan-edit"]').textContent.includes("Edit") &&
       document.querySelector('#mwPlanOptions .mw-plan-menu [data-action="mw-plan-duplicate"]').textContent.includes("Duplicate") &&
       document.querySelector('#mwPlanOptions .mw-plan-menu [data-action="mw-plan-delete"]').textContent.includes("Delete"));
-    ok("default plan shows a Default badge and selector labels have no star",
+    ok("daily plan hides the Default label and selector labels have no star",
       document.querySelector(".mw-week") &&
-      document.querySelector("#mwPlanOptions .mw-default-badge") &&
-      document.getElementById("myWorkoutsBody").textContent.includes("Default") &&
+      !document.querySelector(".mw-default-badge") &&
+      !document.getElementById("myWorkoutsBody").textContent.includes("Default") &&
+      !document.querySelector("#mwPlanOptions").textContent.includes("Default") &&
       !document.getElementById("myWorkoutsBody").textContent.includes("★") &&
       Array.from(document.querySelectorAll("#mwPlanSelect option")).every((o) => !o.textContent.includes("★")));
     Focus.UI.state.mwPlanId = mwP4b.plan.id;
     Focus.UI.renderMyWorkouts();
-    ok("non-default plan offers Set as Default in the gear menu", !!document.querySelector('#mwPlanOptions .mw-plan-menu [data-action="mw-set-default"]'));
+    ok("non-default plan offers Set as main plan in the gear menu", (() => { const b = document.querySelector('#mwPlanOptions .mw-plan-menu [data-action="mw-set-default"]'); return !!b && b.textContent.includes("Set as main plan") && !b.textContent.includes("Default"); })());
     Focus.UI.mwOpenPlanForm(null);
     ok("plan form keeps name the only requirement", !!document.getElementById("mwPlanForm") && document.getElementById("mwPlanName").required && !document.getElementById("mwPlanDiff").required);
     document.getElementById("mwPlanName").value = "MW4 Gamma";

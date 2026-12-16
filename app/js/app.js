@@ -849,7 +849,7 @@
           if (id && window.Focus.MyWorkouts) {
             window.Focus.MyWorkouts.setDefaultPlan(id).then((res) => {
               if (!res.ok) Focus.UI.toast(res.message, "warn");
-              else Focus.UI.toast("Default plan updated");
+              else Focus.UI.toast("Main plan updated");
               renderCurrent();
             });
           }
