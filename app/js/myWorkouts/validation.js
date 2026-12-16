@@ -147,7 +147,8 @@
       videoUrl: vu.value,
       equipment: String((input && input.equipment) || "").trim().slice(0, 200),
       instructions: String((input && input.instructions) || "").trim().slice(0, 5000),
-      notes: String((input && (input.notes != null ? input.notes : input.personalNotes)) || "").trim().slice(0, 5000)
+      notes: String((input && (input.notes != null ? input.notes : input.personalNotes)) || "").trim().slice(0, 5000),
+      favorite: !!(input && input.favorite === true)
     };
     return { ok: true, code: "OK", value: clean };
   }

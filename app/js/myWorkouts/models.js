@@ -33,6 +33,7 @@
       difficulty: clean.difficulty == null ? null : clean.difficulty,
       equipment: clean.equipment || "", instructions: clean.instructions || "",
       notes: clean.notes || "", videoUrl: clean.videoUrl || "",
+      favorite: clean.favorite === true,
       archived: false, createdAt: t, updatedAt: t
     };
   }

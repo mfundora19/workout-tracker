@@ -538,13 +538,14 @@
     var sort = state.mwExSort === "za" ? "za" : "az";
     var muscle = state.mwExMuscle || "";
     var showArch = state.mwExArchived === true;
+    var showFav = state.mwExFavorites === true;
     var muscleOpts = ["<option value=\"\">All muscles</option>"]
       .concat(facets.muscles.map(function (m) {
         return "<option value=\"" + esc(m) + "\"" + (muscle === m ? " selected" : "") + ">" + esc(m) + " (" + facets.counts[m] + ")</option>";
       }))
       .concat(["<option value=\"__none__\"" + (muscle === "__none__" ? " selected" : "") + ">Uncategorized (" + facets.uncategorized + ")</option>"])
       .join("");
-    return "\n      <div class=\"mw-toolbar\">\n        <input class=\"input search\" id=\"mwExSearch\" type=\"search\" placeholder=\"Search exercises…\" value=\"" + esc(search) + "\" aria-label=\"Search exercises\">\n        <select class=\"select\" id=\"mwExSort\" aria-label=\"Sort exercises\">\n          <option value=\"az\"" + (sort === "az" ? " selected" : "") + ">A–Z</option>\n          <option value=\"za\"" + (sort === "za" ? " selected" : "") + ">Z–A</option>\n        </select>\n        <select class=\"select\" id=\"mwExMuscle\" aria-label=\"Filter by muscle\">" + muscleOpts + "</select>\n        <button class=\"btn btn-primary\" data-action=\"mw-ex-create\">" + icon("plus") + " New exercise</button>\n      </div>\n      <label class=\"mw-check\"><input type=\"checkbox\" id=\"mwExArchived\"" + (showArch ? " checked" : "") + "> Show archived</label>\n      <div class=\"mw-list mw-ex-groups\" id=\"mwExList\">" + exerciseRowsHTML() + "</div>";
+    return "\n      <div class=\"mw-toolbar\">\n        <input class=\"input search\" id=\"mwExSearch\" type=\"search\" placeholder=\"Search exercises…\" value=\"" + esc(search) + "\" aria-label=\"Search exercises\">\n        <select class=\"select\" id=\"mwExSort\" aria-label=\"Sort exercises\">\n          <option value=\"az\"" + (sort === "az" ? " selected" : "") + ">A–Z</option>\n          <option value=\"za\"" + (sort === "za" ? " selected" : "") + ">Z–A</option>\n        </select>\n        <select class=\"select\" id=\"mwExMuscle\" aria-label=\"Filter by muscle\">" + muscleOpts + "</select>\n        <button class=\"btn btn-primary\" data-action=\"mw-ex-create\">" + icon("plus") + " New exercise</button>\n      </div>\n      <div class=\"mw-filter-checks\"><label class=\"mw-check\"><input type=\"checkbox\" id=\"mwExArchived\"" + (showArch ? " checked" : "") + "> Show archived</label><label class=\"mw-check\"><input type=\"checkbox\" id=\"mwExFavorites\"" + (showFav ? " checked" : "") + "> Show favorites</label></div>\n      <div class=\"mw-list mw-ex-groups\" id=\"mwExList\">" + exerciseRowsHTML() + "</div>";
   }
 
   function primaryMuscle(e) {
@@ -560,6 +561,7 @@
       (e.archived ? " <span class=\"badge mw-arch-badge\">Archived</span>" : "") +
       "<p class=\"desc\">" + exerciseMetaHTML(e) + (refs ? " · used in " + refs + " place" + (refs === 1 ? "" : "s") : "") + "</p></div>" +
       "<div class=\"mw-row-actions\">" +
+      "<button class=\"mini-btn mw-fav-btn" + (e.favorite ? " is-fav" : "") + "\" data-action=\"mw-ex-favorite\" data-id=\"" + esc(e.id) + "\" title=\"" + (e.favorite ? "Remove from favorites" : "Add to favorites") + "\" aria-label=\"" + (e.favorite ? "Remove from favorites" : "Add to favorites") + "\" aria-pressed=\"" + (e.favorite ? "true" : "false") + "\">" + icon("star") + "</button>" +
       "<button class=\"mini-btn\" data-action=\"mw-ex-edit\" data-id=\"" + esc(e.id) + "\" title=\"Edit\">" + icon("pencil") + "</button>" +
       "<button class=\"mini-btn\" data-action=\"mw-ex-archive\" data-id=\"" + esc(e.id) + "\" title=\"" + (e.archived ? "Unarchive" : "Archive") + "\">" + (e.archived ? "↩" : "📦") + "</button>" +
       "<button class=\"mini-btn danger\" data-action=\"mw-ex-delete\" data-id=\"" + esc(e.id) + "\" title=\"Delete\">" + icon("trash") + "</button>" +
@@ -571,6 +573,7 @@
     if (state.mwExMuscle === "__none__") opts.uncategorized = true;
     else if (state.mwExMuscle) opts.muscle = state.mwExMuscle;
     if (state.mwExArchived === true) opts.includeArchived = true;
+    if (state.mwExFavorites === true) opts.favorites = true;
     var list = MW().searchExercises(state.mwExSearch || "", opts);
     if (!list.length) {
       return "<div class=\"empty-state card\"><h3>No matches</h3><p>No exercises match this search. Clear the filters or create a new exercise.</p></div>";
@@ -713,6 +716,16 @@
         " <button type=\"button\" class=\"mini-btn\" data-action=\"mw-ex-copy-video\" data-id=\"" + esc(e.id) + "\" title=\"Copy video link\">Copy</button>";
     }
     Focus.UI.openModal("\n      <h2>💪 " + esc(e.name) + "</h2>\n      <p class=\"modal-sub\">" + (refs.length ? "Used in " + esc(refs.join(" · ")) : "Not used in any group or plan yet.") + "</p>\n      "+ (rows.length || videoHTML ? "<dl class=\"mw-dl\">" + rows.map(function (r) { return "<div><dt>" + r[0] + "</dt><dd>" + r[1] + "</dd></div>"; }).join("") + (videoHTML ? "<div><dt>Video</dt><dd class=\"mw-video-cell\">" + videoHTML + "</dd></div>" : "") + "</dl>\n" : "")+ collHTML + "\n      <div class=\"modal-actions\">\n        <button class=\"btn btn-ghost\" data-close>Close</button>\n        <button class=\"btn btn-ghost\" data-action=\"mw-ex-edit\" data-id=\"" + esc(e.id) + "\">Edit</button>\n      </div>");
+  }
+
+  function toggleExerciseFavorite(id) {
+    var ex = MW().getExercise(id);
+    if (!ex) return Promise.resolve(null);
+    return MW().setExerciseFavorite(id, !ex.favorite).then(function (res) {
+      if (!res.ok) { Focus.UI.toast(res.message, "warn"); return res; }
+      Focus.UI.toast(res.exercise.favorite ? "Added to favorites ★" : "Removed from favorites");
+      return res;
+    });
   }
 
   function copyExerciseVideo(id) {
@@ -1208,6 +1221,7 @@
     refreshMwExList: refreshExList, refreshMwGrList: refreshGrList,
     mwOpenExerciseForm: openExerciseForm, mwOpenExerciseDetail: openExerciseDetail,
     mwDeleteExercise: deleteExerciseFlow, mwArchiveExercise: archiveExerciseFlow,
+    mwToggleExerciseFavorite: toggleExerciseFavorite,
     mwCopyExerciseVideo: copyExerciseVideo,
     mwOpenGroupEditor: openGroupEditor, mwToggleGroupDetails: toggleGroupDetails, mwDeleteGroup: deleteGroupFlow, mwArchiveGroup: archiveGroupFlow,
     mwMoveEntryRow: moveEntryRow, mwGroupBlankEntry: blankEntry, mwGroupEntryRowHTML: entryRowHTML,

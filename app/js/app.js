@@ -440,6 +440,7 @@
       if (e.target.id === "mwExSort") { Focus.UI.state.mwExSort = e.target.value; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwExMuscle") { Focus.UI.state.mwExMuscle = e.target.value; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwExArchived") { Focus.UI.state.mwExArchived = e.target.checked; Focus.UI.refreshMwExList(); }
+      if (e.target.id === "mwExFavorites") { Focus.UI.state.mwExFavorites = e.target.checked; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwGrArchived") { Focus.UI.state.mwGrArchived = e.target.checked; Focus.UI.refreshMwGrList(); }
     });
 
@@ -862,6 +863,9 @@
           break;
         case "mw-ex-archive":
           Focus.UI.mwArchiveExercise(id, target.dataset.fromModal === "1");
+          break;
+        case "mw-ex-favorite":
+          Focus.UI.mwToggleExerciseFavorite(id);
           break;
         case "mw-ex-copy-video":
           if (id && window.Focus.UI.mwCopyExerciseVideo) window.Focus.UI.mwCopyExerciseVideo(id);

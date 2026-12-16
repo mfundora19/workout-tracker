@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=50">
+<link rel="stylesheet" href="../css/app.css?v=51">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -15,10 +15,10 @@
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=3"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=1"></script>
-  <script src="../js/myWorkouts/validation.js?v=2"></script>
-  <script src="../js/myWorkouts/models.js?v=2"></script>
-  <script src="../js/store.js?v=29"></script>
-  <script src="../js/myWorkouts/service.js?v=2"></script>
+  <script src="../js/myWorkouts/validation.js?v=3"></script>
+  <script src="../js/myWorkouts/models.js?v=3"></script>
+  <script src="../js/store.js?v=30"></script>
+  <script src="../js/myWorkouts/service.js?v=3"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=17"></script>
 <script src="../js/insightsEngine.js?v=3"></script>
@@ -27,7 +27,7 @@
   <script src="../js/charts.js?v=27"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
-<script src="../js/ui/core.js?v=4"></script>
+<script src="../js/ui/core.js?v=5"></script>
 <script src="../js/ui/shared/components.js?v=2"></script>
 <script src="../js/ui/shared/dialogs.js?v=2"></script>
 <script src="../js/ui/shared/forms.js?v=4"></script>
@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=5"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=19"></script>
+  <script src="../js/ui/views/myworkouts.js?v=20"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -732,6 +732,16 @@ function dump() {
     ok("exercises tab shows toolbar and rows", !!document.getElementById("mwExSearch") && document.querySelectorAll("#mwExList .mw-row").length === 4);
     ok("exercise cards open detail on click, no eye button", document.querySelectorAll('#mwExList .mw-row.is-clickable[data-action="mw-ex-detail"]').length === 4 && !document.querySelector('#mwExList [data-action="mw-ex-detail"].mini-btn'));
     ok("A-Z order applied", document.querySelector("#mwExList .mw-row b").textContent === "MW2 Alpha");
+    ok("favorites filter checkbox sits next to archived", !!document.getElementById("mwExFavorites") && !!document.getElementById("mwExArchived"));
+    const mwFavOn = await MW.setExerciseFavorite(mwA.exercise.id, true);
+    ok("favorite flag persists on exercise", mwFavOn.ok && MW.getExercise(mwA.exercise.id).favorite === true && MW.searchExercises("", { favorites: true }).length === 1);
+    Focus.UI.state.mwExFavorites = true;
+    Focus.UI.renderMyWorkouts();
+    ok("show favorites filters to marked exercises", document.querySelectorAll("#mwExList .mw-row").length === 1 && document.querySelector("#mwExList .mw-row b").textContent === "MW2 Alpha" && document.querySelector('#mwExList [data-action="mw-ex-favorite"]').getAttribute("aria-pressed") === "true" && document.querySelector("#mwExList .mw-fav-btn").classList.contains("is-fav"));
+    await Focus.UI.mwToggleExerciseFavorite(mwA.exercise.id);
+    ok("favorite toggle removes the mark", MW.getExercise(mwA.exercise.id).favorite === false && MW.searchExercises("", { favorites: true }).length === 0);
+    Focus.UI.state.mwExFavorites = false;
+    Focus.UI.renderMyWorkouts();
     const mwExGroupCats = [...document.querySelectorAll("#mwExList .mw-ex-group")].map(function (g) { return g.dataset.category; }).join("|");
     ok("exercises grouped by primary muscle, Uncategorized last", mwExGroupCats === "Back|Chest|Uncategorized", mwExGroupCats);
     const mwExHeadings = [...document.querySelectorAll("#mwExList .mw-ex-group-title")];

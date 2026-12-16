@@ -1317,6 +1317,7 @@
       equipment: String(raw.equipment || "").slice(0, 200),
       instructions: String(raw.instructions || "").slice(0, 5000),
       notes: String(raw.notes != null ? raw.notes : raw.personalNotes || "").slice(0, 5000),
+      favorite: raw.favorite === true,
       archived: raw.archived === true,
       createdAt: raw.createdAt || nowIso(), updatedAt: raw.updatedAt || nowIso()
     };

@@ -24,6 +24,8 @@ instructions and personal notes are optional.
   `Uncategorized` filter, equipment shown as metadata. The list is grouped by
   the primary muscle (first tag) in alphabetical sections, with `Uncategorized`
   last; exercises appear only in their primary section.
+- **Favorites:** each exercise has a star toggle. `Show favorites` sits next to
+  `Show archived` and filters the list to marked exercises only.
 - **Editing** updates the exercise everywhere it is referenced, but never
   touches group- or plan-level sets/reps/duration/weight.
 - **Deleting** a referenced exercise is blocked with the list of places that
