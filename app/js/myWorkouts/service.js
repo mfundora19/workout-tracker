@@ -160,12 +160,13 @@
     if (!patch || patch.items === undefined) merged.items = entryInputs(cur.items);
     var r = V().validateGroup(merged, { exerciseExists: function (eid) { return !!getExercise(eid); } });
     if (!r.ok) return r;
-    var items = r.value.items.map(function (cfg, i) {
+          var items = r.value.items.map(function (cfg, i) {
       var prev = (cur.items || []).find(function (it) { return it.exerciseId === cfg.exerciseId; });
       return {
         refId: prev ? prev.refId : M().uid(), exerciseId: cfg.exerciseId, order: i,
         sets: cfg.sets, mode: cfg.mode, reps: cfg.reps,
-        durationSec: cfg.durationSec, restSec: cfg.restSec, notes: cfg.notes || ""
+        durationSec: cfg.durationSec, weight: cfg.weight,
+        weightUnit: cfg.weightUnit, notes: cfg.notes || ""
       };
     });
     var rec = stamp(Object.assign({}, cur, r.value, {
@@ -180,7 +181,8 @@
     return (items || []).map(function (it) {
       return {
         exerciseId: it.exerciseId, sets: it.sets, mode: it.mode, reps: it.reps,
-        durationSec: it.durationSec, restSec: it.restSec, notes: it.notes
+        durationSec: it.durationSec, weight: it.weight,
+        weightUnit: it.weightUnit, notes: it.notes
       };
     });
   }
@@ -594,11 +596,12 @@
       case "update-item":
       case "update-instance-item": {
         var cfg = (p.patch && (p.patch.config || p.patch)) || {};
-        for (var k of ["sets", "reps", "durationSec", "restSec"]) {
+        for (var k of ["sets", "reps", "durationSec", "weight", "weightUnit"]) {
           if (cfg[k] === undefined) continue;
           var chk = {
             sets: V().checkSets, reps: V().checkReps,
-            durationSec: V().checkDurationSec, restSec: V().checkRestSec
+            durationSec: V().checkDurationSec, weight: V().checkWeight,
+            weightUnit: V().checkWeightUnit
           }[k](cfg[k]);
           if (!chk.ok) return chk;
         }
@@ -664,24 +667,28 @@
       return r.ok ? r.value : v;
     };
     var mode = c.mode === "reps" || c.mode === "duration" ? c.mode : null;
+    var wRaw = canon(c.weight, V().checkWeight);
     return {
       sets: canon(c.sets, V().checkSets),
       mode: mode,
       reps: mode === "reps" ? canon(c.reps, V().checkReps) : null,
       durationSec: mode === "duration" ? canon(c.durationSec, V().checkDurationSec) : null,
-      restSec: canon(c.restSec, V().checkRestSec),
+      weight: wRaw,
+      weightUnit: wRaw == null ? null : (c.weightUnit === "lb" || c.weightUnit === "kg" ? c.weightUnit : "kg"),
       notes: c.notes != null ? String(c.notes).slice(0, 1000) : ""
     };
   }
 
   function canonPatchNumbers(patch) {
     var out = Object.assign({}, patch);
-    var checks = { sets: V().checkSets, reps: V().checkReps, durationSec: V().checkDurationSec, restSec: V().checkRestSec };
+    var checks = { sets: V().checkSets, reps: V().checkReps, durationSec: V().checkDurationSec, weight: V().checkWeight, weightUnit: V().checkWeightUnit };
     Object.keys(checks).forEach(function (k) {
       if (out[k] === undefined) return;
       if (out[k] == null || out[k] === "") out[k] = null;
       else { var r = checks[k](out[k]); if (r.ok) out[k] = r.value; }
     });
+    if (out.weight === null && out.weightUnit !== undefined) out.weightUnit = null;
+    else if (out.weight != null && out.weightUnit === null) out.weightUnit = "kg";
     return out;
   }
 

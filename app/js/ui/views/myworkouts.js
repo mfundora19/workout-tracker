@@ -132,6 +132,19 @@
     return ex ? ex.name : "Exercise";
   }
 
+  /* Weight unit for a config row: stored unit wins, otherwise the user's
+   * own weight unit from Settings (kg or lb). Never throws when the
+   * store is not ready (smoke boot order). */
+  function weightUnitDefault(cfg) {
+    if (cfg && (cfg.weightUnit === "kg" || cfg.weightUnit === "lb")) return cfg.weightUnit;
+    try { return Store().settings.weightUnit === "kg" ? "kg" : "lb"; }
+    catch (e) { return "lb"; }
+  }
+  function weightUnitOpts(sel) {
+    return "<option value=\"kg\"" + (sel === "kg" ? " selected" : "") + ">kg</option>" +
+      "<option value=\"lb\"" + (sel === "lb" ? " selected" : "") + ">lb</option>";
+  }
+
   var pendingScope = null;
 
   function permBoxHTML() {
@@ -190,6 +203,7 @@
     Focus.UI.openModal("\n      <h2>" + (isGroup ? "Add a workout group" : "Add a standalone exercise") + "</h2>\n      <p class=\"modal-sub\">" + esc(scopeDayName(planId, dayIndex)) + "</p>\n      <form id=\"mwDayAddForm\">\n        <div class=\"field\"><label for=\"mwDayAddSearch\">Search</label>\n          <input class=\"input\" id=\"mwDayAddSearch\" type=\"search\" placeholder=\"Type to filter\" autocomplete=\"off\"></div>\n        <div id=\"mwDayAddPick\">" + (isGroup ? "" : "<input type=\"hidden\" id=\"mwDayExId\" value=\"\">") + "</div>\n        <div id=\"mwDayAddResults\" class=\"mw-addresults\"></div>" +
         (isGroup ? "" : "<div class=\"field\" id=\"mwDayExCfgWrap\" hidden><label>Settings for this plan <span class=\"mw-opt\">(optional)</span></label>" + exConfigFieldsHTML("mwDayEx") + "</div>") +
         scopeShellHTML("", isGroup ? "Add to day" : "Add exercise") + "\n      </form>", {
+      wide: !isGroup, // plan exercise settings need the roomy row layout; the group picker stays compact
       onOpen: function () {
         refreshDayAddResults(planId, isGroup, "");
         document.getElementById("mwDayAddSearch").addEventListener("input", function (e) {
@@ -263,7 +277,7 @@
       "<label>Mode<select class=\"select input-sm\" id=\"" + prefix + "Mode\"><option value=\"\">Not set</option><option value=\"reps\"" + (mode === "reps" ? " selected" : "") + ">Reps</option><option value=\"duration\"" + (mode === "duration" ? " selected" : "") + ">Duration</option></select></label>" +
       "<label data-for=\"reps\"" + (mode === "reps" ? "" : " hidden") + ">Reps<input class=\"input input-sm\" id=\"" + prefix + "Reps\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"e.g. 8\" value=\"" + (cfg.reps == null ? "" : cfg.reps) + "\"></label>" +
       "<label data-for=\"duration\"" + (mode === "duration" ? "" : " hidden") + ">Seconds<input class=\"input input-sm\" id=\"" + prefix + "Dur\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"e.g. 60\" value=\"" + (cfg.durationSec == null ? "" : cfg.durationSec) + "\"></label>" +
-      "<label>Rest (s)<input class=\"input input-sm\" id=\"" + prefix + "Rest\" type=\"number\" min=\"0\" max=\"3600\" step=\"1\" placeholder=\"-\" value=\"" + (cfg.restSec == null ? "" : cfg.restSec) + "\"></label>" +
+      "<label>Weight<div class=\"input-with-unit\"><input class=\"input input-sm\" id=\"" + prefix + "Weight\" type=\"number\" min=\"0\" step=\"any\" placeholder=\"-\" value=\"" + (cfg.weight == null ? "" : cfg.weight) + "\"><select class=\"select input-sm\" id=\"" + prefix + "WeightUnit\" aria-label=\"Weight unit\">" + weightUnitOpts(weightUnitDefault(cfg)) + "</select></div></label>" +
       "</div><div class=\"field\" style=\"margin-top:8px\"><label for=\"" + prefix + "Notes\">Plan notes <span class=\"mw-opt\">(optional)</span></label>" +
       "<input class=\"input\" id=\"" + prefix + "Notes\" type=\"text\" maxlength=\"1000\" value=\"" + esc(cfg.notes || "") + "\"></div>";
   }
@@ -275,7 +289,7 @@
       sets: g("Sets"), mode: mode,
       reps: mode === "reps" ? g("Reps") : "",
       durationSec: mode === "duration" ? g("Dur") : "",
-      restSec: g("Rest"), notes: g("Notes")
+      weight: g("Weight"), weightUnit: g("WeightUnit"), notes: g("Notes")
     };
   }
 
@@ -295,6 +309,7 @@
     var ex = MW().getExercise(it.refId);
     Focus.UI.openModal("\n      <h2>Edit plan exercise</h2>\n      <p class=\"modal-sub\">" + esc((ex ? ex.name : "Exercise") + " - " + scopeDayName(planId, dayIndex)) + ". Library stays untouched.</p>\n      <form id=\"mwDayEditForm\">" + exConfigFieldsHTML("mwDayEdit", it.config || {}) +
         scopeShellHTML("", "Save settings") + "\n      </form>", {
+      wide: true, // plan exercise settings need the roomy row layout
       onOpen: function () { wireExModeToggle("mwDayEdit"); wireScopeConfirm(); },
       onSubmit: function (f, ctl) {
         var cfg = readExConfig(f, "mwDayEdit");
@@ -369,7 +384,7 @@
       "<label>Mode<select class=\"select input-sm\" data-f=\"mode\"><option value=\"\">Not set</option><option value=\"reps\"" + (mode === "reps" ? " selected" : "") + ">Reps</option><option value=\"duration\"" + (mode === "duration" ? " selected" : "") + ">Duration</option></select></label>" +
       "<label data-for=\"reps\"" + (mode === "reps" ? "" : " hidden") + ">Reps<input class=\"input input-sm\" data-f=\"reps\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"e.g. 8\" value=\"" + (e.reps == null ? "" : e.reps) + "\"></label>" +
       "<label data-for=\"duration\"" + (mode === "duration" ? "" : " hidden") + ">Seconds<input class=\"input input-sm\" data-f=\"durationSec\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"e.g. 60\" value=\"" + (e.durationSec == null ? "" : e.durationSec) + "\"></label>" +
-      "<label>Rest (s)<input class=\"input input-sm\" data-f=\"restSec\" type=\"number\" min=\"0\" max=\"3600\" step=\"1\" placeholder=\"-\" value=\"" + (e.restSec == null ? "" : e.restSec) + "\"></label>" +
+      "<label>Weight<div class=\"input-with-unit\"><input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0\" step=\"any\" placeholder=\"-\" value=\"" + (e.weight == null ? "" : e.weight) + "\"><select class=\"select input-sm\" data-f=\"weightUnit\" aria-label=\"Weight unit\">" + weightUnitOpts(weightUnitDefault(e)) + "</select></div></label>" +
       "</div>" +
       "<div class=\"mw-entry-foot\">" +
       "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-inst-move\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"-1\">Up</button>" +
@@ -379,7 +394,7 @@
   }
 
   function blankInstanceRowHTML(exerciseId) {
-    return instanceRowHTML({ refId: "", exerciseId: exerciseId, sets: null, mode: null, reps: null, durationSec: null, restSec: null, _new: true }, MW().exercises());
+    return instanceRowHTML({ refId: "", exerciseId: exerciseId, sets: null, mode: null, reps: null, durationSec: null, weight: null, weightUnit: null, _new: true }, MW().exercises());
   }
 
   function refreshInstAddResults(itemId, q) {
@@ -417,6 +432,7 @@
     var entries = it.instance.items.slice().sort(function (a, b) { return a.order - b.order; });
     Focus.UI.openModal("\n      <h2>Customize group copy</h2>\n      <p class=\"modal-sub\">" + esc((it.instance.groupName || "Group") + " - " + scopeDayName(planId, dayIndex)) + ". This edits only this plan's copy — the reusable group stays untouched.</p>\n      <form id=\"mwInstForm\">\n        <div class=\"field\"><label>Exercises in this copy</label>\n          <input class=\"input mw-searchrow\" id=\"mwInstAddSearch\" type=\"search\" placeholder=\"Find an exercise to add\" autocomplete=\"off\">\n          <div id=\"mwInstAddResults\" class=\"mw-addresults\"></div>\n          <div id=\"mwInstEntries\">" + entries.map(function (e) { return instanceRowHTML(e, lib); }).join("") + "</div>\n          <p class=\"mw-hint\" id=\"mwInstEmptyHint\"" + (entries.length ? " hidden" : "") + ">Empty copy — the group shows nothing on this day. Add exercises above.</p>\n        </div>" +
         scopeShellHTML("", "Save customization") + "\n      </form>", {
+      wide: true, // exercise rows need the roomy layout
       onOpen: function () {
         refreshInstAddResults(itemId, "");
         document.getElementById("mwInstAddSearch").addEventListener("input", function (e) { refreshInstAddResults(itemId, e.target.value); });
@@ -440,7 +456,7 @@
       sets: normNum(g("sets")), mode: mode,
       reps: mode === "reps" ? normNum(g("reps")) : null,
       durationSec: mode === "duration" ? normNum(g("durationSec")) : null,
-      restSec: normNum(g("restSec"))
+      weight: normNum(g("weight")), weightUnit: g("weightUnit") || null
     };
   }
 
@@ -472,7 +488,7 @@
           changed = true;
         }
         var diff = {};
-        ["sets", "mode", "reps", "durationSec", "restSec"].forEach(function (k) {
+        ["sets", "mode", "reps", "durationSec", "weight", "weightUnit"].forEach(function (k) {
           if (cfg[k] !== orig[k]) diff[k] = cfg[k];
         });
         if (Object.keys(diff).length) {
@@ -766,7 +782,7 @@
   function groupEditorHTML(group) {
     var g = group || { name: "", description: "", muscles: [], difficulty: null, items: [] };
     var items = (g.items || []).slice().sort(function (a, b) { return a.order - b.order; });
-    return "\n      <h2>" + (g.id ? "Edit group" : "New group") + "</h2>\n      <p class=\"modal-sub\">Groups reuse library exercises. Sets, reps, duration and rest set here belong to the group — not to the exercise.</p>\n      <form id=\"mwGrForm\">\n        <div class=\"field\"><label for=\"mwGrName\">Group name *</label>\n          <input class=\"input\" id=\"mwGrName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(g.name || "") + "\" placeholder=\"e.g. Back A\"></div>\n        <div class=\"field\"><label for=\"mwGrDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            " + diffRangeHTML("mwGrDifficulty", g.difficulty) + "</div>\n        <div class=\"field\"><label for=\"mwGrDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwGrDesc\" rows=\"2\" maxlength=\"2000\" placeholder=\"What is this group for…\">" + esc(g.description || "") + "</textarea></div>\n        <div class=\"field\"><label>Exercises</label>\n\n          <div class=\"mw-exbox\">          <input class=\"input mw-searchrow\" id=\"mwGrAddSearch\" type=\"search\" placeholder=\"Search the exercise library…\" aria-label=\"Search exercises to add\">\n          <div id=\"mwGrAddResults\" class=\"mw-addresults\"></div>\n          <div id=\"mwGrEntries\" class=\"mw-exentries\">" + items.map(entryRowHTML).join("") + "</div>\n          <p class=\"mw-hint\" id=\"mwGrEmptyHint\"" + (items.length ? " hidden" : "") + ">No exercises yet — add at least one to complete the group. Missing an exercise? <button type=\"button\" class=\"linkbtn\" data-action=\"mw-goto-exercises\">Create it in Exercises</button>.</p>\n          </div>\n        </div>\n        <p class=\"form-error\" id=\"mwGrError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (g.id ? "Save group" : "Create group") + "</button>\n        </div>\n      </form>";
+    return "\n      <h2>" + (g.id ? "Edit group" : "New group") + "</h2>\n      <p class=\"modal-sub\">Groups reuse library exercises. Sets, reps, duration and weight set here belong to the group — not to the exercise.</p>\n      <form id=\"mwGrForm\">\n        <div class=\"field\"><label for=\"mwGrName\">Group name *</label>\n          <input class=\"input\" id=\"mwGrName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(g.name || "") + "\" placeholder=\"e.g. Back A\"></div>\n        <div class=\"field\"><label for=\"mwGrDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            " + diffRangeHTML("mwGrDifficulty", g.difficulty) + "</div>\n        <div class=\"field\"><label for=\"mwGrDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwGrDesc\" rows=\"2\" maxlength=\"2000\" placeholder=\"What is this group for…\">" + esc(g.description || "") + "</textarea></div>\n        <div class=\"field\"><label>Exercises</label>\n\n          <div class=\"mw-exbox\">          <input class=\"input mw-searchrow\" id=\"mwGrAddSearch\" type=\"search\" placeholder=\"Search the exercise library…\" aria-label=\"Search exercises to add\">\n          <div id=\"mwGrAddResults\" class=\"mw-addresults\"></div>\n          <div id=\"mwGrEntries\" class=\"mw-exentries\">" + items.map(entryRowHTML).join("") + "</div>\n          <p class=\"mw-hint\" id=\"mwGrEmptyHint\"" + (items.length ? " hidden" : "") + ">No exercises yet — add at least one to complete the group. Missing an exercise? <button type=\"button\" class=\"linkbtn\" data-action=\"mw-goto-exercises\">Create it in Exercises</button>.</p>\n          </div>\n        </div>\n        <p class=\"form-error\" id=\"mwGrError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (g.id ? "Save group" : "Create group") + "</button>\n        </div>\n      </form>";
   }
 
   function entryRowHTML(it) {
@@ -782,7 +798,7 @@
       "<label>Mode<select class=\"select input-sm\" data-f=\"mode\"><option value=\"\">Not set</option><option value=\"reps\"" + (mode === "reps" ? " selected" : "") + ">Reps</option><option value=\"duration\"" + (mode === "duration" ? " selected" : "") + ">Duration</option></select></label>" +
       "<label class=\"mw-entry-val\" data-for=\"reps\"" + (mode === "reps" ? "" : " hidden") + ">Reps<input class=\"input input-sm\" data-f=\"reps\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"e.g. 8\" value=\"" + (it.reps == null ? "" : it.reps) + "\"></label>" +
       "<label class=\"mw-entry-val\" data-for=\"duration\"" + (mode === "duration" ? "" : " hidden") + ">Seconds<input class=\"input input-sm\" data-f=\"durationSec\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"e.g. 60\" value=\"" + (it.durationSec == null ? "" : it.durationSec) + "\"></label>" +
-      "<label>Rest (s)<input class=\"input input-sm\" data-f=\"restSec\" type=\"number\" min=\"0\" max=\"3600\" step=\"1\" placeholder=\"—\" value=\"" + (it.restSec == null ? "" : it.restSec) + "\"></label>" +
+      "<label>Weight<div class=\"input-with-unit\"><input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0\" step=\"any\" placeholder=\"—\" value=\"" + (it.weight == null ? "" : it.weight) + "\"><select class=\"select input-sm\" data-f=\"weightUnit\" aria-label=\"Weight unit\">" + weightUnitOpts(weightUnitDefault(it)) + "</select></div></label>" +
       "</div>" +
       "<div class=\"mw-entry-foot\">" +
       "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-gr-move\" data-exid=\"" + esc(it.exerciseId) + "\" data-dir=\"-1\" title=\"Move up\">↑</button>" +
@@ -792,7 +808,7 @@
   }
 
   function blankEntry(exerciseId) {
-    return { exerciseId: exerciseId, sets: null, mode: null, reps: null, durationSec: null, restSec: null, notes: "" };
+    return { exerciseId: exerciseId, sets: null, mode: null, reps: null, durationSec: null, weight: null, weightUnit: null, notes: "" };
   }
 
   function refreshGrAddResults() {
@@ -841,6 +857,7 @@
     if (id && !g) { Focus.UI.toast("This group no longer exists.", "warn"); return; }
     editingGroupId = id || null;
     Focus.UI.openModal(groupEditorHTML(g), {
+      wide: true, // exercise rows (sets/mode/reps-or-seconds/weight+unit) need the room
       onOpen: function () {
         wireDiffRange(document, "mwGrDifficulty");
         refreshGrAddResults();
@@ -896,7 +913,7 @@
             sets: val("sets"), mode: mode,
             reps: mode === "reps" ? val("reps") : "",
             durationSec: mode === "duration" ? val("durationSec") : "",
-            restSec: val("restSec"), notes: ""
+            weight: val("weight"), weightUnit: val("weightUnit"), notes: ""
           };
         });
         var payload = {

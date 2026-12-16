@@ -117,7 +117,8 @@
    *           above each bar; stackTip(i, label, series, colors) — custom
    *           hover HTML for a whole stacked column (e.g. counts +
    *           percentages for every segment); without it each segment
-   *           shows only its own value }
+   *           shows only its own value; yFmt(v) — custom y-axis tick labels
+   *           (default: compact numbers, e.g. hours with one decimal) }
    */
   function barChart(container, labels, series, opts = {}) {
     if (!labels.length) { emptyChart(container); return; }
@@ -149,11 +150,13 @@
     const colors = series.map((s, i) => s.color || palette[i % palette.length]);
     const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": series.map((s) => s.name).join(" vs ") });
 
-    // grid + y labels
+    // grid + y labels (a caller-supplied yFmt renders converted units —
+    // e.g. hours — while the bars keep their own scale)
+    const yFmt = opts.yFmt || compact;
     for (let i = 0; i <= gridLines; i++) {
       const y = pad.t + plotH - (plotH * i) / gridLines;
       svg.appendChild(el("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: grid, "stroke-width": 1, class: "grid-major" }));
-      const label = compact((nice * i) / gridLines);
+      const label = yFmt((nice * i) / gridLines);
       const t = el("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", "font-size": 10.5, fill: textFaint });
       t.textContent = label;
       svg.appendChild(t);

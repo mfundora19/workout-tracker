@@ -2,9 +2,9 @@
 
 ## 1. Overview
 
-- **What:** a short first-time tour (about 1–2 minutes, 10 steps) that introduces
-  the sidebar, Dashboard, Quick Add, year picker, Calendar, Analytics,
-  Body Progress, Tools, Data and Settings.
+- **What:** a short first-time tour (about 1 minute, 8 steps) that introduces
+  Dashboard, Body Progress, Calendar, Analytics, My Workouts, Tools, Data
+  and Settings, in sidebar order.
 - **Why Driver.js:** interactive step-by-step highlights, vanilla JS, no
   runtime dependencies, MIT license, works fully offline when vendored.
 - **First visit:** after boot renders the dashboard, `Focus.Onboarding`
@@ -31,9 +31,10 @@ Boot flow: `boot()` → `showView(...)` → 600 ms `setTimeout` →
 first. If Driver.js fails to load, `driverFactory()` returns null and the
 app works normally without a tour.
 
-All tour targets are visible from the dashboard (sidebar brand, nav buttons,
-`#quickAddBtn`, `#dashGrid`), so the tour never highlights hidden sections.
-My Workouts is unfinished and intentionally has no step.
+All tour targets are visible from the dashboard (sidebar nav buttons and
+`#dashGrid`), so the tour never highlights hidden sections. Step copy never
+says "Focus" and never repeats the highlighted section's name in its own
+text — the highlight already shows which section it is.
 
 ## 3. Updating the tour
 
@@ -42,7 +43,8 @@ My Workouts is unfinished and intentionally has no step.
   selector (ID or `.nav-item[data-view="..."]`), visible from the dashboard.
 - **Remove a step:** delete its entry from `buildSteps()`.
 - **Change a description:** edit `title`/`text` in place. Keep it to 1–2
-  short sentences, plain English, no technical internals.
+  short sentences, plain English, no technical internals, no "Focus", and
+  never repeat the highlighted section's name in its own text.
 - **Change a target selector:** edit `element` (and `fallback` if set).
   Prefer IDs; never use styling-only classes or element positions.
 - **Layout changed:** update the affected `element` selector, reload, and

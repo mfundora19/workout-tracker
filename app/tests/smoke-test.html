@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=40">
+<link rel="stylesheet" href="../css/app.css?v=46">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -15,20 +15,20 @@
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=3"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=1"></script>
-<script src="../js/myWorkouts/validation.js?v=1"></script>
-<script src="../js/myWorkouts/models.js?v=1"></script>
-<script src="../js/store.js?v=24"></script>
-<script src="../js/myWorkouts/service.js?v=1"></script>
+  <script src="../js/myWorkouts/validation.js?v=2"></script>
+  <script src="../js/myWorkouts/models.js?v=2"></script>
+  <script src="../js/store.js?v=25"></script>
+  <script src="../js/myWorkouts/service.js?v=2"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=17"></script>
 <script src="../js/insightsEngine.js?v=3"></script>
 <script src="../js/progressEngine.js?v=8"></script>
 <script src="../js/tdeeEngine.js?v=1"></script>
-<script src="../js/charts.js?v=26"></script>
+  <script src="../js/charts.js?v=27"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
 <script src="../js/ui/core.js?v=3"></script>
-<script src="../js/ui/shared/components.js?v=1"></script>
+<script src="../js/ui/shared/components.js?v=2"></script>
 <script src="../js/ui/shared/dialogs.js?v=2"></script>
 <script src="../js/ui/shared/forms.js?v=4"></script>
 <script src="../js/ui/views/dashboard.js?v=9"></script>
@@ -37,8 +37,8 @@
 <script src="../js/ui/views/settings.js?v=2"></script>
 <script src="../js/ui/views/progress.js?v=5"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
-<script src="../js/ui/views/analytics.js?v=3"></script>
-<script src="../js/ui/views/myworkouts.js?v=9"></script>
+  <script src="../js/ui/views/analytics.js?v=4"></script>
+  <script src="../js/ui/views/myworkouts.js?v=12"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -576,7 +576,8 @@ function dump() {
     ok("exercise difficulty 6 rejected", MWV.validateExercise({ name: "X", difficulty: 6 }).code === "INVALID_DIFFICULTY");
     ok("exercise difficulty 1 and 5 accepted", MWV.validateExercise({ name: "X", difficulty: 1 }).ok && MWV.validateExercise({ name: "X", difficulty: 5 }).ok);
     ok("reps+duration conflict rejected", MWV.validateGroupEntry({ exerciseId: "e1", mode: "reps", reps: 8, durationSec: 60 }).code === "REPS_AND_DURATION_CONFLICT");
-    ok("zero rest is a configured value, not missing", MWM.configSummary({ sets: 3, mode: "reps", reps: 8, restSec: 0 }) === "3 sets · × 8 reps · rest 0s");
+    ok("weight shows in the config summary", MWM.configSummary({ sets: 3, mode: "reps", reps: 8, weight: 80, weightUnit: "kg" }) === "3 sets · × 8 reps · 80 kg");
+    ok("bad weight rejected, missing unit defaults to kg", MWV.validateGroupEntry({ exerciseId: "e1", weight: -5 }).code === "INVALID_WEIGHT" && MWV.validateGroupEntry({ exerciseId: "e1", weight: 22.5 }).value.weightUnit === "kg");
 
     // --- My Workouts exercises: CRUD + case-insensitive duplicates ---
     const exPull = await MW.createExercise({ name: "Pull Ups", muscles: ["Back"], difficulty: 4 });
@@ -603,8 +604,8 @@ function dump() {
     ]});
     ok("duplicate exercise inside one group blocked", grpBad.ok === false && grpBad.code === "GROUP_EXERCISE_DUPLICATE", grpBad.code);
     const grpBack = await MW.createGroup({ name: "Back A", muscles: ["Back"], difficulty: 4, items: [
-      { exerciseId: exPull.exercise.id, sets: 3, mode: "reps", reps: 8, restSec: 60 },
-      { exerciseId: exRow.exercise.id, sets: 3, mode: "reps", reps: 10, restSec: 90 }
+      { exerciseId: exPull.exercise.id, sets: 3, mode: "reps", reps: 8, weight: 80, weightUnit: "kg" },
+      { exerciseId: exRow.exercise.id, sets: 3, mode: "reps", reps: 10, weight: 22.5, weightUnit: "kg" }
     ]});
     ok("group created with per-exercise configs", grpBack.ok && grpBack.group.items.length === 2, JSON.stringify(grpBack.code));
     const grpDur = await MW.createGroup({ name: "Core A", items: [{ exerciseId: exPlank.exercise.id, sets: 3, mode: "duration", durationSec: 60 }] });
@@ -706,7 +707,7 @@ function dump() {
     Focus.UI.state.mwExSearch = ""; Focus.UI.state.mwExSort = "az"; Focus.UI.state.mwExMuscle = "";
     // Own host: the shared UI harness (incl. #myWorkoutsBody) is built later.
     const mwHost2 = document.createElement("div");
-    mwHost2.innerHTML = '<div id="myWorkoutsBody"></div><div id="modalBackdrop" hidden><div id="modal"></div></div><div id="toastRegion"></div>';
+    mwHost2.innerHTML = '<div id="myWorkoutsBody"></div><div class="modal-backdrop" id="modalBackdrop" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div><div class="toast-region" id="toastRegion"></div>';
     document.body.appendChild(mwHost2);
     Focus.UI.renderMyWorkouts();
     ok("exercises tab shows toolbar and rows", !!document.getElementById("mwExSearch") && document.querySelectorAll("#mwExList .mw-row").length === 3);
@@ -748,20 +749,20 @@ function dump() {
     const mwE2 = await MW.createExercise({ name: "MW3 Press", muscles: ["Chest"] });
     const mwE3 = await MW.createExercise({ name: "MW3 Plank" });
     const mwGE = await MW.createGroup({ name: "MW3 Group", muscles: ["Back"], difficulty: 3, items: [
-      { exerciseId: mwE1.exercise.id, sets: 3, mode: "reps", reps: 8, restSec: 60 },
+      { exerciseId: mwE1.exercise.id, sets: 3, mode: "reps", reps: 8, weight: 60, weightUnit: "kg" },
       { exerciseId: mwE3.exercise.id, sets: 3, mode: "duration", durationSec: 45 }
     ] });
     ok("stage3 group created", mwGE.ok && mwGE.group.items.length === 2);
     const mwGE2 = await MW.createGroup({ name: "MW3 Other", items: [{ exerciseId: mwE1.exercise.id, sets: 4, mode: "reps", reps: 12 }] });
     ok("same exercise reused across groups with different config", mwGE2.ok && mwGE2.group.items[0].reps === 12 && mwGE.group.items[0].reps === 8);
-    ok("zero rest accepted, empty sets stay Not configured", (await MW.createGroup({ name: "MW3 Zero", items: [{ exerciseId: mwE2.exercise.id, sets: "", mode: "reps", reps: 5, restSec: 0 }] })).ok);
+    ok("empty weight accepted, empty sets stay allowed", (await MW.createGroup({ name: "MW3 Zero", items: [{ exerciseId: mwE2.exercise.id, sets: "", mode: "reps", reps: 5, weight: "", weightUnit: "" }] })).ok);
     await MW.deleteGroup((await MW.groups()).find((g) => g.name === "MW3 Zero").id);
     const mwP3 = await MW.createPlan({ name: "MW3 Plan" });
     await MW.saveDayMutation(mwP3.plan.id, 0, { op: "add-item", payload: { item: MW.buildGroupDayItem(mwGE.group.id) }, target: "day" }, true);
     const mwDelBlocked = await MW.deleteGroup(mwGE.group.id);
     ok("delete blocked while a plan references the group", !mwDelBlocked.ok && mwDelBlocked.code === "GROUP_IN_USE");
     const mwHost3 = document.createElement("div");
-    mwHost3.innerHTML = '<div id="myWorkoutsBody"></div><div id="modalBackdrop" hidden><div id="modal"></div></div><div id="toastRegion"></div>';
+    mwHost3.innerHTML = '<div id="myWorkoutsBody"></div><div class="modal-backdrop" id="modalBackdrop" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div><div class="toast-region" id="toastRegion"></div>';
     document.body.appendChild(mwHost3);
     Focus.UI.state.mwTab = "groups"; Focus.UI.state.mwGrSearch = "";
     Focus.UI.renderMyWorkouts();
@@ -774,6 +775,22 @@ function dump() {
     Focus.UI.renderMyWorkouts();
     Focus.UI.mwOpenGroupEditor(mwGE.group.id);
     ok("group editor opens with entries", !!document.getElementById("mwGrForm") && document.querySelectorAll("#mwGrEntries .mw-entry").length === 2);
+    ok("group editor is wide (all row fields fit)", document.getElementById("modal").classList.contains("wide"));
+    const mwGrGrid = document.querySelector("#mwGrEntries .mw-entry-grid");
+    const mwGrUnit = document.querySelector('#mwGrEntries [data-f="weightUnit"]');
+    const mwGrCols = mwGrGrid ? getComputedStyle(mwGrGrid).gridTemplateColumns.split(" ").map(parseFloat) : [];
+    ok("group row fields sized: slim unit, compact reps, roomier weight", mwGrCols.length === 4 && mwGrCols[2] < mwGrCols[3] && !!mwGrUnit && parseFloat(getComputedStyle(mwGrUnit).width) <= 70, "cols=" + (mwGrGrid ? getComputedStyle(mwGrGrid).gridTemplateColumns : "none") + " unit=" + (mwGrUnit ? getComputedStyle(mwGrUnit).width : "none"));
+    const mwGrWeightIn = document.querySelector('#mwGrEntries [data-f="weight"]');
+    const mwGrGridH = mwGrGrid ? getComputedStyle(mwGrGrid).gridTemplateColumns.split(" ").length : 0;
+    ok("group weight field is sized for 4 digits without excess width", !!mwGrWeightIn && parseFloat(getComputedStyle(mwGrWeightIn).width) >= 100 && parseFloat(getComputedStyle(mwGrWeightIn).width) <= 150 && mwGrGridH === 4, mwGrWeightIn ? "w=" + getComputedStyle(mwGrWeightIn).width : "missing");
+    // Mode "Not set" hides Reps/Seconds — Weight must stay in the wide column.
+    const mwGrFirstRow = document.querySelector("#mwGrEntries .mw-entry");
+    const mwGrModeSel = mwGrFirstRow.querySelector('[data-f="mode"]');
+    mwGrModeSel.value = "";
+    mwGrModeSel.dispatchEvent(new Event("change", { bubbles: true }));
+    ok("weight stays sized when Mode is Not set", parseFloat(getComputedStyle(mwGrWeightIn).width) >= 100 && parseFloat(getComputedStyle(mwGrWeightIn).width) <= 150, "w=" + getComputedStyle(mwGrWeightIn).width);
+    mwGrModeSel.value = "reps";
+    mwGrModeSel.dispatchEvent(new Event("change", { bubbles: true }));
     ok("editor offers library search and no duplicates", !!document.getElementById("mwGrAddSearch") && !document.getElementById("mwGrAddResults").textContent.includes("MW3 Row"));
     Focus.UI.mwMoveEntryRow(mwE3.exercise.id, -1);
     ok("move-up reorders rows in the editor", document.querySelector("#mwGrEntries .mw-entry").dataset.exid === mwE3.exercise.id);
@@ -815,7 +832,7 @@ function dump() {
     const mwP4b = await MW.createPlan({ name: "MW4 Beta" });
     ok("stage4 fixtures created", mwP4a.ok && mwP4b.ok);
     const mwHost4 = document.createElement("div");
-    mwHost4.innerHTML = '<div id="myWorkoutsBody"></div><div id="modalBackdrop" hidden><div id="modal"></div></div><div id="toastRegion"></div>';
+    mwHost4.innerHTML = '<div id="myWorkoutsBody"></div><div class="modal-backdrop" id="modalBackdrop" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div><div class="toast-region" id="toastRegion"></div>';
     document.body.appendChild(mwHost4);
     Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwPlanId = mwP4a.plan.id;
     Focus.UI.renderMyWorkouts();
@@ -868,7 +885,7 @@ function dump() {
     const mwP5 = await MW.createPlan({ name: "MW5 Plan" });
     ok("stage5 fixtures created", mwE5a.ok && mwG5.ok && mwP5.ok);
     const mwHost5 = document.createElement("div");
-    mwHost5.innerHTML = '<div id="myWorkoutsBody"></div><div id="modalBackdrop" hidden><div id="modal"></div></div><div id="toastRegion"></div>';
+    mwHost5.innerHTML = '<div id="myWorkoutsBody"></div><div class="modal-backdrop" id="modalBackdrop" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div><div class="toast-region" id="toastRegion"></div>';
     document.body.appendChild(mwHost5);
     const mwWait = () => new Promise((r) => setTimeout(r, 80));
     Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwPlanId = mwP5.plan.id;
@@ -975,7 +992,7 @@ function dump() {
     const mwRefA1 = MW.templateDay(mwP6a.plan.id, 0).items[0].instance.items[1].refId;
     ok("stage6 fixtures created", !!mwItemA && !!mwRefA0);
     const mwHost6 = document.createElement("div");
-    mwHost6.innerHTML = '<div id="myWorkoutsBody"></div><div id="modalBackdrop" hidden><div id="modal"></div></div><div id="toastRegion"></div>';
+    mwHost6.innerHTML = '<div id="myWorkoutsBody"></div><div class="modal-backdrop" id="modalBackdrop" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div><div class="toast-region" id="toastRegion"></div>';
     document.body.appendChild(mwHost6);
     const mwWait6 = () => new Promise((r) => setTimeout(r, 200));
     Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwPlanId = mwP6a.plan.id;
@@ -987,6 +1004,7 @@ function dump() {
     const mwTplInst = () => MW.templateDay(mwP6a.plan.id, 0).items[0].instance.items.slice().sort((a, b) => a.order - b.order);
     Focus.UI.mwOpenInstanceEditor(mwP6a.plan.id, 0, mwItemA);
     ok("instance editor shows the plan copy with pickers", mwInstRows().length === 2 && !!document.querySelector("#mwInstEntries [data-f=\"ex\"]") && !!document.getElementById("mwInstAddSearch"));
+    ok("instance editor is wide with a sized weight field", document.getElementById("modal").classList.contains("wide") && (() => { const w = document.querySelector('#mwInstEntries [data-f="weight"]'); const ww = w ? parseFloat(getComputedStyle(w).width) : 0; return ww >= 100 && ww <= 180; })(), "instance weight check");
     ok("add picker excludes exercises already in the copy", !document.getElementById("mwInstAddResults").textContent.includes("MW6 Pull"));
     // temporary replace of the first entry
     mwInstRows()[0].querySelector('[data-f="ex"]').value = mwE6c.exercise.id;
@@ -1223,7 +1241,7 @@ function dump() {
     Focus.UI.state.calMonth = 8; Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null;
     Focus.App = { year: () => 2026, setYear: async () => {}, setSetting: async (k, v) => { Focus.Store.setSetting(k, v); } };
     document.body.insertAdjacentHTML("beforeend", `
-      <div id="modalBackdrop" hidden><div id="modal"></div></div>
+      <div class="modal-backdrop" id="modalBackdrop" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
       <div id="toastRegion"></div>
       <div id="chartTooltip" hidden></div>
       <div id="calModeSeg"><button class="seg-btn is-active" data-cal-mode="year">Year</button><button class="seg-btn" data-cal-mode="month">Month</button></div>
@@ -1363,6 +1381,7 @@ function dump() {
     ok("analytics columns hold the 7 chart cards", gridA && gridA.querySelectorAll(".card").length === 7, "cards=" + (gridA ? gridA.querySelectorAll(".card").length : 0));
     ok("analytics splits into two independent card columns", !!gridA && gridA.querySelectorAll(":scope > .ana-col").length === 2, "cols=" + (gridA ? gridA.querySelectorAll(":scope > .ana-col").length : 0));
     ok("workout types render as horizontal bars", document.querySelectorAll("#acTypeBars .type-bar-row").length > 0, "rows=" + document.querySelectorAll("#acTypeBars .type-bar-row").length);
+    ok("duration chart reads in hours", !!document.querySelector("#acDuration svg") && [...document.querySelectorAll("#analyticsCharts .card")].some((c) => c.textContent.includes("Workout duration") && c.querySelector(".sub") && c.querySelector(".sub").textContent === "hours"), document.querySelector("#acDuration") && document.querySelector("#acDuration").textContent.slice(0, 60));
     ok("columns have day-of-week + avg-duration, no Active days or Cumulative workouts", gridA && gridA.textContent.includes("Workouts by day of week") && gridA.textContent.includes("Average workout duration") && !gridA.textContent.includes("Active days") && !gridA.textContent.includes("Cumulative workouts"), gridA && gridA.textContent.slice(0, 160));
     // --- new analytics charts: rendering, empty states, week-start order ---
     const DOW_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -1381,16 +1400,20 @@ function dump() {
     ok("avg-duration renders once durations exist (missing excluded)", !!document.querySelector("#acAvgDur svg") && !document.querySelector("#acAvgDur .chart-empty"), document.querySelector("#acAvgDur").textContent.slice(0, 60));
     ok("avg-duration draws one lollipop dot for March only", document.querySelectorAll("#acAvgDur svg circle.pop").length === 1, "dots=" + document.querySelectorAll("#acAvgDur svg circle.pop").length);
     ok("type-breakdown share never shows 0% for a trained type", Focus.UI.fmtTypePct(0.33, 1) === "0.3%" && Focus.UI.fmtTypePct(0.01, 1) === "<0.1%" && Focus.UI.fmtTypePct(0, 0) === "0%" && Focus.UI.fmtTypePct(50, 46) === "50%");
-    ok("day-of-week has no legend, only an info icon hint", !document.querySelector("#acDayOfWeek .stack-legend") && !!document.querySelector("#analyticsCharts .type-hint[title*=\"Workout types\"]") && document.querySelector("#analyticsCharts .type-hint").textContent.trim() === "ℹ️" && !document.getElementById("analyticsCharts").textContent.includes("sessions per weekday"));
+    ok("day-of-week has no legend, only an info button", !document.querySelector("#acDayOfWeek .stack-legend") && !!document.querySelector("#analyticsCharts [data-dow-info]") && document.querySelector("#analyticsCharts [data-dow-info]").getAttribute("aria-label") === "About workouts by day of week" && !document.querySelector("#analyticsCharts .type-hint") && !document.getElementById("analyticsCharts").textContent.includes("sessions per weekday"));
+    document.querySelector("#analyticsCharts [data-dow-info]").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 50));
+    ok("day-of-week info opens the shared popover", !!document.querySelector(".info-pop") && document.querySelector(".info-pop").textContent.includes("top 5") && document.querySelector(".info-pop").textContent.includes("match the Workout types card"), (document.querySelector(".info-pop") || {}).textContent);
+    Focus.UI.closeInfoPopover();
     // --- recovery breakdown chart: Workout / Rest / Missed by day of week ---
     const anaActPrev = Focus.Store.settings.recovery.activationDate;
     Focus.Store.settings.recovery.activationDate = "2026-08-01";
     await Focus.Store.addRest({ date: "2026-08-08", notes: "analytics probe" });
     Focus.UI.renderAnalytics();
     const anaText = document.getElementById("analyticsCharts").textContent;
-    const recCards = [...document.querySelectorAll("#analyticsCharts .card")].filter((c) => c.textContent.includes("Workout, Rest & Missed"));
-    ok("recovery chart sits below the goals/day-of-week cards", recCards.length === 1 && anaText.indexOf("Workouts by day of week") < anaText.indexOf("Workout, Rest & Missed"), "order ok=" + (anaText.indexOf("Workouts by day of week") < anaText.indexOf("Workout, Rest & Missed")));
-    const recCard = [...document.querySelectorAll("#analyticsCharts .card")].find((c) => c.textContent.includes("Workout, Rest & Missed"));
+    const recCards = [...document.querySelectorAll("#analyticsCharts .card")].filter((c) => c.textContent.includes("Active / Rest / Missed"));
+    ok("recovery chart sits below the goals/day-of-week cards", recCards.length === 1 && anaText.indexOf("Workouts by day of week") < anaText.indexOf("Active / Rest / Missed"), "order ok=" + (anaText.indexOf("Workouts by day of week") < anaText.indexOf("Active / Rest / Missed")));
+    const recCard = [...document.querySelectorAll("#analyticsCharts .card")].find((c) => c.textContent.includes("Active / Rest / Missed"));
     const recSvg = recCard && recCard.querySelector("#acRecoveryDow svg");
     ok("recovery chart stacks orange workout, blue rest, gray missed", (() => {
       if (!recSvg) return false;
@@ -2321,6 +2344,10 @@ function dump() {
       ok("stepper click fires input event (live recalcs)", stepperEvs === 1, "count=" + stepperEvs);
       stIn.value = "70";
     }
+    // The TDEE age field caps its width inline: the wrapper must carry that
+    // cap so the up/down buttons sit inside the visible field, not outside it.
+    const ageWrap = document.getElementById("tdeeAge") && document.getElementById("tdeeAge").closest(".stepper");
+    ok("age stepper keeps its max-width on the wrapper (buttons inside the field)", !!ageWrap && ageWrap.style.maxWidth === "140px", ageWrap ? "maxWidth=" + ageWrap.style.maxWidth : "no wrap");
 
     // --- progress view: chips, headline, body-composition card ---
     Focus.UI.renderProgress();
