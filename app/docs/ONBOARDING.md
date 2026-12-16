@@ -2,8 +2,9 @@
 
 ## 1. Overview
 
-- **What:** a short first-time tour (about 1 minute, 8 steps) that introduces
-  Dashboard, Quick Add, Calendar, Analytics, Body Progress, Tools and Settings.
+- **What:** a short first-time tour (about 1–2 minutes, 10 steps) that introduces
+  the sidebar, Dashboard, Quick Add, year picker, Calendar, Analytics,
+  Body Progress, Tools, Data and Settings.
 - **Why Driver.js:** interactive step-by-step highlights, vanilla JS, no
   runtime dependencies, MIT license, works fully offline when vendored.
 - **First visit:** after boot renders the dashboard, `Focus.Onboarding`
