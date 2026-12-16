@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=55">
+<link rel="stylesheet" href="../css/app.css?v=56">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -27,18 +27,18 @@
   <script src="../js/charts.js?v=27"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
-<script src="../js/ui/core.js?v=5"></script>
+<script src="../js/ui/core.js?v=6"></script>
 <script src="../js/ui/shared/components.js?v=2"></script>
 <script src="../js/ui/shared/dialogs.js?v=2"></script>
 <script src="../js/ui/shared/forms.js?v=4"></script>
 <script src="../js/ui/views/dashboard.js?v=9"></script>
-<script src="../js/ui/views/calendar.js?v=10"></script>
+<script src="../js/ui/views/calendar.js?v=11"></script>
 <script src="../js/ui/views/tools.js?v=3"></script>
 <script src="../js/ui/views/settings.js?v=2"></script>
-<script src="../js/ui/views/progress.js?v=5"></script>
+<script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=24"></script>
+  <script src="../js/ui/views/myworkouts.js?v=25"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -769,6 +769,8 @@ function dump() {
     Focus.UI.mwOpenExerciseForm(null);
     ok("exercise form keeps name the only required field", !!document.getElementById("mwExForm") && document.getElementById("mwExName").required && !document.getElementById("mwExDifficulty").required);
     ok("notes fields expose rich text toolbar", document.querySelectorAll("#mwExForm .rt-toolbar").length === 3 && !!document.querySelector('#mwExForm .rt-editor [data-rt="bold"]') && !!document.querySelector('#mwExForm .rt-editor [data-rt="italic"]') && !!document.querySelector('#mwExForm .rt-editor [data-rt="accent"]'));
+    ok("shared rich text renders safely", Focus.UI.richText("**B** *I* ==A== <b>x</b>") === "<b>B</b> <i>I</i> <span class=\"rt-accent\">A</span> &lt;b&gt;x&lt;/b&gt;");
+    ok("rich plain strips formatting markers", Focus.UI.richPlain("**B** *I* ==A==") === "B I A");
     (() => {
       const ta = document.getElementById("mwExDesc");
       ta.value = "hello world"; ta.setSelectionRange(0, 5);
