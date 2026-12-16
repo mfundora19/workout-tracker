@@ -89,9 +89,14 @@ flag and notes; empty days are allowed.
 
 - **Default plan:** the first plan becomes default automatically; at most one
   default exists. Entering Daily Plans loads the default; switching plans in
-  the UI never changes the saved default (`Set as Default` is explicit). A
-  plain `Default` badge marks it; no star symbol appears in the Weekly Plan
-  selector, badge or default-plan messages.
+  the UI never changes the saved default (`Set as default` is explicit). A
+  plain `Default` badge marks it in the options menu; no star symbol appears in
+  the Weekly Plan selector, badge or default-plan messages.
+- **Top-right plan menu:** Daily Plans shows no plan card. The current weekly
+  plan name sits in a compact pill at the top right; tapping it opens the plan
+  list to switch plans. A gear button beside it opens the plan options menu
+  with New plan, Edit plan, Duplicate plan, Set as default (when needed) and
+  Delete plan.
 - Deleting the default requires choosing a replacement (or clears the
   default when it was the last plan). Deleting a plan removes its
   current-week tweaks but never touches exercises, groups or other plans.

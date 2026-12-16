@@ -211,8 +211,12 @@
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        const openPlanMenu = document.querySelector("details.mw-plan-options[open]");
         const openEmoji = document.querySelector(".emoji-grid:not([hidden])");
-        if (openEmoji) {
+        if (openPlanMenu) {
+          openPlanMenu.open = false;
+          openPlanMenu.querySelector("summary")?.focus({ preventScroll: true });
+        } else if (openEmoji) {
           const picker = openEmoji.id.replace(/EmojiGrid$/, "");
           closeEmojiPickers(null);
           document.getElementById(picker + "EmojiToggle")?.focus({ preventScroll: true });
@@ -609,6 +613,8 @@
       if (!target) return;
       const action = target.dataset.action;
       const id = target.dataset.id;
+      const planMenu = target.closest("details.mw-plan-options");
+      if (planMenu) planMenu.open = false;
 
       switch (action) {
         case "goto":
@@ -937,7 +943,7 @@
           Focus.UI.mwDeletePlan(id);
           break;
         case "mw-plan-duplicate":
-          Focus.UI.mwDuplicatePlan(id);
+          Focus.UI.mwDuplicatePlan(id).then(() => renderCurrent());
           break;
         case "mw-day-toggle":
           Focus.UI.mwToggleDayDetails(target.dataset.dayKey);
@@ -1335,6 +1341,13 @@
           });
           break;
       }
+    });
+
+    // Daily Plans: close the gear options menu when clicking outside it.
+    document.addEventListener("click", (e) => {
+      document.querySelectorAll("details.mw-plan-options[open]").forEach((menu) => {
+        if (!menu.contains(e.target)) menu.open = false;
+      });
     });
 
     // Workout group, exercise and plan-day cards expand/collapse from the keyboard too.
