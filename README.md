@@ -31,7 +31,8 @@
 - 📅 **Calendar** — a GitHub-style heatmap with month and day views to log, edit and review.
 - 📏 **Body Progress** — any measurement, any frequency, with trend charts, future projections and smart insights.
 - 📈 **Analytics** — monthly stats, averages, workout mix, recovery breakdown and year-over-year comparison.
-- 💪 **My Workouts** — an exercise library, reusable workout groups and weekly plan templates.
+- 💪 **My Workouts** — a 66-exercise starter library grouped by muscle, reusable workout groups with sets/reps/weight and per-exercise notes, favorites, and weekly plan templates with expandable day cards and two-card pickers.
+- 📝 **Rich notes** — `**bold**`, `*italic*` and `==highlight==` in exercise, group, plan and calendar notes; formatting renders automatically everywhere notes appear.
 - 🧰 **Tools** — BMI + body-fat estimator, TDEE calculator and unit converter.
 - 🎯 **Goals** — daily calorie and duration targets, weekly active days and a rest-day quota.
 - ⚙️ **Settings** — dark/light mode, six color themes, week start, units, reminders and more.
@@ -84,8 +85,19 @@ internet completely and everything keeps working.
 - **A workout can have several types** — pick as many as you want (e.g. **Back + Biceps**); each gets its own colored badge and Analytics counts them separately. Preset types: **Back, Chest, Legs, Biceps, Triceps, Shoulders, Forearms, Abs, Walk, Bike, Cardio, HIIT, Other** plus **➕ custom** types (each with an emoji you choose). Old "Other"/"Strength" records keep their styling.
 - A **workout day** = a calendar day with at least one workout; for streaks, 2 workouts on the same day still count as **one** day.
 - **Current streak**: consecutive workout days ending today — or yesterday if today has none yet (the streak stays alive until today ends).
-- Entry requires only **date + type**; duration, calories and notes are optional. Negative values and invalid dates are rejected.
+- Entry requires only **date + type**; duration, calories and notes are optional. Negative values and invalid dates are rejected. Quick-add notes clear after saving, and any note shows in the calendar day panel.
+- Notes and calendar day notes accept simple formatting markers (`**bold**`, `*italic*`, `==highlight==`) and display with that formatting.
 - Use **⚡ Quick add** on the Dashboard (switch to the 📏 Measurement tab for weight/waist/etc. — **Add another** stacks a second row on the same date, Weight suggesting Waist, with ✕ to drop it again; saving with a row left blank asks whether to add only the filled one, and saving nothing reminds you to enter at least one value), the **+ Add Workout** button anywhere, or click a day on the calendar.
+
+## How My Workouts work
+
+- **Exercise library** — 66 curated exercises are seeded on first boot (missing entries are added by name, user edits are never overwritten). The list is grouped in alphabetical sections by primary muscle, with `Uncategorized` last. Search, A–Z / Z–A sort (inside each section), muscle filter and archived filter are on top; `Show favorites` filters to starred exercises.
+- **Expandable cards** — exercise and workout-group cards stay compact (name, muscles, difficulty, equipment, usage count) and expand on click, Enter or Space to show description, instructions, personal notes, video link, notes, set/rep/duration/weight settings and usage inline. Sets, reps or duration and weight are highlighted in the theme accent color. Animations respect Settings → Animations and reduced motion.
+- **Workout groups** — reusable combinations of exercises ordered with ↑/↓ buttons (drag-and-drop is not used). Each entry can store sets, a mode (reps or duration, mutually exclusive), weight with a kg/lb unit and an optional note (📝 button in the editor). The group editor splits **Exercises to add** from **Selected exercises** with a count badge; removing moves an exercise back to the available list. Groups are grouped by primary target muscle (or **Mixed**), can be starred and filtered with `Show favorites`. Duplicates inside a group are blocked, and deleting a group used by a plan is blocked. A starter **Cindy Challenge** group is seeded (5 Pull Up, 10 Push Up, 15 Squat).
+- **Weekly plans** — the first plan becomes the default automatically and only `Set as main plan` in the gear menu changes it; Daily Plans itself shows no `Default` label or star. All seven days render as horizontal, expandable cards: today is highlighted and starts expanded, other days start collapsed. Group copies inside a day are expandable subcards; days with temporary current-week tweaks keep a hover tooltip instead of a `This week` label. Add groups with a multi-select picker (groups already in the day show `✓ Added` and toggle off on click) or add standalone exercises with the two-card `Workouts` / `Selected` picker. Customize group copy in the same two-card layout with icon row actions (↑, ↓, trash) and letter-jump search. Planned rest days stay exclusive with training entries, and a duplicate group in one day is rejected (`PLAN_GROUP_DUPLICATE`).
+- **Plan menu** — the current plan name sits in a compact pill at the top right. Tapping it opens an app-styled list of plans with a check on the current one; the gear beside it opens New plan, Edit plan, Duplicate plan, Set as main plan (when needed) and Delete plan. Escape and outside clicks close both menus.
+- **Rich notes** — the same markers work in exercise description, instructions and personal notes, group and plan descriptions, day notes and the calendar day note. A small formatting help icon lists the three markers. Saved notes are rendered with bold, italic and accent highlight in cards, the calendar day panel, the measurement table and group/plan details.
+- Full behavior and constraints live in [`app/docs/MY-WORKOUTS.md`](app/docs/MY-WORKOUTS.md).
 
 ## How measurements work
 
@@ -163,7 +175,11 @@ calories by overwriting a day cell in a yearly grid, so the import assumed:
 - [x] Add, edit and delete a measurement
 - [x] Switch years, view calendar, drill into a month and a day
 - [x] Verify Data workout/rest-day counts
-- [x] Day panel shows multiple workouts as horizontal cards
+- [x] Day panel shows multiple workouts as horizontal cards, with quick-add notes
+- [x] My Workouts: search, muscle filter, favorites, expandable exercise and group cards
+- [x] My Workouts: group editor (two-card picker, notes button, weight kg/lb, arrows)
+- [x] My Workouts: Daily Plans horizontal day cards, plan pill/gear menu, multi-select group picker
+- [x] Rich note markers (`**bold**`, `*italic*`, `==highlight==`) render in cards and calendar
 - [x] Compare any two years in Analytics
 - [x] Export Excel — opens in Excel & Google Sheets; re-import → "0 new"
 - [x] Export PDF report for a year with data
@@ -187,20 +203,26 @@ is explicit in `index.html` (and mirrored in
 `app/tests/smoke-test.html`): `ui/core.js` → `ui/shared/*` → `ui/views/*` →
 `app/js/ui.js` → `app/js/app.js`.
 
-- `ui/core.js` — shared state, HTML helpers, icons, workout-type styles,
-  color themes.
+- `ui/core.js` — shared state, HTML helpers, rich-text notes renderer/helpers
+  (cached `richText`, `richPlain`, `wireRichText`), icons, workout-type
+  styles, color themes.
 - `ui/shared/components.js` — number-stepper inputs (app-wide).
 - `ui/shared/dialogs.js` — modal, toast, confirm, backup-reminder banner.
 - `ui/shared/forms.js` — workout type picker, workout + measurement forms.
 - `ui/views/<name>.js` — one file per view: dashboard, calendar, tools,
-  settings, progress, analytics, data.
+  settings, progress, analytics, data, myworkouts.
+- `myWorkouts/` — My Workouts domain layer (`dateUtils.js`, `validation.js`,
+  `models.js`, `service.js`, `index.js`); `exercise-library.js` holds the
+  starter exercises and group; `recoveryEngine.js` holds recovery math;
+  `onboarding.js` holds the tour.
 
 Rule: new view-specific code belongs in that view's module; reusable UI goes
 in the matching `shared/` module; data and calculations stay out of `ui/`
 (`store.js`, `stats.js`, `progressEngine.js`, `charts.js`). CSS lives in `app/css/` as layered modules (`tokens.css`, `base.css`,
 `controls.css`, `components.css`, `calendar.css`, `lists.css`, `overlays.css`,
 `analytics.css`, `data.css`, `tools.css`, `progress.css`, `settings.css`,
-`dashboard.css`, `responsive.css`, `motion.css`) centralized through `app.css`
+`myworkouts.css`, `dashboard.css`, `responsive.css`, `motion.css`,
+`milestones.css`, `onboarding.css`) centralized through `app.css`
 (a manifest of `@import`s in cascade order) — deliberately split by layer,
 not per view.
 
@@ -218,6 +240,9 @@ WorkoutTracker/
 │   ├── js/                 ← application source
 │   │   ├── app.js          ← bootstrap & wiring
 │   │   ├── charts.js       ← SVG charts (zero dependencies)
+│   │   ├── exercise-library.js ← starter exercises and Cindy Challenge group
+│   │   ├── myWorkouts/     ← My Workouts domain (models, validation, service, dates)
+│   │   ├── onboarding.js   ← first-run tour
 │   │   ├── excel.js        ← .xlsx/.csv import & export (styled workbook)
 │   │   ├── pdf.js          ← local PDF annual report builder
 │   │   ├── progressEngine.js ← pure body-measurement analysis (view-dependent Trend + view-independent Projection, daily/temporal medians, sqrt-coverage weights, reliability tiers, gated projections with growing intervals)
@@ -230,7 +255,7 @@ WorkoutTracker/
 │   │   │   ├── core.js     ← Focus.UI bootstrap: state, helpers, icons, themes
 │   │   │   ├── shared/     ← components, dialogs, forms
 │   │   │   └── views/      ← dashboard, calendar, tools, settings,
-│   │   │                      progress, analytics, data
+│   │   │                      progress, analytics, data, myworkouts
 │   │   └── version.js      ← app version (auto-managed by app/tools/bump-version.py)
 │   ├── lib/                ← bundled locally, no CDN
 │   │   ├── jspdf.umd.min.js ← PDF library
