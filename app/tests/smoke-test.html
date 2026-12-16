@@ -1388,9 +1388,9 @@ function dump() {
     await Focus.Store.addRest({ date: "2026-08-08", notes: "analytics probe" });
     Focus.UI.renderAnalytics();
     const anaText = document.getElementById("analyticsCharts").textContent;
-    const recCards = [...document.querySelectorAll("#analyticsCharts .card")].filter((c) => c.textContent.includes("Workout, Rest & Missed"));
-    ok("recovery chart sits below the goals/day-of-week cards", recCards.length === 1 && anaText.indexOf("Workouts by day of week") < anaText.indexOf("Workout, Rest & Missed"), "order ok=" + (anaText.indexOf("Workouts by day of week") < anaText.indexOf("Workout, Rest & Missed")));
-    const recCard = [...document.querySelectorAll("#analyticsCharts .card")].find((c) => c.textContent.includes("Workout, Rest & Missed"));
+    const recCards = [...document.querySelectorAll("#analyticsCharts .card")].filter((c) => c.textContent.includes("Active / Rest / Missed"));
+    ok("recovery chart sits below the goals/day-of-week cards", recCards.length === 1 && anaText.indexOf("Workouts by day of week") < anaText.indexOf("Active / Rest / Missed"), "order ok=" + (anaText.indexOf("Workouts by day of week") < anaText.indexOf("Active / Rest / Missed")));
+    const recCard = [...document.querySelectorAll("#analyticsCharts .card")].find((c) => c.textContent.includes("Active / Rest / Missed"));
     const recSvg = recCard && recCard.querySelector("#acRecoveryDow svg");
     ok("recovery chart stacks orange workout, blue rest, gray missed", (() => {
       if (!recSvg) return false;

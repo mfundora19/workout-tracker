@@ -106,7 +106,7 @@ uses the solid token with hover/active/focus-visible/disabled states.
 
 ## Fixed semantic chart colors (not themed)
 
-Analytics `Workout / Rest / Missed by day of week` keeps
+Analytics `Active / Rest / Missed` keeps
 `#f97316` / `#0ea5e9` / `#94a3b8` so the meaning never flips with
 the theme.
 

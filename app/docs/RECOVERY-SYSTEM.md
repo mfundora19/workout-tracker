@@ -201,8 +201,7 @@ Main Calendar and Dashboard Calendar share the same engine classification:
 
 ## 10. Analytics
 
-- Chart directly below Daily Goals: **Workout, Rest & Missed days by day of
-  week** — stacked bars Mon–Sun in the configured week order.
+- Chart directly below Daily Goals: **Active / Rest / Missed** — stacked bars Mon–Sun in the configured week order.
 - Fixed semantic colors: workout `#f97316` orange, rest `#0ea5e9` blue,
   missed `#94a3b8` gray (identical in legend, segments and tooltip swatches).
 - Stack totals = eligible days per weekday; hovering any segment shows the

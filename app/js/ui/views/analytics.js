@@ -98,7 +98,7 @@
         </div>`
       : "";
 
-    // Workout / Rest / Missed by day of week — stacked recovery breakdown in
+    // Active / Rest / Missed — stacked recovery breakdown in
     // the configured week order. Colors come from the centralized recovery
     // roles: a fixed orange/blue/gray triple in every designed theme, so the
     // meaning never flips.
@@ -112,11 +112,11 @@
     const REC_COLORS = { workout: "var(--chart-recovery-workout)", rest: "var(--chart-recovery-rest)", missed: "var(--chart-recovery-missed)" };
     const recoveryDowCardHTML = (!recBd || !recEligible)
       ? `<div class="card">
-          <div class="card-title"><h3>Workout, Rest &amp; Missed days by day of week</h3><span class="sub">${year}</span></div>
+          <div class="card-title"><h3>Active / Rest / Missed</h3><span class="sub">${year}</span></div>
           <div class="chart-empty">No recovery data in ${year} yet.</div>
         </div>`
       : `<div class="card">
-          <div class="card-title"><h3>Workout, Rest &amp; Missed days by day of week</h3><span class="sub">${recEligible} eligible day${recEligible === 1 ? "" : "s"}</span></div>
+          <div class="card-title"><h3>Active / Rest / Missed</h3><span class="sub">${recEligible} eligible day${recEligible === 1 ? "" : "s"}</span></div>
           <div class="stack-legend">
             <span class="stk"><span class="sw" style="background:${REC_COLORS.workout}"></span>Workout</span>
             <span class="stk"><span class="sw" style="background:${REC_COLORS.rest}"></span>Rest</span>
