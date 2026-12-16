@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=41"></script>
+  <script src="../js/ui/views/myworkouts.js?v=42"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -1287,6 +1287,8 @@ function dump() {
     const mwE6b = await MW.createExercise({ name: "MW6 Row" });
     const mwE6c = await MW.createExercise({ name: "MW6 Spare" });
     const mwE6d = await MW.createExercise({ name: "MW6 Extra" });
+    const mwE6fill = [];
+    for (let i = 1; i <= 7; i++) mwE6fill.push(await MW.createExercise({ name: "MW6 Fill " + i }));
     const mwG6 = await MW.createGroup({ name: "MW6 Back", items: [
       { exerciseId: mwE6a.exercise.id, sets: 3, mode: "reps", reps: 8 },
       { exerciseId: mwE6b.exercise.id, sets: 3, mode: "reps", reps: 10 }
@@ -1327,6 +1329,13 @@ function dump() {
     })());
     ok("instance editor is wide with a sized weight field", document.getElementById("modal").classList.contains("wide") && (() => { const w = document.querySelector('#mwInstEntries [data-f="weight"]'); const ww = w ? parseFloat(getComputedStyle(w).width) : 0; return ww >= 100 && ww <= 180; })(), "instance weight check");
     ok("add picker excludes exercises already in the copy", !document.getElementById("mwInstAddResults").textContent.includes("MW6 Pull"));
+    ok("add picker lists every remaining library exercise", (() => {
+      const rows = Array.from(document.querySelectorAll("#mwInstAddResults .mw-addrow"));
+      const names = rows.map((r) => r.dataset.name);
+      const expected = MW.exercises().filter((e) => e.id !== mwE6a.exercise.id && e.id !== mwE6b.exercise.id)
+        .map((e) => e.name).sort((a, b) => a.localeCompare(b));
+      return rows.length === expected.length && expected.length === 9 && names.join("|") === expected.join("|");
+    })());
     ok("instance row actions use icons instead of words", (() => {
       const row = mwInstRows()[0];
       const up = row.querySelector('[data-action="mw-inst-move"][data-dir="-1"]');
@@ -1401,6 +1410,7 @@ function dump() {
     await MW.deleteExercise(mwE6b.exercise.id);
     await MW.deleteExercise(mwE6c.exercise.id);
     await MW.deleteExercise(mwE6d.exercise.id);
+    for (const f of mwE6fill) await MW.deleteExercise(f.exercise.id);
     mwHost6.remove();
     Focus.UI.state.mwPlanId = null;
     ok("stage6 cleanup removes fixtures", MW.plans().length === 0 && MW.groups(true).length === 0 && MW.exercises(true).length === 0 && Focus.Store.mwOverrides.length === 0);    ok("plural 3 -> plural", S.plural(3, "workout") === "3 workouts", S.plural(3, "workout"));

@@ -577,8 +577,10 @@
       var sel = r.querySelector('[data-f="ex"]');
       if (sel) present[sel.value] = true;
     });
-    var rows = MW().exercises().filter(function (e) { return !present[e.id] && (!query || e.name.toLowerCase().indexOf(query) !== -1); }).slice(0, 8)
-      .map(function (e) {
+    var rows = instanceExerciseChoices().filter(function (e) {
+      return !present[e.id] && (!query || e.name.toLowerCase().indexOf(query) !== -1 ||
+        (e.muscles || []).some(function (m) { return String(m || "").toLowerCase().indexOf(query) !== -1; }));
+    }).map(function (e) {
         return "<button type=\"button\" class=\"mw-addrow\" data-action=\"mw-inst-add\" data-exid=\"" + esc(e.id) + "\" data-name=\"" + esc(e.name) + "\"><b>" + esc(e.name) + "</b><span>Select</span></button>";
       });
     box.innerHTML = rows.length ? rows.join("") : "<p class=\"mw-hint\">No matches — every library exercise is already in this copy, or try another search.</p>";
