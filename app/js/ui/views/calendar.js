@@ -11,6 +11,8 @@
   const St = () => Focus.Stats;
   const state = Focus.UI.state;
   const esc = Focus.UI.esc;
+  const richText = Focus.UI.richText;
+  const richPlain = Focus.UI.richPlain;
   const ICONS = Focus.UI.ICONS;
   const typeBadgesHTML = Focus.UI.typeBadgesHTML;
 
@@ -356,7 +358,7 @@
     const restBlock = rest ? `
       <div class="goal-block" style="margin-top:8px">
         <div class="goal-row ok"><span>🛌 Rest Day</span><b>${all.length ? "inactive — workout wins" : "planned recovery"}</b></div>
-        ${rest.notes ? `<div class="goal-row"><span>Notes</span><b class="rest-note-preview" title="${esc(rest.notes)}">${esc(notePreview(rest.notes))}</b></div>` : ""}
+        ${rest.notes ? `<div class="goal-row"><span>Notes</span><b class="rest-note-preview" title="${esc(richPlain(rest.notes))}">${richText(notePreview(rest.notes))}</b></div>` : ""}
       </div>` : "";
     // One path to train on a rest day: "Add workout" opens the workout form
     // and saving converts the rest (notes kept) — no duplicate button.
@@ -381,9 +383,13 @@
         ${restBlock}
         <div class="day-wk-list">
           ${all.map((w) => {
+            const note = w.notes ? String(w.notes).trim() : "";
             return `
             <div class="wk-item">
-              <span class="type-badges">${typeBadgesHTML(w.type)}</span>
+              <div class="wk-main">
+                <span class="type-badges">${typeBadgesHTML(w.type)}</span>
+                ${note ? `<span class="wk-note-preview" title="${esc(richPlain(note))}">${richText(notePreview(note))}</span>` : ""}
+              </div>
               <div class="wk-actions">
                 <button class="mini-btn" data-action="edit-workout" data-id="${w.id}" title="Edit">${ICONS.pencil}</button>
                 <button class="mini-btn danger" data-action="delete-workout" data-id="${w.id}" title="Delete">${ICONS.trash}</button>
@@ -393,7 +399,7 @@
         </div>
         ${future ? `<div class="chart-empty">Future day — workouts, rest days and measurements can only be logged for today or earlier.</div>` : `
         <div class="day-note-row">
-          ${dayNote ? `<span class="day-note-preview" title="${esc(dayNote)}">${esc(notePreview(dayNote))}</span>` : ""}
+          ${dayNote ? `<span class="day-note-preview" title="${esc(richPlain(dayNote))}">${richText(notePreview(dayNote))}</span>` : ""}
           <button class="btn btn-ghost btn-sm day-note-btn" data-action="open-day-note" data-date="${iso}">📝 ${dayNote ? "Notes" : "Add note"}</button>
         </div>
         <div class="day-actions day-actions-trio">
@@ -417,13 +423,14 @@
       <form id="dayNoteForm">
         <div class="field">
           <label for="dayNoteFull">Notes</label>
-          <textarea class="textarea" id="dayNoteFull" name="note" rows="6" maxlength="1000" placeholder="Add a note for this day…">${esc(note)}</textarea>
+          <textarea class="textarea" id="dayNoteFull" data-rich="1" name="note" rows="6" maxlength="1000" placeholder="Add a note for this day…">${esc(note)}</textarea>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" data-close>Cancel</button>
           <button type="submit" class="btn btn-primary">Save note</button>
         </div>
       </form>`, {
+      onOpen: (m) => Focus.UI.wireRichText(m),
       onSubmit: (f, { close }) => {
         Store().setDayNote(iso, f.querySelector("#dayNoteFull").value).then((saved) => {
           close();

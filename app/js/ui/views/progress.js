@@ -13,6 +13,7 @@
   const UI = () => Focus.UI;
   const state = Focus.UI.state;
   const esc = Focus.UI.esc;
+  const richText = Focus.UI.richText;
   const ICONS = Focus.UI.ICONS;
   const existingMeasTypes = Focus.UI.existingMeasTypes;
   const openModal = Focus.UI.openModal;
@@ -554,7 +555,7 @@
   function measurementRowHTML(r, type) {
     const editLabel = type ? ` aria-label="Edit ${esc(type)} from ${esc(r.date)}"` : "";
     const delLabel = type ? ` aria-label="Delete ${esc(type)} from ${esc(r.date)}"` : "";
-    return `<tr><td><b>${St().prettyDate(r.date)}</b></td><td><b>${St().fmtNum(r.value, 1)}</b> ${esc(r.unit)}</td><td class="meas-note">${r.notes ? esc(r.notes) : "—"}</td><td><div class="wk-actions"><button class="mini-btn" data-action="edit-measurement" data-id="${esc(r.id)}"${editLabel}>${ICONS.pencil}</button><button class="mini-btn danger" data-action="delete-measurement" data-id="${esc(r.id)}"${delLabel}>${ICONS.trash}</button></div></td></tr>`;
+    return `<tr><td><b>${St().prettyDate(r.date)}</b></td><td><b>${St().fmtNum(r.value, 1)}</b> ${esc(r.unit)}</td><td class="meas-note">${r.notes ? richText(r.notes) : "—"}</td><td><div class="wk-actions"><button class="mini-btn" data-action="edit-measurement" data-id="${esc(r.id)}"${editLabel}>${ICONS.pencil}</button><button class="mini-btn danger" data-action="delete-measurement" data-id="${esc(r.id)}"${delLabel}>${ICONS.trash}</button></div></td></tr>`;
   }
 
   function renderProgressTable(analysis) {

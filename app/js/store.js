@@ -911,8 +911,12 @@
         var oldCindyMuscles = ["Cardio", "Back", "Chest", "Legs", "Shoulders", "Core"];
         var curMuscles = Array.isArray(cindy.muscles) ? cindy.muscles : [];
         var isOldCindy = !curMuscles.length || (curMuscles.length === oldCindyMuscles.length && oldCindyMuscles.every(function (m) { return curMuscles.indexOf(m) !== -1; }));
-        if (isOldCindy) {
-          cindy.muscles = ["Mixed"];
+        var oldCindyDesc = "Tom Holland's workout (also known as CrossFit Cindy): 5 pull-ups, 10 push-ups and 15 squats is one round. Repeat for 20 minutes total and see how many rounds you can do.";
+        var newCindyDesc = "Tom Holland's workout (also known as CrossFit Cindy): 5 pull-ups, 10 push-ups and 15 squats is one round. ==Repeat== for ==20 minutes== total and see how many rounds you can do.";
+        var cindyChanged = false;
+        if (isOldCindy) { cindy.muscles = ["Mixed"]; cindyChanged = true; }
+        if (cindy.description === oldCindyDesc) { cindy.description = newCindyDesc; cindyChanged = true; }
+        if (cindyChanged) {
           cindy.updatedAt = nowIso();
           try { await saveMwRecords("gr", [cindy]); } catch (e) { /* keep in memory */ }
           migrated = 1;
