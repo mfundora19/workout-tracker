@@ -46,19 +46,10 @@
 .mw-confirm-warn { background: var(--warn-soft, var(--surface-2)); border: 1px solid var(--warn, var(--border)); border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
 .mw-confirm-warn p { margin: 0 0 8px; font-size: 13px; }
 .mw-picked { font-size: 13px; margin: 0 0 6px; }
-.mw-dayadd-picked { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 7px; min-height: 68px; background: var(--surface-2); border: 1px dashed var(--border); border-radius: var(--radius-sm); padding: 11px 12px; margin-bottom: 10px; font-size: 12.5px; color: var(--text-dim); }
-.mw-dayadd-picked.has-pick { border-style: solid; border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
-.mw-dayadd-picked-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-faint); }
-.mw-dayadd-picked.has-pick .mw-dayadd-picked-label { color: var(--accent); }
-.mw-dayadd-picked-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.mw-dayadd-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--accent); background: var(--surface); border: 1px solid var(--accent); border-radius: 999px; padding: 3px 9px; line-height: 1.3; }
-.mw-dayadd-picked-empty { font-style: italic; color: var(--text-faint); }
-.mw-addrow.is-selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 4px 0 0 var(--accent); }
-.mw-addrow.is-selected b { color: var(--accent); }
-.mw-addrow.is-selected .mw-add { color: var(--accent); font-weight: 800; }
-.mw-addrow.is-added, .mw-addrow:disabled { opacity: .65; cursor: default; border-style: dashed; }
-.mw-addrow.is-added:hover { border-color: var(--border); }
-.mw-addrow.is-added .mw-add { color: var(--text-dim); }
+.mw-addrow.is-selected, .mw-addrow.is-added { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 4px 0 0 var(--accent); }
+.mw-addrow.is-selected b, .mw-addrow.is-added b { color: var(--accent); }
+.mw-addrow.is-selected .mw-add, .mw-addrow.is-added .mw-add { color: var(--accent); font-weight: 800; }
+.mw-addrow:disabled { opacity: .65; cursor: default; border-style: dashed; }
 .mw-today-badge { background: var(--info-soft); color: var(--info); }
 
 /* Daily Plans: seven horizontal day cards, collapsed until opened. */

@@ -114,14 +114,14 @@ flag and notes; empty days are allowed.
 
 - Add complete **groups** (the plan stores a private deep copy of the group
   composition) and **standalone exercises** side by side on any day.
-- The group picker supports selecting several groups at once. The taller
-  selection card shows a `Selected group` / `Selected groups (N)` label with
-  removable chips; selected rows stand out with an accent border, background,
-  left bar and `✓ Selected` label. Clicking a selected row toggles it off.
-  Adding submits all selected groups together and keeps the picker open so
-  more groups can be added to the same day. Groups already in that day stay
-  visible in the list as disabled `✓ Added` rows, and the service rejects a
-  duplicate group in one day with `PLAN_GROUP_DUPLICATE`.
+- The group picker supports selecting several groups at once without a
+  separate `Selected group` summary card. Selected rows are highlighted with
+  an accent border, background, left bar and `✓ Selected`; clicking a
+  highlighted row again deselects it and removes the highlight. Adding submits
+  all selected groups together and keeps the picker open. Groups already in
+  that day stay visible as highlighted `✓ Added` rows; clicking one removes it
+  from that day and removes the highlight. The service rejects a duplicate
+  group in one day with `PLAN_GROUP_DUPLICATE`.
 - Group copies can be customized per plan: replace/add/remove/reorder
   exercises and edit sets, reps/duration and weight — the reusable group and
   every other plan stay untouched. Row actions use icons (`↑`, `↓`, trash)

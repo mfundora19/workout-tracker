@@ -18,7 +18,7 @@
   <script src="../js/myWorkouts/validation.js?v=4"></script>
   <script src="../js/myWorkouts/models.js?v=4"></script>
   <script src="../js/store.js?v=32"></script>
-  <script src="../js/myWorkouts/service.js?v=4"></script>
+  <script src="../js/myWorkouts/service.js?v=5"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=17"></script>
 <script src="../js/insightsEngine.js?v=3"></script>
@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=25"></script>
+  <script src="../js/ui/views/myworkouts.js?v=35"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -1069,52 +1069,47 @@ function dump() {
     Focus.UI.mwToggleDayDetails(mwDayCard0.dataset.dayKey);
     ok("no-anim closes day details directly without height animation", !mwDayCard0.classList.contains("is-open") && mwDayDetails0.style.maxHeight === "");
     document.documentElement.classList.remove("no-anim");
-    // temporary group add: pick + submit unchecked
+    // shared picker rows: add new selections, remove highlighted groups
     Focus.UI.mwOpenDayAdd(mwP5.plan.id, 0, "group");
-    ok("group picker lists reusable groups and starts with a clear empty selection",
+    ok("group picker lists groups without a Selected group summary card",
       !!document.getElementById("mwDayAddForm") &&
+      !document.getElementById("mwDayAddPick") &&
       document.getElementById("mwDayAddResults").textContent.includes("MW5 Group") &&
       document.getElementById("mwDayAddResults").textContent.includes("MW5 Core") &&
       document.getElementById("mwDayAddResults").textContent.includes("MW5 Arm") &&
-      document.getElementById("mwDayAddPick").textContent.includes("No group selected yet"));
-    ok("group picker rows say Select before picking and the selection card is taller",
+      !document.getElementById("modal").textContent.includes("Selected group"));
+    ok("group picker rows start unhighlighted and clickable",
       document.querySelectorAll("#mwDayAddResults .mw-addrow").length === 3 &&
-      Array.from(document.querySelectorAll("#mwDayAddResults .mw-addrow")).every((r) => r.textContent.includes("Select") && !r.disabled) &&
-      parseFloat(getComputedStyle(document.getElementById("mwDayAddPick")).minHeight) >= 64);
+      Array.from(document.querySelectorAll("#mwDayAddResults .mw-addrow")).every((r) => r.textContent.includes("Select") && !r.disabled && !r.classList.contains("is-selected") && !r.classList.contains("is-added")));
     Focus.UI.mwPickDayAdd("group", mwG5.group.id, "MW5 Group");
-    ok("picking a group shows a Selected group summary and a Selected row",
-      document.getElementById("mwDayAddPick").textContent.includes("Selected group") &&
-      document.getElementById("mwDayAddPick").textContent.includes("MW5 Group") &&
-      (() => { const row = document.querySelector("#mwDayAddResults .mw-addrow.is-selected"); return !!row && row.textContent.includes("✓ Selected") && row.getAttribute("aria-pressed") === "true"; })());
+    ok("selecting a group highlights its row and updates the label",
+      (() => { const row = document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5.group.id + '"]'); return !!row && row.classList.contains("is-selected") && !row.classList.contains("is-added") && row.textContent.includes("✓ Selected") && row.getAttribute("aria-pressed") === "true" && !document.getElementById("mwDayAddPick"); })());
     document.getElementById("mwDayAddForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await mwWait();
     ok("unchecked add lands as a current-week override only",
       MW.templateDay(mwP5.plan.id, 0).items.length === 0 && MW.effectiveDay(mwP5.plan.id, 0).day.items.length === 1 && MW.effectiveDay(mwP5.plan.id, 0).overridesApplied === 1);
     ok("override carries a deep copy of the group",
       MW.effectiveDay(mwP5.plan.id, 0).day.items[0].instance.items.length === 2 && MW.getGroup(mwG5.group.id).items.length === 2);
-    ok("group add keeps the picker open, clears the selection and marks the group Added",
+    ok("group add keeps the picker open and leaves added rows highlighted",
       !document.getElementById("modalBackdrop").hidden &&
       !!document.getElementById("mwDayAddForm") &&
-      document.getElementById("mwDayAddPick").textContent.includes("No group selected yet") &&
+      !document.getElementById("mwDayAddPick") &&
       document.querySelectorAll("#mwDayAddResults .mw-addrow").length === 3 &&
-      !!document.querySelector("#mwDayAddResults .mw-addrow.is-added[disabled]") &&
-      document.getElementById("mwDayAddResults").textContent.includes("✓ Added") &&
-      document.getElementById("mwDayAddResults").textContent.includes("MW5 Group"));
+      (() => { const row = document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5.group.id + '"]'); return !!row && row.classList.contains("is-added") && row.classList.contains("is-selected") && !row.disabled && row.textContent.includes("✓ Added") && row.getAttribute("aria-pressed") === "true"; })());
     // select multiple groups at once and add them together
     Focus.UI.mwPickDayAdd("group", mwG5b.group.id, "MW5 Core");
     Focus.UI.mwPickDayAdd("group", mwG5c.group.id, "MW5 Arm");
-    ok("group picker supports selecting multiple groups with a distinct selection summary",
-      document.getElementById("mwDayAddPick").textContent.includes("Selected groups (2)") &&
-      document.getElementById("mwDayAddPick").textContent.includes("MW5 Core") &&
-      document.getElementById("mwDayAddPick").textContent.includes("MW5 Arm") &&
-      document.querySelectorAll("#mwDayAddResults .mw-addrow.is-selected").length === 2 &&
-      Array.from(document.querySelectorAll("#mwDayAddResults .mw-addrow.is-selected")).every((r) => r.getAttribute("aria-pressed") === "true" && r.textContent.includes("✓ Selected")) &&
-      Array.from(document.querySelectorAll("#mwDayAddResults .mw-addrow:not(.is-selected):not(.is-added)")).every((r) => r.textContent.includes("Select") && !r.textContent.includes("✓ Selected")));
+    ok("group picker supports selecting multiple groups with highlighted rows",
+      document.querySelectorAll("#mwDayAddResults .mw-addrow.is-selected:not(.is-added)").length === 2 &&
+      document.querySelectorAll("#mwDayAddResults .mw-addrow.is-added.is-selected").length === 1 &&
+      Array.from(document.querySelectorAll("#mwDayAddResults .mw-addrow.is-selected:not(.is-added)")).every((r) => r.getAttribute("aria-pressed") === "true" && r.textContent.includes("✓ Selected")) &&
+      document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5b.group.id + '"]').classList.contains("is-selected") &&
+      document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5c.group.id + '"]').classList.contains("is-selected") &&
+      !document.getElementById("mwDayAddPick"));
     Focus.UI.mwPickDayAdd("group", mwG5c.group.id, "MW5 Arm");
-    ok("clicking a selected group deselects it from the multi-selection",
-      document.getElementById("mwDayAddPick").textContent.includes("Selected group") &&
-      !document.getElementById("mwDayAddPick").textContent.includes("MW5 Arm") &&
-      document.querySelectorAll("#mwDayAddResults .mw-addrow.is-selected").length === 1);
+    ok("clicking a selected group again deselects it and removes the highlight",
+      (() => { const row = document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5c.group.id + '"]'); return !!row && !row.classList.contains("is-selected") && !row.textContent.includes("✓ Selected") && row.getAttribute("aria-pressed") === "false" && row.textContent.includes("Select"); })() &&
+      document.querySelectorAll("#mwDayAddResults .mw-addrow.is-selected:not(.is-added)").length === 1);
     Focus.UI.mwPickDayAdd("group", mwG5c.group.id, "MW5 Arm");
     document.getElementById("mwDayAddForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await new Promise((r) => setTimeout(r, 350));
@@ -1123,11 +1118,27 @@ function dump() {
       MW.effectiveDay(mwP5.plan.id, 0).overridesApplied === 3 &&
       MW.templateDay(mwP5.plan.id, 0).items.length === 0 &&
       !document.getElementById("modalBackdrop").hidden &&
-      document.querySelectorAll("#mwDayAddResults .mw-addrow.is-added[disabled]").length === 3);
-    ok("added groups stay visible in the picker list as disabled Added rows",
+      document.querySelectorAll("#mwDayAddResults .mw-addrow.is-added.is-selected").length === 3);
+    ok("added groups stay visible and highlighted in the picker",
       document.querySelectorAll("#mwDayAddResults .mw-addrow").length === 3 &&
-      Array.from(document.querySelectorAll("#mwDayAddResults .mw-addrow")).every((r) => r.disabled && r.classList.contains("is-added")) &&
+      Array.from(document.querySelectorAll("#mwDayAddResults .mw-addrow")).every((r) => !r.disabled && r.classList.contains("is-added") && r.classList.contains("is-selected") && r.textContent.includes("✓ Added")) &&
       MW.effectiveDay(mwP5.plan.id, 0).day.items.every((it) => it.kind === "group"));
+    // click a highlighted added group to remove it from the day
+    Focus.UI.mwPickDayAdd("group", mwG5b.group.id, "MW5 Core");
+    await new Promise((r) => setTimeout(r, 350));
+    ok("clicking a highlighted group removes it from the day and clears the highlight",
+      MW.effectiveDay(mwP5.plan.id, 0).day.items.length === 2 &&
+      !MW.effectiveDay(mwP5.plan.id, 0).day.items.some((it) => it.instance && it.instance.groupId === mwG5b.group.id) &&
+      (() => { const row = document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5b.group.id + '"]'); return !!row && !row.disabled && !row.classList.contains("is-added") && !row.classList.contains("is-selected") && row.getAttribute("aria-pressed") === "false" && row.textContent.includes("Select"); })() &&
+      !document.getElementById("modalBackdrop").hidden);
+    Focus.UI.mwPickDayAdd("group", mwG5b.group.id, "MW5 Core");
+    ok("a removed group can be selected again for adding",
+      (() => { const row = document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5b.group.id + '"]'); return !!row && row.classList.contains("is-selected") && !row.classList.contains("is-added") && row.getAttribute("aria-pressed") === "true"; })());
+    document.getElementById("mwDayAddForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 350));
+    ok("re-added group returns to the day highlighted",
+      MW.effectiveDay(mwP5.plan.id, 0).day.items.length === 3 &&
+      (() => { const row = document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5b.group.id + '"]'); return !!row && row.classList.contains("is-added") && row.classList.contains("is-selected"); })());
     const mwDup = await MW.saveDayMutation(mwP5.plan.id, 0, { op: "add-item", payload: { item: MW.buildGroupDayItem(mwG5.group.id) }, target: "day" }, true);
     ok("a duplicate group in the same day is rejected by the service",
       !mwDup.ok && mwDup.code === "PLAN_GROUP_DUPLICATE" && MW.templateDay(mwP5.plan.id, 0).items.length === 0 &&
