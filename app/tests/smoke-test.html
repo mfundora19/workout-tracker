@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=5"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=21"></script>
+  <script src="../js/ui/views/myworkouts.js?v=22"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -768,6 +768,8 @@ function dump() {
     Focus.UI.closeModal();
     Focus.UI.mwOpenExerciseForm(null);
     ok("exercise form keeps name the only required field", !!document.getElementById("mwExForm") && document.getElementById("mwExName").required && !document.getElementById("mwExDifficulty").required);
+    ok("exercise form packs target muscles as a collapsed optional field", (() => { const d = document.querySelector("#mwExForm .mw-form-coll"); return !!d && !d.open && d.querySelector("summary").textContent.trim().startsWith("Target muscle groups") && d.querySelectorAll('input[name="muscles"]').length > 0; })());
+    ok("exercise target muscles are alphabetical", (() => { const vals = [...document.querySelectorAll('#mwExForm input[name="muscles"]')].map(c => c.value); return vals.length > 0 && vals.join("|") === vals.slice().sort((a, b) => a.localeCompare(b)).join("|"); })());
     Focus.UI.closeModal();
     // cleanup: unreference, delete, reset UI state
     await MW.removeGroupEntry(mwG.group.id, mwG.group.items[0].refId);
@@ -845,6 +847,8 @@ function dump() {
     Focus.UI.mwOpenGroupEditor(mwGE.group.id);
     ok("group editor opens with entries", !!document.getElementById("mwGrForm") && document.querySelectorAll("#mwGrEntries .mw-entry").length === 2);
     ok("group editor offers target muscles including Mixed", !!document.querySelector('#mwGrForm input[name="muscles"][value="Mixed"]') && !!document.getElementById("mwGrMusclesCustom") && document.querySelector('#mwGrForm input[name="muscles"][value="Back"]').checked);
+    ok("group target muscles collapse as an optional field open on edit", (() => { const d = document.querySelector("#mwGrForm .mw-form-coll"); return !!d && d.open && d.querySelector("summary").textContent.trim().startsWith("Target muscle groups"); })());
+    ok("group target muscles are alphabetical", (() => { const vals = [...document.querySelectorAll('#mwGrForm input[name="muscles"]')].map(c => c.value); return vals.length > 0 && vals.join("|") === vals.slice().sort((a, b) => a.localeCompare(b)).join("|"); })());
     ok("group editor is wide (all row fields fit)", document.getElementById("modal").classList.contains("wide"));
     const mwGrGrid = document.querySelector("#mwGrEntries .mw-entry-grid");
     const mwGrUnit = document.querySelector('#mwGrEntries [data-f="weightUnit"]');
