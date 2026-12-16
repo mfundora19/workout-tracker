@@ -370,8 +370,13 @@
 
   function planDayOverrides(planId, weekId, dayIndex) {
     return (S().mwOverrides || [])
-      .filter(function (o) { return o.planId === planId && o.weekId === weekId && o.dayIndex === dayIndex; })
-      .sort(function (a, b) { return a.createdAt < b.createdAt ? -1 : 1; });
+      .map(function (o, i) { return { o: o, i: i }; })
+      .filter(function (x) { return x.o.planId === planId && x.o.weekId === weekId && x.o.dayIndex === dayIndex; })
+      .sort(function (a, b) {
+        if (a.o.createdAt === b.o.createdAt) return a.i - b.i;
+        return a.o.createdAt < b.o.createdAt ? -1 : 1;
+      })
+      .map(function (x) { return x.o; });
   }
 
   /** Template day (no overrides applied). */
@@ -606,6 +611,15 @@
         }
         if (p.item.kind === "group" && !getGroup(p.item.refId)) {
           return fail("PLAN_ITEM_REFERENCE_INVALID", "This group no longer exists.");
+        }
+        if (p.item.kind === "group") {
+          var gid = p.item.refId || (p.item.instance && p.item.instance.groupId);
+          var duplicate = (eff.items || []).some(function (it) {
+            return it.kind === "group" && (it.refId === gid || !!(it.instance && it.instance.groupId === gid));
+          });
+          if (duplicate) {
+            return fail("PLAN_GROUP_DUPLICATE", "This group is already in this day.");
+          }
         }
         if (p.item.kind === "exercise" && !getExercise(p.item.refId)) {
           return fail("PLAN_ITEM_REFERENCE_INVALID", "This exercise no longer exists.");

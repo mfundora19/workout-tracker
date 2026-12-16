@@ -65,15 +65,13 @@
     var eff = MW().effectiveWeek(plan.id, weekId);
     var todayIdx = weekdayToday();
     var isDefault = MW().getDefaultPlanId() === plan.id;
-    var opts = plans.map(function (p) {
-      return "<option value=\"" + esc(p.id) + "\"" + (p.id === plan.id ? " selected" : "") + ">" + esc(p.name) + (MW().getDefaultPlanId() === p.id ? " ★" : "") + "</option>";
+    var planPicks = plans.map(function (p) {
+      return "<button type=\"button\" class=\"mw-plan-menu-item mw-plan-pick-item\" role=\"menuitemradio\" aria-checked=\"" + (p.id === plan.id ? "true" : "false") + "\" data-action=\"mw-plan-pick\" data-id=\"" + esc(p.id) + "\"><span class=\"mw-plan-pick-name\">" + esc(p.name) + "</span>" + (p.id === plan.id ? icon("check") : "") + "</button>";
     }).join("");
     var week = "";
     for (var di = 0; di < 7; di++) week += dayCardHTML(plan, di, MW().effectiveDay(plan.id, di, weekId), di === todayIdx);
     var days = week;
-    return "\n      <div class=\"card mw-planbar\">\n        <div class=\"mw-planbar-row\">\n          <label class=\"field\" style=\"margin:0;flex:1;min-width:180px\"><span>Weekly Plan</span>\n            <select class=\"select\" id=\"mwPlanSelect\">" + opts + "</select>\n          </label>\n          " + (isDefault
-            ? "<span class=\"badge mw-default-badge\">★ Default</span>"
-            : "<button class=\"btn btn-ghost btn-sm\" data-action=\"mw-set-default\" data-id=\"" + esc(plan.id) + "\">Set as Default</button>") + "\n        </div>\n        " + (plan.description ? "<p class=\"desc\">" + richText(plan.description) + "</p>" : "") + "\n        <div class=\"mw-plan-actions\">\n          <button class=\"btn btn-ghost btn-sm\" data-action=\"mw-plan-create\">" + icon("plus") + " New</button>\n          <button class=\"btn btn-ghost btn-sm\" data-action=\"mw-plan-edit\" data-id=\"" + esc(plan.id) + "\">" + icon("pencil") + " Edit</button>\n          <button class=\"btn btn-ghost btn-sm\" data-action=\"mw-plan-duplicate\" data-id=\"" + esc(plan.id) + "\">⧉ Duplicate</button>\n          <button class=\"btn btn-ghost btn-sm mw-danger-link\" data-action=\"mw-plan-delete\" data-id=\"" + esc(plan.id) + "\">" + icon("trash") + " Delete</button>\n        </div>\n      </div>\n      <div class=\"mw-week\">" + days + "</div>";
+    return "\n      <div class=\"mw-daily-head\">\n        <div class=\"mw-plan-switcher\">\n          <div class=\"mw-plan-select-wrap\">\n            <details class=\"mw-plan-picker\" id=\"mwPlanPicker\">\n              <summary class=\"mw-plan-select\" id=\"mwPlanSelect\" aria-label=\"Weekly plan: " + esc(plan.name) + "\" title=\"Switch weekly plan\"><span class=\"mw-plan-select-label\" id=\"mwPlanSelectLabel\"><span class=\"mw-plan-select-text\">" + esc(plan.name) + "</span></span><span class=\"mw-plan-select-caret\" aria-hidden=\"true\">" + ICONS.chevron + "</span></summary>\n              <div class=\"mw-plan-menu mw-plan-picker-menu\" role=\"menu\" aria-label=\"Weekly plans\">\n                <div class=\"mw-plan-menu-head\"><span>Weekly plans</span></div>\n                " + planPicks + "\n              </div>\n            </details>\n          </div>\n          <details class=\"mw-plan-options\" id=\"mwPlanOptions\">\n            <summary class=\"mw-gear-btn\" title=\"Weekly plan options\" aria-label=\"Weekly plan options\">" + ICONS.gear + "</summary>\n            <div class=\"mw-plan-menu\" role=\"menu\">\n              <div class=\"mw-plan-menu-head\"><span>Plan options</span></div>\n              <button type=\"button\" class=\"mw-plan-menu-item\" role=\"menuitem\" data-action=\"mw-plan-create\">" + icon("plus") + " New plan</button>\n              <button type=\"button\" class=\"mw-plan-menu-item\" role=\"menuitem\" data-action=\"mw-plan-edit\" data-id=\"" + esc(plan.id) + "\">" + icon("pencil") + " Edit plan</button>\n              <button type=\"button\" class=\"mw-plan-menu-item\" role=\"menuitem\" data-action=\"mw-plan-duplicate\" data-id=\"" + esc(plan.id) + "\">⧉ Duplicate plan</button>\n              " + (!isDefault ? "<button type=\"button\" class=\"mw-plan-menu-item\" role=\"menuitem\" data-action=\"mw-set-default\" data-id=\"" + esc(plan.id) + "\">" + icon("check") + " Set as main plan</button>" : "") + "\n              <div class=\"mw-plan-menu-sep\" role=\"separator\"></div>\n              <button type=\"button\" class=\"mw-plan-menu-item danger\" role=\"menuitem\" data-action=\"mw-plan-delete\" data-id=\"" + esc(plan.id) + "\">" + icon("trash") + " Delete plan</button>\n            </div>\n          </details>\n        </div>\n      </div>\n      <div class=\"mw-week\">" + days + "</div>";
   }
 
   function weekdayToday() {
@@ -85,22 +83,50 @@
 
   /* ---------------- Daily Plans composition (Stage 5: manage days) ---------------- */
 
+  function daySummaryText(day) {
+    if (day.rest) return "Planned rest";
+    var items = day.items || [];
+    if (!items.length) return "Nothing planned";
+    if (items.length === 1) {
+      if (items[0].kind === "group") {
+        var n = ((items[0].instance && items[0].instance.items) || []).length;
+        return "1 group · " + n + " exercise" + (n === 1 ? "" : "s");
+      }
+      return "1 exercise";
+    }
+    var total = 0;
+    items.forEach(function (it) {
+      total += it.kind === "group" ? ((it.instance && it.instance.items) || []).length : 1;
+    });
+    return items.length + " blocks · " + total + " exercise" + (total === 1 ? "" : "s");
+  }
+
   function dayCardHTML(plan, idx, eff, isToday) {
     var day = eff.day;
     var D = Focus.MyWorkoutsDates;
-    var name = D ? D.DAY_NAMES[idx] : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][idx];
-    var head = "<div class=\"mw-day-head\"><b>" + esc(name) + "</b><span class=\"mw-day-badges\">" +
+    var name = D ? D.DAY_NAMES[idx] : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][idx];
+    var shortName = D ? D.DAY_SHORT[idx] : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][idx];
+    var key = plan.id + ":" + idx;
+    var openMap = state.mwDayOpen || {};
+    var open = Object.prototype.hasOwnProperty.call(openMap, key) ? openMap[key] === true : isToday;
+    var detailsId = "mwDayDetails-" + idx;
+    var temp = eff.overridesApplied > 0;
+    var head = "<div class=\"mw-row-main mw-day-head\" data-action=\"mw-day-toggle\" data-day-key=\"" + esc(key) + "\" role=\"button\" tabindex=\"0\" aria-expanded=\"" + (open ? "true" : "false") + "\" aria-controls=\"" + detailsId + "\">" +
+      "<div class=\"mw-day-title\"><span class=\"mw-day-mark\" aria-hidden=\"true\">" + esc(shortName) + "</span>" +
+      "<div class=\"mw-day-title-text\"><b class=\"mw-day-name\">" + esc(name) + "</b>" +
+      "<p class=\"desc mw-day-summary\">" + esc(daySummaryText(day)) + (day.notes ? " <span class=\"mw-day-flag\" title=\"Has day notes\" aria-label=\"Has day notes\">📝</span>" : "") + "</p></div></div>" +
+      "<div class=\"mw-row-actions mw-day-head-actions\">" +
       (isToday ? "<span class=\"badge mw-today-badge\">Today</span>" : "") +
-      (eff.overridesApplied ? "<span class=\"badge mw-temp-badge\" title=\"Temporary tweaks for this week only.\">This week</span>" : "") +
-      "</span></div>";
+      icon("chevron", "mw-day-chev") +
+      "</div></div>";
     var body;
     if (day.rest) {
       body = "<div class=\"mw-restday\">Planned rest</div>" +
         (day.notes ? "<p class=\"mw-day-notes\">" + richText(day.notes) + "</p>" : "");
     } else {
       var items = (day.items || []).slice().sort(function (a, b) { return a.order - b.order; });
-      body = items.length ? items.map(function (it) { return dayItemHTML(plan, idx, it); }).join("") :
-        "<div class=\"mw-empty-day\">Nothing planned.</div>";
+      body = items.length ? "<div class=\"mw-day-items\">" + items.map(function (it) { return dayItemHTML(plan, idx, it, isToday); }).join("") + "</div>" :
+        "<p class=\"mw-empty-day\">Nothing planned yet. Add a group or an exercise below.</p>";
       if (day.notes) body += "<p class=\"mw-day-notes\">" + richText(day.notes) + "</p>";
     }
     var ctrls = "<div class=\"mw-day-controls\">" +
@@ -111,30 +137,42 @@
         : "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-rest\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" data-rest=\"1\">Rest</button>") +
       "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-notes\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\">Notes</button>" +
       "</div>";
-    return "<div class=\"card mw-day" + (isToday ? " is-today" : "") + "\" data-mw-day=\"" + idx + "\">" + head + body + ctrls + "</div>";
+    return "<div class=\"card mw-row mw-day" + (isToday ? " is-today" : "") + (temp ? " has-temp" : "") + (day.rest ? " is-rest" : "") + (open ? " is-open" : "") + "\" data-mw-day=\"" + idx + "\" data-day-key=\"" + esc(key) + "\"" + (temp ? " title=\"Temporary tweaks for this week only.\"" : "") + ">" +
+      head +
+      "<div class=\"mw-day-details\" id=\"" + detailsId + "\" aria-hidden=\"" + (open ? "false" : "true") + "\"><div class=\"mw-day-details-inner\">" + body + ctrls + "</div></div></div>";
   }
 
-  function dayItemHTML(plan, dayIdx, it) {
+  function dayItemHTML(plan, dayIdx, it, isToday) {
     var ctrls = "<div class=\"mw-item-controls\">" +
-      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-move\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\" data-dir=\"-1\" data-order=\"" + it.order + "\" data-name=\"" + esc(itemLabel(it)) + "\">Up</button>" +
-      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-move\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\" data-dir=\"1\" data-order=\"" + it.order + "\" data-name=\"" + esc(itemLabel(it)) + "\">Down</button>" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-move\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\" data-dir=\"-1\" data-order=\"" + it.order + "\" data-name=\"" + esc(itemLabel(it)) + "\" title=\"Move up\" aria-label=\"Move up\">↑</button>" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-move\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\" data-dir=\"1\" data-order=\"" + it.order + "\" data-name=\"" + esc(itemLabel(it)) + "\" title=\"Move down\" aria-label=\"Move down\">↓</button>" +
       (it.kind === "exercise"
         ? "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-edit-ex\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\">Edit</button>"
         : "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-customize\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\" title=\"Customize this plan copy\">Customize</button>") +
-      "<button type=\"button\" class=\"mini-btn danger\" data-action=\"mw-day-remove\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\" data-name=\"" + esc(itemLabel(it)) + "\">Del</button>" +
+      "<button type=\"button\" class=\"mini-btn danger\" data-action=\"mw-day-remove\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\" data-name=\"" + esc(itemLabel(it)) + "\" title=\"Remove\" aria-label=\"Remove\">" + icon("trash") + "</button>" +
       "</div>";
     if (it.kind === "group") {
       var gname = (it.instance && it.instance.groupName) || "Group";
       var entries = (it.instance && it.instance.items ? it.instance.items : []).slice().sort(function (a, b) { return a.order - b.order; });
-      var detail = entries.length ? "<details class=\"mw-inst\"><summary>" + entries.length + " exercises</summary><ul>" +
-        entries.map(function (e) {
-          var ex = MW().getExercise(e.exerciseId);
-          return "<li><b>" + esc(ex ? ex.name : "Missing") + "</b><span>" + esc(Focus.MyWorkoutsModels.configSummary(e)) + "</span></li>";
-        }).join("") + "</ul></details>" : "";
-      return "<div class=\"mw-day-item\"><div class=\"mw-item mw-item-group\"><span>" + esc(gname) + "</span></div>" + detail + ctrls + "</div>";
+      var gKey = plan.id + ":" + dayIdx + ":" + it.itemId;
+      var gOpenMap = state.mwDayGroupOpen || {};
+      var gOpen = Object.prototype.hasOwnProperty.call(gOpenMap, gKey) ? gOpenMap[gKey] === true : isToday === true;
+      var gDetailsId = "mwDayGroupDetails-" + esc(it.itemId) + "-" + dayIdx;
+      var detail = entries.length ? "<ul class=\"mw-day-inst-list\">" + entries.map(function (e) {
+        var ex = MW().getExercise(e.exerciseId);
+        return "<li><span class=\"mw-day-inst-name\">" + esc(ex ? ex.name : "Missing") + "</span><span class=\"mw-day-inst-cfg\">" + groupItemConfigHTML(e) + "</span>" +
+          (e.notes ? "<p class=\"mw-day-inst-note\"><b>Note:</b> " + richText(e.notes) + "</p>" : "") + "</li>";
+      }).join("") + "</ul>" : "<p class=\"mw-empty-day\">No exercises in this group copy.</p>";
+      return "<div class=\"mw-day-item\"><div class=\"mw-day-item-card mw-day-group-card" + (gOpen ? " is-open" : "") + "\" data-group-key=\"" + esc(gKey) + "\">" +
+        "<div class=\"mw-day-group-head\" data-action=\"mw-day-group-toggle\" data-group-key=\"" + esc(gKey) + "\" role=\"button\" tabindex=\"0\" aria-expanded=\"" + (gOpen ? "true" : "false") + "\" aria-controls=\"" + gDetailsId + "\">" +
+        "<span class=\"mw-item-name\">" + esc(gname) + "</span>" + icon("chevron", "mw-day-group-chev") + "</div>" +
+        "<div class=\"mw-day-group-details\" id=\"" + gDetailsId + "\" aria-hidden=\"" + (gOpen ? "false" : "true") + "\"><div class=\"mw-day-group-details-inner\">" + detail + "</div></div>" +
+        "</div>" + ctrls + "</div>";
     }
     var ex = MW().getExercise(it.refId);
-    return "<div class=\"mw-day-item\"><div class=\"mw-item mw-item-ex\"><span>" + esc(ex ? ex.name : "Missing") + "</span><span class=\"mw-item-sub\">" + esc(Focus.MyWorkoutsModels.configSummary(it.config || {})) + "</span></div>" + ctrls + "</div>";
+    return "<div class=\"mw-day-item\"><div class=\"mw-day-item-card\">" +
+      "<div class=\"mw-item mw-item-ex\"><span class=\"mw-item-kind\">Exercise</span><span class=\"mw-item-name\">" + esc(ex ? ex.name : "Missing") + "</span><span class=\"mw-item-sub\">" + groupItemConfigHTML(it.config || {}) + "</span></div>" +
+      "</div>" + ctrls + "</div>";
   }
 
   function itemLabel(it) {
@@ -157,6 +195,7 @@
   }
 
   var pendingScope = null;
+  var dayAddGroupSelection = [];
 
   function permBoxHTML() {
     return "<label class=\"mw-check mw-perm\"><input type=\"checkbox\" id=\"mwPermBox\"> <span><b>Save to the Weekly Plan permanently</b><br><span class=\"mw-scope-hint\">Checked: this week and future uses. Unchecked: only this week.</span></span></label>";
@@ -177,19 +216,21 @@
       if (!pendingScope) return;
       var box = document.getElementById("mwScopeConfirm");
       if (box) box.hidden = true;
-      submitDayMutation(pendingScope.planId, pendingScope.dayIndex, pendingScope.mut, pendingScope.ctl, true);
+      if (pendingScope.muts) submitDayMutations(pendingScope.planId, pendingScope.dayIndex, pendingScope.muts, pendingScope.ctl, true, pendingScope.opts);
+      else submitDayMutation(pendingScope.planId, pendingScope.dayIndex, pendingScope.mut, pendingScope.ctl, true, pendingScope.opts);
       pendingScope = null;
     });
   }
 
-  function submitDayMutation(planId, dayIndex, mut, ctl, confirmed) {
+  function submitDayMutation(planId, dayIndex, mut, ctl, confirmed, opts) {
+    opts = opts || {};
     var box = document.getElementById("mwPermBox");
     var permanent = !!(box && box.checked);
     var err = document.getElementById("mwScopeError");
     if (confirmed) mut = Object.assign({}, mut, { confirmed: true });
     MW().saveDayMutation(planId, dayIndex, mut, permanent).then(function (res) {
       if (!res.ok && res.needsConfirm) {
-        pendingScope = { planId: planId, dayIndex: dayIndex, mut: mut, ctl: ctl };
+        pendingScope = { planId: planId, dayIndex: dayIndex, mut: mut, ctl: ctl, opts: opts };
         var msg = document.getElementById("mwScopeConfirmMsg");
         var warn = document.getElementById("mwScopeConfirm");
         if (msg) msg.textContent = res.message;
@@ -197,9 +238,47 @@
         return;
       }
       if (!res.ok) { if (err) { err.textContent = res.message; err.hidden = false; } return; }
-      ctl.close();
-      Focus.UI.toast(res.permanent ? "Saved to the Weekly Plan" : "Saved for this week only");
+      if (!opts.stayOpen) ctl.close();
+      Focus.UI.toast(opts.toast || (res.permanent ? "Saved to the Weekly Plan" : "Saved for this week only"));
+      if (typeof opts.onSuccess === "function") opts.onSuccess(res);
     });
+  }
+
+  function submitDayMutations(planId, dayIndex, muts, ctl, confirmed, opts) {
+    opts = opts || {};
+    muts = muts || [];
+    var box = document.getElementById("mwPermBox");
+    var permanent = !!(box && box.checked);
+    var err = document.getElementById("mwScopeError");
+    if (confirmed) muts = muts.map(function (m) { return Object.assign({}, m, { confirmed: true }); });
+    var total = muts.length;
+    var doneCount = 0;
+    function run(i) {
+      if (i >= total) {
+        if (!opts.stayOpen) ctl.close();
+        Focus.UI.toast(opts.toast || (permanent ? "Saved to the Weekly Plan" : "Saved for this week only"));
+        if (typeof opts.onSuccess === "function") opts.onSuccess({ ok: true, permanent: permanent, count: total });
+        return;
+      }
+      return MW().saveDayMutation(planId, dayIndex, muts[i], permanent).then(function (res) {
+        if (!res.ok && res.needsConfirm) {
+          pendingScope = { planId: planId, dayIndex: dayIndex, muts: muts.slice(i), ctl: ctl, opts: opts };
+          var msg = document.getElementById("mwScopeConfirmMsg");
+          var warn = document.getElementById("mwScopeConfirm");
+          if (msg) msg.textContent = res.message;
+          if (warn) warn.hidden = false;
+          return;
+        }
+        if (!res.ok) {
+          if (err) { err.textContent = res.message; err.hidden = false; }
+          if (doneCount > 0 && typeof opts.onSuccess === "function") opts.onSuccess({ ok: true, partial: true, permanent: permanent, count: doneCount });
+          return;
+        }
+        doneCount++;
+        return run(i + 1);
+      });
+    }
+    return run(0);
   }
 
   function scopeDayName(planId, dayIndex) {
@@ -209,75 +288,221 @@
     return (p ? p.name : "Plan") + " - " + dn;
   }
 
+  function findDayGroupItem(planId, dayIndex, refId) {
+    try {
+      var eff = MW().effectiveDay(planId, Number(dayIndex)).day;
+      var items = (eff && eff.items) || [];
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        if (it.kind === "group" && (it.refId === refId || !!(it.instance && it.instance.groupId === refId))) return it;
+      }
+    } catch (e) { /* keep the picker usable */ }
+    return null;
+  }
+
   function openDayAdd(planId, dayIndex, kind) {
     var isGroup = kind === "group";
-    Focus.UI.openModal("\n      <h2>" + (isGroup ? "Add a workout group" : "Add a standalone exercise") + "</h2>\n      <p class=\"modal-sub\">" + esc(scopeDayName(planId, dayIndex)) + "</p>\n      <form id=\"mwDayAddForm\">\n        <div class=\"field\"><label for=\"mwDayAddSearch\">Search</label>\n          <input class=\"input\" id=\"mwDayAddSearch\" type=\"search\" placeholder=\"Type to filter\" autocomplete=\"off\"></div>\n        <div id=\"mwDayAddPick\">" + (isGroup ? "" : "<input type=\"hidden\" id=\"mwDayExId\" value=\"\">") + "</div>\n        <div id=\"mwDayAddResults\" class=\"mw-addresults\"></div>" +
-        (isGroup ? "" : "<div class=\"field\" id=\"mwDayExCfgWrap\" hidden><label>Settings for this plan <span class=\"mw-opt\">(optional)</span></label>" + exConfigFieldsHTML("mwDayEx") + "</div>") +
-        scopeShellHTML("", isGroup ? "Add to day" : "Add exercise") + "\n      </form>", {
-      wide: !isGroup, // plan exercise settings need the roomy row layout; the group picker stays compact
+    var modalTitle = isGroup ? "Add a workout group" : "Add standalone exercises";
+    var modalSub = esc(scopeDayName(planId, dayIndex)) + (isGroup
+      ? ". Click groups to select or deselect them for adding, or click a highlighted group to remove it from this day."
+      : ". Pick exercises from the library and set sets, reps or duration, and weight. This adds them only to this day.");
+    var body = isGroup
+      ? "\n        <div class=\"field\"><label for=\"mwDayAddSearch\">Search</label>\n          <input class=\"input\" id=\"mwDayAddSearch\" type=\"search\" placeholder=\"Type to filter\" autocomplete=\"off\"></div>\n        <div id=\"mwDayAddResults\" class=\"mw-addresults\"></div>"
+      : "\n        <div class=\"field mw-gr-section mw-inst-add-section\"><label for=\"mwDayAddSearch\">Workouts</label>\n          <div class=\"mw-exbox mw-gr-addbox mw-inst-addbox\">\n            <input class=\"input mw-searchrow\" id=\"mwDayAddSearch\" type=\"search\" placeholder=\"Find a workout to add\" aria-label=\"Find a workout to add\" autocomplete=\"off\">\n            <div id=\"mwDayAddResults\" class=\"mw-addresults\"></div>\n          </div>\n        </div>\n        <div class=\"field mw-gr-section mw-inst-sel-section\"><label>Selected <span class=\"mw-gr-selcount\" id=\"mwDayAddSelCount\">0</span></label>\n          <div class=\"mw-exbox mw-gr-selbox mw-inst-selbox\">\n            <div id=\"mwDayExEntries\"></div>\n            <p class=\"mw-hint\" id=\"mwDayAddEmptyHint\">Pick one or more exercises above to add them to this day.</p>\n          </div>\n        </div>";
+    Focus.UI.openModal("\n      <h2>" + modalTitle + "</h2>\n      <p class=\"modal-sub\">" + modalSub + "</p>\n      <form id=\"mwDayAddForm\" data-plan=\"" + esc(planId) + "\" data-day=\"" + dayIndex + "\">\n        " + body + "\n        " +
+        scopeShellHTML("", isGroup ? "Done" : "Add exercises") + "\n      </form>", {
+      wide: !isGroup, // exercise rows need the roomy layout; the group picker stays compact
       onOpen: function () {
-        refreshDayAddResults(planId, isGroup, "");
-        document.getElementById("mwDayAddSearch").addEventListener("input", function (e) {
-          refreshDayAddResults(planId, isGroup, e.target.value);
-        });
+        var search = document.getElementById("mwDayAddSearch");
+        if (isGroup) {
+          dayAddGroupSelection = [];
+          refreshDayAddResults(planId, dayIndex, true, "");
+          search.addEventListener("input", function (e) { refreshDayAddResults(planId, dayIndex, true, e.target.value); });
+        } else {
+          refreshDayExAddResults("");
+          search.addEventListener("input", function (e) { refreshDayExAddResults(e.target.value); });
+          var dayEntries = document.getElementById("mwDayExEntries");
+          if (dayEntries) {
+            dayEntries.addEventListener("change", function (e) {
+              if (e.target.matches && e.target.matches('[data-f="ex"]')) {
+                refreshDayExAddResults(search ? search.value : "");
+                return;
+              }
+              if (!e.target.matches || !e.target.matches('[data-f="mode"]')) return;
+              var row = e.target.closest(".mw-entry");
+              if (!row) return;
+              row.querySelector('[data-for="reps"]').hidden = e.target.value !== "reps";
+              row.querySelector('[data-for="duration"]').hidden = e.target.value !== "duration";
+            });
+          }
+          var dayForm = document.getElementById("mwDayAddForm");
+          if (dayForm) dayForm.addEventListener("keydown", function (e) {
+            if (e.target && e.target.matches && e.target.matches('select[data-f="ex"]')) typeAheadExercise(e.target, e);
+          });
+        }
         wireScopeConfirm();
       },
       onSubmit: function (f, ctl) {
         var err = f.querySelector("#mwScopeError");
         if (isGroup) {
-          var gid = f.querySelector("#mwDayAddPick").dataset.groupId;
-          if (!gid) { err.textContent = "Pick a group from the list first."; err.hidden = false; return; }
-          var gitem = MW().buildGroupDayItem(gid);
-          if (!gitem) { err.textContent = "This group no longer exists."; err.hidden = false; return; }
-          submitDayMutation(planId, dayIndex, { op: "add-item", payload: { item: gitem }, target: "day" }, ctl);
+          var selectedIds = dayAddGroupSelection.slice();
+          if (!selectedIds.length) { err.textContent = "Pick one or more groups from the list first."; err.hidden = false; return; }
+          var muts = [];
+          for (var gi = 0; gi < selectedIds.length; gi++) {
+            var gitem = MW().buildGroupDayItem(selectedIds[gi]);
+            if (!gitem) { err.textContent = "One of the selected groups no longer exists."; err.hidden = false; return; }
+            muts.push({ op: "add-item", payload: { item: gitem }, target: "day" });
+          }
+          var searchEl = f.querySelector("#mwDayAddSearch");
+          submitDayMutations(planId, dayIndex, muts, ctl, false, {
+            toast: muts.length === 1 ? "Group added to this day" : (muts.length + " groups added to this day"),
+            onSuccess: function (res) {
+              dayAddGroupSelection = [];
+              if (res && res.partial) refreshDayAddResults(planId, dayIndex, true, searchEl ? searchEl.value : "");
+            }
+          });
           return;
         }
-        var exId = f.querySelector("#mwDayExId").value;
-        if (!exId) { err.textContent = "Pick an exercise from the list first."; err.hidden = false; return; }
-        var cfg = readExConfig(f, "mwDayEx");
-        var eitem = MW().buildExerciseDayItem(exId, cfg);
-        if (!eitem) { err.textContent = "This exercise no longer exists."; err.hidden = false; return; }
-        submitDayMutation(planId, dayIndex, { op: "add-item", payload: { item: eitem }, target: "day" }, ctl);
+        var rows = Array.from(f.querySelectorAll("#mwDayExEntries .mw-entry"));
+        if (!rows.length) { err.textContent = "Pick one or more exercises from the list first."; err.hidden = false; return; }
+        var exMuts = [];
+        for (var ri = 0; ri < rows.length; ri++) {
+          var cfg = readInstRow(rows[ri]);
+          if (!cfg.exerciseId) { err.textContent = "Pick an exercise for every selected row."; err.hidden = false; return; }
+          var eitem = MW().buildExerciseDayItem(cfg.exerciseId, cfg);
+          if (!eitem) { err.textContent = "One of the selected exercises no longer exists."; err.hidden = false; return; }
+          exMuts.push({ op: "add-item", payload: { item: eitem }, target: "day" });
+        }
+        submitDayMutations(planId, dayIndex, exMuts, ctl, false, {
+          toast: exMuts.length === 1 ? "Exercise added to this day" : (exMuts.length + " exercises added to this day"),
+          onSuccess: function (res) {
+            if (res && res.partial) {
+              var entries = document.getElementById("mwDayExEntries");
+              if (entries) Array.from(entries.querySelectorAll(".mw-entry")).slice(0, res.count || 0).forEach(function (r) { r.remove(); });
+              var partialSearch = f.querySelector("#mwDayAddSearch");
+              refreshDayExAddResults(partialSearch ? partialSearch.value : "");
+            }
+          }
+        });
       }
     });
   }
 
-  function refreshDayAddResults(planId, isGroup, q) {
+  function refreshDayAddResults(planId, dayIndex, isGroup, q) {
+    if (!isGroup) { refreshDayExAddResults(q); return; }
     var box = document.getElementById("mwDayAddResults");
     if (!box) return;
     var query = (q || "").trim().toLowerCase();
-    var rows;
-    if (isGroup) {
-      rows = MW().groups().filter(function (g) { return !query || g.name.toLowerCase().indexOf(query) !== -1; }).slice(0, 10)
-        .map(function (g) {
-          return "<button type=\"button\" class=\"mw-addrow\" data-action=\"mw-day-pick\" data-kind=\"group\" data-ref=\"" + esc(g.id) + "\" data-name=\"" + esc(g.name) + "\"><b>" + esc(g.name) + "</b><span>" + esc(groupMetaHTML(g)) + "</span><span class=\"mw-add\">Select</span></button>";
+    var added = {};
+    if (planId) {
+      try {
+        var effDay = MW().effectiveDay(planId, Number(dayIndex)).day;
+        ((effDay && effDay.items) || []).forEach(function (it) {
+          if (it.kind === "group") {
+            if (it.refId) added[it.refId] = true;
+            if (it.instance && it.instance.groupId) added[it.instance.groupId] = true;
+          }
         });
-    } else {
-      var picked = document.getElementById("mwDayExId");
-      rows = MW().searchExercises(query, {}).slice(0, 10)
-        .map(function (e) {
-          return "<button type=\"button\" class=\"mw-addrow\" data-action=\"mw-day-pick\" data-kind=\"exercise\" data-ref=\"" + esc(e.id) + "\" data-name=\"" + esc(e.name) + "\"><b>" + esc(e.name) + "</b><span>Select</span></button>";
-        });
+      } catch (e) { /* keep the picker usable */ }
     }
+    var selectedIds = dayAddGroupSelection;
+    var rows = MW().groups().filter(function (g) { return !query || g.name.toLowerCase().indexOf(query) !== -1; })
+      .map(function (g) {
+        var isAdded = !!added[g.id];
+        var selected = !isAdded && selectedIds.indexOf(g.id) !== -1;
+        var active = isAdded || selected;
+        return '<button type="button" class="mw-addrow' + (isAdded ? " is-added" : "") + (active ? " is-selected" : "") + '"' +
+          ' data-action="mw-day-pick" data-kind="group" data-ref="' + esc(g.id) + '" data-name="' + esc(g.name) + '" data-added="' + (isAdded ? "1" : "0") + '" aria-pressed="' + (active ? "true" : "false") + '"' +
+          (isAdded ? ' title="Click to remove this group from the day"' : (selected ? ' title="Click to deselect"' : '')) +
+          '><b>' + esc(g.name) + '</b><span>' + esc(groupMetaHTML(g)) + '</span><span class="mw-add">' + (isAdded ? "✓ Added" : selected ? "✓ Selected" : "Select") + "</span></button>";
+      });
     box.innerHTML = rows.length ? rows.join("") : "<p class=\"mw-hint\">No matches.</p>";
+  }
+
+  function refreshDayExSelectionMeta() {
+    var entries = document.getElementById("mwDayExEntries");
+    var count = entries ? entries.querySelectorAll(".mw-entry").length : 0;
+    var countEl = document.getElementById("mwDayAddSelCount");
+    if (countEl) countEl.textContent = String(count);
+    var hint = document.getElementById("mwDayAddEmptyHint");
+    if (hint) hint.hidden = count > 0;
+  }
+
+  function refreshDayExAddResults(q) {
+    refreshDayExSelectionMeta();
+    var box = document.getElementById("mwDayAddResults");
+    if (!box) return;
+    var query = String(q || "").trim().toLowerCase();
+    var present = {};
+    Array.from(document.querySelectorAll("#mwDayExEntries .mw-entry")).forEach(function (r) {
+      var sel = r.querySelector('[data-f="ex"]');
+      if (sel) present[sel.value] = true;
+    });
+    var rows = instanceExerciseChoices().filter(function (e) {
+      return !present[e.id] && (!query || e.name.toLowerCase().indexOf(query) !== -1 ||
+        (e.muscles || []).some(function (m) { return String(m || "").toLowerCase().indexOf(query) !== -1; }));
+    }).map(function (e) {
+      return "<button type=\"button\" class=\"mw-addrow\" data-action=\"mw-day-pick\" data-kind=\"exercise\" data-ref=\"" + esc(e.id) + "\" data-name=\"" + esc(e.name) + "\"><b>" + esc(e.name) + "</b><span>Select</span></button>";
+    });
+    box.innerHTML = rows.length ? rows.join("") : "<p class=\"mw-hint\">" + (query ? "No matches — try another search." : "Every library exercise is already selected.") + "</p>";
+  }
+
+  function blankDayExRowHTML(exerciseId) {
+    return instanceRowHTML({
+      refId: Focus.MyWorkoutsModels.uid(), exerciseId: exerciseId,
+      sets: null, mode: null, reps: null, durationSec: null, weight: null, weightUnit: null
+    }, instanceExerciseChoices(), { move: "mw-day-ex-move", remove: "mw-day-ex-remove" });
+  }
+
+  function moveDayExRow(ref, dir) {
+    moveRowInBox("mwDayExEntries", ref, dir);
+  }
+
+  function removeDayExRow(ref) {
+    var box = document.getElementById("mwDayExEntries");
+    if (!box) return;
+    var row = Array.from(box.querySelectorAll(".mw-entry")).filter(function (r) { return r.dataset.ref === ref; })[0];
+    if (row) row.remove();
+    var search = document.getElementById("mwDayAddSearch");
+    refreshDayExAddResults(search ? search.value : "");
   }
 
   function pickDayAdd(kind, refId, name) {
     if (kind === "group") {
-      var pick = document.getElementById("mwDayAddPick");
-      if (pick) { pick.dataset.groupId = refId; pick.innerHTML = "<p class=\"mw-picked\"><b>" + esc(name) + "</b></p>"; }
+      var form = document.getElementById("mwDayAddForm");
+      var planId = form ? form.dataset.plan : null;
+      var dayIndex = form ? Number(form.dataset.day) : 0;
+      if (!planId) return;
+      var search = document.getElementById("mwDayAddSearch");
+      var box = document.getElementById("mwDayAddResults");
+      var existing = findDayGroupItem(planId, dayIndex, refId);
+      if (existing) {
+        if (box && box._mwBusy) return;
+        if (box) box._mwBusy = true;
+        var perm = !!((document.getElementById("mwPermBox") || {}).checked);
+        MW().saveDayMutation(planId, dayIndex, { op: "remove-item", payload: { itemId: existing.itemId }, target: "day" }, perm).then(function (res) {
+          if (box) box._mwBusy = false;
+          var err = document.getElementById("mwScopeError");
+          if (!res.ok) { if (err) { err.textContent = res.message; err.hidden = false; } return; }
+          dayAddGroupSelection = dayAddGroupSelection.filter(function (id) { return id !== refId; });
+          Focus.UI.toast("Group removed from this day");
+          refreshDayAddResults(planId, dayIndex, true, search ? search.value : "");
+          if (err) { err.hidden = true; err.textContent = ""; }
+        });
+        return;
+      }
+      var pos = dayAddGroupSelection.indexOf(refId);
+      if (pos !== -1) dayAddGroupSelection.splice(pos, 1);
+      else dayAddGroupSelection.push(refId);
+      refreshDayAddResults(planId, dayIndex, true, search ? search.value : "");
       return;
     }
-    var hid = document.getElementById("mwDayExId");
-    if (hid) hid.value = refId;
-    var wrap = document.getElementById("mwDayExCfgWrap");
-    if (wrap) wrap.hidden = false;
-    var label = document.querySelector("#mwDayAddPick");
-    if (label) {
-      label.innerHTML = "<p class=\"mw-picked\"><b>" + esc(name) + "</b></p>";
-      if (hid) label.insertBefore(hid, label.firstChild);
-    }
-    refreshDayAddResults(null, false, document.getElementById("mwDayAddSearch").value);
+    var entries = document.getElementById("mwDayExEntries");
+    if (!entries) return;
+    var already = Array.from(entries.querySelectorAll('.mw-entry [data-f="ex"]')).some(function (sel) { return sel.value === refId; });
+    if (!already) entries.insertAdjacentHTML("beforeend", blankDayExRowHTML(refId));
+    var daySearch = document.getElementById("mwDayAddSearch");
+    refreshDayExAddResults(daySearch ? daySearch.value : "");
   }
 
   function exConfigFieldsHTML(prefix, cfg) {
@@ -381,15 +606,17 @@
     return isFinite(n) ? n : v;
   }
 
-  function instanceRowHTML(e, lib) {
+  function instanceRowHTML(e, lib, actions) {
+    actions = actions || {};
+    var moveAction = actions.move || "mw-inst-move";
+    var removeAction = actions.remove || "mw-inst-remove-entry";
     var mode = e.mode === "reps" || e.mode === "duration" ? e.mode : "";
     var opts = (lib || []).map(function (x) {
       return "<option value=\"" + esc(x.id) + "\"" + (x.id === e.exerciseId ? " selected" : "") + ">" + esc(x.name) + "</option>";
     }).join("");
     return "<div class=\"mw-entry\" data-ref=\"" + esc(e.refId || "") + "\"" + (e._new ? " data-new=\"1\"" : "") + ">" +
-      "<span class=\"mw-grip\" title=\"Reorder with the arrows\">::</span>" +
       "<div class=\"mw-entry-main\">" +
-      "<select class=\"select input-sm mw-exsel\" data-f=\"ex\" aria-label=\"Exercise\">" + opts + "</select>" +
+      "<select class=\"select input-sm mw-exsel\" data-f=\"ex\" aria-label=\"Exercise\" title=\"Type a letter to jump to an exercise\">" + opts + "</select>" +
       "<div class=\"mw-entry-grid\">" +
       "<label>Sets<input class=\"input input-sm\" data-f=\"sets\" type=\"number\" min=\"1\" max=\"100\" step=\"1\" placeholder=\"-\" value=\"" + (e.sets == null ? "" : e.sets) + "\"></label>" +
       "<label>Mode<select class=\"select input-sm\" data-f=\"mode\"><option value=\"\">Not set</option><option value=\"reps\"" + (mode === "reps" ? " selected" : "") + ">Reps</option><option value=\"duration\"" + (mode === "duration" ? " selected" : "") + ">Duration</option></select></label>" +
@@ -398,17 +625,31 @@
       "<label>Weight<div class=\"input-with-unit\"><input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0\" step=\"any\" placeholder=\"-\" value=\"" + (e.weight == null ? "" : e.weight) + "\"><select class=\"select input-sm\" data-f=\"weightUnit\" aria-label=\"Weight unit\">" + weightUnitOpts(weightUnitDefault(e)) + "</select></div></label>" +
       "</div>" +
       "<div class=\"mw-entry-foot\">" +
-      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-inst-move\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"-1\">Up</button>" +
-      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-inst-move\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"1\">Down</button>" +
-      "<button type=\"button\" class=\"mini-btn danger\" data-action=\"mw-inst-remove-entry\" data-ref=\"" + esc(e.refId || "") + "\">Del</button>" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"" + moveAction + "\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"-1\" title=\"Move up\" aria-label=\"Move up\">↑</button>" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"" + moveAction + "\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"1\" title=\"Move down\" aria-label=\"Move down\">↓</button>" +
+      "<button type=\"button\" class=\"mini-btn danger\" data-action=\"" + removeAction + "\" data-ref=\"" + esc(e.refId || "") + "\" title=\"Remove\" aria-label=\"Remove\">" + icon("trash") + "</button>" +
       "</div></div></div>";
   }
 
+  function instanceExerciseChoices() {
+    return MW().exercises().slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+  }
+
   function blankInstanceRowHTML(exerciseId) {
-    return instanceRowHTML({ refId: "", exerciseId: exerciseId, sets: null, mode: null, reps: null, durationSec: null, weight: null, weightUnit: null, _new: true }, MW().exercises());
+    return instanceRowHTML({ refId: "", exerciseId: exerciseId, sets: null, mode: null, reps: null, durationSec: null, weight: null, weightUnit: null, _new: true }, instanceExerciseChoices());
+  }
+
+  function refreshInstSelectionMeta() {
+    var entries = document.getElementById("mwInstEntries");
+    var count = entries ? entries.querySelectorAll(".mw-entry").length : 0;
+    var countEl = document.getElementById("mwInstSelCount");
+    if (countEl) countEl.textContent = String(count);
+    var hint = document.getElementById("mwInstEmptyHint");
+    if (hint) hint.hidden = count > 0;
   }
 
   function refreshInstAddResults(itemId, q) {
+    refreshInstSelectionMeta();
     var box = document.getElementById("mwInstAddResults");
     if (!box) return;
     var query = (q || "").trim().toLowerCase();
@@ -417,15 +658,17 @@
       var sel = r.querySelector('[data-f="ex"]');
       if (sel) present[sel.value] = true;
     });
-    var rows = MW().exercises().filter(function (e) { return !present[e.id] && (!query || e.name.toLowerCase().indexOf(query) !== -1); }).slice(0, 8)
-      .map(function (e) {
+    var rows = instanceExerciseChoices().filter(function (e) {
+      return !present[e.id] && (!query || e.name.toLowerCase().indexOf(query) !== -1 ||
+        (e.muscles || []).some(function (m) { return String(m || "").toLowerCase().indexOf(query) !== -1; }));
+    }).map(function (e) {
         return "<button type=\"button\" class=\"mw-addrow\" data-action=\"mw-inst-add\" data-exid=\"" + esc(e.id) + "\" data-name=\"" + esc(e.name) + "\"><b>" + esc(e.name) + "</b><span>Select</span></button>";
       });
     box.innerHTML = rows.length ? rows.join("") : "<p class=\"mw-hint\">No matches — every library exercise is already in this copy, or try another search.</p>";
   }
 
-  function moveInstRow(ref, dir) {
-    var box = document.getElementById("mwInstEntries");
+  function moveRowInBox(boxId, ref, dir) {
+    var box = document.getElementById(boxId);
     if (!box) return;
     var rows = Array.from(box.querySelectorAll(".mw-entry"));
     var i = rows.findIndex(function (r) { return r.dataset.ref === ref; });
@@ -435,18 +678,57 @@
     box.insertBefore(rows[i], j > i ? rows[j].nextSibling : rows[j]);
   }
 
+  function moveInstRow(ref, dir) {
+    moveRowInBox("mwInstEntries", ref, dir);
+  }
+
+  function typeAheadExercise(sel, e) {
+    if (!sel || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!e.key || e.key.length !== 1 || e.key === " ") return;
+    var now = Date.now();
+    var buf = (sel._mwKeyBuf && now - (sel._mwKeyTime || 0) <= 800) ? sel._mwKeyBuf : "";
+    buf += e.key.toLowerCase();
+    sel._mwKeyBuf = buf;
+    sel._mwKeyTime = now;
+    clearTimeout(sel._mwKeyTimer);
+    sel._mwKeyTimer = setTimeout(function () { sel._mwKeyBuf = ""; }, 900);
+    var opts = Array.prototype.slice.call(sel.options || []);
+    function firstMatch(prefix) {
+      for (var i = 0; i < opts.length; i++) {
+        if (String(opts[i].textContent || "").toLowerCase().indexOf(prefix) === 0) return opts[i];
+      }
+      return null;
+    }
+    var match = firstMatch(buf);
+    if (!match && buf.length > 1) {
+      buf = e.key.toLowerCase();
+      sel._mwKeyBuf = buf;
+      match = firstMatch(buf);
+    }
+    if (!match) return;
+    e.preventDefault();
+    if (sel.value !== match.value) {
+      sel.value = match.value;
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+
   function openInstanceEditor(planId, dayIndex, itemId) {
     var eff = MW().effectiveDay(planId, dayIndex);
     var it = (eff.day.items || []).filter(function (x) { return x.itemId === itemId; })[0];
     if (!it || it.kind !== "group" || !it.instance) { Focus.UI.toast("This entry no longer exists.", "warn"); return; }
-    var lib = MW().exercises();
+    var lib = instanceExerciseChoices();
     var entries = it.instance.items.slice().sort(function (a, b) { return a.order - b.order; });
-    Focus.UI.openModal("\n      <h2>Customize group copy</h2>\n      <p class=\"modal-sub\">" + esc((it.instance.groupName || "Group") + " - " + scopeDayName(planId, dayIndex)) + ". This edits only this plan's copy — the reusable group stays untouched.</p>\n      <form id=\"mwInstForm\">\n        <div class=\"field\"><label>Exercises in this copy</label>\n          <input class=\"input mw-searchrow\" id=\"mwInstAddSearch\" type=\"search\" placeholder=\"Find an exercise to add\" autocomplete=\"off\">\n          <div id=\"mwInstAddResults\" class=\"mw-addresults\"></div>\n          <div id=\"mwInstEntries\">" + entries.map(function (e) { return instanceRowHTML(e, lib); }).join("") + "</div>\n          <p class=\"mw-hint\" id=\"mwInstEmptyHint\"" + (entries.length ? " hidden" : "") + ">Empty copy — the group shows nothing on this day. Add exercises above.</p>\n        </div>" +
+    Focus.UI.openModal("\n      <h2>Customize group copy</h2>\n      <p class=\"modal-sub\">" + esc((it.instance.groupName || "Group") + " - " + scopeDayName(planId, dayIndex)) + ". This edits only this plan's copy — the reusable group stays untouched.</p>\n      <form id=\"mwInstForm\">\n        <div class=\"field mw-gr-section mw-inst-add-section\"><label for=\"mwInstAddSearch\">Workouts</label>\n          <div class=\"mw-exbox mw-gr-addbox mw-inst-addbox\">\n            <input class=\"input mw-searchrow\" id=\"mwInstAddSearch\" type=\"search\" placeholder=\"Find a workout to add\" aria-label=\"Find a workout to add\" autocomplete=\"off\">\n            <div id=\"mwInstAddResults\" class=\"mw-addresults\"></div>\n          </div>\n        </div>\n        <div class=\"field mw-gr-section mw-inst-sel-section\"><label>Selected <span class=\"mw-gr-selcount\" id=\"mwInstSelCount\">" + entries.length + "</span></label>\n          <div class=\"mw-exbox mw-gr-selbox mw-inst-selbox\">\n            <div id=\"mwInstEntries\">" + entries.map(function (e) { return instanceRowHTML(e, lib); }).join("") + "</div>\n            <p class=\"mw-hint\" id=\"mwInstEmptyHint\"" + (entries.length ? " hidden" : "") + ">Empty copy — the group shows nothing on this day. Add a workout above.</p>\n          </div>\n        </div>" +
         scopeShellHTML("", "Save customization") + "\n      </form>", {
       wide: true, // exercise rows need the roomy layout
       onOpen: function () {
         refreshInstAddResults(itemId, "");
         document.getElementById("mwInstAddSearch").addEventListener("input", function (e) { refreshInstAddResults(itemId, e.target.value); });
+        var instForm = document.getElementById("mwInstForm");
+        if (instForm) instForm.addEventListener("keydown", function (e) {
+          if (e.target && e.target.matches && e.target.matches('select[data-f="ex"]')) typeAheadExercise(e.target, e);
+        });
         document.getElementById("mwInstEntries").addEventListener("change", function (e) {
           if (!e.target.matches('[data-f="mode"]')) return;
           var row = e.target.closest(".mw-entry");
@@ -871,15 +1153,15 @@
 
   function groupItemConfigHTML(it) {
     var parts = [];
-    if (it.sets != null) parts.push(esc(String(it.sets) + " sets"));
+    if (it.sets != null) parts.push("<span class=\"mw-gr-step-val\">" + esc(String(it.sets) + " sets") + "</span>");
     if (it.mode === "reps" && it.reps != null) {
       parts.push("<span class=\"mw-gr-step-reps\">× " + esc(String(it.reps)) + " reps</span>");
     } else if (it.mode === "duration" && it.durationSec != null) {
-      parts.push(esc("× " + Focus.MyWorkoutsModels.formatDuration(it.durationSec)));
+      parts.push("<span class=\"mw-gr-step-val\">× " + esc(Focus.MyWorkoutsModels.formatDuration(it.durationSec)) + "</span>");
     }
     if (it.weight != null) {
       var w = Math.round(Number(it.weight) * 100) / 100;
-      parts.push(esc(String(w) + " " + (it.weightUnit || "kg")));
+      parts.push("<span class=\"mw-gr-step-val\">" + esc(String(w) + " " + (it.weightUnit || "kg")) + "</span>");
     }
     return parts.length ? parts.join(" · ") : "Not configured";
   }
@@ -934,7 +1216,7 @@
     if (open) {
       details.style.maxHeight = current + "px";
       void details.offsetHeight;
-      var inner = details.querySelector(".mw-gr-details-inner, .mw-ex-details-inner");
+      var inner = details.querySelector(".mw-gr-details-inner, .mw-ex-details-inner, .mw-day-details-inner, .mw-day-group-details-inner");
       var target = (inner ? inner.scrollHeight : 0) + 13;
       details.style.maxHeight = target + "px";
     } else {
@@ -984,6 +1266,44 @@
     refreshGrList();
   }
 
+  function toggleDayDetails(key) {
+    if (!key) return;
+    state.mwDayOpen = state.mwDayOpen || {};
+    var cards = document.querySelectorAll(".mw-day");
+    for (var i = 0; i < cards.length; i++) {
+      if (cards[i].dataset.dayKey !== key) continue;
+      var open = !cards[i].classList.contains("is-open");
+      state.mwDayOpen[key] = open;
+      var head = cards[i].querySelector(".mw-day-head");
+      var details = cards[i].querySelector(".mw-day-details");
+      var current = details ? details.getBoundingClientRect().height : 0;
+      cards[i].classList.toggle("is-open", open);
+      if (head) head.setAttribute("aria-expanded", String(open));
+      if (details) details.setAttribute("aria-hidden", String(!open));
+      animateCardDetails(details, open, current);
+      return;
+    }
+  }
+
+  function toggleDayGroupDetails(key) {
+    if (!key) return;
+    state.mwDayGroupOpen = state.mwDayGroupOpen || {};
+    var cards = document.querySelectorAll(".mw-day-group-card");
+    for (var i = 0; i < cards.length; i++) {
+      if (cards[i].dataset.groupKey !== key) continue;
+      var open = !cards[i].classList.contains("is-open");
+      state.mwDayGroupOpen[key] = open;
+      var head = cards[i].querySelector(".mw-day-group-head");
+      var details = cards[i].querySelector(".mw-day-group-details");
+      var current = details ? details.getBoundingClientRect().height : 0;
+      cards[i].classList.toggle("is-open", open);
+      if (head) head.setAttribute("aria-expanded", String(open));
+      if (details) details.setAttribute("aria-hidden", String(!open));
+      animateCardDetails(details, open, current);
+      return;
+    }
+  }
+
   function toggleExerciseDetails(id) {
     if (!id) return;
     state.mwExOpen = state.mwExOpen || {};
@@ -1015,15 +1335,16 @@
   function groupEditorHTML(group) {
     var g = group || { name: "", description: "", muscles: [], difficulty: null, items: [] };
     var items = (g.items || []).slice().sort(function (a, b) { return a.order - b.order; });
-    return "\n      <h2>" + (g.id ? "Edit group" : "New group") + "</h2>\n      <p class=\"modal-sub\">Groups reuse library exercises. Sets, reps, duration and weight set here belong to the group — not to the exercise.</p>\n      <form id=\"mwGrForm\">\n        <div class=\"field\"><label for=\"mwGrName\">Group name *</label>\n          <input class=\"input\" id=\"mwGrName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(g.name || "") + "\" placeholder=\"e.g. Back A\"></div>\n        " + optField("Target muscle groups <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\">" + muscleCheckboxesHTML(g.muscles, { includeMixed: true, customId: "mwGrMusclesCustom", placeholder: "Other muscles, comma-separated" }) + "<p class=\"mw-hint\">Choose Mixed when the group targets several muscle groups.</p></div>", (g.muscles || []).length) + "\n        <div class=\"field\"><label for=\"mwGrDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            " + diffRangeHTML("mwGrDifficulty", g.difficulty) + "</div>\n        <div class=\"field\"><label for=\"mwGrDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwGrDesc\" rows=\"2\" maxlength=\"2000\" placeholder=\"What is this group for…\">" + esc(g.description || "") + "</textarea></div>\n        <div class=\"field\"><label>Exercises</label>\n\n          <div class=\"mw-exbox\">          <input class=\"input mw-searchrow\" id=\"mwGrAddSearch\" type=\"search\" placeholder=\"Search the exercise library…\" aria-label=\"Search exercises to add\">\n          <div id=\"mwGrAddResults\" class=\"mw-addresults\"></div>\n          <div id=\"mwGrEntries\" class=\"mw-exentries\">" + items.map(entryRowHTML).join("") + "</div>\n          <p class=\"mw-hint\" id=\"mwGrEmptyHint\"" + (items.length ? " hidden" : "") + ">No exercises yet — add at least one to complete the group. Missing an exercise? <button type=\"button\" class=\"linkbtn\" data-action=\"mw-goto-exercises\">Create it in Exercises</button>.</p>\n          </div>\n        </div>\n        <p class=\"form-error\" id=\"mwGrError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (g.id ? "Save group" : "Create group") + "</button>\n        </div>\n      </form>";
+    return "\n      <h2>" + (g.id ? "Edit group" : "New group") + "</h2>\n      <p class=\"modal-sub\">Groups reuse library exercises. Sets, reps, duration, weight and notes set here belong to the group — not to the exercise.</p>\n      <form id=\"mwGrForm\">\n        <div class=\"field\"><label for=\"mwGrName\">Group name *</label>\n          <input class=\"input\" id=\"mwGrName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(g.name || "") + "\" placeholder=\"e.g. Back A\"></div>\n        " + optField("Target muscle groups <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\">" + muscleCheckboxesHTML(g.muscles, { includeMixed: true, customId: "mwGrMusclesCustom", placeholder: "Other muscles, comma-separated" }) + "<p class=\"mw-hint\">Choose Mixed when the group targets several muscle groups.</p></div>", (g.muscles || []).length) + "\n        <div class=\"field\"><label for=\"mwGrDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            " + diffRangeHTML("mwGrDifficulty", g.difficulty) + "</div>\n        <div class=\"field\"><label for=\"mwGrDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwGrDesc\" rows=\"2\" maxlength=\"2000\" placeholder=\"What is this group for…\">" + esc(g.description || "") + "</textarea></div>\n        <div class=\"field mw-gr-section mw-gr-add-section\"><label for=\"mwGrAddSearch\">Exercises to add</label>\n          <div class=\"mw-exbox mw-gr-addbox\">\n            <input class=\"input mw-searchrow\" id=\"mwGrAddSearch\" type=\"search\" placeholder=\"Search the exercise library…\" aria-label=\"Search exercises to add\">\n            <div id=\"mwGrAddResults\" class=\"mw-addresults\"></div>\n          </div>\n        </div>\n        <div class=\"field mw-gr-section mw-gr-sel-section\"><label>Selected exercises <span class=\"mw-gr-selcount\" id=\"mwGrSelCount\">" + items.length + "</span></label>\n          <div class=\"mw-exbox mw-gr-selbox\">\n            <div id=\"mwGrEntries\" class=\"mw-exentries\">" + items.map(entryRowHTML).join("") + "</div>\n            <p class=\"mw-hint\" id=\"mwGrEmptyHint\"" + (items.length ? " hidden" : "") + ">No exercises yet — add at least one to complete the group. Missing an exercise? <button type=\"button\" class=\"linkbtn\" data-action=\"mw-goto-exercises\">Create it in Exercises</button>.</p>\n          </div>\n        </div>\n        <p class=\"form-error\" id=\"mwGrError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (g.id ? "Save group" : "Create group") + "</button>\n        </div>\n      </form>";
   }
 
   function entryRowHTML(it) {
     var ex = MW().getExercise(it.exerciseId);
     var name = ex ? ex.name : "Missing exercise";
     var mode = it.mode === "reps" || it.mode === "duration" ? it.mode : "";
-    return "<div class=\"mw-entry\" draggable=\"true\" data-exid=\"" + esc(it.exerciseId) + "\">" +
-      "<span class=\"mw-grip\" title=\"Drag to reorder\">⋮⋮</span>" +
+    var note = it.notes || "";
+    var hasNote = !!String(note).trim();
+    return "<div class=\"mw-entry\" data-exid=\"" + esc(it.exerciseId) + "\">" +
       "<div class=\"mw-entry-main\">" +
       "<b>" + esc(name) + "</b>" +
       "<div class=\"mw-entry-grid\">" +
@@ -1033,18 +1354,41 @@
       "<label class=\"mw-entry-val\" data-for=\"duration\"" + (mode === "duration" ? "" : " hidden") + ">Seconds<input class=\"input input-sm\" data-f=\"durationSec\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"e.g. 60\" value=\"" + (it.durationSec == null ? "" : it.durationSec) + "\"></label>" +
       "<label>Weight<div class=\"input-with-unit\"><input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0\" step=\"any\" placeholder=\"—\" value=\"" + (it.weight == null ? "" : it.weight) + "\"><select class=\"select input-sm\" data-f=\"weightUnit\" aria-label=\"Weight unit\">" + weightUnitOpts(weightUnitDefault(it)) + "</select></div></label>" +
       "</div>" +
+      "<textarea class=\"textarea input-sm mw-entry-note\" data-f=\"notes\" rows=\"2\" maxlength=\"1000\" placeholder=\"How to do this exercise…\" aria-label=\"Note for " + esc(name) + "\"" + (hasNote ? "" : " hidden") + ">" + esc(note) + "</textarea>" +
       "<div class=\"mw-entry-foot\">" +
       "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-gr-move\" data-exid=\"" + esc(it.exerciseId) + "\" data-dir=\"-1\" title=\"Move up\">↑</button>" +
       "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-gr-move\" data-exid=\"" + esc(it.exerciseId) + "\" data-dir=\"1\" title=\"Move down\">↓</button>" +
+      "<button type=\"button\" class=\"mini-btn mw-note-btn" + (hasNote ? " is-active" : "") + "\" data-action=\"mw-gr-toggle-note\" aria-expanded=\"" + (hasNote ? "true" : "false") + "\" title=\"Notes\" aria-label=\"Notes for " + esc(name) + "\">📝</button>" +
       "<button type=\"button\" class=\"mini-btn danger\" data-action=\"mw-gr-remove-entry\" data-exid=\"" + esc(it.exerciseId) + "\" title=\"Remove\">" + icon("trash") + "</button>" +
       "</div></div></div>";
+  }
+
+  function toggleEntryNote(btn) {
+    var row = btn ? btn.closest(".mw-entry") : null;
+    var note = row ? row.querySelector('[data-f="notes"]') : null;
+    if (!note) return;
+    var show = note.hidden;
+    note.hidden = !show;
+    btn.setAttribute("aria-expanded", String(show));
+    btn.classList.toggle("is-active", show || !!note.value.trim());
+    if (show) note.focus();
   }
 
   function blankEntry(exerciseId) {
     return { exerciseId: exerciseId, sets: null, mode: null, reps: null, durationSec: null, weight: null, weightUnit: null, notes: "" };
   }
 
+  function refreshGrSelectionMeta() {
+    var entries = document.getElementById("mwGrEntries");
+    var count = entries ? entries.querySelectorAll(".mw-entry").length : 0;
+    var countEl = document.getElementById("mwGrSelCount");
+    if (countEl) countEl.textContent = String(count);
+    var hint = document.getElementById("mwGrEmptyHint");
+    if (hint) hint.hidden = count > 0;
+  }
+
   function refreshGrAddResults() {
+    refreshGrSelectionMeta();
     var box = document.getElementById("mwGrAddResults");
     var search = document.getElementById("mwGrAddSearch");
     if (!box) return;
@@ -1104,32 +1448,12 @@
           row.querySelector('[data-for="reps"]').hidden = e.target.value !== "reps";
           row.querySelector('[data-for="duration"]').hidden = e.target.value !== "duration";
         });
-        // Drag-and-drop reorder (up/down buttons are the touch alternative).
-        var dragId = null;
-        entries.addEventListener("dragstart", function (e) {
+        entries.addEventListener("input", function (e) {
+          if (!e.target.matches('[data-f="notes"]')) return;
           var row = e.target.closest(".mw-entry");
-          if (!row) return;
-          dragId = row.dataset.exid;
-          e.dataTransfer.effectAllowed = "move";
-          try { e.dataTransfer.setData("text/plain", dragId); } catch (err) { /* older browsers */ }
+          var btn = row && row.querySelector('[data-action="mw-gr-toggle-note"]');
+          if (btn) btn.classList.toggle("is-active", !e.target.hidden && !!e.target.value.trim());
         });
-        entries.addEventListener("dragover", function (e) {
-          if (!dragId) return;
-          e.preventDefault();
-          e.dataTransfer.dropEffect = "move";
-        });
-        entries.addEventListener("drop", function (e) {
-          var over = e.target.closest(".mw-entry");
-          if (!dragId || !over || over.dataset.exid === dragId) return;
-          e.preventDefault();
-          var dragged = entries.querySelector('[data-exid="' + dragId + '"]');
-          if (!dragged) return;
-          var rect = over.getBoundingClientRect();
-          var after = (e.clientY - rect.top) > rect.height / 2;
-          entries.insertBefore(dragged, after ? over.nextSibling : over);
-          dragId = null;
-        });
-        entries.addEventListener("dragend", function () { dragId = null; });
       },
       onSubmit: function (f, ctl) {
         var err = f.querySelector("#mwGrError");
@@ -1145,7 +1469,7 @@
             sets: val("sets"), mode: mode,
             reps: mode === "reps" ? val("reps") : "",
             durationSec: mode === "duration" ? val("durationSec") : "",
-            weight: val("weight"), weightUnit: val("weightUnit"), notes: ""
+            weight: val("weight"), weightUnit: val("weightUnit"), notes: val("notes")
           };
         });
         var payload = {
@@ -1234,7 +1558,7 @@
           if (!res.ok) { err.textContent = res.message; err.hidden = false; return; }
           ctl.close();
           if (!values || !values.id) state.mwPlanId = res.plan.id;
-          Focus.UI.toast(values && values.id ? "Plan updated" : (res.isDefault ? "Plan created ★ — your default week" : "Plan created"));
+          Focus.UI.toast(values && values.id ? "Plan updated" : (res.isDefault ? "Plan created — your default week" : "Plan created"));
         };
         if (values && values.id) MW().updatePlan(values.id, payload).then(done);
         else MW().createPlan(payload).then(done);
@@ -1256,7 +1580,7 @@
             if (!res.ok) { var e2 = f.querySelector("#mwPlanDelError"); e2.textContent = res.message; e2.hidden = false; return; }
             ctl.close();
             state.mwPlanId = next;
-            Focus.UI.toast("Plan deleted — default moved ★");
+            Focus.UI.toast("Plan deleted — default moved");
           });
         }
       });
@@ -1293,16 +1617,19 @@
     mwOpenExerciseForm: openExerciseForm,
     mwDeleteExercise: deleteExerciseFlow, mwArchiveExercise: archiveExerciseFlow,
     mwToggleExerciseFavorite: toggleExerciseFavorite, mwToggleExerciseDetails: toggleExerciseDetails,
-    mwCopyExerciseVideo: copyExerciseVideo,
+    mwCopyExerciseVideo: copyExerciseVideo, mwToggleDayDetails: toggleDayDetails, mwToggleDayGroupDetails: toggleDayGroupDetails,
     mwOpenGroupEditor: openGroupEditor, mwToggleGroupDetails: toggleGroupDetails, mwDeleteGroup: deleteGroupFlow, mwArchiveGroup: archiveGroupFlow,
     mwToggleGroupFavorite: toggleGroupFavorite,
     mwMoveEntryRow: moveEntryRow, mwGroupBlankEntry: blankEntry, mwGroupEntryRowHTML: entryRowHTML,
+    mwToggleEntryNote: toggleEntryNote,
     mwToggleGrPreview: toggleGrPreview,
     mwRefreshGrAddResults: refreshGrAddResults,
     mwOpenPlanForm: openPlanForm, mwDeletePlan: deletePlanFlow, mwDuplicatePlan: duplicatePlanFlow,
     mwOpenDayAdd: openDayAdd, mwPickDayAdd: pickDayAdd, mwOpenDayEditEx: openDayEditExercise,
     mwOpenDayMove: openDayMove, mwOpenDayRemove: openDayRemove, mwOpenDayRest: openDayRest, mwOpenDayNotes: openDayNotes,
     mwOpenInstanceEditor: openInstanceEditor, mwInstBlankRowHTML: blankInstanceRowHTML, mwInstMoveRow: moveInstRow,
-    mwRefreshInstAddResults: refreshInstAddResults
+    mwRefreshInstAddResults: refreshInstAddResults,
+    mwDayExBlankRowHTML: blankDayExRowHTML, mwDayExMove: moveDayExRow, mwDayExRemove: removeDayExRow,
+    mwRefreshDayExAddResults: refreshDayExAddResults
   });
 })(window.Focus);

@@ -45,15 +45,22 @@ Multiple groups may target the same muscle; names are user-defined.
 
 - Each entry stores: exercise reference, order, optional sets, measurement
   mode (**reps or duration, mutually exclusive**), optional weight with a
-  kg/lb unit.
+  kg/lb unit, and an optional note.
+- In the Group editor, each exercise row has an emoji-only notes button (📝).
+  It opens a note field for instructions specific to that exercise in the
+  group; saved notes appear on the group card under the exercise.
 - **Sets** must be a positive integer when given; empty means `Not configured`.
 - **Duration** is stored in seconds and formatted for display (`45s`, `2 min`).
 - **Weight** is optional with a kg/lb unit (defaults to your Settings weight
   unit); empty means unset.
-- Reorder via drag-and-drop (HTML5) with Up/Down buttons as the
-  touch/keyboard alternative; order persists after reload.
-- Exercises are picked from the library via search; duplicates inside one
-  group are prevented; nothing is ever duplicated or auto-created.
+- Reorder with the Up/Down arrow buttons only; drag-and-drop is disabled.
+  Order persists after reload.
+- The Group editor separates **Exercises to add** (library search results,
+  with an inline eye preview) from **Selected exercises** (chosen rows with a
+  count badge, settings, notes, reorder and remove controls). Adding moves an
+  exercise into Selected exercises; removing frees it back into Exercises to
+  add. Duplicates inside one group are prevented; nothing is ever duplicated
+  or auto-created.
 - Group difficulty is user-defined, never derived from exercises.
 - **Favorites:** each group has a star toggle. `Show favorites` sits next to
   `Show archived` and filters the list to marked groups only.
@@ -63,8 +70,8 @@ Multiple groups may target the same muscle; names are user-defined.
   only for categories that contain at least one group.
 - Group cards stay compact (name, exercise count, target muscles) and expand
   on click or keyboard to show notes, difficulty/usage, and the ordered
-  exercise list with configs, notes and how-to instructions. Reps are
-  highlighted in the theme accent color.
+  exercise list with configs, notes and how-to instructions. Sets, reps or
+  duration, and weight are highlighted in the theme accent color.
 - Exercise cards use the same expandable pattern: the compact header shows
   name, target muscles, difficulty, equipment and usage count; clicking or
   pressing Enter/Space expands description, instructions, personal notes,
@@ -82,21 +89,62 @@ flag and notes; empty days are allowed.
 
 - **Default plan:** the first plan becomes default automatically; at most one
   default exists. Entering Daily Plans loads the default; switching plans in
-  the UI never changes the saved default (`Set as Default` is explicit).
+  the UI never changes the saved default (`Set as main plan` in the gear menu
+  is explicit). Daily Plans shows no `Default` label or star symbol, and the
+  plan name and gear icon stay centered in their containers.
+- **Top-right plan menu:** Daily Plans shows no plan card. The current weekly
+  plan name sits in a compact pill at the top right; tapping it opens an
+  app-styled dropdown menu that lists the plans with a check on the current one
+  (no native select popup). A gear button beside it opens the plan options menu
+  with New plan, Edit plan, Duplicate plan, Set as main plan (when needed) and
+  Delete plan.
 - Deleting the default requires choosing a replacement (or clears the
   default when it was the last plan). Deleting a plan removes its
   current-week tweaks but never touches exercises, groups or other plans.
 - **Duplicate** copies structure with fresh ids (no shared mutable state,
   no copied overrides, never default).
-- All seven days always render; the current weekday gets a `Today` badge.
+- All seven days always render as horizontal, expandable cards with the weekday
+  name and short mark on the left, a compact summary, and a chevron to open
+  the day's notes, items and controls. The current weekday gets a `Today`
+  badge, an accent mark and a highlighted border, and starts expanded; the
+  other days start collapsed.
+- Each group copy inside a day is its own expandable subcard. Its header shows
+  only the group name and a chevron; expanding it lists all exercises in the
+  group copy with their settings and notes. Group subcards in today's card
+  start expanded; group subcards in other days start collapsed.
+- Days with temporary current-week tweaks do not show a `This week` label
+  and do not add a border highlight; only the current weekday is highlighted.
+  The card keeps a hover tooltip for temporary tweaks.
 
 ## 4. Day composition
 
 - Add complete **groups** (the plan stores a private deep copy of the group
   composition) and **standalone exercises** side by side on any day.
+- The standalone exercise picker mirrors Customize group copy: a dashed
+  `Workouts` card lists every remaining library exercise (A–Z, searchable),
+  and an accent-bordered `Selected` card holds the chosen rows with a live
+  count. Clicking exercises adds configurable rows (sets, mode with reps or
+  seconds, weight + unit; arrows and trash to reorder/remove), so several
+  exercises can be selected and added to the day together. Both dialogs use
+  larger section headings and extra spacing between cards.
+- The group picker supports selecting several groups at once without a
+  separate `Selected group` summary card. Selected rows are highlighted with
+  an accent border, background, left bar and `✓ Selected`; clicking a
+  highlighted row again deselects it and removes the highlight. Adding submits
+  all selected groups together and closes the picker. Groups already in
+  that day stay visible as highlighted `✓ Added` rows; clicking one removes it
+  from that day and removes the highlight. The service rejects a duplicate
+  group in one day with `PLAN_GROUP_DUPLICATE`.
 - Group copies can be customized per plan: replace/add/remove/reorder
   exercises and edit sets, reps/duration and weight — the reusable group and
-  every other plan stay untouched.
+  every other plan stay untouched. Row actions use icons (`↑`, `↓`, trash)
+  instead of words. The exercise selector is alphabetically ordered and
+  supports keyboard letter jumps: typing a letter (or a short prefix) moves to
+  the first matching exercise. The Customize group copy dialog separates
+  selectable exercises into a dashed `Workouts` card with the search field and
+  result rows, and the exercises already in the copy into an accent-bordered
+  `Selected` card with a live count. The `Workouts` card lists every remaining
+  library exercise in A–Z order (no row cap), filtered by name or muscle.
 - **Planned Rest Day** is a label only: no REST record, no quota use, no
   statistics. It is exclusive with training entries — setting rest over
   entries (or adding training to a rest day) asks for confirmation first.
@@ -135,7 +183,8 @@ clears them too (database records and in-memory copies).
 - **Integrity:** stable ids everywhere; renames never break references;
   plan saves run as whole-record writes; service results are
   `{ ok, code, message }` with codes like `EXERCISE_NAME_DUPLICATE`,
-  `PLANNED_REST_CONFLICT`, `GROUP_IN_USE`, `PLAN_DEFAULT_REQUIRED`.
+  `PLANNED_REST_CONFLICT`, `PLAN_GROUP_DUPLICATE`, `GROUP_IN_USE`,
+  `PLAN_DEFAULT_REQUIRED`.
 
 ## 7. Module responsibilities
 
