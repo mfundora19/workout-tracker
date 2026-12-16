@@ -85,7 +85,9 @@ flag and notes; empty days are allowed.
 
 - **Default plan:** the first plan becomes default automatically; at most one
   default exists. Entering Daily Plans loads the default; switching plans in
-  the UI never changes the saved default (`Set as Default` is explicit).
+  the UI never changes the saved default (`Set as Default` is explicit). A
+  plain `Default` badge marks it; no star symbol appears in the Weekly Plan
+  selector, badge or default-plan messages.
 - Deleting the default requires choosing a replacement (or clears the
   default when it was the last plan). Deleting a plan removes its
   current-week tweaks but never touches exercises, groups or other plans.
@@ -94,7 +96,12 @@ flag and notes; empty days are allowed.
 - All seven days always render as horizontal, expandable cards with the weekday
   name and short mark on the left, a compact summary, and a chevron to open
   the day's notes, items and controls. The current weekday gets a `Today`
-  badge, an accent mark and a highlighted border.
+  badge, an accent mark and a highlighted border, and starts expanded; the
+  other days start collapsed.
+- Each group copy inside a day is its own expandable subcard. Its header shows
+  only the group name and a chevron; expanding it lists all exercises in the
+  group copy with their settings and notes. Group subcards in today's card
+  start expanded; group subcards in other days start collapsed.
 - Days with temporary current-week tweaks do not show a `This week` label
   and do not add a border highlight; only the current weekday is highlighted.
   The card keeps a hover tooltip for temporary tweaks.
@@ -103,6 +110,11 @@ flag and notes; empty days are allowed.
 
 - Add complete **groups** (the plan stores a private deep copy of the group
   composition) and **standalone exercises** side by side on any day.
+- The group picker shows a clear selection summary (`Selected group` + name)
+  and marks the chosen row as `✓ Selected`. Adding a group keeps the picker
+  open so more groups can be added to the same day. Groups already in that day
+  stay visible in the list as disabled `✓ Added` rows, and the service rejects
+  a duplicate group in one day with `PLAN_GROUP_DUPLICATE`.
 - Group copies can be customized per plan: replace/add/remove/reorder
   exercises and edit sets, reps/duration and weight — the reusable group and
   every other plan stay untouched.
@@ -144,7 +156,8 @@ clears them too (database records and in-memory copies).
 - **Integrity:** stable ids everywhere; renames never break references;
   plan saves run as whole-record writes; service results are
   `{ ok, code, message }` with codes like `EXERCISE_NAME_DUPLICATE`,
-  `PLANNED_REST_CONFLICT`, `GROUP_IN_USE`, `PLAN_DEFAULT_REQUIRED`.
+  `PLANNED_REST_CONFLICT`, `PLAN_GROUP_DUPLICATE`, `GROUP_IN_USE`,
+  `PLAN_DEFAULT_REQUIRED`.
 
 ## 7. Module responsibilities
 

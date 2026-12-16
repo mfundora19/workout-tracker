@@ -843,7 +843,7 @@
           if (id && window.Focus.MyWorkouts) {
             window.Focus.MyWorkouts.setDefaultPlan(id).then((res) => {
               if (!res.ok) Focus.UI.toast(res.message, "warn");
-              else Focus.UI.toast("Default plan updated ★");
+              else Focus.UI.toast("Default plan updated");
               renderCurrent();
             });
           }
@@ -941,6 +941,9 @@
           break;
         case "mw-day-toggle":
           Focus.UI.mwToggleDayDetails(target.dataset.dayKey);
+          break;
+        case "mw-day-group-toggle":
+          Focus.UI.mwToggleDayGroupDetails(target.dataset.groupKey);
           break;
         case "mw-day-add-group":
           Focus.UI.mwOpenDayAdd(target.dataset.plan, Number(target.dataset.day), "group");
@@ -1337,7 +1340,7 @@
     // Workout group, exercise and plan-day cards expand/collapse from the keyboard too.
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
-      const target = e.target && e.target.closest && e.target.closest('[data-action="mw-gr-toggle"], [data-action="mw-ex-toggle"], [data-action="mw-day-toggle"]');
+      const target = e.target && e.target.closest && e.target.closest('[data-action="mw-gr-toggle"], [data-action="mw-ex-toggle"], [data-action="mw-day-toggle"], [data-action="mw-day-group-toggle"]');
       if (!target || target !== e.target) return;
       e.preventDefault();
       target.click();

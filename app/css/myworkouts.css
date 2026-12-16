@@ -19,6 +19,19 @@
 .mw-day-item { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
 .mw-day-item-card { flex: 1 1 220px; min-width: 0; }
 .mw-day-item .mw-item { margin-top: 0; }
+.mw-day-group-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+.mw-day-group-card.is-open { border-color: var(--border-strong); }
+.mw-day-group-head { display: flex; align-items: center; gap: 8px; cursor: pointer; border-radius: var(--radius-sm); }
+.mw-day-group-head:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.mw-day-group-head .mw-item-name { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 700; }
+.mw-day-group-chev { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--text-dim); transition: transform .18s ease, color .18s ease, background .18s ease, border-color .18s ease; }
+.mw-day-group-chev svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mw-day-group-head:hover .mw-day-group-chev { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.mw-day-group-head[aria-expanded="true"] .mw-day-group-chev { transform: rotate(180deg); color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.mw-day-group-details { display: block; max-height: none; opacity: 1; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); overflow: hidden; transition: max-height .3s cubic-bezier(.4, 0, .2, 1), opacity .24s ease, margin-top .3s cubic-bezier(.4, 0, .2, 1), padding-top .3s cubic-bezier(.4, 0, .2, 1), border-color .3s ease, border-top-width .3s cubic-bezier(.4, 0, .2, 1); }
+.mw-day-group-card:not(.is-open) .mw-day-group-details { max-height: 0; opacity: 0; margin-top: 0; padding-top: 0; border-top-width: 0; border-top-color: transparent; pointer-events: none; }
+.mw-day-group-details-inner { display: block; }
+.mw-day-group-details .mw-day-inst-list { margin-top: 0; }
 .mw-item-controls { display: flex; gap: 4px; margin-top: 0; flex-wrap: wrap; flex: none; }
 .mw-day-controls .mini-btn { width: auto; height: 30px; padding: 0 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .mw-item-controls .mini-btn { width: auto; height: 28px; padding: 0 8px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
@@ -33,6 +46,17 @@
 .mw-confirm-warn { background: var(--warn-soft, var(--surface-2)); border: 1px solid var(--warn, var(--border)); border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
 .mw-confirm-warn p { margin: 0 0 8px; font-size: 13px; }
 .mw-picked { font-size: 13px; margin: 0 0 6px; }
+.mw-dayadd-picked { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--surface-2); border: 1px dashed var(--border); border-radius: var(--radius-sm); padding: 8px 10px; margin-bottom: 10px; font-size: 12.5px; color: var(--text-dim); }
+.mw-dayadd-picked.has-pick { border-style: solid; border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.mw-dayadd-picked-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-faint); }
+.mw-dayadd-picked.has-pick .mw-dayadd-picked-label { color: var(--accent); }
+.mw-dayadd-picked-name { font-weight: 700; color: var(--text); }
+.mw-dayadd-picked-empty { font-style: italic; color: var(--text-faint); }
+.mw-addrow.is-selected { border-color: var(--accent); background: var(--accent-soft); }
+.mw-addrow.is-selected .mw-add { color: var(--accent); }
+.mw-addrow.is-added, .mw-addrow:disabled { opacity: .65; cursor: default; border-style: dashed; }
+.mw-addrow.is-added:hover { border-color: var(--border); }
+.mw-addrow.is-added .mw-add { color: var(--text-dim); }
 .mw-today-badge { background: var(--info-soft); color: var(--info); }
 
 /* Daily Plans: seven horizontal day cards, collapsed until opened. */
@@ -99,7 +123,7 @@
 .mw-gr-step-desc, .mw-gr-step-how, .mw-gr-step-note { margin: 5px 0 0; font-size: 12.5px; color: var(--text-dim); line-height: 1.45; }
 .mw-gr-step-desc { color: var(--text-faint); }
 .mw-gr-step-how b, .mw-gr-step-note b { color: var(--text); font-weight: 600; }
-@media (prefers-reduced-motion: reduce) { .mw-gr-chev, .mw-ex-chev, .mw-day-chev, .mw-gr-details, .mw-ex-details, .mw-day-details, .mw-day-mark { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .mw-gr-chev, .mw-ex-chev, .mw-day-chev, .mw-day-group-chev, .mw-gr-details, .mw-ex-details, .mw-day-details, .mw-day-group-details, .mw-day-mark { transition: none; } }
 
 /* Search + filter row: local toolbar (the old global .filters pattern was removed). */
 .mw-toolbar { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }

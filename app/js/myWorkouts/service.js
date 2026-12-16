@@ -607,6 +607,15 @@
         if (p.item.kind === "group" && !getGroup(p.item.refId)) {
           return fail("PLAN_ITEM_REFERENCE_INVALID", "This group no longer exists.");
         }
+        if (p.item.kind === "group") {
+          var gid = p.item.refId || (p.item.instance && p.item.instance.groupId);
+          var duplicate = (eff.items || []).some(function (it) {
+            return it.kind === "group" && (it.refId === gid || !!(it.instance && it.instance.groupId === gid));
+          });
+          if (duplicate) {
+            return fail("PLAN_GROUP_DUPLICATE", "This group is already in this day.");
+          }
+        }
         if (p.item.kind === "exercise" && !getExercise(p.item.refId)) {
           return fail("PLAN_ITEM_REFERENCE_INVALID", "This exercise no longer exists.");
         }
