@@ -544,7 +544,26 @@
       }))
       .concat(["<option value=\"__none__\"" + (muscle === "__none__" ? " selected" : "") + ">Uncategorized (" + facets.uncategorized + ")</option>"])
       .join("");
-    return "\n      <div class=\"mw-toolbar\">\n        <input class=\"input search\" id=\"mwExSearch\" type=\"search\" placeholder=\"Search exercises…\" value=\"" + esc(search) + "\" aria-label=\"Search exercises\">\n        <select class=\"select\" id=\"mwExSort\" aria-label=\"Sort exercises\">\n          <option value=\"az\"" + (sort === "az" ? " selected" : "") + ">A–Z</option>\n          <option value=\"za\"" + (sort === "za" ? " selected" : "") + ">Z–A</option>\n        </select>\n        <select class=\"select\" id=\"mwExMuscle\" aria-label=\"Filter by muscle\">" + muscleOpts + "</select>\n        <button class=\"btn btn-primary\" data-action=\"mw-ex-create\">" + icon("plus") + " New exercise</button>\n      </div>\n      <label class=\"mw-check\"><input type=\"checkbox\" id=\"mwExArchived\"" + (showArch ? " checked" : "") + "> Show archived</label>\n      <div class=\"mw-list\" id=\"mwExList\">" + exerciseRowsHTML() + "</div>";
+    return "\n      <div class=\"mw-toolbar\">\n        <input class=\"input search\" id=\"mwExSearch\" type=\"search\" placeholder=\"Search exercises…\" value=\"" + esc(search) + "\" aria-label=\"Search exercises\">\n        <select class=\"select\" id=\"mwExSort\" aria-label=\"Sort exercises\">\n          <option value=\"az\"" + (sort === "az" ? " selected" : "") + ">A–Z</option>\n          <option value=\"za\"" + (sort === "za" ? " selected" : "") + ">Z–A</option>\n        </select>\n        <select class=\"select\" id=\"mwExMuscle\" aria-label=\"Filter by muscle\">" + muscleOpts + "</select>\n        <button class=\"btn btn-primary\" data-action=\"mw-ex-create\">" + icon("plus") + " New exercise</button>\n      </div>\n      <label class=\"mw-check\"><input type=\"checkbox\" id=\"mwExArchived\"" + (showArch ? " checked" : "") + "> Show archived</label>\n      <div class=\"mw-list mw-ex-groups\" id=\"mwExList\">" + exerciseRowsHTML() + "</div>";
+  }
+
+  function primaryMuscle(e) {
+    var m = e && e.muscles && e.muscles.length ? String(e.muscles[0]).trim() : "";
+    return m || "Uncategorized";
+  }
+
+  function exerciseRowHTML(e) {
+    var use = MW().exerciseUsage(e.id);
+    var refs = use.groups.length + use.plans.length;
+    return "<div class=\"card mw-row is-clickable" + (e.archived ? " is-archived\"" : "\"") + " data-action=\"mw-ex-detail\" data-id=\"" + esc(e.id) + "\" title=\"View details\">" +
+      "<div class=\"mw-row-main\"><div><b>" + esc(e.name) + "</b>" +
+      (e.archived ? " <span class=\"badge mw-arch-badge\">Archived</span>" : "") +
+      "<p class=\"desc\">" + exerciseMetaHTML(e) + (refs ? " · used in " + refs + " place" + (refs === 1 ? "" : "s") : "") + "</p></div>" +
+      "<div class=\"mw-row-actions\">" +
+      "<button class=\"mini-btn\" data-action=\"mw-ex-edit\" data-id=\"" + esc(e.id) + "\" title=\"Edit\">" + icon("pencil") + "</button>" +
+      "<button class=\"mini-btn\" data-action=\"mw-ex-archive\" data-id=\"" + esc(e.id) + "\" title=\"" + (e.archived ? "Unarchive" : "Archive") + "\">" + (e.archived ? "↩" : "📦") + "</button>" +
+      "<button class=\"mini-btn danger\" data-action=\"mw-ex-delete\" data-id=\"" + esc(e.id) + "\" title=\"Delete\">" + icon("trash") + "</button>" +
+      "</div></div></div>";
   }
 
   function exerciseRowsHTML() {
@@ -556,18 +575,22 @@
     if (!list.length) {
       return "<div class=\"empty-state card\"><h3>No matches</h3><p>No exercises match this search. Clear the filters or create a new exercise.</p></div>";
     }
-    return list.map(function (e) {
-      var use = MW().exerciseUsage(e.id);
-      var refs = use.groups.length + use.plans.length;
-      return "<div class=\"card mw-row is-clickable" + (e.archived ? " is-archived\"" : "\"") + " data-action=\"mw-ex-detail\" data-id=\"" + esc(e.id) + "\" title=\"View details\">" +
-        "<div class=\"mw-row-main\"><div><b>" + esc(e.name) + "</b>" +
-        (e.archived ? " <span class=\"badge mw-arch-badge\">Archived</span>" : "") +
-        "<p class=\"desc\">" + exerciseMetaHTML(e) + (refs ? " · used in " + refs + " place" + (refs === 1 ? "" : "s") : "") + "</p></div>" +
-        "<div class=\"mw-row-actions\">" +
-        "<button class=\"mini-btn\" data-action=\"mw-ex-edit\" data-id=\"" + esc(e.id) + "\" title=\"Edit\">" + icon("pencil") + "</button>" +
-        "<button class=\"mini-btn\" data-action=\"mw-ex-archive\" data-id=\"" + esc(e.id) + "\" title=\"" + (e.archived ? "Unarchive" : "Archive") + "\">" + (e.archived ? "↩" : "📦") + "</button>" +
-        "<button class=\"mini-btn danger\" data-action=\"mw-ex-delete\" data-id=\"" + esc(e.id) + "\" title=\"Delete\">" + icon("trash") + "</button>" +
-        "</div></div></div>";
+    var groups = {};
+    list.forEach(function (e) {
+      var category = primaryMuscle(e);
+      if (!groups[category]) groups[category] = [];
+      groups[category].push(e);
+    });
+    var categories = Object.keys(groups).sort(function (a, b) {
+      if (a === "Uncategorized") return 1;
+      if (b === "Uncategorized") return -1;
+      return a.localeCompare(b);
+    });
+    return categories.map(function (category) {
+      var rows = groups[category];
+      return "<section class=\"mw-ex-group\" data-category=\"" + esc(category) + "\">" +
+        "<h3 class=\"mw-ex-group-title\">" + esc(category) + " <span class=\"mw-ex-group-count\">" + rows.length + "</span></h3>" +
+        "<div class=\"mw-list\">" + rows.map(exerciseRowHTML).join("") + "</div></section>";
     }).join("");
   }
 

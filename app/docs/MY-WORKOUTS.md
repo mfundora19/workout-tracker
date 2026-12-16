@@ -19,9 +19,11 @@ instructions and personal notes are optional.
   NFKC, case-fold) into a stable key. `Pull Ups`, `pull ups` and `PULL UPS`
   are the same exercise. Enforced in the service layer for create and edit
   (the edited record is never a duplicate of itself).
-- **Library tools:** case-insensitive search, A–Z / Z–A sort, muscle filter
-  (multi-muscle exercises appear under each muscle), `Uncategorized` filter,
-  equipment shown as metadata.
+- **Library tools:** case-insensitive search, A–Z / Z–A sort inside each
+  category, muscle filter (multi-muscle exercises appear under each muscle),
+  `Uncategorized` filter, equipment shown as metadata. The list is grouped by
+  the primary muscle (first tag) in alphabetical sections, with `Uncategorized`
+  last; exercises appear only in their primary section.
 - **Editing** updates the exercise everywhere it is referenced, but never
   touches group- or plan-level sets/reps/duration/weight.
 - **Deleting** a referenced exercise is blocked with the list of places that
