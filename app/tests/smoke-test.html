@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=39"></script>
+  <script src="../js/ui/views/myworkouts.js?v=40"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -1094,6 +1094,7 @@ function dump() {
       document.getElementById("mwDayAddResults").textContent.includes("MW5 Group") &&
       document.getElementById("mwDayAddResults").textContent.includes("MW5 Core") &&
       document.getElementById("mwDayAddResults").textContent.includes("MW5 Arm") &&
+      document.querySelector('#mwDayAddForm button[type="submit"]').textContent.trim() === "Done" &&
       !document.getElementById("modal").textContent.includes("Selected group"));
     ok("group picker rows start unhighlighted and clickable",
       document.querySelectorAll("#mwDayAddResults .mw-addrow").length === 3 &&
@@ -1107,7 +1108,7 @@ function dump() {
       MW.templateDay(mwP5.plan.id, 0).items.length === 0 && MW.effectiveDay(mwP5.plan.id, 0).day.items.length === 1 && MW.effectiveDay(mwP5.plan.id, 0).overridesApplied === 1);
     ok("override carries a deep copy of the group",
       MW.effectiveDay(mwP5.plan.id, 0).day.items[0].instance.items.length === 2 && MW.getGroup(mwG5.group.id).items.length === 2);
-    ok("Add to day closes the group picker window",
+    ok("Done closes the group picker window",
       document.getElementById("modalBackdrop").hidden &&
       !document.getElementById("mwDayAddForm") &&
       !document.getElementById("mwDayAddPick"));
