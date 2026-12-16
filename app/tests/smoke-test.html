@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=36"></script>
+  <script src="../js/ui/views/myworkouts.js?v=37"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -1301,6 +1301,19 @@ function dump() {
     const mwTplInst = () => MW.templateDay(mwP6a.plan.id, 0).items[0].instance.items.slice().sort((a, b) => a.order - b.order);
     Focus.UI.mwOpenInstanceEditor(mwP6a.plan.id, 0, mwItemA);
     ok("instance editor shows the plan copy with pickers", mwInstRows().length === 2 && !!document.querySelector("#mwInstEntries [data-f=\"ex\"]") && !!document.getElementById("mwInstAddSearch"));
+    ok("instance editor separates selectable workouts and selected exercises into headed cards", (() => {
+      const addCard = document.querySelector("#mwInstForm .mw-inst-add-section .mw-exbox.mw-gr-addbox");
+      const selCard = document.querySelector("#mwInstForm .mw-inst-sel-section .mw-exbox.mw-gr-selbox");
+      const addLabel = document.querySelector("#mwInstForm .mw-inst-add-section > label");
+      const selLabel = document.querySelector("#mwInstForm .mw-inst-sel-section > label");
+      return !!addCard && !!selCard && addCard.contains(document.getElementById("mwInstAddSearch")) &&
+        addCard.contains(document.getElementById("mwInstAddResults")) &&
+        selCard.contains(document.getElementById("mwInstEntries")) &&
+        addLabel.textContent.trim() === "Workouts" && selLabel.textContent.includes("Selected") &&
+        document.getElementById("mwInstSelCount").textContent === "2" &&
+        getComputedStyle(addCard).backgroundColor !== "rgba(0, 0, 0, 0)" &&
+        parseFloat(getComputedStyle(selCard).borderLeftWidth) >= 3;
+    })());
     ok("instance editor is wide with a sized weight field", document.getElementById("modal").classList.contains("wide") && (() => { const w = document.querySelector('#mwInstEntries [data-f="weight"]'); const ww = w ? parseFloat(getComputedStyle(w).width) : 0; return ww >= 100 && ww <= 180; })(), "instance weight check");
     ok("add picker excludes exercises already in the copy", !document.getElementById("mwInstAddResults").textContent.includes("MW6 Pull"));
     ok("instance row actions use icons instead of words", (() => {

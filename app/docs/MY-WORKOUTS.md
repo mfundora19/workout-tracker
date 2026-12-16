@@ -132,7 +132,10 @@ flag and notes; empty days are allowed.
   every other plan stay untouched. Row actions use icons (`↑`, `↓`, trash)
   instead of words. The exercise selector is alphabetically ordered and
   supports keyboard letter jumps: typing a letter (or a short prefix) moves to
-  the first matching exercise.
+  the first matching exercise. The Customize group copy dialog separates
+  selectable exercises into a dashed `Workouts` card with the search field and
+  result rows, and the exercises already in the copy into an accent-bordered
+  `Selected` card with a live count.
 - **Planned Rest Day** is a label only: no REST record, no quota use, no
   statistics. It is exclusive with training entries — setting rest over
   entries (or adding training to a rest day) asks for confirmation first.

@@ -561,7 +561,17 @@
     return instanceRowHTML({ refId: "", exerciseId: exerciseId, sets: null, mode: null, reps: null, durationSec: null, weight: null, weightUnit: null, _new: true }, instanceExerciseChoices());
   }
 
+  function refreshInstSelectionMeta() {
+    var entries = document.getElementById("mwInstEntries");
+    var count = entries ? entries.querySelectorAll(".mw-entry").length : 0;
+    var countEl = document.getElementById("mwInstSelCount");
+    if (countEl) countEl.textContent = String(count);
+    var hint = document.getElementById("mwInstEmptyHint");
+    if (hint) hint.hidden = count > 0;
+  }
+
   function refreshInstAddResults(itemId, q) {
+    refreshInstSelectionMeta();
     var box = document.getElementById("mwInstAddResults");
     if (!box) return;
     var query = (q || "").trim().toLowerCase();
@@ -625,7 +635,7 @@
     if (!it || it.kind !== "group" || !it.instance) { Focus.UI.toast("This entry no longer exists.", "warn"); return; }
     var lib = instanceExerciseChoices();
     var entries = it.instance.items.slice().sort(function (a, b) { return a.order - b.order; });
-    Focus.UI.openModal("\n      <h2>Customize group copy</h2>\n      <p class=\"modal-sub\">" + esc((it.instance.groupName || "Group") + " - " + scopeDayName(planId, dayIndex)) + ". This edits only this plan's copy — the reusable group stays untouched.</p>\n      <form id=\"mwInstForm\">\n        <div class=\"field\"><label>Exercises in this copy</label>\n          <input class=\"input mw-searchrow\" id=\"mwInstAddSearch\" type=\"search\" placeholder=\"Find an exercise to add\" autocomplete=\"off\">\n          <div id=\"mwInstAddResults\" class=\"mw-addresults\"></div>\n          <div id=\"mwInstEntries\">" + entries.map(function (e) { return instanceRowHTML(e, lib); }).join("") + "</div>\n          <p class=\"mw-hint\" id=\"mwInstEmptyHint\"" + (entries.length ? " hidden" : "") + ">Empty copy — the group shows nothing on this day. Add exercises above.</p>\n        </div>" +
+    Focus.UI.openModal("\n      <h2>Customize group copy</h2>\n      <p class=\"modal-sub\">" + esc((it.instance.groupName || "Group") + " - " + scopeDayName(planId, dayIndex)) + ". This edits only this plan's copy — the reusable group stays untouched.</p>\n      <form id=\"mwInstForm\">\n        <div class=\"field mw-gr-section mw-inst-add-section\"><label for=\"mwInstAddSearch\">Workouts</label>\n          <div class=\"mw-exbox mw-gr-addbox mw-inst-addbox\">\n            <input class=\"input mw-searchrow\" id=\"mwInstAddSearch\" type=\"search\" placeholder=\"Find a workout to add\" aria-label=\"Find a workout to add\" autocomplete=\"off\">\n            <div id=\"mwInstAddResults\" class=\"mw-addresults\"></div>\n          </div>\n        </div>\n        <div class=\"field mw-gr-section mw-inst-sel-section\"><label>Selected <span class=\"mw-gr-selcount\" id=\"mwInstSelCount\">" + entries.length + "</span></label>\n          <div class=\"mw-exbox mw-gr-selbox mw-inst-selbox\">\n            <div id=\"mwInstEntries\">" + entries.map(function (e) { return instanceRowHTML(e, lib); }).join("") + "</div>\n            <p class=\"mw-hint\" id=\"mwInstEmptyHint\"" + (entries.length ? " hidden" : "") + ">Empty copy — the group shows nothing on this day. Add a workout above.</p>\n          </div>\n        </div>" +
         scopeShellHTML("", "Save customization") + "\n      </form>", {
       wide: true, // exercise rows need the roomy layout
       onOpen: function () {
