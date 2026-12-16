@@ -1,6 +1,9 @@
 /* ---------- Base ---------- */
 * { box-sizing: border-box; }
 html, body { height: 100%; }
+/* Reserve the vertical scrollbar gutter so expanding content never shifts the page sideways. */
+html { scrollbar-gutter: stable; }
+@supports not (scrollbar-gutter: stable) { html { overflow-y: scroll; } }
 body {
   margin: 0;
   font-family: var(--font);
