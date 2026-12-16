@@ -248,6 +248,14 @@
     return pass({ group: rec });
   }
 
+  async function setGroupFavorite(id, favorite) {
+    var cur = getGroup(id);
+    if (!cur) return fail("GROUP_NOT_FOUND", "This group no longer exists.");
+    var rec = stamp(Object.assign({}, cur, { favorite: favorite === true }));
+    await S().mwSaveGroup(rec);
+    return pass({ group: rec });
+  }
+
   async function deleteGroup(id) {
     var cur = getGroup(id);
     if (!cur) return fail("GROUP_NOT_FOUND", "This group no longer exists.");
@@ -726,7 +734,7 @@
     archiveExercise: archiveExercise, setExerciseFavorite: setExerciseFavorite, deleteExercise: deleteExercise,
     createGroup: createGroup, updateGroup: updateGroup,
     moveGroupEntry: moveGroupEntry, removeGroupEntry: removeGroupEntry,
-    groupUsage: groupUsage, archiveGroup: archiveGroup, deleteGroup: deleteGroup,
+    groupUsage: groupUsage, archiveGroup: archiveGroup, setGroupFavorite: setGroupFavorite, deleteGroup: deleteGroup,
     createPlan: createPlan, updatePlan: updatePlan, duplicatePlan: duplicatePlan,
     deletePlan: deletePlan, getDefaultPlanId: getDefaultPlanId,
     getDefaultPlan: getDefaultPlan, setDefaultPlan: setDefaultPlan,

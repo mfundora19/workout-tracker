@@ -55,6 +55,8 @@ Multiple groups may target the same muscle; names are user-defined.
 - Exercises are picked from the library via search; duplicates inside one
   group are prevented; nothing is ever duplicated or auto-created.
 - Group difficulty is user-defined, never derived from exercises.
+- **Favorites:** each group has a star toggle. `Show favorites` sits next to
+  `Show archived` and filters the list to marked groups only.
 - Groups can target one or more muscles, or **Mixed** when they cover several
   muscle groups (the starter Cindy Challenge group uses Mixed).
 - The Workout Groups list is grouped by primary target muscle, with headings

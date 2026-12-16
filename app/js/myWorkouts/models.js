@@ -63,6 +63,7 @@
       muscles: clean.muscles || [],
       difficulty: clean.difficulty == null ? null : clean.difficulty,
       items: items,
+      favorite: clean.favorite === true,
       archived: false, createdAt: t, updatedAt: t
     };
   }

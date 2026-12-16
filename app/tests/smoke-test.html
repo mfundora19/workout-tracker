@@ -15,10 +15,10 @@
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=3"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=1"></script>
-  <script src="../js/myWorkouts/validation.js?v=3"></script>
-  <script src="../js/myWorkouts/models.js?v=3"></script>
-  <script src="../js/store.js?v=30"></script>
-  <script src="../js/myWorkouts/service.js?v=3"></script>
+  <script src="../js/myWorkouts/validation.js?v=4"></script>
+  <script src="../js/myWorkouts/models.js?v=4"></script>
+  <script src="../js/store.js?v=31"></script>
+  <script src="../js/myWorkouts/service.js?v=4"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=17"></script>
 <script src="../js/insightsEngine.js?v=3"></script>
@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=5"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=20"></script>
+  <script src="../js/ui/views/myworkouts.js?v=21"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -807,6 +807,16 @@ function dump() {
     ok("groups grouped by primary target muscle, Uncategorized last", mwGrGroupCats === "Back|Uncategorized", mwGrGroupCats);
     const mwGrGroupHeads = [...document.querySelectorAll("#mwGrList .mw-ex-group-title")].map(function (h) { return h.textContent; }).join("|");
     ok("group headings only appear for muscles with groups", mwGrGroupHeads.includes("Back") && mwGrGroupHeads.includes("Uncategorized") && !mwGrGroupHeads.includes("Chest"), mwGrGroupHeads);
+    ok("group favorites filter checkbox sits next to archived", !!document.getElementById("mwGrFavorites") && !!document.getElementById("mwGrArchived"));
+    const mwGrFavOn = await MW.setGroupFavorite(mwGE.group.id, true);
+    ok("favorite flag persists on group", mwGrFavOn.ok && MW.getGroup(mwGE.group.id).favorite === true);
+    Focus.UI.state.mwGrFavorites = true;
+    Focus.UI.renderMyWorkouts();
+    ok("show favorites filters groups to marked ones", document.querySelectorAll("#mwGrList .mw-gr-card").length === 1 && document.querySelector("#mwGrList .mw-gr-card .mw-gr-head b").textContent === "MW3 Group" && document.querySelector('#mwGrList [data-action="mw-gr-favorite"]').getAttribute("aria-pressed") === "true" && document.querySelector("#mwGrList .mw-fav-btn").classList.contains("is-fav"));
+    await Focus.UI.mwToggleGroupFavorite(mwGE.group.id);
+    ok("group favorite toggle removes the mark", MW.getGroup(mwGE.group.id).favorite === false);
+    Focus.UI.state.mwGrFavorites = false;
+    Focus.UI.renderMyWorkouts();
     const mwGrCard = document.querySelector('#mwGrList .mw-gr-card[data-gr-id="' + mwGE.group.id + '"]');
     const mwGrHead = mwGrCard && mwGrCard.querySelector(".mw-gr-head");
     ok("group card uses a chevron icon", !!mwGrCard && !!mwGrCard.querySelector(".mw-gr-chev svg"));

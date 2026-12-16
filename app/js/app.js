@@ -442,6 +442,7 @@
       if (e.target.id === "mwExArchived") { Focus.UI.state.mwExArchived = e.target.checked; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwExFavorites") { Focus.UI.state.mwExFavorites = e.target.checked; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwGrArchived") { Focus.UI.state.mwGrArchived = e.target.checked; Focus.UI.refreshMwGrList(); }
+      if (e.target.id === "mwGrFavorites") { Focus.UI.state.mwGrFavorites = e.target.checked; Focus.UI.refreshMwGrList(); }
     });
 
     // quick add: switch between workout and measurement modes (persisted so
@@ -884,6 +885,9 @@
           break;
         case "mw-gr-archive":
           Focus.UI.mwArchiveGroup(id, target.dataset.fromModal === "1");
+          break;
+        case "mw-gr-favorite":
+          Focus.UI.mwToggleGroupFavorite(id);
           break;
         case "mw-gr-add": {
           const entriesBox = document.getElementById("mwGrEntries");

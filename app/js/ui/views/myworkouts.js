@@ -778,7 +778,8 @@
   function groupsHTML() {
     var search = state.mwGrSearch || "";
     var showArch = state.mwGrArchived === true;
-    return "\n      <div class=\"mw-toolbar\">\n        <input class=\"input search\" id=\"mwGrSearch\" type=\"search\" placeholder=\"Search groups…\" value=\"" + esc(search) + "\" aria-label=\"Search groups\">\n        <button class=\"btn btn-primary\" data-action=\"mw-gr-create\">" + icon("plus") + " New group</button>\n      </div>\n      <label class=\"mw-check\"><input type=\"checkbox\" id=\"mwGrArchived\"" + (showArch ? " checked" : "") + "> Show archived</label>\n      <div class=\"mw-list mw-ex-groups\" id=\"mwGrList\">" + groupRowsHTML() + "</div>";
+    var showFav = state.mwGrFavorites === true;
+    return "\n      <div class=\"mw-toolbar\">\n        <input class=\"input search\" id=\"mwGrSearch\" type=\"search\" placeholder=\"Search groups…\" value=\"" + esc(search) + "\" aria-label=\"Search groups\">\n        <button class=\"btn btn-primary\" data-action=\"mw-gr-create\">" + icon("plus") + " New group</button>\n      </div>\n      <div class=\"mw-filter-checks\"><label class=\"mw-check\"><input type=\"checkbox\" id=\"mwGrArchived\"" + (showArch ? " checked" : "") + "> Show archived</label><label class=\"mw-check\"><input type=\"checkbox\" id=\"mwGrFavorites\"" + (showFav ? " checked" : "") + "> Show favorites</label></div>\n      <div class=\"mw-list mw-ex-groups\" id=\"mwGrList\">" + groupRowsHTML() + "</div>";
   }
 
   function primaryGroupMuscle(g) {
@@ -797,6 +798,7 @@
       (g.archived ? " <span class=\"badge mw-arch-badge\">Archived</span>" : "") +
       "<p class=\"desc\">" + groupMetaHTML(g) + "</p></div>" +
       "<div class=\"mw-row-actions\">" +
+      "<button class=\"mini-btn mw-fav-btn" + (g.favorite ? " is-fav" : "") + "\" data-action=\"mw-gr-favorite\" data-id=\"" + esc(g.id) + "\" title=\"" + (g.favorite ? "Remove from favorites" : "Add to favorites") + "\" aria-label=\"" + (g.favorite ? "Remove from favorites" : "Add to favorites") + "\" aria-pressed=\"" + (g.favorite ? "true" : "false") + "\">" + icon("star") + "</button>" +
       "<button class=\"mini-btn\" data-action=\"mw-gr-open\" data-id=\"" + esc(g.id) + "\" title=\"Open editor\">" + icon("pencil") + "</button>" +
       "<button class=\"mini-btn\" data-action=\"mw-gr-archive\" data-id=\"" + esc(g.id) + "\" title=\"" + (g.archived ? "Unarchive" : "Archive") + "\">" + (g.archived ? "↩" : "📦") + "</button>" +
       "<button class=\"mini-btn danger\" data-action=\"mw-gr-delete\" data-id=\"" + esc(g.id) + "\" title=\"Delete\">" + icon("trash") + "</button>" +
@@ -809,6 +811,7 @@
   function groupRowsHTML() {
     var q = (state.mwGrSearch || "").trim().toLowerCase();
     var list = MW().groups(state.mwGrArchived === true);
+    if (state.mwGrFavorites === true) list = list.filter(function (g) { return g.favorite === true; });
     if (q) list = list.filter(function (g) { return g.name.toLowerCase().indexOf(q) !== -1; });
     list = list.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
     if (!list.length) {
@@ -1133,6 +1136,16 @@
     });
   }
 
+  function toggleGroupFavorite(id) {
+    var g = MW().getGroup(id);
+    if (!g) return Promise.resolve(null);
+    return MW().setGroupFavorite(id, !g.favorite).then(function (res) {
+      if (!res.ok) { Focus.UI.toast(res.message, "warn"); return res; }
+      Focus.UI.toast(res.group.favorite ? "Added to favorites ★" : "Removed from favorites");
+      return res;
+    });
+  }
+
   function archiveGroupFlow(id, fromModal) {
     var g = MW().getGroup(id);
     if (!g) return;
@@ -1224,6 +1237,7 @@
     mwToggleExerciseFavorite: toggleExerciseFavorite,
     mwCopyExerciseVideo: copyExerciseVideo,
     mwOpenGroupEditor: openGroupEditor, mwToggleGroupDetails: toggleGroupDetails, mwDeleteGroup: deleteGroupFlow, mwArchiveGroup: archiveGroupFlow,
+    mwToggleGroupFavorite: toggleGroupFavorite,
     mwMoveEntryRow: moveEntryRow, mwGroupBlankEntry: blankEntry, mwGroupEntryRowHTML: entryRowHTML,
     mwToggleGrPreview: toggleGrPreview,
     mwRefreshGrAddResults: refreshGrAddResults,

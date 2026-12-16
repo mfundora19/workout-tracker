@@ -234,7 +234,8 @@
       value: {
         name: name,
         description: String((input && input.description) || "").trim().slice(0, 2000),
-        muscles: muscles.value, difficulty: diff.value, items: items.map(function (it) { return validateGroupEntry(it).value; })
+        muscles: muscles.value, difficulty: diff.value, items: items.map(function (it) { return validateGroupEntry(it).value; }),
+        favorite: !!(input && input.favorite === true)
       }
     };
   }

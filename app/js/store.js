@@ -1357,7 +1357,7 @@
       description: String(raw.description || "").slice(0, 2000),
       muscles: Array.isArray(raw.muscles) ? raw.muscles.map((m) => String(m).trim()).filter(Boolean).slice(0, 20) : [],
       difficulty: (raw.difficulty == null || raw.difficulty === "") ? null : (Number.isFinite(diff) && diff >= 1 && diff <= 10 ? Math.floor(diff) : null),
-      items, archived: raw.archived === true,
+      items, favorite: raw.favorite === true, archived: raw.archived === true,
       createdAt: raw.createdAt || nowIso(), updatedAt: raw.updatedAt || nowIso()
     };
   }
