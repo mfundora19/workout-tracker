@@ -401,6 +401,7 @@
       state.mwOverrides = sanitizeMwOverrides(mwO);
       // ----- Built-in exercise library (idempotent, never overwrites) -----
       try { await this.seedExerciseLibrary(); } catch (e) { /* best-effort */ }
+      try { await this.seedWorkoutGroups(); } catch (e) { /* best-effort */ }
       if (mwMigrated) {
         try {
           await saveMwRecords("ex", state.mwExercises);
@@ -878,6 +879,76 @@
         this.notify();
       }
       return { added: added.length };
+    },
+    /**
+     * Add the curated starter workout groups missing from the library,
+     * resolving their exercises by normalized name. Removes the legacy
+     * Cindy Challenge individual exercise if it was seeded by an older build
+     * and is not referenced. User edits are never overwritten.
+     */
+    async seedWorkoutGroups() {
+      var removedLegacy = 0;
+      var legacyIndex = state.mwExercises.findIndex(function (e) { return e.id === "lib-cindy-challenge"; });
+      if (legacyIndex !== -1) {
+        var legacy = state.mwExercises[legacyIndex];
+        var used = state.mwGroups.some(function (g) {
+          return (g.items || []).some(function (it) { return it.exerciseId === legacy.id; });
+        }) || state.mwPlans.some(function (p) {
+          return (p.days || []).some(function (d) {
+            return (d.items || []).some(function (it) {
+              if (it.kind === "exercise") return it.refId === legacy.id;
+              return !!(it.instance && (it.instance.items || []).some(function (e) { return e.exerciseId === legacy.id; }));
+            });
+          });
+        });
+        if (!used) {
+          try { await this.mwDeleteExercise(legacy.id); removedLegacy = 1; } catch (e) { /* keep going */ }
+        }
+      }
+      var libList = window.FocusExerciseLibrary && window.FocusExerciseLibrary.groups;
+      if (!Array.isArray(libList) || !libList.length) return { added: 0, removedLegacy: removedLegacy };
+      var taken = {};
+      var takenIds = {};
+      state.mwGroups.forEach(function (g) {
+        taken[mwNormName(g.name)] = true;
+        takenIds[g.id] = true;
+      });
+      var added = [];
+      libList.forEach(function (raw) {
+        if (!raw || typeof raw.name !== "string" || !raw.name.trim()) return;
+        var norm = mwNormName(raw.name);
+        if (!norm || taken[norm] || (typeof raw.id === "string" && takenIds[raw.id])) return;
+        var items = [];
+        (Array.isArray(raw.items) ? raw.items : []).forEach(function (it) {
+          if (!it || typeof it.exerciseName !== "string") return;
+          var ex = state.mwExercises.find(function (e) { return e.norm === mwNormName(it.exerciseName); });
+          if (!ex) return;
+          items.push({
+            exerciseId: ex.id, sets: it.sets, mode: it.mode,
+            reps: it.reps, durationSec: it.durationSec,
+            weight: it.weight, weightUnit: it.weightUnit, notes: it.notes || ""
+          });
+        });
+        if (!items.length) return;
+        var rec = sanitizeMwGroup({
+          id: typeof raw.id === "string" && raw.id ? raw.id : uid(),
+          name: raw.name, description: raw.description || "",
+          muscles: raw.muscles || [], difficulty: raw.difficulty,
+          items: items, archived: false,
+          createdAt: nowIso(), updatedAt: nowIso()
+        });
+        if (!rec) return;
+        if (state.mwGroups.some(function (g) { return g.id === rec.id; })) rec.id = uid();
+        taken[norm] = true;
+        takenIds[rec.id] = true;
+        state.mwGroups.push(rec);
+        added.push(rec);
+      });
+      if (added.length) {
+        try { await saveMwRecords("gr", added); } catch (e) { /* keep in memory */ }
+        this.notify();
+      }
+      return { added: added.length, removedLegacy: removedLegacy };
     },
     /* ----- seed ----- */
     /** Auto-seed disabled: fresh installs start empty.

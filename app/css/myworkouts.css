@@ -46,6 +46,9 @@
 
 /* Group / exercise lists. */
 .mw-list { display: flex; flex-direction: column; gap: 8px; }
+.mw-ex-groups { gap: 18px; }
+.mw-ex-group-title { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 14.5px; font-weight: 700; letter-spacing: -.2px; color: var(--text); }
+.mw-ex-group-count { font-size: 12px; font-weight: 500; color: var(--text-faint); }
 .mw-row { padding: 12px 14px; }
 /* Exercise cards open the detail on click: pointer plus a lit border on hover. */
 .mw-row.is-clickable { cursor: pointer; transition: border-color .15s; }
