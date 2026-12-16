@@ -211,8 +211,12 @@
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        const openPlanMenu = document.querySelector("details.mw-plan-options[open], details.mw-plan-picker[open]");
         const openEmoji = document.querySelector(".emoji-grid:not([hidden])");
-        if (openEmoji) {
+        if (openPlanMenu) {
+          openPlanMenu.open = false;
+          openPlanMenu.querySelector("summary")?.focus({ preventScroll: true });
+        } else if (openEmoji) {
           const picker = openEmoji.id.replace(/EmojiGrid$/, "");
           closeEmojiPickers(null);
           document.getElementById(picker + "EmojiToggle")?.focus({ preventScroll: true });
@@ -437,7 +441,6 @@
       }
       if (e.target.id === "anaA") { Focus.UI.state.anaA = Number(e.target.value); renderCurrent(); }
       if (e.target.id === "anaB") { Focus.UI.state.anaB = Number(e.target.value); renderCurrent(); }
-      if (e.target.id === "mwPlanSelect") { Focus.UI.state.mwPlanId = e.target.value || null; renderCurrent(); }
       if (e.target.id === "mwExSort") { Focus.UI.state.mwExSort = e.target.value; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwExMuscle") { Focus.UI.state.mwExMuscle = e.target.value; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwExArchived") { Focus.UI.state.mwExArchived = e.target.checked; Focus.UI.refreshMwExList(); }
@@ -609,6 +612,8 @@
       if (!target) return;
       const action = target.dataset.action;
       const id = target.dataset.id;
+      const planMenu = target.closest("details.mw-plan-options");
+      if (planMenu) planMenu.open = false;
 
       switch (action) {
         case "goto":
@@ -843,7 +848,7 @@
           if (id && window.Focus.MyWorkouts) {
             window.Focus.MyWorkouts.setDefaultPlan(id).then((res) => {
               if (!res.ok) Focus.UI.toast(res.message, "warn");
-              else Focus.UI.toast("Default plan updated ★");
+              else Focus.UI.toast("Main plan updated");
               renderCurrent();
             });
           }
@@ -917,9 +922,16 @@
         case "mw-gr-move":
           Focus.UI.mwMoveEntryRow(target.dataset.exid, target.dataset.dir);
           break;
+        case "mw-gr-toggle-note":
+          Focus.UI.mwToggleEntryNote(target);
+          break;
         case "mw-goto-exercises":
           Focus.UI.closeModal();
           Focus.UI.state.mwTab = "exercises";
+          renderCurrent();
+          break;
+        case "mw-plan-pick":
+          Focus.UI.state.mwPlanId = id || null;
           renderCurrent();
           break;
         case "mw-plan-create":
@@ -934,7 +946,13 @@
           Focus.UI.mwDeletePlan(id);
           break;
         case "mw-plan-duplicate":
-          Focus.UI.mwDuplicatePlan(id);
+          Focus.UI.mwDuplicatePlan(id).then(() => renderCurrent());
+          break;
+        case "mw-day-toggle":
+          Focus.UI.mwToggleDayDetails(target.dataset.dayKey);
+          break;
+        case "mw-day-group-toggle":
+          Focus.UI.mwToggleDayGroupDetails(target.dataset.groupKey);
           break;
         case "mw-day-add-group":
           Focus.UI.mwOpenDayAdd(target.dataset.plan, Number(target.dataset.day), "group");
@@ -944,6 +962,12 @@
           break;
         case "mw-day-pick":
           Focus.UI.mwPickDayAdd(target.dataset.kind, target.dataset.ref, target.dataset.name);
+          break;
+        case "mw-day-ex-move":
+          Focus.UI.mwDayExMove(target.dataset.ref, target.dataset.dir);
+          break;
+        case "mw-day-ex-remove":
+          Focus.UI.mwDayExRemove(target.dataset.ref);
           break;
         case "mw-day-edit-ex":
           Focus.UI.mwOpenDayEditEx(target.dataset.plan, Number(target.dataset.day), target.dataset.item);
@@ -1328,10 +1352,17 @@
       }
     });
 
-    // Workout group and exercise cards expand/collapse from the keyboard too.
+    // Daily Plans: close the gear options menu when clicking outside it.
+    document.addEventListener("click", (e) => {
+      document.querySelectorAll("details.mw-plan-options[open], details.mw-plan-picker[open]").forEach((menu) => {
+        if (!menu.contains(e.target)) menu.open = false;
+      });
+    });
+
+    // Workout group, exercise and plan-day cards expand/collapse from the keyboard too.
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
-      const target = e.target && e.target.closest && e.target.closest('[data-action="mw-gr-toggle"], [data-action="mw-ex-toggle"]');
+      const target = e.target && e.target.closest && e.target.closest('[data-action="mw-gr-toggle"], [data-action="mw-ex-toggle"], [data-action="mw-day-toggle"], [data-action="mw-day-group-toggle"]');
       if (!target || target !== e.target) return;
       e.preventDefault();
       target.click();

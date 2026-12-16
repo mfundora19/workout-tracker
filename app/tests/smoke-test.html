@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=56">
+<link rel="stylesheet" href="../css/app.css?v=88">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -18,7 +18,7 @@
   <script src="../js/myWorkouts/validation.js?v=4"></script>
   <script src="../js/myWorkouts/models.js?v=4"></script>
   <script src="../js/store.js?v=32"></script>
-  <script src="../js/myWorkouts/service.js?v=4"></script>
+  <script src="../js/myWorkouts/service.js?v=5"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=17"></script>
 <script src="../js/insightsEngine.js?v=3"></script>
@@ -27,7 +27,7 @@
   <script src="../js/charts.js?v=27"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
-<script src="../js/ui/core.js?v=6"></script>
+<script src="../js/ui/core.js?v=8"></script>
 <script src="../js/ui/shared/components.js?v=2"></script>
 <script src="../js/ui/shared/dialogs.js?v=2"></script>
 <script src="../js/ui/shared/forms.js?v=4"></script>
@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=25"></script>
+  <script src="../js/ui/views/myworkouts.js?v=45"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -858,6 +858,7 @@ function dump() {
       mwGrDetails.textContent.includes("3 sets · × 8 reps · 60 kg") && mwGrDetails.textContent.includes("3 sets · × 45s") &&
       mwGrDetails.textContent.includes("Rest 60 seconds between exercises") && mwGrDetails.textContent.includes("Use a controlled tempo") &&
       !!mwGrDetails.querySelector(".mw-gr-step-reps") && mwGrDetails.querySelector(".mw-gr-step-reps").textContent.includes("× 8 reps") &&
+      (() => { const first = [...mwGrDetails.querySelectorAll(".mw-gr-step")][0]; const vals = first ? [...first.querySelectorAll(".mw-gr-step-val, .mw-gr-step-reps")].map((n) => n.textContent) : []; return vals.length === 3 && vals[0] === "3 sets" && vals[1] === "× 8 reps" && vals[2] === "60 kg"; })() &&
       mwGrDetails.textContent.includes("Pull the weight to your ribs.") && mwGrDetails.textContent.includes("Difficulty 3/5") && mwGrDetails.textContent.includes("Used in 1 plan"),
       mwGrDetails && mwGrDetails.textContent);
     Focus.UI.mwToggleGroupDetails(mwGE.group.id);
@@ -875,6 +876,17 @@ function dump() {
     Focus.UI.renderMyWorkouts();
     Focus.UI.mwOpenGroupEditor(mwGE.group.id);
     ok("group editor opens with entries", !!document.getElementById("mwGrForm") && document.querySelectorAll("#mwGrEntries .mw-entry").length === 2);
+    ok("group editor separates exercises to add from selected exercises",
+      !!document.querySelector("#mwGrForm .mw-gr-addbox #mwGrAddSearch") &&
+      !!document.querySelector("#mwGrForm .mw-gr-addbox #mwGrAddResults") &&
+      !!document.querySelector("#mwGrForm .mw-gr-selbox #mwGrEntries") &&
+      !document.querySelector("#mwGrForm .mw-gr-addbox #mwGrEntries") &&
+      !document.querySelector("#mwGrForm .mw-gr-selbox #mwGrAddResults") &&
+      document.getElementById("mwGrSelCount").textContent === "2" &&
+      Array.from(document.querySelectorAll("#mwGrForm .mw-gr-section > label")).map((l) => l.textContent).join("|").includes("Exercises to add") &&
+      Array.from(document.querySelectorAll("#mwGrForm .mw-gr-section > label")).map((l) => l.textContent).join("|").includes("Selected exercises"));
+    ok("group editor shows an emoji-only notes button and saved exercise notes", (() => { const btn = document.querySelector('#mwGrEntries [data-action="mw-gr-toggle-note"]'); const notes = document.querySelectorAll('#mwGrEntries [data-f="notes"]'); return !!btn && btn.textContent.trim() === "📝" && notes.length === 2 && notes[0].value === "Use a controlled tempo" && !notes[0].hidden && notes[1].hidden; })());
+    ok("group editor notes button toggles the exercise note field", (() => { const btns = document.querySelectorAll('#mwGrEntries [data-action="mw-gr-toggle-note"]'); const note = document.querySelectorAll('#mwGrEntries [data-f="notes"]')[1]; Focus.UI.mwToggleEntryNote(btns[1]); const opened = !note.hidden && btns[1].getAttribute("aria-expanded") === "true" && document.activeElement === note; Focus.UI.mwToggleEntryNote(btns[1]); return opened && note.hidden && btns[1].getAttribute("aria-expanded") === "false"; })());
     ok("group editor offers target muscles including Mixed", !!document.querySelector('#mwGrForm input[name="muscles"][value="Mixed"]') && !!document.getElementById("mwGrMusclesCustom") && document.querySelector('#mwGrForm input[name="muscles"][value="Back"]').checked);
     ok("group target muscles collapse as an optional field open on edit", (() => { const d = document.querySelector("#mwGrForm .mw-form-coll"); return !!d && d.open && d.querySelector("summary").textContent.trim().startsWith("Target muscle groups"); })());
     ok("group target muscles are alphabetical", (() => { const vals = [...document.querySelectorAll('#mwGrForm input[name="muscles"]')].map(c => c.value); return vals.length > 0 && vals.join("|") === vals.slice().sort((a, b) => a.localeCompare(b)).join("|"); })());
@@ -895,6 +907,10 @@ function dump() {
     mwGrModeSel.value = "reps";
     mwGrModeSel.dispatchEvent(new Event("change", { bubbles: true }));
     ok("editor offers library search and no duplicates", !!document.getElementById("mwGrAddSearch") && !document.getElementById("mwGrAddResults").textContent.includes("MW3 Row"));
+    ok("group editor rows use arrows only, without drag handles", (() => {
+      const rows = Array.from(document.querySelectorAll("#mwGrEntries .mw-entry"));
+      return rows.length > 0 && rows.every((r) => !r.hasAttribute("draggable") && !r.querySelector(".mw-grip"));
+    })());
     Focus.UI.mwMoveEntryRow(mwE3.exercise.id, -1);
     ok("move-up reorders rows in the editor", document.querySelector("#mwGrEntries .mw-entry").dataset.exid === mwE3.exercise.id);
     Focus.UI.mwMoveEntryRow(mwE3.exercise.id, 1);
@@ -903,6 +919,7 @@ function dump() {
     mwEntriesBox.querySelector('[data-exid="' + mwE1.exercise.id + '"]').remove();
     Focus.UI.mwRefreshGrAddResults();
     ok("removing a row frees it back to the add list", document.getElementById("mwGrAddResults").textContent.includes("MW3 Row"));
+    ok("selected exercises count updates after removing a row", document.getElementById("mwGrSelCount").textContent === "1");
     const mwEyeRow = document.querySelector('#mwGrAddResults [data-action="mw-gr-add"][data-exid="' + mwE1.exercise.id + '"]');
     const mwEyeWrap = mwEyeRow && mwEyeRow.closest(".mw-addrow-wrap");
     const mwEye = mwEyeWrap && mwEyeWrap.querySelector('[data-action="mw-gr-view"]');
@@ -913,6 +930,26 @@ function dump() {
     Focus.UI.mwToggleGrPreview(mwEye);
     ok("eye collapses the description again", mwEyeDesc.hidden && mwEye.getAttribute("aria-expanded") === "false");
     Focus.UI.closeModal();
+    Focus.UI.mwOpenGroupEditor(null);
+    ok("new group starts with an empty Selected exercises box",
+      document.querySelectorAll("#mwGrEntries .mw-entry").length === 0 &&
+      document.getElementById("mwGrSelCount").textContent === "0" &&
+      !document.getElementById("mwGrEmptyHint").hidden &&
+      document.getElementById("mwGrAddResults").textContent.includes("MW3 Row"));
+    document.getElementById("mwGrName").value = "MW3 Notes Group";
+    const mwNotesEntries = document.getElementById("mwGrEntries");
+    mwNotesEntries.insertAdjacentHTML("beforeend", Focus.UI.mwGroupEntryRowHTML(Focus.UI.mwGroupBlankEntry(mwE1.exercise.id)));
+    const mwNewNoteBtn = mwNotesEntries.querySelector('[data-action="mw-gr-toggle-note"]');
+    const mwNewNoteField = mwNotesEntries.querySelector('[data-f="notes"]');
+    ok("new group exercise row starts with a hidden note field behind the emoji button", !!mwNewNoteBtn && mwNewNoteBtn.textContent.trim() === "📝" && !!mwNewNoteField && mwNewNoteField.hidden === true);
+    Focus.UI.mwToggleEntryNote(mwNewNoteBtn);
+    ok("notes button opens the exercise note field", mwNewNoteField.hidden === false && mwNewNoteBtn.getAttribute("aria-expanded") === "true");
+    mwNewNoteField.value = "Pause at the bottom";
+    document.getElementById("mwGrForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 100));
+    const mwNotesGroup = MW.groups().find((g) => g.name === "MW3 Notes Group");
+    ok("creating a group saves each exercise note", !!mwNotesGroup && mwNotesGroup.items[0].notes === "Pause at the bottom");
+    if (mwNotesGroup) await MW.deleteGroup(mwNotesGroup.id);
     Focus.UI.mwDeleteGroup(mwGE.group.id);
     ok("used group shows blocked-delete explanation", document.getElementById("modal").textContent.includes("Can't delete") && document.getElementById("modal").textContent.includes("MW3 Plan"));
     Focus.UI.closeModal();
@@ -939,11 +976,38 @@ function dump() {
     document.body.appendChild(mwHost4);
     Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwPlanId = mwP4a.plan.id;
     Focus.UI.renderMyWorkouts();
-    ok("plan bar offers manage actions", ["mw-plan-create", "mw-plan-edit", "mw-plan-duplicate", "mw-plan-delete"].every((a) => document.querySelector('[data-action="' + a + '"]')));
-    ok("default badge on the default plan", document.querySelector(".mw-week") && document.getElementById("myWorkoutsBody").textContent.includes("★ Default"));
+    ok("daily plans shows a compact top-right plan menu instead of a plan card", (() => {
+      const head = document.querySelector(".mw-daily-head");
+      const sw = head && head.querySelector(".mw-plan-switcher");
+      const select = sw && sw.querySelector("#mwPlanSelect");
+      const picker = sw && sw.querySelector("#mwPlanPicker");
+      const gear = sw && sw.querySelector("#mwPlanOptions > summary.mw-gear-btn");
+      const label = sw && sw.querySelector("#mwPlanSelectLabel");
+      const scs = select && getComputedStyle(select);
+      const picks = picker ? Array.from(picker.querySelectorAll('[data-action="mw-plan-pick"]')) : [];
+      const cur = picks.find((p) => p.dataset.id === mwP4a.plan.id);
+      return !!head && !document.querySelector(".mw-planbar") && !!sw && !!select && !!picker && !!gear && !!label &&
+        !!gear.querySelector("svg") && getComputedStyle(head).justifyContent === "flex-end" &&
+        select.tagName === "SUMMARY" && scs.display === "inline-flex" && scs.alignItems === "center" && scs.justifyContent === "center" &&
+        label.textContent === "MW4 Alpha" && !!cur && cur.getAttribute("aria-checked") === "true" &&
+        picks.length === MW.plans().length && picks.every((p) => p.classList.contains("mw-plan-menu-item"));
+    })());
+    ok("gear menu offers New, Edit, Duplicate and Delete actions",
+      ["mw-plan-create", "mw-plan-edit", "mw-plan-duplicate", "mw-plan-delete"].every((a) => document.querySelector('#mwPlanOptions .mw-plan-menu [data-action="' + a + '"]')) &&
+      document.querySelector('#mwPlanOptions .mw-plan-menu [data-action="mw-plan-create"]').textContent.includes("New") &&
+      document.querySelector('#mwPlanOptions .mw-plan-menu [data-action="mw-plan-edit"]').textContent.includes("Edit") &&
+      document.querySelector('#mwPlanOptions .mw-plan-menu [data-action="mw-plan-duplicate"]').textContent.includes("Duplicate") &&
+      document.querySelector('#mwPlanOptions .mw-plan-menu [data-action="mw-plan-delete"]').textContent.includes("Delete"));
+    ok("daily plan hides the Default label and selector labels have no star",
+      document.querySelector(".mw-week") &&
+      !document.querySelector(".mw-default-badge") &&
+      !document.getElementById("myWorkoutsBody").textContent.includes("Default") &&
+      !document.querySelector("#mwPlanOptions").textContent.includes("Default") &&
+      !document.getElementById("myWorkoutsBody").textContent.includes("★") &&
+      Array.from(document.querySelectorAll('#mwPlanPicker [data-action="mw-plan-pick"]')).every((o) => !o.textContent.includes("★")));
     Focus.UI.state.mwPlanId = mwP4b.plan.id;
     Focus.UI.renderMyWorkouts();
-    ok("non-default plan offers Set as Default", !!document.querySelector('[data-action="mw-set-default"]'));
+    ok("non-default plan offers Set as main plan in the gear menu", (() => { const b = document.querySelector('#mwPlanOptions .mw-plan-menu [data-action="mw-set-default"]'); return !!b && b.textContent.includes("Set as main plan") && !b.textContent.includes("Default"); })());
     Focus.UI.mwOpenPlanForm(null);
     ok("plan form keeps name the only requirement", !!document.getElementById("mwPlanForm") && document.getElementById("mwPlanName").required && !document.getElementById("mwPlanDiff").required);
     document.getElementById("mwPlanName").value = "MW4 Gamma";
@@ -985,8 +1049,14 @@ function dump() {
       { exerciseId: mwE5a.exercise.id, sets: 3, mode: "reps", reps: 8 },
       { exerciseId: mwE5b.exercise.id, sets: 2, mode: "duration", durationSec: 45 }
     ] });
+    const mwG5b = await MW.createGroup({ name: "MW5 Core", items: [
+      { exerciseId: mwE5a.exercise.id, sets: 2, mode: "reps", reps: 12 }
+    ] });
+    const mwG5c = await MW.createGroup({ name: "MW5 Arm", items: [
+      { exerciseId: mwE5a.exercise.id, sets: 3, mode: "reps", reps: 15 }
+    ] });
     const mwP5 = await MW.createPlan({ name: "MW5 Plan" });
-    ok("stage5 fixtures created", mwE5a.ok && mwG5.ok && mwP5.ok);
+    ok("stage5 fixtures created", mwE5a.ok && mwG5.ok && mwG5b.ok && mwG5c.ok && mwP5.ok);
     const mwHost5 = document.createElement("div");
     mwHost5.innerHTML = '<div id="myWorkoutsBody"></div><div class="modal-backdrop" id="modalBackdrop" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div><div class="toast-region" id="toastRegion"></div>';
     document.body.appendChild(mwHost5);
@@ -998,30 +1068,178 @@ function dump() {
       document.querySelectorAll('[data-action="mw-day-add-ex"]').length === 7 &&
       document.querySelectorAll('[data-action="mw-day-rest"]').length === 7 &&
       document.querySelectorAll('[data-action="mw-day-notes"]').length === 7);
-    // temporary group add: pick + submit unchecked
+    ok("daily plan days render as horizontal expandable cards with prominent weekdays",
+      document.querySelectorAll("#myWorkoutsBody .mw-day").length === 7 &&
+      document.querySelectorAll('#myWorkoutsBody .mw-day > .mw-day-head[data-action="mw-day-toggle"]').length === 7 &&
+      document.querySelectorAll("#myWorkoutsBody .mw-day > .mw-day-details").length === 7 &&
+      getComputedStyle(document.querySelector("#myWorkoutsBody .mw-week")).flexDirection === "column" &&
+      document.querySelectorAll("#myWorkoutsBody .mw-day-name").length === 7 &&
+      document.querySelectorAll("#myWorkoutsBody .mw-day-mark").length === 7 &&
+      document.querySelector("#myWorkoutsBody .mw-day-name").textContent === "Monday" &&
+      document.querySelector("#myWorkoutsBody .mw-day-mark").textContent === "Mon");
+    const mwTodayIdx5 = Focus.MyWorkoutsDates.todayDayIndex();
+    const mwTodayCard5 = document.querySelector('#myWorkoutsBody .mw-day[data-mw-day="' + mwTodayIdx5 + '"]');
+    ok("today day card starts expanded", !!mwTodayCard5 && mwTodayCard5.classList.contains("is-open") && mwTodayCard5.querySelector(".mw-day-head").getAttribute("aria-expanded") === "true" && mwTodayCard5.querySelector(".mw-day-details").getAttribute("aria-hidden") === "false");
+    const mwDayCard0 = Array.from(document.querySelectorAll("#myWorkoutsBody .mw-day")).find((d) => !d.classList.contains("is-today"));
+    const mwDayHead0 = mwDayCard0 && mwDayCard0.querySelector(".mw-day-head");
+    const mwDayDetails0 = mwDayCard0 && mwDayCard0.querySelector(".mw-day-details");
+    ok("non-today day cards start collapsed", !!mwDayCard0 && !mwDayCard0.classList.contains("is-open") && !!mwDayHead0 && mwDayHead0.getAttribute("aria-expanded") === "false" && !!mwDayDetails0 && mwDayDetails0.getAttribute("aria-hidden") === "true");
+    const mwDayBorderBefore = getComputedStyle(mwDayCard0).borderTopColor;
+    Focus.UI.mwToggleDayDetails(mwDayCard0.dataset.dayKey);
+    ok("day card expands inline with its information and controls without highlighting the border",
+      mwDayCard0.classList.contains("is-open") && mwDayHead0.getAttribute("aria-expanded") === "true" && mwDayDetails0.getAttribute("aria-hidden") === "false" && !!mwDayDetails0.querySelector('[data-action="mw-day-add-group"]') && !!mwDayDetails0.querySelector('[data-action="mw-day-notes"]') && getComputedStyle(mwDayCard0).borderTopColor === mwDayBorderBefore);
+    Focus.UI.mwToggleDayDetails(mwDayCard0.dataset.dayKey);
+    ok("day card collapses again", !mwDayCard0.classList.contains("is-open") && mwDayHead0.getAttribute("aria-expanded") === "false" && mwDayDetails0.getAttribute("aria-hidden") === "true");
+    document.documentElement.classList.add("no-anim");
+    Focus.UI.mwToggleDayDetails(mwDayCard0.dataset.dayKey);
+    ok("no-anim opens day details directly without height animation", mwDayCard0.classList.contains("is-open") && mwDayDetails0.style.maxHeight === "");
+    Focus.UI.mwToggleDayDetails(mwDayCard0.dataset.dayKey);
+    ok("no-anim closes day details directly without height animation", !mwDayCard0.classList.contains("is-open") && mwDayDetails0.style.maxHeight === "");
+    document.documentElement.classList.remove("no-anim");
+    // shared picker rows: add new selections, remove highlighted groups
     Focus.UI.mwOpenDayAdd(mwP5.plan.id, 0, "group");
-    ok("group picker lists the reusable group", !!document.getElementById("mwDayAddForm") && document.getElementById("mwDayAddResults").textContent.includes("MW5 Group"));
+    ok("group picker lists groups without a Selected group summary card",
+      !!document.getElementById("mwDayAddForm") &&
+      !document.getElementById("mwDayAddPick") &&
+      document.getElementById("mwDayAddResults").textContent.includes("MW5 Group") &&
+      document.getElementById("mwDayAddResults").textContent.includes("MW5 Core") &&
+      document.getElementById("mwDayAddResults").textContent.includes("MW5 Arm") &&
+      document.querySelector('#mwDayAddForm button[type="submit"]').textContent.trim() === "Done" &&
+      !document.getElementById("modal").textContent.includes("Selected group"));
+    ok("group picker rows start unhighlighted and clickable",
+      document.querySelectorAll("#mwDayAddResults .mw-addrow").length === 3 &&
+      Array.from(document.querySelectorAll("#mwDayAddResults .mw-addrow")).every((r) => r.textContent.includes("Select") && !r.disabled && !r.classList.contains("is-selected") && !r.classList.contains("is-added")));
     Focus.UI.mwPickDayAdd("group", mwG5.group.id, "MW5 Group");
+    ok("selecting a group highlights its row and updates the label",
+      (() => { const row = document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5.group.id + '"]'); return !!row && row.classList.contains("is-selected") && !row.classList.contains("is-added") && row.textContent.includes("✓ Selected") && row.getAttribute("aria-pressed") === "true" && !document.getElementById("mwDayAddPick"); })());
     document.getElementById("mwDayAddForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await mwWait();
     ok("unchecked add lands as a current-week override only",
       MW.templateDay(mwP5.plan.id, 0).items.length === 0 && MW.effectiveDay(mwP5.plan.id, 0).day.items.length === 1 && MW.effectiveDay(mwP5.plan.id, 0).overridesApplied === 1);
     ok("override carries a deep copy of the group",
       MW.effectiveDay(mwP5.plan.id, 0).day.items[0].instance.items.length === 2 && MW.getGroup(mwG5.group.id).items.length === 2);
-    // permanent standalone exercise add with config
+    ok("Done closes the group picker window",
+      document.getElementById("modalBackdrop").hidden &&
+      !document.getElementById("mwDayAddForm") &&
+      !document.getElementById("mwDayAddPick"));
+    Focus.UI.mwOpenDayAdd(mwP5.plan.id, 0, "group");
+    ok("reopening the picker marks the added group as highlighted Added",
+      !!document.getElementById("mwDayAddForm") &&
+      (() => { const row = document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5.group.id + '"]'); return !!row && row.classList.contains("is-added") && row.classList.contains("is-selected") && !row.disabled && row.textContent.includes("✓ Added") && row.getAttribute("aria-pressed") === "true"; })());
+    // select multiple groups at once and add them together
+    Focus.UI.mwPickDayAdd("group", mwG5b.group.id, "MW5 Core");
+    Focus.UI.mwPickDayAdd("group", mwG5c.group.id, "MW5 Arm");
+    ok("group picker supports selecting multiple groups with highlighted rows",
+      document.querySelectorAll("#mwDayAddResults .mw-addrow.is-selected:not(.is-added)").length === 2 &&
+      document.querySelectorAll("#mwDayAddResults .mw-addrow.is-added.is-selected").length === 1 &&
+      Array.from(document.querySelectorAll("#mwDayAddResults .mw-addrow.is-selected:not(.is-added)")).every((r) => r.getAttribute("aria-pressed") === "true" && r.textContent.includes("✓ Selected")) &&
+      document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5b.group.id + '"]').classList.contains("is-selected") &&
+      document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5c.group.id + '"]').classList.contains("is-selected") &&
+      !document.getElementById("mwDayAddPick"));
+    Focus.UI.mwPickDayAdd("group", mwG5c.group.id, "MW5 Arm");
+    ok("clicking a selected group again deselects it and removes the highlight",
+      (() => { const row = document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5c.group.id + '"]'); return !!row && !row.classList.contains("is-selected") && !row.textContent.includes("✓ Selected") && row.getAttribute("aria-pressed") === "false" && row.textContent.includes("Select"); })() &&
+      document.querySelectorAll("#mwDayAddResults .mw-addrow.is-selected:not(.is-added)").length === 1);
+    Focus.UI.mwPickDayAdd("group", mwG5c.group.id, "MW5 Arm");
+    document.getElementById("mwDayAddForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 350));
+    ok("multiple selected groups are added together and the picker closes",
+      MW.effectiveDay(mwP5.plan.id, 0).day.items.length === 3 &&
+      MW.effectiveDay(mwP5.plan.id, 0).overridesApplied === 3 &&
+      MW.templateDay(mwP5.plan.id, 0).items.length === 0 &&
+      document.getElementById("modalBackdrop").hidden &&
+      !document.getElementById("mwDayAddForm"));
+    Focus.UI.mwOpenDayAdd(mwP5.plan.id, 0, "group");
+    ok("reopened picker shows all three added groups highlighted",
+      document.querySelectorAll("#mwDayAddResults .mw-addrow").length === 3 &&
+      Array.from(document.querySelectorAll("#mwDayAddResults .mw-addrow")).every((r) => !r.disabled && r.classList.contains("is-added") && r.classList.contains("is-selected") && r.textContent.includes("✓ Added")) &&
+      MW.effectiveDay(mwP5.plan.id, 0).day.items.every((it) => it.kind === "group"));
+    // click a highlighted added group to remove it from the day
+    Focus.UI.mwPickDayAdd("group", mwG5b.group.id, "MW5 Core");
+    await new Promise((r) => setTimeout(r, 350));
+    ok("clicking a highlighted group removes it from the day and clears the highlight",
+      MW.effectiveDay(mwP5.plan.id, 0).day.items.length === 2 &&
+      !MW.effectiveDay(mwP5.plan.id, 0).day.items.some((it) => it.instance && it.instance.groupId === mwG5b.group.id) &&
+      (() => { const row = document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5b.group.id + '"]'); return !!row && !row.disabled && !row.classList.contains("is-added") && !row.classList.contains("is-selected") && row.getAttribute("aria-pressed") === "false" && row.textContent.includes("Select"); })() &&
+      !document.getElementById("modalBackdrop").hidden);
+    Focus.UI.mwPickDayAdd("group", mwG5b.group.id, "MW5 Core");
+    ok("a removed group can be selected again for adding",
+      (() => { const row = document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5b.group.id + '"]'); return !!row && row.classList.contains("is-selected") && !row.classList.contains("is-added") && row.getAttribute("aria-pressed") === "true"; })());
+    document.getElementById("mwDayAddForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 350));
+    ok("re-added group returns to the day and closes the picker",
+      MW.effectiveDay(mwP5.plan.id, 0).day.items.length === 3 &&
+      document.getElementById("modalBackdrop").hidden &&
+      !document.getElementById("mwDayAddForm"));
+    const mwDup = await MW.saveDayMutation(mwP5.plan.id, 0, { op: "add-item", payload: { item: MW.buildGroupDayItem(mwG5.group.id) }, target: "day" }, true);
+    ok("a duplicate group in the same day is rejected by the service",
+      !mwDup.ok && mwDup.code === "PLAN_GROUP_DUPLICATE" && MW.templateDay(mwP5.plan.id, 0).items.length === 0 &&
+      MW.effectiveDay(mwP5.plan.id, 0).day.items.length === 3);
+    // permanent standalone exercise add with config, using the same two-card picker
     Focus.UI.mwOpenDayAdd(mwP5.plan.id, 1, "exercise");
+    ok("standalone exercise picker uses Workouts and Selected cards like Customize group copy", (() => {
+      const addCard = document.querySelector("#mwDayAddForm .mw-inst-add-section .mw-exbox.mw-gr-addbox");
+      const selCard = document.querySelector("#mwDayAddForm .mw-inst-sel-section .mw-exbox.mw-gr-selbox");
+      const addLabel = document.querySelector("#mwDayAddForm .mw-inst-add-section > label");
+      const selLabel = document.querySelector("#mwDayAddForm .mw-inst-sel-section > label");
+      const rows = Array.from(document.querySelectorAll("#mwDayAddResults .mw-addrow"));
+      return !!addCard && !!selCard && !!document.getElementById("mwDayExEntries") &&
+        addLabel.textContent.trim() === "Workouts" && selLabel.textContent.includes("Selected") &&
+        parseFloat(getComputedStyle(addLabel).fontSize) >= 15 && parseFloat(getComputedStyle(selLabel).fontSize) >= 15 &&
+        rows.length === 2 && rows.some((r) => r.dataset.name === "MW5 Row") && rows.some((r) => r.dataset.name === "MW5 Press") &&
+        !document.getElementById("mwDayAddEmptyHint").hidden &&
+        document.querySelector('#mwDayAddForm button[type="submit"]').textContent.trim() === "Add exercises";
+    })());
     Focus.UI.mwPickDayAdd("exercise", mwE5a.exercise.id, "MW5 Row");
-    ok("picking an exercise reveals its plan settings", document.getElementById("mwDayExId").value === mwE5a.exercise.id && !document.getElementById("mwDayExCfgWrap").hidden);
-    document.getElementById("mwDayExSets").value = "4";
-    document.getElementById("mwDayExMode").value = "reps";
-    document.getElementById("mwDayExMode").dispatchEvent(new Event("change", { bubbles: true }));
-    document.getElementById("mwDayExReps").value = "10";
+    ok("picking an exercise adds a configurable row to Selected", (() => {
+      const rows = Array.from(document.querySelectorAll("#mwDayExEntries .mw-entry"));
+      return rows.length === 1 && rows[0].querySelector('[data-f="ex"]').value === mwE5a.exercise.id &&
+        !!rows[0].querySelector('[data-f="sets"]') && !!rows[0].querySelector('[data-f="mode"]') &&
+        !!rows[0].querySelector('[data-f="reps"]') && !!rows[0].querySelector('[data-f="durationSec"]') &&
+        !!rows[0].querySelector('[data-f="weight"]') && !!rows[0].querySelector('[data-f="weightUnit"]') &&
+        document.getElementById("mwDayAddSelCount").textContent === "1" &&
+        document.getElementById("mwDayAddEmptyHint").hidden &&
+        !document.getElementById("mwDayAddResults").textContent.includes("MW5 Row");
+    })());
+    Focus.UI.mwPickDayAdd("exercise", mwE5b.exercise.id, "MW5 Press");
+    ok("standalone exercise picker supports selecting several exercises at once", (() => {
+      const rows = Array.from(document.querySelectorAll("#mwDayExEntries .mw-entry"));
+      const up = rows[1].querySelector('[data-action="mw-day-ex-move"][data-dir="-1"]');
+      const del = rows[1].querySelector('[data-action="mw-day-ex-remove"]');
+      return rows.length === 2 && document.getElementById("mwDayAddSelCount").textContent === "2" &&
+        !!up && !!del && !rows[1].hasAttribute("draggable") && !rows[1].querySelector(".mw-grip") &&
+        document.querySelectorAll("#mwDayAddResults .mw-addrow").length === 0 &&
+        document.getElementById("mwDayAddResults").textContent.includes("already selected");
+    })());
+    const mwDayExRefs = Array.from(document.querySelectorAll("#mwDayExEntries .mw-entry")).map((r) => r.dataset.ref);
+    Focus.UI.mwDayExMove(mwDayExRefs[1], -1);
+    ok("standalone exercise rows reorder with the arrow button", document.querySelectorAll("#mwDayExEntries .mw-entry")[0].dataset.ref === mwDayExRefs[1]);
+    Focus.UI.mwDayExMove(mwDayExRefs[1], 1);
+    Focus.UI.mwDayExRemove(mwDayExRefs[1]);
+    ok("removing a selected exercise frees it back to Workouts", (() => {
+      const rows = Array.from(document.querySelectorAll("#mwDayExEntries .mw-entry"));
+      return rows.length === 1 && document.getElementById("mwDayAddSelCount").textContent === "1" &&
+        document.getElementById("mwDayAddResults").textContent.includes("MW5 Press");
+    })());
+    Focus.UI.mwPickDayAdd("exercise", mwE5b.exercise.id, "MW5 Press");
+    const mwDayExRows = () => Array.from(document.querySelectorAll("#mwDayExEntries .mw-entry"));
+    mwDayExRows()[0].querySelector('[data-f="sets"]').value = "4";
+    mwDayExRows()[0].querySelector('[data-f="mode"]').value = "reps";
+    mwDayExRows()[0].querySelector('[data-f="mode"]').dispatchEvent(new Event("change", { bubbles: true }));
+    mwDayExRows()[0].querySelector('[data-f="reps"]').value = "10";
+    mwDayExRows()[1].querySelector('[data-f="sets"]').value = "3";
+    mwDayExRows()[1].querySelector('[data-f="mode"]').value = "duration";
+    mwDayExRows()[1].querySelector('[data-f="mode"]').dispatchEvent(new Event("change", { bubbles: true }));
+    mwDayExRows()[1].querySelector('[data-f="durationSec"]').value = "45";
     document.getElementById("mwPermBox").checked = true;
     document.getElementById("mwDayAddForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    await mwWait();
+    await new Promise((r) => setTimeout(r, 350));
     const mwTplDay1 = MW.templateDay(mwP5.plan.id, 1);
-    ok("checked add updates the plan template with its config",
-      mwTplDay1.items.length === 1 && mwTplDay1.items[0].config.sets === 4 && mwTplDay1.items[0].config.reps === 10 && MW.planDayOverrides(mwP5.plan.id, MW.weekIdNow(), 1).length === 0);
+    ok("checked add updates the plan template with all selected exercises and their config",
+      mwTplDay1.items.length === 2 && mwTplDay1.items[0].refId === mwE5a.exercise.id && mwTplDay1.items[0].config.sets === 4 && mwTplDay1.items[0].config.reps === 10 &&
+      mwTplDay1.items[1].refId === mwE5b.exercise.id && mwTplDay1.items[1].config.sets === 3 &&
+      mwTplDay1.items[1].config.mode === "duration" && mwTplDay1.items[1].config.durationSec === 45 &&
+      MW.planDayOverrides(mwP5.plan.id, MW.weekIdNow(), 1).length === 0);
     // temporary edit of the standalone config
     const mwExItemId = mwTplDay1.items[0].itemId;
     Focus.UI.mwOpenDayEditEx(mwP5.plan.id, 1, mwExItemId);
@@ -1032,7 +1250,7 @@ function dump() {
       MW.getPlan(mwP5.plan.id).days[1].items[0].config.reps === 10 && MW.effectiveDay(mwP5.plan.id, 1).day.items[0].config.reps === 12);
     // permanent move of a second item
     const mwAdd2 = await MW.saveDayMutation(mwP5.plan.id, 1, { op: "add-item", payload: { item: MW.buildExerciseDayItem(mwE5b.exercise.id, {}) }, target: "day" }, true);
-    ok("second permanent item added", mwAdd2.ok && MW.templateDay(mwP5.plan.id, 1).items.length === 2);
+    ok("another permanent item added", mwAdd2.ok && MW.templateDay(mwP5.plan.id, 1).items.length === 3);
     const mwSecondId = MW.templateDay(mwP5.plan.id, 1).items[1].itemId;
     Focus.UI.mwOpenDayMove(mwP5.plan.id, 1, mwSecondId, -1, 1, "MW5 Press");
     document.getElementById("mwDayMoveForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -1050,7 +1268,15 @@ function dump() {
     ok("confirmed rest applies to the week, template untouched",
       MW.effectiveDay(mwP5.plan.id, 0).day.rest === true && MW.templateDay(mwP5.plan.id, 0).rest === false);
     Focus.UI.renderMyWorkouts();
-    ok("temporary tweaks show a This week badge", document.getElementById("myWorkoutsBody").textContent.includes("This week"));
+    ok("only the current weekday is highlighted; temporary tweaks add no border glow or This week label", (() => {
+      const day = document.querySelector("#myWorkoutsBody .mw-day.has-temp");
+      const today = document.querySelector("#myWorkoutsBody .mw-day.is-today");
+      if (!day || !today) return false;
+      const colorProbe = (varName) => { const p = document.createElement("span"); p.style.color = "var(" + varName + ")"; document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c; };
+      const info = colorProbe("--info"), accent = colorProbe("--accent");
+      const dayStyle = getComputedStyle(day), todayStyle = getComputedStyle(today);
+      return !day.textContent.includes("This week") && dayStyle.borderTopColor !== info && dayStyle.borderTopColor !== accent && dayStyle.boxShadow.indexOf(info) === -1 && todayStyle.borderTopColor === info && todayStyle.boxShadow.indexOf(info) !== -1;
+    })());
     // planned rest is a label only: no recovery records touched
     const mwRestCount = (Focus.Store.rest || []).length;
     ok("planned rest creates no recovery record", (Focus.Store.rest || []).length === mwRestCount);
@@ -1066,11 +1292,47 @@ function dump() {
     document.getElementById("mwDayRemoveForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await mwWait();
     ok("unchecked remove hides the item for this week only",
-      MW.effectiveDay(mwP5.plan.id, 1).day.items.length === 1 && MW.templateDay(mwP5.plan.id, 1).items.length === 2);
+      MW.effectiveDay(mwP5.plan.id, 1).day.items.length === 2 && MW.templateDay(mwP5.plan.id, 1).items.length === 3);
+    // group subcards inside days: only today's copies start expanded
+    const mwP5b = await MW.createPlan({ name: "MW5 Layout" });
+    const mwLayoutToday = Focus.MyWorkoutsDates.todayDayIndex();
+    const mwLayoutOther = [3, 4, 5, 6].find((i) => i !== mwLayoutToday);
+    await MW.saveDayMutation(mwP5b.plan.id, mwLayoutToday, { op: "add-item", payload: { item: MW.buildGroupDayItem(mwG5.group.id) }, target: "day" }, true);
+    await MW.saveDayMutation(mwP5b.plan.id, mwLayoutOther, { op: "add-item", payload: { item: MW.buildGroupDayItem(mwG5.group.id) }, target: "day" }, true);
+    Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwPlanId = mwP5b.plan.id;
+    Focus.UI.renderMyWorkouts();
+    const mwTodayGroup = document.querySelector('#myWorkoutsBody .mw-day[data-mw-day="' + mwLayoutToday + '"] .mw-day-group-card');
+    const mwOtherGroup = document.querySelector('#myWorkoutsBody .mw-day[data-mw-day="' + mwLayoutOther + '"] .mw-day-group-card');
+    ok("group subcard header shows only the group name",
+      !!mwTodayGroup && mwTodayGroup.querySelector(".mw-day-group-head").textContent.trim() === "MW5 Group" &&
+      !mwTodayGroup.querySelector(".mw-day-group-head").textContent.includes("exercise"));
+    ok("today's group subcards start expanded and other days start collapsed",
+      !!mwTodayGroup && mwTodayGroup.classList.contains("is-open") &&
+      mwTodayGroup.querySelector(".mw-day-group-head").getAttribute("aria-expanded") === "true" &&
+      mwTodayGroup.querySelector(".mw-day-group-details").getAttribute("aria-hidden") === "false" &&
+      !!mwOtherGroup && !mwOtherGroup.classList.contains("is-open") &&
+      mwOtherGroup.querySelector(".mw-day-group-head").getAttribute("aria-expanded") === "false" &&
+      mwOtherGroup.querySelector(".mw-day-group-details").getAttribute("aria-hidden") === "true");
+    const mwOtherKey = mwOtherGroup.dataset.groupKey;
+    Focus.UI.mwToggleDayGroupDetails(mwOtherKey);
+    ok("a collapsed group subcard expands to show all its exercises",
+      mwOtherGroup.classList.contains("is-open") &&
+      mwOtherGroup.querySelectorAll(".mw-day-inst-list li").length === 2 &&
+      mwOtherGroup.querySelector(".mw-day-group-head").getAttribute("aria-expanded") === "true");
+    document.documentElement.classList.add("no-anim");
+    Focus.UI.mwToggleDayGroupDetails(mwOtherKey);
+    ok("no-anim collapses a group subcard without height animation",
+      !mwOtherGroup.classList.contains("is-open") && mwOtherGroup.querySelector(".mw-day-group-details").style.maxHeight === "");
+    document.documentElement.classList.remove("no-anim");
+    for (const o of Focus.Store.mwOverrides.filter((x) => x.planId === mwP5b.plan.id)) await Focus.Store.mwDeleteOverride(o.id);
+    await MW.deletePlan(mwP5b.plan.id);
+    Focus.UI.state.mwPlanId = mwP5.plan.id;
     // cleanup
     for (const o of Focus.Store.mwOverrides.filter((x) => x.planId === mwP5.plan.id)) await Focus.Store.mwDeleteOverride(o.id);
     await MW.deletePlan(mwP5.plan.id);
     await MW.deleteGroup(mwG5.group.id);
+    await MW.deleteGroup(mwG5b.group.id);
+    await MW.deleteGroup(mwG5c.group.id);
     await MW.deleteExercise(mwE5a.exercise.id);
     await MW.deleteExercise(mwE5b.exercise.id);
     mwHost5.remove();
@@ -1082,6 +1344,8 @@ function dump() {
     const mwE6b = await MW.createExercise({ name: "MW6 Row" });
     const mwE6c = await MW.createExercise({ name: "MW6 Spare" });
     const mwE6d = await MW.createExercise({ name: "MW6 Extra" });
+    const mwE6fill = [];
+    for (let i = 1; i <= 7; i++) mwE6fill.push(await MW.createExercise({ name: "MW6 Fill " + i }));
     const mwG6 = await MW.createGroup({ name: "MW6 Back", items: [
       { exerciseId: mwE6a.exercise.id, sets: 3, mode: "reps", reps: 8 },
       { exerciseId: mwE6b.exercise.id, sets: 3, mode: "reps", reps: 10 }
@@ -1107,8 +1371,51 @@ function dump() {
     const mwTplInst = () => MW.templateDay(mwP6a.plan.id, 0).items[0].instance.items.slice().sort((a, b) => a.order - b.order);
     Focus.UI.mwOpenInstanceEditor(mwP6a.plan.id, 0, mwItemA);
     ok("instance editor shows the plan copy with pickers", mwInstRows().length === 2 && !!document.querySelector("#mwInstEntries [data-f=\"ex\"]") && !!document.getElementById("mwInstAddSearch"));
+    ok("customize group copy rows use arrows only, without drag handles", mwInstRows().every((r) => !r.hasAttribute("draggable") && !r.querySelector(".mw-grip")));
+    ok("instance editor separates selectable workouts and selected exercises into headed cards", (() => {
+      const addCard = document.querySelector("#mwInstForm .mw-inst-add-section .mw-exbox.mw-gr-addbox");
+      const selCard = document.querySelector("#mwInstForm .mw-inst-sel-section .mw-exbox.mw-gr-selbox");
+      const addLabel = document.querySelector("#mwInstForm .mw-inst-add-section > label");
+      const selLabel = document.querySelector("#mwInstForm .mw-inst-sel-section > label");
+      return !!addCard && !!selCard && addCard.contains(document.getElementById("mwInstAddSearch")) &&
+        addCard.contains(document.getElementById("mwInstAddResults")) &&
+        selCard.contains(document.getElementById("mwInstEntries")) &&
+        addLabel.textContent.trim() === "Workouts" && selLabel.textContent.includes("Selected") &&
+        parseFloat(getComputedStyle(addLabel).fontSize) >= 15 && parseFloat(getComputedStyle(selLabel).fontSize) >= 15 &&
+        parseFloat(getComputedStyle(addCard).marginTop) >= 10 &&
+        document.getElementById("mwInstSelCount").textContent === "2" &&
+        getComputedStyle(addCard).backgroundColor !== "rgba(0, 0, 0, 0)" &&
+        parseFloat(getComputedStyle(selCard).borderLeftWidth) >= 3;
+    })());
     ok("instance editor is wide with a sized weight field", document.getElementById("modal").classList.contains("wide") && (() => { const w = document.querySelector('#mwInstEntries [data-f="weight"]'); const ww = w ? parseFloat(getComputedStyle(w).width) : 0; return ww >= 100 && ww <= 180; })(), "instance weight check");
     ok("add picker excludes exercises already in the copy", !document.getElementById("mwInstAddResults").textContent.includes("MW6 Pull"));
+    ok("add picker lists every remaining library exercise", (() => {
+      const rows = Array.from(document.querySelectorAll("#mwInstAddResults .mw-addrow"));
+      const names = rows.map((r) => r.dataset.name);
+      const expected = MW.exercises().filter((e) => e.id !== mwE6a.exercise.id && e.id !== mwE6b.exercise.id)
+        .map((e) => e.name).sort((a, b) => a.localeCompare(b));
+      return rows.length === expected.length && expected.length === 9 && names.join("|") === expected.join("|");
+    })());
+    ok("instance row actions use icons instead of words", (() => {
+      const row = mwInstRows()[0];
+      const up = row.querySelector('[data-action="mw-inst-move"][data-dir="-1"]');
+      const down = row.querySelector('[data-action="mw-inst-move"][data-dir="1"]');
+      const del = row.querySelector('[data-action="mw-inst-remove-entry"]');
+      return !!up && up.textContent.trim() === "↑" && up.getAttribute("aria-label") === "Move up" &&
+        !!down && down.textContent.trim() === "↓" && down.getAttribute("aria-label") === "Move down" &&
+        !!del && del.textContent.trim() === "" && !!del.querySelector("svg") && del.getAttribute("aria-label") === "Remove";
+    })());
+    ok("typing a letter on the exercise selector jumps to the first matching exercise", (() => {
+      const sel = mwInstRows()[0].querySelector('[data-f="ex"]');
+      if (!sel || sel.options.length < 2) return false;
+      const first = sel.options[0];
+      const other = sel.options[sel.options.length - 1];
+      sel.value = other.value;
+      const letter = first.textContent.trim().charAt(0).toLowerCase();
+      const ev = new KeyboardEvent("keydown", { key: letter, bubbles: true, cancelable: true });
+      const allowed = sel.dispatchEvent(ev);
+      return sel.value === first.value && ev.defaultPrevented && allowed === false;
+    })());
     // temporary replace of the first entry
     mwInstRows()[0].querySelector('[data-f="ex"]').value = mwE6c.exercise.id;
     mwInstSubmit();
@@ -1163,6 +1470,7 @@ function dump() {
     await MW.deleteExercise(mwE6b.exercise.id);
     await MW.deleteExercise(mwE6c.exercise.id);
     await MW.deleteExercise(mwE6d.exercise.id);
+    for (const f of mwE6fill) await MW.deleteExercise(f.exercise.id);
     mwHost6.remove();
     Focus.UI.state.mwPlanId = null;
     ok("stage6 cleanup removes fixtures", MW.plans().length === 0 && MW.groups(true).length === 0 && MW.exercises(true).length === 0 && Focus.Store.mwOverrides.length === 0);    ok("plural 3 -> plural", S.plural(3, "workout") === "3 workouts", S.plural(3, "workout"));
