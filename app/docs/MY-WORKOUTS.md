@@ -95,8 +95,9 @@ flag and notes; empty days are allowed.
   name and short mark on the left, a compact summary, and a chevron to open
   the day's notes, items and controls. The current weekday gets a `Today`
   badge, an accent mark and a highlighted border.
-- Days with temporary current-week tweaks glow with an accent border and the
-  day mark lights up; the card does not show a `This week` label.
+- Days with temporary current-week tweaks do not show a `This week` label
+  and do not add a border highlight; only the current weekday is highlighted.
+  The card keeps a hover tooltip for temporary tweaks.
 
 ## 4. Day composition
 

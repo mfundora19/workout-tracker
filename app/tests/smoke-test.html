@@ -1029,9 +1029,10 @@ function dump() {
     const mwDayHead0 = mwDayCard0 && mwDayCard0.querySelector(".mw-day-head");
     const mwDayDetails0 = mwDayCard0 && mwDayCard0.querySelector(".mw-day-details");
     ok("day cards start collapsed", !!mwDayCard0 && !mwDayCard0.classList.contains("is-open") && !!mwDayHead0 && mwDayHead0.getAttribute("aria-expanded") === "false" && !!mwDayDetails0 && mwDayDetails0.getAttribute("aria-hidden") === "true");
+    const mwDayBorderBefore = getComputedStyle(mwDayCard0).borderTopColor;
     Focus.UI.mwToggleDayDetails(mwDayCard0.dataset.dayKey);
-    ok("day card expands inline with its information and controls",
-      mwDayCard0.classList.contains("is-open") && mwDayHead0.getAttribute("aria-expanded") === "true" && mwDayDetails0.getAttribute("aria-hidden") === "false" && !!mwDayDetails0.querySelector('[data-action="mw-day-add-group"]') && !!mwDayDetails0.querySelector('[data-action="mw-day-notes"]'));
+    ok("day card expands inline with its information and controls without highlighting the border",
+      mwDayCard0.classList.contains("is-open") && mwDayHead0.getAttribute("aria-expanded") === "true" && mwDayDetails0.getAttribute("aria-hidden") === "false" && !!mwDayDetails0.querySelector('[data-action="mw-day-add-group"]') && !!mwDayDetails0.querySelector('[data-action="mw-day-notes"]') && getComputedStyle(mwDayCard0).borderTopColor === mwDayBorderBefore);
     Focus.UI.mwToggleDayDetails(mwDayCard0.dataset.dayKey);
     ok("day card collapses again", !mwDayCard0.classList.contains("is-open") && mwDayHead0.getAttribute("aria-expanded") === "false" && mwDayDetails0.getAttribute("aria-hidden") === "true");
     document.documentElement.classList.add("no-anim");
@@ -1092,15 +1093,14 @@ function dump() {
     ok("confirmed rest applies to the week, template untouched",
       MW.effectiveDay(mwP5.plan.id, 0).day.rest === true && MW.templateDay(mwP5.plan.id, 0).rest === false);
     Focus.UI.renderMyWorkouts();
-    ok("temporary tweaks glow the day border without a This week label", (() => {
+    ok("only the current weekday is highlighted; temporary tweaks add no border glow or This week label", (() => {
       const day = document.querySelector("#myWorkoutsBody .mw-day.has-temp");
-      if (!day || day.textContent.includes("This week")) return false;
-      const probe = document.createElement("span");
-      probe.style.color = "var(--accent)";
-      document.body.appendChild(probe);
-      const accent = getComputedStyle(probe).color;
-      probe.remove();
-      return getComputedStyle(day).borderTopColor === accent && getComputedStyle(day).boxShadow !== "none";
+      const today = document.querySelector("#myWorkoutsBody .mw-day.is-today");
+      if (!day || !today) return false;
+      const colorProbe = (varName) => { const p = document.createElement("span"); p.style.color = "var(" + varName + ")"; document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c; };
+      const info = colorProbe("--info"), accent = colorProbe("--accent");
+      const dayStyle = getComputedStyle(day), todayStyle = getComputedStyle(today);
+      return !day.textContent.includes("This week") && dayStyle.borderTopColor !== info && dayStyle.borderTopColor !== accent && dayStyle.boxShadow.indexOf(info) === -1 && todayStyle.borderTopColor === info && todayStyle.boxShadow.indexOf(info) !== -1;
     })());
     // planned rest is a label only: no recovery records touched
     const mwRestCount = (Focus.Store.rest || []).length;

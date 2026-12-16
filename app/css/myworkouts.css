@@ -39,7 +39,6 @@
 .mw-week { display: flex; flex-direction: column; gap: 8px; }
 .mw-day { padding: 12px 14px; min-width: 0; }
 .mw-day.is-today { border-color: var(--info); box-shadow: 0 0 0 1px var(--info), 0 0 18px -7px var(--info); }
-.mw-day.has-temp { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 18px -7px var(--accent); }
 .mw-day-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; border-radius: var(--radius-sm); }
 .mw-day-head:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
 .mw-day-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; }
@@ -51,13 +50,10 @@
 .mw-day-head-actions { align-items: center; gap: 8px; }
 .mw-day.is-today .mw-day-mark { background: var(--info-soft); border-color: var(--info); color: var(--info); }
 .mw-day.is-today .mw-day-name { color: var(--info); }
-.mw-day.has-temp .mw-day-mark { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-.mw-day.has-temp .mw-day-name { color: var(--accent); }
 .mw-day-head:hover .mw-day-mark { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .mw-day-details { display: block; max-height: none; opacity: 1; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); overflow: hidden; transition: max-height .3s cubic-bezier(.4, 0, .2, 1), opacity .24s ease, margin-top .3s cubic-bezier(.4, 0, .2, 1), padding-top .3s cubic-bezier(.4, 0, .2, 1), border-color .3s ease, border-top-width .3s cubic-bezier(.4, 0, .2, 1); }
 .mw-day:not(.is-open) .mw-day-details { max-height: 0; opacity: 0; margin-top: 0; padding-top: 0; border-top-width: 0; border-top-color: transparent; pointer-events: none; }
 .mw-day-details-inner { display: flex; flex-direction: column; gap: 10px; }
-.mw-day.is-open { border-color: var(--accent); }
 .mw-restday { font-size: 13px; font-weight: 700; color: var(--color-rest-accent, var(--warn)); background: var(--color-rest-background, var(--warn-soft)); border: 1px dashed var(--color-rest-border, var(--border-strong)); border-radius: 10px; padding: 9px 11px; }
 .mw-empty-day { font-size: 12.5px; color: var(--text-faint); margin: 0; text-align: center; background: var(--surface-2); border: 1px dashed var(--border); border-radius: 10px; padding: 12px; }
 .mw-day-notes { margin: 0; font-size: 12.5px; color: var(--text-dim); line-height: 1.45; background: var(--surface-2); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; padding: 8px 10px; }
