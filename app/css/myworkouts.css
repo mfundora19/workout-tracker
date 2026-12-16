@@ -140,6 +140,10 @@ html[data-theme="dark"][data-ctheme="focus-classic"] .mw-checkgrid .mw-check:has
 /* Group editor: chosen exercises live in their own delimited card with
    a bounded, app-styled scroll list. */
 .mw-exbox { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; margin-top: 8px; }
+/* Search bar and exercise rows use the modal surface so they stand out
+   from the card background (nested entry fields keep surface-2). */
+.mw-exbox > .input { background: var(--surface); }
+.mw-exbox .mw-addrow, .mw-exbox .mw-entry { background: var(--surface); }
 .mw-exentries { max-height: 240px; overflow-y: auto; padding-right: 2px; }
 
 @media (max-width: 1100px) {
