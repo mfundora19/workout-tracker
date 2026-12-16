@@ -124,7 +124,10 @@ flag and notes; empty days are allowed.
   duplicate group in one day with `PLAN_GROUP_DUPLICATE`.
 - Group copies can be customized per plan: replace/add/remove/reorder
   exercises and edit sets, reps/duration and weight — the reusable group and
-  every other plan stay untouched.
+  every other plan stay untouched. Row actions use icons (`↑`, `↓`, trash)
+  instead of words. The exercise selector is alphabetically ordered and
+  supports keyboard letter jumps: typing a letter (or a short prefix) moves to
+  the first matching exercise.
 - **Planned Rest Day** is a label only: no REST record, no quota use, no
   statistics. It is exclusive with training entries — setting rest over
   entries (or adding training to a rest day) asks for confirmation first.

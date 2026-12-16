@@ -1277,6 +1277,26 @@ function dump() {
     ok("instance editor shows the plan copy with pickers", mwInstRows().length === 2 && !!document.querySelector("#mwInstEntries [data-f=\"ex\"]") && !!document.getElementById("mwInstAddSearch"));
     ok("instance editor is wide with a sized weight field", document.getElementById("modal").classList.contains("wide") && (() => { const w = document.querySelector('#mwInstEntries [data-f="weight"]'); const ww = w ? parseFloat(getComputedStyle(w).width) : 0; return ww >= 100 && ww <= 180; })(), "instance weight check");
     ok("add picker excludes exercises already in the copy", !document.getElementById("mwInstAddResults").textContent.includes("MW6 Pull"));
+    ok("instance row actions use icons instead of words", (() => {
+      const row = mwInstRows()[0];
+      const up = row.querySelector('[data-action="mw-inst-move"][data-dir="-1"]');
+      const down = row.querySelector('[data-action="mw-inst-move"][data-dir="1"]');
+      const del = row.querySelector('[data-action="mw-inst-remove-entry"]');
+      return !!up && up.textContent.trim() === "↑" && up.getAttribute("aria-label") === "Move up" &&
+        !!down && down.textContent.trim() === "↓" && down.getAttribute("aria-label") === "Move down" &&
+        !!del && del.textContent.trim() === "" && !!del.querySelector("svg") && del.getAttribute("aria-label") === "Remove";
+    })());
+    ok("typing a letter on the exercise selector jumps to the first matching exercise", (() => {
+      const sel = mwInstRows()[0].querySelector('[data-f="ex"]');
+      if (!sel || sel.options.length < 2) return false;
+      const first = sel.options[0];
+      const other = sel.options[sel.options.length - 1];
+      sel.value = other.value;
+      const letter = first.textContent.trim().charAt(0).toLowerCase();
+      const ev = new KeyboardEvent("keydown", { key: letter, bubbles: true, cancelable: true });
+      const allowed = sel.dispatchEvent(ev);
+      return sel.value === first.value && ev.defaultPrevented && allowed === false;
+    })());
     // temporary replace of the first entry
     mwInstRows()[0].querySelector('[data-f="ex"]').value = mwE6c.exercise.id;
     mwInstSubmit();

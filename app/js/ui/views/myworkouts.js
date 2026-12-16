@@ -558,7 +558,7 @@
     return "<div class=\"mw-entry\" data-ref=\"" + esc(e.refId || "") + "\"" + (e._new ? " data-new=\"1\"" : "") + ">" +
       "<span class=\"mw-grip\" title=\"Reorder with the arrows\">::</span>" +
       "<div class=\"mw-entry-main\">" +
-      "<select class=\"select input-sm mw-exsel\" data-f=\"ex\" aria-label=\"Exercise\">" + opts + "</select>" +
+      "<select class=\"select input-sm mw-exsel\" data-f=\"ex\" aria-label=\"Exercise\" title=\"Type a letter to jump to an exercise\">" + opts + "</select>" +
       "<div class=\"mw-entry-grid\">" +
       "<label>Sets<input class=\"input input-sm\" data-f=\"sets\" type=\"number\" min=\"1\" max=\"100\" step=\"1\" placeholder=\"-\" value=\"" + (e.sets == null ? "" : e.sets) + "\"></label>" +
       "<label>Mode<select class=\"select input-sm\" data-f=\"mode\"><option value=\"\">Not set</option><option value=\"reps\"" + (mode === "reps" ? " selected" : "") + ">Reps</option><option value=\"duration\"" + (mode === "duration" ? " selected" : "") + ">Duration</option></select></label>" +
@@ -567,14 +567,18 @@
       "<label>Weight<div class=\"input-with-unit\"><input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0\" step=\"any\" placeholder=\"-\" value=\"" + (e.weight == null ? "" : e.weight) + "\"><select class=\"select input-sm\" data-f=\"weightUnit\" aria-label=\"Weight unit\">" + weightUnitOpts(weightUnitDefault(e)) + "</select></div></label>" +
       "</div>" +
       "<div class=\"mw-entry-foot\">" +
-      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-inst-move\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"-1\">Up</button>" +
-      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-inst-move\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"1\">Down</button>" +
-      "<button type=\"button\" class=\"mini-btn danger\" data-action=\"mw-inst-remove-entry\" data-ref=\"" + esc(e.refId || "") + "\">Del</button>" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-inst-move\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"-1\" title=\"Move up\" aria-label=\"Move up\">↑</button>" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-inst-move\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"1\" title=\"Move down\" aria-label=\"Move down\">↓</button>" +
+      "<button type=\"button\" class=\"mini-btn danger\" data-action=\"mw-inst-remove-entry\" data-ref=\"" + esc(e.refId || "") + "\" title=\"Remove\" aria-label=\"Remove\">" + icon("trash") + "</button>" +
       "</div></div></div>";
   }
 
+  function instanceExerciseChoices() {
+    return MW().exercises().slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+  }
+
   function blankInstanceRowHTML(exerciseId) {
-    return instanceRowHTML({ refId: "", exerciseId: exerciseId, sets: null, mode: null, reps: null, durationSec: null, weight: null, weightUnit: null, _new: true }, MW().exercises());
+    return instanceRowHTML({ refId: "", exerciseId: exerciseId, sets: null, mode: null, reps: null, durationSec: null, weight: null, weightUnit: null, _new: true }, instanceExerciseChoices());
   }
 
   function refreshInstAddResults(itemId, q) {
@@ -604,11 +608,42 @@
     box.insertBefore(rows[i], j > i ? rows[j].nextSibling : rows[j]);
   }
 
+  function typeAheadExercise(sel, e) {
+    if (!sel || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!e.key || e.key.length !== 1 || e.key === " ") return;
+    var now = Date.now();
+    var buf = (sel._mwKeyBuf && now - (sel._mwKeyTime || 0) <= 800) ? sel._mwKeyBuf : "";
+    buf += e.key.toLowerCase();
+    sel._mwKeyBuf = buf;
+    sel._mwKeyTime = now;
+    clearTimeout(sel._mwKeyTimer);
+    sel._mwKeyTimer = setTimeout(function () { sel._mwKeyBuf = ""; }, 900);
+    var opts = Array.prototype.slice.call(sel.options || []);
+    function firstMatch(prefix) {
+      for (var i = 0; i < opts.length; i++) {
+        if (String(opts[i].textContent || "").toLowerCase().indexOf(prefix) === 0) return opts[i];
+      }
+      return null;
+    }
+    var match = firstMatch(buf);
+    if (!match && buf.length > 1) {
+      buf = e.key.toLowerCase();
+      sel._mwKeyBuf = buf;
+      match = firstMatch(buf);
+    }
+    if (!match) return;
+    e.preventDefault();
+    if (sel.value !== match.value) {
+      sel.value = match.value;
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+
   function openInstanceEditor(planId, dayIndex, itemId) {
     var eff = MW().effectiveDay(planId, dayIndex);
     var it = (eff.day.items || []).filter(function (x) { return x.itemId === itemId; })[0];
     if (!it || it.kind !== "group" || !it.instance) { Focus.UI.toast("This entry no longer exists.", "warn"); return; }
-    var lib = MW().exercises();
+    var lib = instanceExerciseChoices();
     var entries = it.instance.items.slice().sort(function (a, b) { return a.order - b.order; });
     Focus.UI.openModal("\n      <h2>Customize group copy</h2>\n      <p class=\"modal-sub\">" + esc((it.instance.groupName || "Group") + " - " + scopeDayName(planId, dayIndex)) + ". This edits only this plan's copy — the reusable group stays untouched.</p>\n      <form id=\"mwInstForm\">\n        <div class=\"field\"><label>Exercises in this copy</label>\n          <input class=\"input mw-searchrow\" id=\"mwInstAddSearch\" type=\"search\" placeholder=\"Find an exercise to add\" autocomplete=\"off\">\n          <div id=\"mwInstAddResults\" class=\"mw-addresults\"></div>\n          <div id=\"mwInstEntries\">" + entries.map(function (e) { return instanceRowHTML(e, lib); }).join("") + "</div>\n          <p class=\"mw-hint\" id=\"mwInstEmptyHint\"" + (entries.length ? " hidden" : "") + ">Empty copy — the group shows nothing on this day. Add exercises above.</p>\n        </div>" +
         scopeShellHTML("", "Save customization") + "\n      </form>", {
@@ -616,6 +651,10 @@
       onOpen: function () {
         refreshInstAddResults(itemId, "");
         document.getElementById("mwInstAddSearch").addEventListener("input", function (e) { refreshInstAddResults(itemId, e.target.value); });
+        var instForm = document.getElementById("mwInstForm");
+        if (instForm) instForm.addEventListener("keydown", function (e) {
+          if (e.target && e.target.matches && e.target.matches('select[data-f="ex"]')) typeAheadExercise(e.target, e);
+        });
         document.getElementById("mwInstEntries").addEventListener("change", function (e) {
           if (!e.target.matches('[data-f="mode"]')) return;
           var row = e.target.closest(".mw-entry");
