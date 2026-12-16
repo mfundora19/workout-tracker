@@ -302,7 +302,7 @@
 
   function openDayAdd(planId, dayIndex, kind) {
     var isGroup = kind === "group";
-    Focus.UI.openModal("\n      <h2>" + (isGroup ? "Add a workout group" : "Add a standalone exercise") + "</h2>\n      <p class=\"modal-sub\">" + esc(scopeDayName(planId, dayIndex)) + (isGroup ? ". Click groups to select or deselect them for adding, or click a highlighted group to remove it from this day. The window stays open." : "") + "</p>\n      <form id=\"mwDayAddForm\" data-plan=\"" + esc(planId) + "\" data-day=\"" + dayIndex + "\">\n        <div class=\"field\"><label for=\"mwDayAddSearch\">Search</label>\n          <input class=\"input\" id=\"mwDayAddSearch\" type=\"search\" placeholder=\"Type to filter\" autocomplete=\"off\"></div>\n        " + (isGroup ? "" : "<div id=\"mwDayAddPick\"><input type=\"hidden\" id=\"mwDayExId\" value=\"\"></div>") + "\n        <div id=\"mwDayAddResults\" class=\"mw-addresults\"></div>" +
+    Focus.UI.openModal("\n      <h2>" + (isGroup ? "Add a workout group" : "Add a standalone exercise") + "</h2>\n      <p class=\"modal-sub\">" + esc(scopeDayName(planId, dayIndex)) + (isGroup ? ". Click groups to select or deselect them for adding, or click a highlighted group to remove it from this day." : "") + "</p>\n      <form id=\"mwDayAddForm\" data-plan=\"" + esc(planId) + "\" data-day=\"" + dayIndex + "\">\n        <div class=\"field\"><label for=\"mwDayAddSearch\">Search</label>\n          <input class=\"input\" id=\"mwDayAddSearch\" type=\"search\" placeholder=\"Type to filter\" autocomplete=\"off\"></div>\n        " + (isGroup ? "" : "<div id=\"mwDayAddPick\"><input type=\"hidden\" id=\"mwDayExId\" value=\"\"></div>") + "\n        <div id=\"mwDayAddResults\" class=\"mw-addresults\"></div>" +
         (isGroup ? "" : "<div class=\"field\" id=\"mwDayExCfgWrap\" hidden><label>Settings for this plan <span class=\"mw-opt\">(optional)</span></label>" + exConfigFieldsHTML("mwDayEx") + "</div>") +
         scopeShellHTML("", isGroup ? "Add to day" : "Add exercise") + "\n      </form>", {
       wide: !isGroup, // plan exercise settings need the roomy row layout; the group picker stays compact
@@ -327,13 +327,10 @@
           }
           var searchEl = f.querySelector("#mwDayAddSearch");
           submitDayMutations(planId, dayIndex, muts, ctl, false, {
-            stayOpen: true,
             toast: muts.length === 1 ? "Group added to this day" : (muts.length + " groups added to this day"),
             onSuccess: function (res) {
               dayAddGroupSelection = [];
-              refreshDayAddResults(planId, dayIndex, true, searchEl ? searchEl.value : "");
-              var errNow = document.getElementById("mwScopeError");
-              if (errNow && !(res && res.partial)) { errNow.hidden = true; errNow.textContent = ""; }
+              if (res && res.partial) refreshDayAddResults(planId, dayIndex, true, searchEl ? searchEl.value : "");
             }
           });
           return;

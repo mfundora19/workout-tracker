@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=37"></script>
+  <script src="../js/ui/views/myworkouts.js?v=38"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -1105,11 +1105,13 @@ function dump() {
       MW.templateDay(mwP5.plan.id, 0).items.length === 0 && MW.effectiveDay(mwP5.plan.id, 0).day.items.length === 1 && MW.effectiveDay(mwP5.plan.id, 0).overridesApplied === 1);
     ok("override carries a deep copy of the group",
       MW.effectiveDay(mwP5.plan.id, 0).day.items[0].instance.items.length === 2 && MW.getGroup(mwG5.group.id).items.length === 2);
-    ok("group add keeps the picker open and leaves added rows highlighted",
-      !document.getElementById("modalBackdrop").hidden &&
+    ok("Add to day closes the group picker window",
+      document.getElementById("modalBackdrop").hidden &&
+      !document.getElementById("mwDayAddForm") &&
+      !document.getElementById("mwDayAddPick"));
+    Focus.UI.mwOpenDayAdd(mwP5.plan.id, 0, "group");
+    ok("reopening the picker marks the added group as highlighted Added",
       !!document.getElementById("mwDayAddForm") &&
-      !document.getElementById("mwDayAddPick") &&
-      document.querySelectorAll("#mwDayAddResults .mw-addrow").length === 3 &&
       (() => { const row = document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5.group.id + '"]'); return !!row && row.classList.contains("is-added") && row.classList.contains("is-selected") && !row.disabled && row.textContent.includes("✓ Added") && row.getAttribute("aria-pressed") === "true"; })());
     // select multiple groups at once and add them together
     Focus.UI.mwPickDayAdd("group", mwG5b.group.id, "MW5 Core");
@@ -1128,13 +1130,14 @@ function dump() {
     Focus.UI.mwPickDayAdd("group", mwG5c.group.id, "MW5 Arm");
     document.getElementById("mwDayAddForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await new Promise((r) => setTimeout(r, 350));
-    ok("multiple selected groups are added together without closing the picker",
+    ok("multiple selected groups are added together and the picker closes",
       MW.effectiveDay(mwP5.plan.id, 0).day.items.length === 3 &&
       MW.effectiveDay(mwP5.plan.id, 0).overridesApplied === 3 &&
       MW.templateDay(mwP5.plan.id, 0).items.length === 0 &&
-      !document.getElementById("modalBackdrop").hidden &&
-      document.querySelectorAll("#mwDayAddResults .mw-addrow.is-added.is-selected").length === 3);
-    ok("added groups stay visible and highlighted in the picker",
+      document.getElementById("modalBackdrop").hidden &&
+      !document.getElementById("mwDayAddForm"));
+    Focus.UI.mwOpenDayAdd(mwP5.plan.id, 0, "group");
+    ok("reopened picker shows all three added groups highlighted",
       document.querySelectorAll("#mwDayAddResults .mw-addrow").length === 3 &&
       Array.from(document.querySelectorAll("#mwDayAddResults .mw-addrow")).every((r) => !r.disabled && r.classList.contains("is-added") && r.classList.contains("is-selected") && r.textContent.includes("✓ Added")) &&
       MW.effectiveDay(mwP5.plan.id, 0).day.items.every((it) => it.kind === "group"));
@@ -1151,9 +1154,10 @@ function dump() {
       (() => { const row = document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5b.group.id + '"]'); return !!row && row.classList.contains("is-selected") && !row.classList.contains("is-added") && row.getAttribute("aria-pressed") === "true"; })());
     document.getElementById("mwDayAddForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await new Promise((r) => setTimeout(r, 350));
-    ok("re-added group returns to the day highlighted",
+    ok("re-added group returns to the day and closes the picker",
       MW.effectiveDay(mwP5.plan.id, 0).day.items.length === 3 &&
-      (() => { const row = document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5b.group.id + '"]'); return !!row && row.classList.contains("is-added") && row.classList.contains("is-selected"); })());
+      document.getElementById("modalBackdrop").hidden &&
+      !document.getElementById("mwDayAddForm"));
     const mwDup = await MW.saveDayMutation(mwP5.plan.id, 0, { op: "add-item", payload: { item: MW.buildGroupDayItem(mwG5.group.id) }, target: "day" }, true);
     ok("a duplicate group in the same day is rejected by the service",
       !mwDup.ok && mwDup.code === "PLAN_GROUP_DUPLICATE" && MW.templateDay(mwP5.plan.id, 0).items.length === 0 &&

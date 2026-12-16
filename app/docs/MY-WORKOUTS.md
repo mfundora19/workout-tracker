@@ -123,7 +123,7 @@ flag and notes; empty days are allowed.
   separate `Selected group` summary card. Selected rows are highlighted with
   an accent border, background, left bar and `✓ Selected`; clicking a
   highlighted row again deselects it and removes the highlight. Adding submits
-  all selected groups together and keeps the picker open. Groups already in
+  all selected groups together and closes the picker. Groups already in
   that day stay visible as highlighted `✓ Added` rows; clicking one removes it
   from that day and removes the highlight. The service rejects a duplicate
   group in one day with `PLAN_GROUP_DUPLICATE`.
