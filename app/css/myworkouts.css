@@ -96,7 +96,7 @@
 .mw-check input:checked { background: var(--accent); border-color: var(--accent); }
 .mw-check input:checked::before { content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 9px; margin: 0; border: solid var(--accent-contrast); border-width: 0 2.2px 2.2px 0; transform: translate(-50%, -58%) rotate(42deg); transform-origin: center; box-sizing: border-box; }
 .mw-checkgrid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.mw-checkgrid .mw-check { margin: 0; padding: 7px 13px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); font-size: 13px; font-weight: 600; transition: border-color .15s, background .15s, color .15s; }
+.mw-checkgrid .mw-check { margin: 0; padding: 7px 12px; border-radius: var(--radius-xs); border: 1px solid var(--border); background: var(--surface-2); font-size: 13px; font-weight: 600; transition: border-color .15s, background .15s, color .15s; }
 .mw-checkgrid .mw-check:hover { border-color: var(--accent); color: var(--text); }
 .mw-checkgrid .mw-check input { width: 16px; height: 16px; border-radius: 6px; }
 .mw-checkgrid .mw-check input:checked::before { width: 4px; height: 7px; border-right-width: 2px; border-bottom-width: 2px; }
@@ -135,6 +135,7 @@ html[data-theme="dark"][data-ctheme="focus-classic"] .mw-checkgrid .mw-check:has
 }
 .mw-form-coll .mw-coll-body { padding-top: 4px; }
 .mw-form-coll .mw-coll-body .field { margin-bottom: 2px; }
+.mw-form-coll + .field { margin-top: 12px; }
 .mw-range-row { display: flex; align-items: center; gap: 12px; padding: 6px 2px 2px; }
 .mw-range { flex: 1; min-width: 0; height: 28px; margin: 0; padding: 0; accent-color: var(--accent); cursor: pointer; }
 .mw-range-val { flex: none; min-width: 56px; text-align: center; font-size: 12.5px; font-weight: 700; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; }
