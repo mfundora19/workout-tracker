@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=86">
+<link rel="stylesheet" href="../css/app.css?v=87">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=43"></script>
+  <script src="../js/ui/views/myworkouts.js?v=44"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -980,15 +980,17 @@ function dump() {
       const head = document.querySelector(".mw-daily-head");
       const sw = head && head.querySelector(".mw-plan-switcher");
       const select = sw && sw.querySelector("#mwPlanSelect");
+      const picker = sw && sw.querySelector("#mwPlanPicker");
       const gear = sw && sw.querySelector("#mwPlanOptions > summary.mw-gear-btn");
       const label = sw && sw.querySelector("#mwPlanSelectLabel");
-      const lcs = label && getComputedStyle(label);
-      return !!head && !document.querySelector(".mw-planbar") && !!sw && !!select && !!gear && !!label &&
+      const scs = select && getComputedStyle(select);
+      const picks = picker ? Array.from(picker.querySelectorAll('[data-action="mw-plan-pick"]')) : [];
+      const cur = picks.find((p) => p.dataset.id === mwP4a.plan.id);
+      return !!head && !document.querySelector(".mw-planbar") && !!sw && !!select && !!picker && !!gear && !!label &&
         !!gear.querySelector("svg") && getComputedStyle(head).justifyContent === "flex-end" &&
-        getComputedStyle(select).textAlign === "center" && getComputedStyle(select).textAlignLast === "center" &&
-        lcs.display === "flex" && lcs.alignItems === "center" && lcs.justifyContent === "center" &&
-        label.textContent === "MW4 Alpha" &&
-        select.options[select.selectedIndex].textContent === "MW4 Alpha";
+        select.tagName === "SUMMARY" && scs.display === "inline-flex" && scs.alignItems === "center" && scs.justifyContent === "center" &&
+        label.textContent === "MW4 Alpha" && !!cur && cur.getAttribute("aria-checked") === "true" &&
+        picks.length === MW.plans().length && picks.every((p) => p.classList.contains("mw-plan-menu-item"));
     })());
     ok("gear menu offers New, Edit, Duplicate and Delete actions",
       ["mw-plan-create", "mw-plan-edit", "mw-plan-duplicate", "mw-plan-delete"].every((a) => document.querySelector('#mwPlanOptions .mw-plan-menu [data-action="' + a + '"]')) &&
@@ -1002,7 +1004,7 @@ function dump() {
       !document.getElementById("myWorkoutsBody").textContent.includes("Default") &&
       !document.querySelector("#mwPlanOptions").textContent.includes("Default") &&
       !document.getElementById("myWorkoutsBody").textContent.includes("★") &&
-      Array.from(document.querySelectorAll("#mwPlanSelect option")).every((o) => !o.textContent.includes("★")));
+      Array.from(document.querySelectorAll('#mwPlanPicker [data-action="mw-plan-pick"]')).every((o) => !o.textContent.includes("★")));
     Focus.UI.state.mwPlanId = mwP4b.plan.id;
     Focus.UI.renderMyWorkouts();
     ok("non-default plan offers Set as main plan in the gear menu", (() => { const b = document.querySelector('#mwPlanOptions .mw-plan-menu [data-action="mw-set-default"]'); return !!b && b.textContent.includes("Set as main plan") && !b.textContent.includes("Default"); })());

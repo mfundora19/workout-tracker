@@ -93,9 +93,10 @@ flag and notes; empty days are allowed.
   is explicit). Daily Plans shows no `Default` label or star symbol, and the
   plan name and gear icon stay centered in their containers.
 - **Top-right plan menu:** Daily Plans shows no plan card. The current weekly
-  plan name sits in a compact pill at the top right; tapping it opens the plan
-  list to switch plans. A gear button beside it opens the plan options menu
-  with New plan, Edit plan, Duplicate plan, Set as default (when needed) and
+  plan name sits in a compact pill at the top right; tapping it opens an
+  app-styled dropdown menu that lists the plans with a check on the current one
+  (no native select popup). A gear button beside it opens the plan options menu
+  with New plan, Edit plan, Duplicate plan, Set as main plan (when needed) and
   Delete plan.
 - Deleting the default requires choosing a replacement (or clears the
   default when it was the last plan). Deleting a plan removes its

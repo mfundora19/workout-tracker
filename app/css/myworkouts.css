@@ -11,14 +11,21 @@
 .mw-daily-head { display: flex; align-items: center; justify-content: flex-end; margin: 0 0 12px; }
 .mw-plan-switcher { display: flex; align-items: center; gap: 6px; position: relative; max-width: 100%; }
 .mw-plan-select-wrap { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: min(260px, 60vw); }
-.mw-plan-select { appearance: none; -webkit-appearance: none; width: auto; max-width: 100%; height: 36px; padding: 0 34px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: transparent; font: inherit; font-size: 13px; font-weight: 700; line-height: 1.2; text-align: center; text-align-last: center; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mw-plan-select option { color: var(--text); background: var(--surface); }
-.mw-plan-select-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 34px; color: var(--text); font-size: 13px; font-weight: 700; line-height: 1.2; pointer-events: none; }
-.mw-plan-select-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mw-plan-select:hover, .mw-plan-select:focus-visible { border-color: var(--accent); color: transparent; outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
-.mw-plan-select-wrap:hover .mw-plan-select-label, .mw-plan-select-wrap:focus-within .mw-plan-select-label { color: var(--accent); }
-.mw-plan-select-caret { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; color: var(--text-dim); pointer-events: none; }
+.mw-plan-picker { position: relative; min-width: 0; max-width: 100%; }
+.mw-plan-select { list-style: none; position: relative; display: inline-flex; align-items: center; justify-content: center; max-width: 100%; height: 36px; padding: 0 34px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; line-height: 1.2; cursor: pointer; user-select: none; transition: color .15s, border-color .15s, background .15s; }
+.mw-plan-select::-webkit-details-marker { display: none; }
+.mw-plan-select::marker { content: ""; }
+.mw-plan-select:hover, .mw-plan-picker[open] > .mw-plan-select, .mw-plan-select:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.mw-plan-picker[open] > .mw-plan-select { background: var(--accent-soft); }
+.mw-plan-select-label { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mw-plan-select-caret { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; color: var(--text-dim); pointer-events: none; transition: transform .18s, color .18s; }
 .mw-plan-select-caret svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mw-plan-picker[open] .mw-plan-select-caret { transform: translateY(-50%) rotate(180deg); color: var(--accent); }
+.mw-plan-menu.mw-plan-picker-menu { left: auto; right: 0; top: calc(100% + 8px); min-width: 100%; width: max-content; max-width: min(320px, 78vw); }
+.mw-plan-picker:not([open]) .mw-plan-picker-menu { display: none; }
+.mw-plan-pick-item { justify-content: space-between; }
+.mw-plan-pick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mw-plan-pick-item[aria-checked="true"] { background: var(--accent-soft); color: var(--accent); }
 .mw-plan-options { position: relative; flex: none; }
 .mw-gear-btn { appearance: none; -webkit-appearance: none; position: relative; list-style: none; width: 36px; height: 36px; padding: 0; margin: 0; line-height: 0; display: block; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-dim); cursor: pointer; transition: color .15s, border-color .15s, background .15s; }
 .mw-gear-btn::-webkit-details-marker { display: none; }

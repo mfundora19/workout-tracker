@@ -211,7 +211,7 @@
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-        const openPlanMenu = document.querySelector("details.mw-plan-options[open]");
+        const openPlanMenu = document.querySelector("details.mw-plan-options[open], details.mw-plan-picker[open]");
         const openEmoji = document.querySelector(".emoji-grid:not([hidden])");
         if (openPlanMenu) {
           openPlanMenu.open = false;
@@ -441,7 +441,6 @@
       }
       if (e.target.id === "anaA") { Focus.UI.state.anaA = Number(e.target.value); renderCurrent(); }
       if (e.target.id === "anaB") { Focus.UI.state.anaB = Number(e.target.value); renderCurrent(); }
-      if (e.target.id === "mwPlanSelect") { Focus.UI.state.mwPlanId = e.target.value || null; renderCurrent(); }
       if (e.target.id === "mwExSort") { Focus.UI.state.mwExSort = e.target.value; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwExMuscle") { Focus.UI.state.mwExMuscle = e.target.value; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwExArchived") { Focus.UI.state.mwExArchived = e.target.checked; Focus.UI.refreshMwExList(); }
@@ -931,6 +930,10 @@
           Focus.UI.state.mwTab = "exercises";
           renderCurrent();
           break;
+        case "mw-plan-pick":
+          Focus.UI.state.mwPlanId = id || null;
+          renderCurrent();
+          break;
         case "mw-plan-create":
           Focus.UI.mwOpenPlanForm(null);
           break;
@@ -1345,7 +1348,7 @@
 
     // Daily Plans: close the gear options menu when clicking outside it.
     document.addEventListener("click", (e) => {
-      document.querySelectorAll("details.mw-plan-options[open]").forEach((menu) => {
+      document.querySelectorAll("details.mw-plan-options[open], details.mw-plan-picker[open]").forEach((menu) => {
         if (!menu.contains(e.target)) menu.open = false;
       });
     });
