@@ -1016,6 +1016,30 @@ function dump() {
       document.querySelectorAll('[data-action="mw-day-add-ex"]').length === 7 &&
       document.querySelectorAll('[data-action="mw-day-rest"]').length === 7 &&
       document.querySelectorAll('[data-action="mw-day-notes"]').length === 7);
+    ok("daily plan days render as horizontal expandable cards with prominent weekdays",
+      document.querySelectorAll("#myWorkoutsBody .mw-day").length === 7 &&
+      document.querySelectorAll('#myWorkoutsBody .mw-day > .mw-day-head[data-action="mw-day-toggle"]').length === 7 &&
+      document.querySelectorAll("#myWorkoutsBody .mw-day > .mw-day-details").length === 7 &&
+      getComputedStyle(document.querySelector("#myWorkoutsBody .mw-week")).flexDirection === "column" &&
+      document.querySelectorAll("#myWorkoutsBody .mw-day-name").length === 7 &&
+      document.querySelectorAll("#myWorkoutsBody .mw-day-mark").length === 7 &&
+      document.querySelector("#myWorkoutsBody .mw-day-name").textContent === "Monday" &&
+      document.querySelector("#myWorkoutsBody .mw-day-mark").textContent === "Mon");
+    const mwDayCard0 = document.querySelector('#myWorkoutsBody .mw-day[data-mw-day="0"]');
+    const mwDayHead0 = mwDayCard0 && mwDayCard0.querySelector(".mw-day-head");
+    const mwDayDetails0 = mwDayCard0 && mwDayCard0.querySelector(".mw-day-details");
+    ok("day cards start collapsed", !!mwDayCard0 && !mwDayCard0.classList.contains("is-open") && !!mwDayHead0 && mwDayHead0.getAttribute("aria-expanded") === "false" && !!mwDayDetails0 && mwDayDetails0.getAttribute("aria-hidden") === "true");
+    Focus.UI.mwToggleDayDetails(mwDayCard0.dataset.dayKey);
+    ok("day card expands inline with its information and controls",
+      mwDayCard0.classList.contains("is-open") && mwDayHead0.getAttribute("aria-expanded") === "true" && mwDayDetails0.getAttribute("aria-hidden") === "false" && !!mwDayDetails0.querySelector('[data-action="mw-day-add-group"]') && !!mwDayDetails0.querySelector('[data-action="mw-day-notes"]'));
+    Focus.UI.mwToggleDayDetails(mwDayCard0.dataset.dayKey);
+    ok("day card collapses again", !mwDayCard0.classList.contains("is-open") && mwDayHead0.getAttribute("aria-expanded") === "false" && mwDayDetails0.getAttribute("aria-hidden") === "true");
+    document.documentElement.classList.add("no-anim");
+    Focus.UI.mwToggleDayDetails(mwDayCard0.dataset.dayKey);
+    ok("no-anim opens day details directly without height animation", mwDayCard0.classList.contains("is-open") && mwDayDetails0.style.maxHeight === "");
+    Focus.UI.mwToggleDayDetails(mwDayCard0.dataset.dayKey);
+    ok("no-anim closes day details directly without height animation", !mwDayCard0.classList.contains("is-open") && mwDayDetails0.style.maxHeight === "");
+    document.documentElement.classList.remove("no-anim");
     // temporary group add: pick + submit unchecked
     Focus.UI.mwOpenDayAdd(mwP5.plan.id, 0, "group");
     ok("group picker lists the reusable group", !!document.getElementById("mwDayAddForm") && document.getElementById("mwDayAddResults").textContent.includes("MW5 Group"));
@@ -1068,7 +1092,16 @@ function dump() {
     ok("confirmed rest applies to the week, template untouched",
       MW.effectiveDay(mwP5.plan.id, 0).day.rest === true && MW.templateDay(mwP5.plan.id, 0).rest === false);
     Focus.UI.renderMyWorkouts();
-    ok("temporary tweaks show a This week badge", document.getElementById("myWorkoutsBody").textContent.includes("This week"));
+    ok("temporary tweaks glow the day border without a This week label", (() => {
+      const day = document.querySelector("#myWorkoutsBody .mw-day.has-temp");
+      if (!day || day.textContent.includes("This week")) return false;
+      const probe = document.createElement("span");
+      probe.style.color = "var(--accent)";
+      document.body.appendChild(probe);
+      const accent = getComputedStyle(probe).color;
+      probe.remove();
+      return getComputedStyle(day).borderTopColor === accent && getComputedStyle(day).boxShadow !== "none";
+    })());
     // planned rest is a label only: no recovery records touched
     const mwRestCount = (Focus.Store.rest || []).length;
     ok("planned rest creates no recovery record", (Focus.Store.rest || []).length === mwRestCount);

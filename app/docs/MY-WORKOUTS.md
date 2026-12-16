@@ -91,7 +91,12 @@ flag and notes; empty days are allowed.
   current-week tweaks but never touches exercises, groups or other plans.
 - **Duplicate** copies structure with fresh ids (no shared mutable state,
   no copied overrides, never default).
-- All seven days always render; the current weekday gets a `Today` badge.
+- All seven days always render as horizontal, expandable cards with the weekday
+  name and short mark on the left, a compact summary, and a chevron to open
+  the day's notes, items and controls. The current weekday gets a `Today`
+  badge, an accent mark and a highlighted border.
+- Days with temporary current-week tweaks glow with an accent border and the
+  day mark lights up; the card does not show a `This week` label.
 
 ## 4. Day composition
 

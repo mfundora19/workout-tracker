@@ -939,6 +939,9 @@
         case "mw-plan-duplicate":
           Focus.UI.mwDuplicatePlan(id);
           break;
+        case "mw-day-toggle":
+          Focus.UI.mwToggleDayDetails(target.dataset.dayKey);
+          break;
         case "mw-day-add-group":
           Focus.UI.mwOpenDayAdd(target.dataset.plan, Number(target.dataset.day), "group");
           break;
@@ -1331,10 +1334,10 @@
       }
     });
 
-    // Workout group and exercise cards expand/collapse from the keyboard too.
+    // Workout group, exercise and plan-day cards expand/collapse from the keyboard too.
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
-      const target = e.target && e.target.closest && e.target.closest('[data-action="mw-gr-toggle"], [data-action="mw-ex-toggle"]');
+      const target = e.target && e.target.closest && e.target.closest('[data-action="mw-gr-toggle"], [data-action="mw-ex-toggle"], [data-action="mw-day-toggle"]');
       if (!target || target !== e.target) return;
       e.preventDefault();
       target.click();

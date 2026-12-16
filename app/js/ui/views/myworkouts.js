@@ -85,22 +85,50 @@
 
   /* ---------------- Daily Plans composition (Stage 5: manage days) ---------------- */
 
+  function daySummaryText(day) {
+    if (day.rest) return "Planned rest";
+    var items = day.items || [];
+    if (!items.length) return "Nothing planned";
+    if (items.length === 1) {
+      if (items[0].kind === "group") {
+        var n = ((items[0].instance && items[0].instance.items) || []).length;
+        return "1 group · " + n + " exercise" + (n === 1 ? "" : "s");
+      }
+      return "1 exercise";
+    }
+    var total = 0;
+    items.forEach(function (it) {
+      total += it.kind === "group" ? ((it.instance && it.instance.items) || []).length : 1;
+    });
+    return items.length + " blocks · " + total + " exercise" + (total === 1 ? "" : "s");
+  }
+
   function dayCardHTML(plan, idx, eff, isToday) {
     var day = eff.day;
     var D = Focus.MyWorkoutsDates;
-    var name = D ? D.DAY_NAMES[idx] : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][idx];
-    var head = "<div class=\"mw-day-head\"><b>" + esc(name) + "</b><span class=\"mw-day-badges\">" +
+    var name = D ? D.DAY_NAMES[idx] : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][idx];
+    var shortName = D ? D.DAY_SHORT[idx] : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][idx];
+    var key = plan.id + ":" + idx;
+    var openMap = state.mwDayOpen || {};
+    var open = openMap[key] === true;
+    var detailsId = "mwDayDetails-" + idx;
+    var temp = eff.overridesApplied > 0;
+    var head = "<div class=\"mw-row-main mw-day-head\" data-action=\"mw-day-toggle\" data-day-key=\"" + esc(key) + "\" role=\"button\" tabindex=\"0\" aria-expanded=\"" + (open ? "true" : "false") + "\" aria-controls=\"" + detailsId + "\">" +
+      "<div class=\"mw-day-title\"><span class=\"mw-day-mark\" aria-hidden=\"true\">" + esc(shortName) + "</span>" +
+      "<div class=\"mw-day-title-text\"><b class=\"mw-day-name\">" + esc(name) + "</b>" +
+      "<p class=\"desc mw-day-summary\">" + esc(daySummaryText(day)) + (day.notes ? " <span class=\"mw-day-flag\" title=\"Has day notes\" aria-label=\"Has day notes\">📝</span>" : "") + "</p></div></div>" +
+      "<div class=\"mw-row-actions mw-day-head-actions\">" +
       (isToday ? "<span class=\"badge mw-today-badge\">Today</span>" : "") +
-      (eff.overridesApplied ? "<span class=\"badge mw-temp-badge\" title=\"Temporary tweaks for this week only.\">This week</span>" : "") +
-      "</span></div>";
+      icon("chevron", "mw-day-chev") +
+      "</div></div>";
     var body;
     if (day.rest) {
       body = "<div class=\"mw-restday\">Planned rest</div>" +
         (day.notes ? "<p class=\"mw-day-notes\">" + richText(day.notes) + "</p>" : "");
     } else {
       var items = (day.items || []).slice().sort(function (a, b) { return a.order - b.order; });
-      body = items.length ? items.map(function (it) { return dayItemHTML(plan, idx, it); }).join("") :
-        "<div class=\"mw-empty-day\">Nothing planned.</div>";
+      body = items.length ? "<div class=\"mw-day-items\">" + items.map(function (it) { return dayItemHTML(plan, idx, it); }).join("") + "</div>" :
+        "<p class=\"mw-empty-day\">Nothing planned yet. Add a group or an exercise below.</p>";
       if (day.notes) body += "<p class=\"mw-day-notes\">" + richText(day.notes) + "</p>";
     }
     var ctrls = "<div class=\"mw-day-controls\">" +
@@ -111,30 +139,36 @@
         : "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-rest\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" data-rest=\"1\">Rest</button>") +
       "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-notes\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\">Notes</button>" +
       "</div>";
-    return "<div class=\"card mw-day" + (isToday ? " is-today" : "") + "\" data-mw-day=\"" + idx + "\">" + head + body + ctrls + "</div>";
+    return "<div class=\"card mw-row mw-day" + (isToday ? " is-today" : "") + (temp ? " has-temp" : "") + (day.rest ? " is-rest" : "") + (open ? " is-open" : "") + "\" data-mw-day=\"" + idx + "\" data-day-key=\"" + esc(key) + "\"" + (temp ? " title=\"Temporary tweaks for this week only.\"" : "") + ">" +
+      head +
+      "<div class=\"mw-day-details\" id=\"" + detailsId + "\" aria-hidden=\"" + (open ? "false" : "true") + "\"><div class=\"mw-day-details-inner\">" + body + ctrls + "</div></div></div>";
   }
 
   function dayItemHTML(plan, dayIdx, it) {
     var ctrls = "<div class=\"mw-item-controls\">" +
-      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-move\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\" data-dir=\"-1\" data-order=\"" + it.order + "\" data-name=\"" + esc(itemLabel(it)) + "\">Up</button>" +
-      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-move\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\" data-dir=\"1\" data-order=\"" + it.order + "\" data-name=\"" + esc(itemLabel(it)) + "\">Down</button>" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-move\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\" data-dir=\"-1\" data-order=\"" + it.order + "\" data-name=\"" + esc(itemLabel(it)) + "\" title=\"Move up\" aria-label=\"Move up\">↑</button>" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-move\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\" data-dir=\"1\" data-order=\"" + it.order + "\" data-name=\"" + esc(itemLabel(it)) + "\" title=\"Move down\" aria-label=\"Move down\">↓</button>" +
       (it.kind === "exercise"
         ? "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-edit-ex\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\">Edit</button>"
         : "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-customize\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\" title=\"Customize this plan copy\">Customize</button>") +
-      "<button type=\"button\" class=\"mini-btn danger\" data-action=\"mw-day-remove\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\" data-name=\"" + esc(itemLabel(it)) + "\">Del</button>" +
+      "<button type=\"button\" class=\"mini-btn danger\" data-action=\"mw-day-remove\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + dayIdx + "\" data-item=\"" + esc(it.itemId) + "\" data-name=\"" + esc(itemLabel(it)) + "\" title=\"Remove\" aria-label=\"Remove\">" + icon("trash") + "</button>" +
       "</div>";
     if (it.kind === "group") {
       var gname = (it.instance && it.instance.groupName) || "Group";
       var entries = (it.instance && it.instance.items ? it.instance.items : []).slice().sort(function (a, b) { return a.order - b.order; });
-      var detail = entries.length ? "<details class=\"mw-inst\"><summary>" + entries.length + " exercises</summary><ul>" +
-        entries.map(function (e) {
-          var ex = MW().getExercise(e.exerciseId);
-          return "<li><b>" + esc(ex ? ex.name : "Missing") + "</b><span>" + esc(Focus.MyWorkoutsModels.configSummary(e)) + "</span></li>";
-        }).join("") + "</ul></details>" : "";
-      return "<div class=\"mw-day-item\"><div class=\"mw-item mw-item-group\"><span>" + esc(gname) + "</span></div>" + detail + ctrls + "</div>";
+      var detail = entries.length ? "<ul class=\"mw-day-inst-list\">" + entries.map(function (e) {
+        var ex = MW().getExercise(e.exerciseId);
+        return "<li><span class=\"mw-day-inst-name\">" + esc(ex ? ex.name : "Missing") + "</span><span class=\"mw-day-inst-cfg\">" + groupItemConfigHTML(e) + "</span>" +
+          (e.notes ? "<p class=\"mw-day-inst-note\"><b>Note:</b> " + richText(e.notes) + "</p>" : "") + "</li>";
+      }).join("") + "</ul>" : "";
+      return "<div class=\"mw-day-item\"><div class=\"mw-day-item-card\">" +
+        "<div class=\"mw-item mw-item-group\"><span class=\"mw-item-kind\">Group</span><span class=\"mw-item-name\">" + esc(gname) + "</span><span class=\"mw-item-sub\">" + entries.length + " exercise" + (entries.length === 1 ? "" : "s") + "</span></div>" + detail +
+        "</div>" + ctrls + "</div>";
     }
     var ex = MW().getExercise(it.refId);
-    return "<div class=\"mw-day-item\"><div class=\"mw-item mw-item-ex\"><span>" + esc(ex ? ex.name : "Missing") + "</span><span class=\"mw-item-sub\">" + esc(Focus.MyWorkoutsModels.configSummary(it.config || {})) + "</span></div>" + ctrls + "</div>";
+    return "<div class=\"mw-day-item\"><div class=\"mw-day-item-card\">" +
+      "<div class=\"mw-item mw-item-ex\"><span class=\"mw-item-kind\">Exercise</span><span class=\"mw-item-name\">" + esc(ex ? ex.name : "Missing") + "</span><span class=\"mw-item-sub\">" + groupItemConfigHTML(it.config || {}) + "</span></div>" +
+      "</div>" + ctrls + "</div>";
   }
 
   function itemLabel(it) {
@@ -934,7 +968,7 @@
     if (open) {
       details.style.maxHeight = current + "px";
       void details.offsetHeight;
-      var inner = details.querySelector(".mw-gr-details-inner, .mw-ex-details-inner");
+      var inner = details.querySelector(".mw-gr-details-inner, .mw-ex-details-inner, .mw-day-details-inner");
       var target = (inner ? inner.scrollHeight : 0) + 13;
       details.style.maxHeight = target + "px";
     } else {
@@ -982,6 +1016,25 @@
       return;
     }
     refreshGrList();
+  }
+
+  function toggleDayDetails(key) {
+    if (!key) return;
+    state.mwDayOpen = state.mwDayOpen || {};
+    var open = !state.mwDayOpen[key];
+    state.mwDayOpen[key] = open;
+    var cards = document.querySelectorAll(".mw-day");
+    for (var i = 0; i < cards.length; i++) {
+      if (cards[i].dataset.dayKey !== key) continue;
+      var head = cards[i].querySelector(".mw-day-head");
+      var details = cards[i].querySelector(".mw-day-details");
+      var current = details ? details.getBoundingClientRect().height : 0;
+      cards[i].classList.toggle("is-open", open);
+      if (head) head.setAttribute("aria-expanded", String(open));
+      if (details) details.setAttribute("aria-hidden", String(!open));
+      animateCardDetails(details, open, current);
+      return;
+    }
   }
 
   function toggleExerciseDetails(id) {
@@ -1314,7 +1367,7 @@
     mwOpenExerciseForm: openExerciseForm,
     mwDeleteExercise: deleteExerciseFlow, mwArchiveExercise: archiveExerciseFlow,
     mwToggleExerciseFavorite: toggleExerciseFavorite, mwToggleExerciseDetails: toggleExerciseDetails,
-    mwCopyExerciseVideo: copyExerciseVideo,
+    mwCopyExerciseVideo: copyExerciseVideo, mwToggleDayDetails: toggleDayDetails,
     mwOpenGroupEditor: openGroupEditor, mwToggleGroupDetails: toggleGroupDetails, mwDeleteGroup: deleteGroupFlow, mwArchiveGroup: archiveGroupFlow,
     mwToggleGroupFavorite: toggleGroupFavorite,
     mwMoveEntryRow: moveEntryRow, mwGroupBlankEntry: blankEntry, mwGroupEntryRowHTML: entryRowHTML,
