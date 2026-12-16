@@ -1,36 +1,35 @@
-<!--
-TITLE (copy this format as the PR title, GitHub does not fill it in automatically):
-  <type>: <short description>  — e.g. "feat: add weekly workout plan selection"
-  Types: feat | fix | ui | refactor | perf | test | docs | chore | style
-Keep the PR as Draft until the creator finishes local testing.
--->
+> **Title format:** `type: short description` — e.g. `feat: add weekly workout plan selection`
+> Types: `feat` | `fix` | `ui` | `refactor` | `perf` | `test` | `docs` | `chore` | `style`
+> Keep the PR as **Draft** until the creator finishes local testing.
 
 ## Summary
 
-<!-- Brief description of the development task. -->
+_Brief description of the development task._
 
 ## Changes
 
-- <!-- Change 1. -->
-- <!-- Change 2. -->
+- _Change 1._
+- _Change 2._
+- _Change 3._
 
 ## Commits
 
-- <!-- Commit hash + message, one per logical change. -->
+- _`hash` message — one line per logical change._
+- _`hash` message._
 
 ## Technical Validation
 
-- <!-- Tests executed and results (suite must read pass=X fail=0). -->
-- <!-- Regression checks. -->
+- _Tests executed and results (suite must read pass=X fail=0)._
+- _Regression checks._
 
 ## Manual Testing Required
 
-- <!-- What the creator should verify locally on their computer. -->
+- [ ] _What the creator should verify locally on their computer._
 
 ## Known Issues and Limitations
 
-- <!-- Unresolved problems, or "None". -->
+- _Unresolved problems, or `None`._
 
 ## Risk Assessment
 
-- <!-- Potential impact on existing app functionality. -->
+- _Potential impact on existing app functionality._
