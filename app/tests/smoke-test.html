@@ -1381,7 +1381,11 @@ function dump() {
     ok("avg-duration renders once durations exist (missing excluded)", !!document.querySelector("#acAvgDur svg") && !document.querySelector("#acAvgDur .chart-empty"), document.querySelector("#acAvgDur").textContent.slice(0, 60));
     ok("avg-duration draws one lollipop dot for March only", document.querySelectorAll("#acAvgDur svg circle.pop").length === 1, "dots=" + document.querySelectorAll("#acAvgDur svg circle.pop").length);
     ok("type-breakdown share never shows 0% for a trained type", Focus.UI.fmtTypePct(0.33, 1) === "0.3%" && Focus.UI.fmtTypePct(0.01, 1) === "<0.1%" && Focus.UI.fmtTypePct(0, 0) === "0%" && Focus.UI.fmtTypePct(50, 46) === "50%");
-    ok("day-of-week has no legend, only an info icon hint", !document.querySelector("#acDayOfWeek .stack-legend") && !!document.querySelector("#analyticsCharts .type-hint[title*=\"Workout types\"]") && document.querySelector("#analyticsCharts .type-hint").textContent.trim() === "ℹ️" && !document.getElementById("analyticsCharts").textContent.includes("sessions per weekday"));
+    ok("day-of-week has no legend, only an info button", !document.querySelector("#acDayOfWeek .stack-legend") && !!document.querySelector("#analyticsCharts [data-dow-info]") && document.querySelector("#analyticsCharts [data-dow-info]").getAttribute("aria-label") === "About workouts by day of week" && !document.querySelector("#analyticsCharts .type-hint") && !document.getElementById("analyticsCharts").textContent.includes("sessions per weekday"));
+    document.querySelector("#analyticsCharts [data-dow-info]").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 50));
+    ok("day-of-week info opens the shared popover", !!document.querySelector(".info-pop") && document.querySelector(".info-pop").textContent.includes("top 5") && document.querySelector(".info-pop").textContent.includes("match the Workout types card"), (document.querySelector(".info-pop") || {}).textContent);
+    Focus.UI.closeInfoPopover();
     // --- recovery breakdown chart: Workout / Rest / Missed by day of week ---
     const anaActPrev = Focus.Store.settings.recovery.activationDate;
     Focus.Store.settings.recovery.activationDate = "2026-08-01";

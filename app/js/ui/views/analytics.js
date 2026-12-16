@@ -149,7 +149,7 @@
             <div class="chart-wrap" id="acDuration"></div>
           </div>
           <div class="card">
-            <div class="card-title"><h3>Workouts by day of week · ${year}</h3><span class="sub"><span class="type-hint" title="Bar colors match the Workout types card">ℹ️</span></span></div>
+            <div class="card-title"><h3>Workouts by day of week · ${year}</h3><span class="sub"><button type="button" class="info-btn" data-dow-info aria-label="About workouts by day of week">${ICONS.info}</button></span></div>
             <div class="chart-wrap" id="acDayOfWeek"></div>
           </div>
           ${goalCardHTML}
@@ -267,6 +267,21 @@
             + `<div class="row tip-sub">Eligible ${label}s: ${p.eligible}</div>`;
         }
       });
+    }
+
+    // day-of-week info: the shared popover used by Dashboard/Tools, so the
+    // hint works on click, hover, keyboard focus and touch — not just on
+    // desktop hover like a native title tooltip. Bound after every render
+    // because the card HTML is recreated each time.
+    const dowInfo = wrap.querySelector("[data-dow-info]");
+    if (dowInfo && Focus.UI.openInfoPop) {
+      const html = `<b>Workouts by day of week</b><p>Stacked bars show the year's top 5 workout types per weekday, plus an Other remainder. Bar colors match the Workout types card. A "Back, Biceps" session counts once for each listed type.</p>`;
+      let hoverOpen = false;
+      dowInfo.addEventListener("click", (e) => { e.stopPropagation(); hoverOpen = false; Focus.UI.openInfoPop(dowInfo, html); });
+      dowInfo.addEventListener("mouseenter", () => { hoverOpen = true; Focus.UI.openInfoPop(dowInfo, html); });
+      dowInfo.addEventListener("mouseleave", () => { if (hoverOpen) Focus.UI.closeInfoPopover(); hoverOpen = false; });
+      dowInfo.addEventListener("focus", () => { hoverOpen = false; Focus.UI.openInfoPop(dowInfo, html); });
+      dowInfo.addEventListener("blur", () => { Focus.UI.closeInfoPopover(); });
     }
 
     // comparison (only rendered when both years actually have workouts)
