@@ -17,11 +17,43 @@
   const closeModal = Focus.UI.closeModal;
   const toast = Focus.UI.toast;
 
+  /* excel.js / pdf.js wrappers load lazily the first time the Data view
+   * opens, so boots that never export skip ~95KB of parse. Same on-demand
+   * injection pattern as Focus.App.ensureLibs; local files, fully offline.
+   * Export buttons only exist in this view, so the load starts before the
+   * user can click them. */
+  var DATA_WRAPPER_URLS = ["app/js/excel.js", "app/js/pdf.js"];
+  var dataWrappersLoading = null;
+  function dataWrappersReady() {
+    return !!(window.Focus && window.Focus.Excel && window.Focus.Pdf);
+  }
+  function ensureDataWrappers() {
+    if (dataWrappersReady()) return Promise.resolve(true);
+    if (dataWrappersLoading) return dataWrappersLoading;
+    dataWrappersLoading = DATA_WRAPPER_URLS.reduce(function (chain, src) {
+      return chain.then(function () {
+        return new Promise(function (resolve, reject) {
+          var el = document.createElement("script");
+          el.src = src;
+          el.onload = function () { resolve(); };
+          el.onerror = function () { reject(new Error("Could not load " + src)); };
+          document.head.appendChild(el);
+        });
+      });
+    }, Promise.resolve(true)).catch(function (e) { dataWrappersLoading = null; throw e; });
+    return dataWrappersLoading;
+  }
+
   /* =====================================================================
    * DATA
    * =================================================================== */
 
   function renderData() {
+    // Kick off the lazy export wrappers; the export buttons only exist in
+    // this view, so the local files are normally parsed before first click.
+    ensureDataWrappers().catch(function (e) {
+      try { console.warn("[Focus] export wrappers failed to load:", e); } catch (e2) { /* ignore */ }
+    });
     const all = Store().workouts;
     const meas = Store().measurements;
     const history = St().workoutHistoryStats(all);
@@ -111,7 +143,7 @@
 
     wireDrop(document.getElementById("dropExcel"), document.getElementById("fileExcel"), (file) => {
       file.arrayBuffer().then((buf) => {
-        Focus.App.ensureLibs(["xlsx"]).then(() => {
+        ensureDataWrappers().then(() => Focus.App.ensureLibs(["xlsx"])).then(() => {
           try {
             const parsed = Focus.Excel.parseWorkbook(buf);
             if (!parsed.workouts.length && !parsed.measurements.length) {
@@ -291,6 +323,6 @@
   /* ---------------- public ---------------- */
 
   Object.assign(Focus.UI, {
-    renderData, showImportPreview, showPdfModal, wireDrop
+    renderData, showImportPreview, showPdfModal, wireDrop, ensureDataWrappers
   });
 })(window.Focus);
