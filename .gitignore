@@ -16,3 +16,6 @@ app/data/focus-workouts-*
 # Windows NUL device artifact: Git Bash `> nul` creates a real file
 nul
 NUL
+
+# Private local AI agent instructions
+/AGENTS.md
