@@ -53,9 +53,14 @@ Multiple groups may target the same muscle; names are user-defined.
 - Exercises are picked from the library via search; duplicates inside one
   group are prevented; nothing is ever duplicated or auto-created.
 - Group difficulty is user-defined, never derived from exercises.
+- Groups can target one or more muscles, or **Mixed** when they cover several
+  muscle groups (the starter Cindy Challenge group uses Mixed).
+- The Workout Groups list is grouped by primary target muscle, with headings
+  only for categories that contain at least one group.
 - Group cards stay compact (name, exercise count, target muscles) and expand
   on click or keyboard to show notes, difficulty/usage, and the ordered
-  exercise list with configs, notes and how-to instructions.
+  exercise list with configs, notes and how-to instructions. Reps are
+  highlighted in the theme accent color.
 - Deleting a group used by plans is blocked with an explanation; archiving
   keeps plan copies working.
 

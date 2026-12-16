@@ -57,9 +57,10 @@
 .mw-gr-head { cursor: pointer; border-radius: var(--radius-sm); }
 .mw-gr-head:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
 .mw-gr-card.is-open { border-color: var(--accent); }
-.mw-gr-chev { flex: none; width: 18px; text-align: center; font-size: 12px; color: var(--text-faint); transition: transform .18s ease, color .18s ease; }
-.mw-gr-head:hover .mw-gr-chev { color: var(--text); }
-.mw-gr-head[aria-expanded="true"] .mw-gr-chev { transform: rotate(180deg); color: var(--accent); }
+.mw-gr-chev { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-dim); transition: transform .18s ease, color .18s ease, background .18s ease, border-color .18s ease; }
+.mw-gr-chev svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mw-gr-head:hover .mw-gr-chev { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.mw-gr-head[aria-expanded="true"] .mw-gr-chev { transform: rotate(180deg); color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .mw-gr-details { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
 .mw-gr-details[hidden] { display: none; }
 .mw-gr-detail-meta { margin: 0; font-size: 12.5px; color: var(--text-dim); }
@@ -71,6 +72,7 @@
 .mw-gr-step-num { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 700; }
 .mw-gr-step-name { font-size: 13px; font-weight: 700; color: var(--text); }
 .mw-gr-step-config { margin-left: auto; font-size: 12px; color: var(--text-dim); }
+.mw-gr-step-reps { font-size: 14px; font-weight: 700; color: var(--accent); letter-spacing: -.1px; }
 .mw-gr-step-desc, .mw-gr-step-how, .mw-gr-step-note { margin: 5px 0 0; font-size: 12.5px; color: var(--text-dim); line-height: 1.45; }
 .mw-gr-step-desc { color: var(--text-faint); }
 .mw-gr-step-how b, .mw-gr-step-note b { color: var(--text); font-weight: 600; }

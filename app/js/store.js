@@ -905,8 +905,24 @@
           try { await this.mwDeleteExercise(legacy.id); removedLegacy = 1; } catch (e) { /* keep going */ }
         }
       }
+      var migrated = 0;
+      var cindy = state.mwGroups.find(function (g) { return g.id === "lib-group-cindy-challenge"; });
+      if (cindy) {
+        var oldCindyMuscles = ["Cardio", "Back", "Chest", "Legs", "Shoulders", "Core"];
+        var curMuscles = Array.isArray(cindy.muscles) ? cindy.muscles : [];
+        var isOldCindy = !curMuscles.length || (curMuscles.length === oldCindyMuscles.length && oldCindyMuscles.every(function (m) { return curMuscles.indexOf(m) !== -1; }));
+        if (isOldCindy) {
+          cindy.muscles = ["Mixed"];
+          cindy.updatedAt = nowIso();
+          try { await saveMwRecords("gr", [cindy]); } catch (e) { /* keep in memory */ }
+          migrated = 1;
+        }
+      }
       var libList = window.FocusExerciseLibrary && window.FocusExerciseLibrary.groups;
-      if (!Array.isArray(libList) || !libList.length) return { added: 0, removedLegacy: removedLegacy };
+      if (!Array.isArray(libList) || !libList.length) {
+        if (migrated) this.notify();
+        return { added: 0, removedLegacy: removedLegacy, migrated: migrated };
+      }
       var taken = {};
       var takenIds = {};
       state.mwGroups.forEach(function (g) {
@@ -946,9 +962,9 @@
       });
       if (added.length) {
         try { await saveMwRecords("gr", added); } catch (e) { /* keep in memory */ }
-        this.notify();
       }
-      return { added: added.length, removedLegacy: removedLegacy };
+      if (added.length || migrated) this.notify();
+      return { added: added.length, removedLegacy: removedLegacy, migrated: migrated };
     },
     /* ----- seed ----- */
     /** Auto-seed disabled: fresh installs start empty.

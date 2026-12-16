@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=46">
+<link rel="stylesheet" href="../css/app.css?v=47">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -11,13 +11,13 @@
 <script src="../lib/jspdf.umd.min.js"></script>
 <script src="../lib/fonts/fonts.js"></script>
 <script src="../js/seed-data.js"></script>
-<script src="../js/exercise-library.js?v=4"></script>
+<script src="../js/exercise-library.js?v=5"></script>
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=3"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=1"></script>
   <script src="../js/myWorkouts/validation.js?v=2"></script>
   <script src="../js/myWorkouts/models.js?v=2"></script>
-  <script src="../js/store.js?v=28"></script>
+  <script src="../js/store.js?v=29"></script>
   <script src="../js/myWorkouts/service.js?v=2"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=17"></script>
@@ -27,7 +27,7 @@
   <script src="../js/charts.js?v=27"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
-<script src="../js/ui/core.js?v=3"></script>
+<script src="../js/ui/core.js?v=4"></script>
 <script src="../js/ui/shared/components.js?v=2"></script>
 <script src="../js/ui/shared/dialogs.js?v=2"></script>
 <script src="../js/ui/shared/forms.js?v=4"></script>
@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=5"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=15"></script>
+  <script src="../js/ui/views/myworkouts.js?v=16"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -108,12 +108,16 @@ function dump() {
     ok("Cindy Challenge group carries the circuit description",
       !!libCindyGroup && /5 pull-ups, 10 push-ups and 15 squats/i.test(libCindyGroup.description || "") && /20 minutes/i.test(libCindyGroup.description || ""),
       JSON.stringify(libCindyGroup && libCindyGroup.description));
+    ok("Cindy Challenge targets Mixed", !!libCindyGroup && libCindyGroup.muscles.length === 1 && libCindyGroup.muscles[0] === "Mixed", JSON.stringify(libCindyGroup && libCindyGroup.muscles));
     const libLongNames = libDefs.filter(function (d) { return String(d.name).trim().split(/\s+/).length > 3; });
     ok("starter names stay within 3 words", libLongNames.length === 0, JSON.stringify(libLongNames.map(function (d) { return d.name; })));
     const libReseed = await Focus.Store.seedExerciseLibrary();
     ok("library re-seed adds nothing", libReseed.added === 0, "added=" + libReseed.added);
     const libGrReseed = await Focus.Store.seedWorkoutGroups();
     ok("workout group re-seed adds nothing", libGrReseed.added === 0 && libGrReseed.removedLegacy === 0, JSON.stringify(libGrReseed));
+    libCindyGroup.muscles = ["Cardio", "Back", "Chest", "Legs", "Shoulders", "Core"];
+    const libGrMigrate = await Focus.Store.seedWorkoutGroups();
+    ok("old Cindy muscles migrate to Mixed", libGrMigrate.migrated === 1 && libCindyGroup.muscles.length === 1 && libCindyGroup.muscles[0] === "Mixed", JSON.stringify({ migrated: libGrMigrate.migrated, muscles: libCindyGroup.muscles }));
     const libBenchOrigNotes = libBench.notes;
     await Focus.MyWorkouts.updateExercise(libBench.id, { notes: "user note keeps" });
     const libReseed2 = await Focus.Store.seedExerciseLibrary();
@@ -789,8 +793,13 @@ function dump() {
     Focus.UI.state.mwTab = "groups"; Focus.UI.state.mwGrSearch = "";
     Focus.UI.renderMyWorkouts();
     ok("groups tab shows toolbar and rows", !!document.getElementById("mwGrSearch") && document.querySelectorAll("#mwGrList .mw-row").length === 2);
+    const mwGrGroupCats = [...document.querySelectorAll("#mwGrList .mw-gr-group")].map(function (g) { return g.dataset.category; }).join("|");
+    ok("groups grouped by primary target muscle, Uncategorized last", mwGrGroupCats === "Back|Uncategorized", mwGrGroupCats);
+    const mwGrGroupHeads = [...document.querySelectorAll("#mwGrList .mw-ex-group-title")].map(function (h) { return h.textContent; }).join("|");
+    ok("group headings only appear for muscles with groups", mwGrGroupHeads.includes("Back") && mwGrGroupHeads.includes("Uncategorized") && !mwGrGroupHeads.includes("Chest"), mwGrGroupHeads);
     const mwGrCard = document.querySelector('#mwGrList .mw-gr-card[data-gr-id="' + mwGE.group.id + '"]');
     const mwGrHead = mwGrCard && mwGrCard.querySelector(".mw-gr-head");
+    ok("group card uses a chevron icon", !!mwGrCard && !!mwGrCard.querySelector(".mw-gr-chev svg"));
     ok("group card collapsed shows only name, count and target muscles",
       !!mwGrCard && !!mwGrHead && mwGrHead.textContent.includes("MW3 Group") && mwGrHead.textContent.includes("2 exercises") && mwGrHead.textContent.includes("Back") &&
       !mwGrHead.textContent.includes("difficulty 3/5") && !mwGrHead.textContent.includes("in 1 plan") && !mwGrHead.textContent.includes("Rest 60 seconds") && !mwGrHead.textContent.includes("MW3 Row") &&
@@ -803,6 +812,7 @@ function dump() {
       !!mwGrDetails && !mwGrDetails.hidden && mwGrStepNames === "MW3 Row|MW3 Plank" &&
       mwGrDetails.textContent.includes("3 sets · × 8 reps · 60 kg") && mwGrDetails.textContent.includes("3 sets · × 45s") &&
       mwGrDetails.textContent.includes("Rest 60 seconds between exercises") && mwGrDetails.textContent.includes("Use a controlled tempo") &&
+      !!mwGrDetails.querySelector(".mw-gr-step-reps") && mwGrDetails.querySelector(".mw-gr-step-reps").textContent.includes("× 8 reps") &&
       mwGrDetails.textContent.includes("Pull the weight to your ribs.") && mwGrDetails.textContent.includes("Difficulty 3/5") && mwGrDetails.textContent.includes("Used in 1 plan"),
       mwGrDetails && mwGrDetails.textContent);
     Focus.UI.mwToggleGroupDetails(mwGE.group.id);
@@ -814,6 +824,7 @@ function dump() {
     Focus.UI.renderMyWorkouts();
     Focus.UI.mwOpenGroupEditor(mwGE.group.id);
     ok("group editor opens with entries", !!document.getElementById("mwGrForm") && document.querySelectorAll("#mwGrEntries .mw-entry").length === 2);
+    ok("group editor offers target muscles including Mixed", !!document.querySelector('#mwGrForm input[name="muscles"][value="Mixed"]') && !!document.getElementById("mwGrMusclesCustom") && document.querySelector('#mwGrForm input[name="muscles"][value="Back"]').checked);
     ok("group editor is wide (all row fields fit)", document.getElementById("modal").classList.contains("wide"));
     const mwGrGrid = document.querySelector("#mwGrEntries .mw-entry-grid");
     const mwGrUnit = document.querySelector('#mwGrEntries [data-f="weightUnit"]');
