@@ -1015,13 +1015,15 @@
   function groupEditorHTML(group) {
     var g = group || { name: "", description: "", muscles: [], difficulty: null, items: [] };
     var items = (g.items || []).slice().sort(function (a, b) { return a.order - b.order; });
-    return "\n      <h2>" + (g.id ? "Edit group" : "New group") + "</h2>\n      <p class=\"modal-sub\">Groups reuse library exercises. Sets, reps, duration and weight set here belong to the group — not to the exercise.</p>\n      <form id=\"mwGrForm\">\n        <div class=\"field\"><label for=\"mwGrName\">Group name *</label>\n          <input class=\"input\" id=\"mwGrName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(g.name || "") + "\" placeholder=\"e.g. Back A\"></div>\n        " + optField("Target muscle groups <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\">" + muscleCheckboxesHTML(g.muscles, { includeMixed: true, customId: "mwGrMusclesCustom", placeholder: "Other muscles, comma-separated" }) + "<p class=\"mw-hint\">Choose Mixed when the group targets several muscle groups.</p></div>", (g.muscles || []).length) + "\n        <div class=\"field\"><label for=\"mwGrDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            " + diffRangeHTML("mwGrDifficulty", g.difficulty) + "</div>\n        <div class=\"field\"><label for=\"mwGrDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwGrDesc\" rows=\"2\" maxlength=\"2000\" placeholder=\"What is this group for…\">" + esc(g.description || "") + "</textarea></div>\n        <div class=\"field\"><label>Exercises</label>\n\n          <div class=\"mw-exbox\">          <input class=\"input mw-searchrow\" id=\"mwGrAddSearch\" type=\"search\" placeholder=\"Search the exercise library…\" aria-label=\"Search exercises to add\">\n          <div id=\"mwGrAddResults\" class=\"mw-addresults\"></div>\n          <div id=\"mwGrEntries\" class=\"mw-exentries\">" + items.map(entryRowHTML).join("") + "</div>\n          <p class=\"mw-hint\" id=\"mwGrEmptyHint\"" + (items.length ? " hidden" : "") + ">No exercises yet — add at least one to complete the group. Missing an exercise? <button type=\"button\" class=\"linkbtn\" data-action=\"mw-goto-exercises\">Create it in Exercises</button>.</p>\n          </div>\n        </div>\n        <p class=\"form-error\" id=\"mwGrError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (g.id ? "Save group" : "Create group") + "</button>\n        </div>\n      </form>";
+    return "\n      <h2>" + (g.id ? "Edit group" : "New group") + "</h2>\n      <p class=\"modal-sub\">Groups reuse library exercises. Sets, reps, duration, weight and notes set here belong to the group — not to the exercise.</p>\n      <form id=\"mwGrForm\">\n        <div class=\"field\"><label for=\"mwGrName\">Group name *</label>\n          <input class=\"input\" id=\"mwGrName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(g.name || "") + "\" placeholder=\"e.g. Back A\"></div>\n        " + optField("Target muscle groups <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\">" + muscleCheckboxesHTML(g.muscles, { includeMixed: true, customId: "mwGrMusclesCustom", placeholder: "Other muscles, comma-separated" }) + "<p class=\"mw-hint\">Choose Mixed when the group targets several muscle groups.</p></div>", (g.muscles || []).length) + "\n        <div class=\"field\"><label for=\"mwGrDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            " + diffRangeHTML("mwGrDifficulty", g.difficulty) + "</div>\n        <div class=\"field\"><label for=\"mwGrDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwGrDesc\" rows=\"2\" maxlength=\"2000\" placeholder=\"What is this group for…\">" + esc(g.description || "") + "</textarea></div>\n        <div class=\"field\"><label>Exercises</label>\n\n          <div class=\"mw-exbox\">          <input class=\"input mw-searchrow\" id=\"mwGrAddSearch\" type=\"search\" placeholder=\"Search the exercise library…\" aria-label=\"Search exercises to add\">\n          <div id=\"mwGrAddResults\" class=\"mw-addresults\"></div>\n          <div id=\"mwGrEntries\" class=\"mw-exentries\">" + items.map(entryRowHTML).join("") + "</div>\n          <p class=\"mw-hint\" id=\"mwGrEmptyHint\"" + (items.length ? " hidden" : "") + ">No exercises yet — add at least one to complete the group. Missing an exercise? <button type=\"button\" class=\"linkbtn\" data-action=\"mw-goto-exercises\">Create it in Exercises</button>.</p>\n          </div>\n        </div>\n        <p class=\"form-error\" id=\"mwGrError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (g.id ? "Save group" : "Create group") + "</button>\n        </div>\n      </form>";
   }
 
   function entryRowHTML(it) {
     var ex = MW().getExercise(it.exerciseId);
     var name = ex ? ex.name : "Missing exercise";
     var mode = it.mode === "reps" || it.mode === "duration" ? it.mode : "";
+    var note = it.notes || "";
+    var hasNote = !!String(note).trim();
     return "<div class=\"mw-entry\" draggable=\"true\" data-exid=\"" + esc(it.exerciseId) + "\">" +
       "<span class=\"mw-grip\" title=\"Drag to reorder\">⋮⋮</span>" +
       "<div class=\"mw-entry-main\">" +
@@ -1033,11 +1035,24 @@
       "<label class=\"mw-entry-val\" data-for=\"duration\"" + (mode === "duration" ? "" : " hidden") + ">Seconds<input class=\"input input-sm\" data-f=\"durationSec\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"e.g. 60\" value=\"" + (it.durationSec == null ? "" : it.durationSec) + "\"></label>" +
       "<label>Weight<div class=\"input-with-unit\"><input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0\" step=\"any\" placeholder=\"—\" value=\"" + (it.weight == null ? "" : it.weight) + "\"><select class=\"select input-sm\" data-f=\"weightUnit\" aria-label=\"Weight unit\">" + weightUnitOpts(weightUnitDefault(it)) + "</select></div></label>" +
       "</div>" +
+      "<textarea class=\"textarea input-sm mw-entry-note\" data-f=\"notes\" rows=\"2\" maxlength=\"1000\" placeholder=\"How to do this exercise…\" aria-label=\"Note for " + esc(name) + "\"" + (hasNote ? "" : " hidden") + ">" + esc(note) + "</textarea>" +
       "<div class=\"mw-entry-foot\">" +
       "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-gr-move\" data-exid=\"" + esc(it.exerciseId) + "\" data-dir=\"-1\" title=\"Move up\">↑</button>" +
       "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-gr-move\" data-exid=\"" + esc(it.exerciseId) + "\" data-dir=\"1\" title=\"Move down\">↓</button>" +
+      "<button type=\"button\" class=\"mini-btn mw-note-btn" + (hasNote ? " is-active" : "") + "\" data-action=\"mw-gr-toggle-note\" aria-expanded=\"" + (hasNote ? "true" : "false") + "\" title=\"Notes\" aria-label=\"Notes for " + esc(name) + "\">📝</button>" +
       "<button type=\"button\" class=\"mini-btn danger\" data-action=\"mw-gr-remove-entry\" data-exid=\"" + esc(it.exerciseId) + "\" title=\"Remove\">" + icon("trash") + "</button>" +
       "</div></div></div>";
+  }
+
+  function toggleEntryNote(btn) {
+    var row = btn ? btn.closest(".mw-entry") : null;
+    var note = row ? row.querySelector('[data-f="notes"]') : null;
+    if (!note) return;
+    var show = note.hidden;
+    note.hidden = !show;
+    btn.setAttribute("aria-expanded", String(show));
+    btn.classList.toggle("is-active", show || !!note.value.trim());
+    if (show) note.focus();
   }
 
   function blankEntry(exerciseId) {
@@ -1104,6 +1119,12 @@
           row.querySelector('[data-for="reps"]').hidden = e.target.value !== "reps";
           row.querySelector('[data-for="duration"]').hidden = e.target.value !== "duration";
         });
+        entries.addEventListener("input", function (e) {
+          if (!e.target.matches('[data-f="notes"]')) return;
+          var row = e.target.closest(".mw-entry");
+          var btn = row && row.querySelector('[data-action="mw-gr-toggle-note"]');
+          if (btn) btn.classList.toggle("is-active", !e.target.hidden && !!e.target.value.trim());
+        });
         // Drag-and-drop reorder (up/down buttons are the touch alternative).
         var dragId = null;
         entries.addEventListener("dragstart", function (e) {
@@ -1145,7 +1166,7 @@
             sets: val("sets"), mode: mode,
             reps: mode === "reps" ? val("reps") : "",
             durationSec: mode === "duration" ? val("durationSec") : "",
-            weight: val("weight"), weightUnit: val("weightUnit"), notes: ""
+            weight: val("weight"), weightUnit: val("weightUnit"), notes: val("notes")
           };
         });
         var payload = {
@@ -1297,6 +1318,7 @@
     mwOpenGroupEditor: openGroupEditor, mwToggleGroupDetails: toggleGroupDetails, mwDeleteGroup: deleteGroupFlow, mwArchiveGroup: archiveGroupFlow,
     mwToggleGroupFavorite: toggleGroupFavorite,
     mwMoveEntryRow: moveEntryRow, mwGroupBlankEntry: blankEntry, mwGroupEntryRowHTML: entryRowHTML,
+    mwToggleEntryNote: toggleEntryNote,
     mwToggleGrPreview: toggleGrPreview,
     mwRefreshGrAddResults: refreshGrAddResults,
     mwOpenPlanForm: openPlanForm, mwDeletePlan: deletePlanFlow, mwDuplicatePlan: duplicatePlanFlow,

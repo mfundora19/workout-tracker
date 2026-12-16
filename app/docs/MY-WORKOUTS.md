@@ -45,7 +45,10 @@ Multiple groups may target the same muscle; names are user-defined.
 
 - Each entry stores: exercise reference, order, optional sets, measurement
   mode (**reps or duration, mutually exclusive**), optional weight with a
-  kg/lb unit.
+  kg/lb unit, and an optional note.
+- In the Group editor, each exercise row has an emoji-only notes button (📝).
+  It opens a note field for instructions specific to that exercise in the
+  group; saved notes appear on the group card under the exercise.
 - **Sets** must be a positive integer when given; empty means `Not configured`.
 - **Duration** is stored in seconds and formatted for display (`45s`, `2 min`).
 - **Weight** is optional with a kg/lb unit (defaults to your Settings weight

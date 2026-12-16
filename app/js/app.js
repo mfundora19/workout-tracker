@@ -917,6 +917,9 @@
         case "mw-gr-move":
           Focus.UI.mwMoveEntryRow(target.dataset.exid, target.dataset.dir);
           break;
+        case "mw-gr-toggle-note":
+          Focus.UI.mwToggleEntryNote(target);
+          break;
         case "mw-goto-exercises":
           Focus.UI.closeModal();
           Focus.UI.state.mwTab = "exercises";
