@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=85">
+<link rel="stylesheet" href="../css/app.css?v=86">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=42"></script>
+  <script src="../js/ui/views/myworkouts.js?v=43"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -907,6 +907,10 @@ function dump() {
     mwGrModeSel.value = "reps";
     mwGrModeSel.dispatchEvent(new Event("change", { bubbles: true }));
     ok("editor offers library search and no duplicates", !!document.getElementById("mwGrAddSearch") && !document.getElementById("mwGrAddResults").textContent.includes("MW3 Row"));
+    ok("group editor rows use arrows only, without drag handles", (() => {
+      const rows = Array.from(document.querySelectorAll("#mwGrEntries .mw-entry"));
+      return rows.length > 0 && rows.every((r) => !r.hasAttribute("draggable") && !r.querySelector(".mw-grip"));
+    })());
     Focus.UI.mwMoveEntryRow(mwE3.exercise.id, -1);
     ok("move-up reorders rows in the editor", document.querySelector("#mwGrEntries .mw-entry").dataset.exid === mwE3.exercise.id);
     Focus.UI.mwMoveEntryRow(mwE3.exercise.id, 1);
@@ -1314,6 +1318,7 @@ function dump() {
     const mwTplInst = () => MW.templateDay(mwP6a.plan.id, 0).items[0].instance.items.slice().sort((a, b) => a.order - b.order);
     Focus.UI.mwOpenInstanceEditor(mwP6a.plan.id, 0, mwItemA);
     ok("instance editor shows the plan copy with pickers", mwInstRows().length === 2 && !!document.querySelector("#mwInstEntries [data-f=\"ex\"]") && !!document.getElementById("mwInstAddSearch"));
+    ok("customize group copy rows use arrows only, without drag handles", mwInstRows().every((r) => !r.hasAttribute("draggable") && !r.querySelector(".mw-grip")));
     ok("instance editor separates selectable workouts and selected exercises into headed cards", (() => {
       const addCard = document.querySelector("#mwInstForm .mw-inst-add-section .mw-exbox.mw-gr-addbox");
       const selCard = document.querySelector("#mwInstForm .mw-inst-sel-section .mw-exbox.mw-gr-selbox");

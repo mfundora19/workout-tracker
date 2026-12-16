@@ -201,7 +201,7 @@ html[data-theme="dark"][data-ctheme="focus-classic"] .mw-checkgrid .mw-check:has
 .linkbtn { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }
 .mw-preview { color: var(--text-faint); font-size: 12.5px; margin: 2px 0 0; }
 
-/* Group editor: add-search results + draggable exercise rows. */
+/* Group editor: add-search results + exercise rows. */
 .mw-searchrow { margin: 6px 0 8px; }
 .mw-addresults { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; max-height: 220px; overflow-y: auto; scrollbar-gutter: stable; }
 .mw-addrow { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 7px 10px; cursor: pointer; color: var(--text); font-size: 13px; }
@@ -218,7 +218,6 @@ html[data-theme="dark"][data-ctheme="focus-classic"] .mw-checkgrid .mw-check:has
 .mw-adddesc p:first-child { margin-top: 0; }
 .mw-adddesc b { color: var(--text); font-weight: 600; }
 .mw-entry { display: flex; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; margin-bottom: 8px; }
-.mw-grip { cursor: grab; color: var(--text-faint); letter-spacing: 1px; padding-top: 2px; touch-action: none; user-select: none; }
 .mw-entry-main { flex: 1; min-width: 0; }
 .mw-entry-main > b { font-size: 13.5px; }
 .mw-entry-main > .mw-exsel { width: 100%; margin-bottom: 2px; }

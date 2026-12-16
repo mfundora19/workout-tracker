@@ -53,8 +53,8 @@ Multiple groups may target the same muscle; names are user-defined.
 - **Duration** is stored in seconds and formatted for display (`45s`, `2 min`).
 - **Weight** is optional with a kg/lb unit (defaults to your Settings weight
   unit); empty means unset.
-- Reorder via drag-and-drop (HTML5) with Up/Down buttons as the
-  touch/keyboard alternative; order persists after reload.
+- Reorder with the Up/Down arrow buttons only; drag-and-drop is disabled.
+  Order persists after reload.
 - The Group editor separates **Exercises to add** (library search results,
   with an inline eye preview) from **Selected exercises** (chosen rows with a
   count badge, settings, notes, reorder and remove controls). Adding moves an

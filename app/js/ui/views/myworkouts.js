@@ -533,7 +533,6 @@
       return "<option value=\"" + esc(x.id) + "\"" + (x.id === e.exerciseId ? " selected" : "") + ">" + esc(x.name) + "</option>";
     }).join("");
     return "<div class=\"mw-entry\" data-ref=\"" + esc(e.refId || "") + "\"" + (e._new ? " data-new=\"1\"" : "") + ">" +
-      "<span class=\"mw-grip\" title=\"Reorder with the arrows\">::</span>" +
       "<div class=\"mw-entry-main\">" +
       "<select class=\"select input-sm mw-exsel\" data-f=\"ex\" aria-label=\"Exercise\" title=\"Type a letter to jump to an exercise\">" + opts + "</select>" +
       "<div class=\"mw-entry-grid\">" +
@@ -1259,8 +1258,7 @@
     var mode = it.mode === "reps" || it.mode === "duration" ? it.mode : "";
     var note = it.notes || "";
     var hasNote = !!String(note).trim();
-    return "<div class=\"mw-entry\" draggable=\"true\" data-exid=\"" + esc(it.exerciseId) + "\">" +
-      "<span class=\"mw-grip\" title=\"Drag to reorder\">⋮⋮</span>" +
+    return "<div class=\"mw-entry\" data-exid=\"" + esc(it.exerciseId) + "\">" +
       "<div class=\"mw-entry-main\">" +
       "<b>" + esc(name) + "</b>" +
       "<div class=\"mw-entry-grid\">" +
@@ -1370,32 +1368,6 @@
           var btn = row && row.querySelector('[data-action="mw-gr-toggle-note"]');
           if (btn) btn.classList.toggle("is-active", !e.target.hidden && !!e.target.value.trim());
         });
-        // Drag-and-drop reorder (up/down buttons are the touch alternative).
-        var dragId = null;
-        entries.addEventListener("dragstart", function (e) {
-          var row = e.target.closest(".mw-entry");
-          if (!row) return;
-          dragId = row.dataset.exid;
-          e.dataTransfer.effectAllowed = "move";
-          try { e.dataTransfer.setData("text/plain", dragId); } catch (err) { /* older browsers */ }
-        });
-        entries.addEventListener("dragover", function (e) {
-          if (!dragId) return;
-          e.preventDefault();
-          e.dataTransfer.dropEffect = "move";
-        });
-        entries.addEventListener("drop", function (e) {
-          var over = e.target.closest(".mw-entry");
-          if (!dragId || !over || over.dataset.exid === dragId) return;
-          e.preventDefault();
-          var dragged = entries.querySelector('[data-exid="' + dragId + '"]');
-          if (!dragged) return;
-          var rect = over.getBoundingClientRect();
-          var after = (e.clientY - rect.top) > rect.height / 2;
-          entries.insertBefore(dragged, after ? over.nextSibling : over);
-          dragId = null;
-        });
-        entries.addEventListener("dragend", function () { dragId = null; });
       },
       onSubmit: function (f, ctl) {
         var err = f.querySelector("#mwGrError");
