@@ -996,7 +996,6 @@
     var q = search ? search.value.trim().toLowerCase() : "";
     var cands = MW().exercises().filter(function (e) { return !present[e.id]; });
     if (q) cands = cands.filter(function (e) { return e.name.toLowerCase().indexOf(q) !== -1 || (e.muscles || []).some(function (m) { return String(m || '').toLowerCase().indexOf(q) !== -1; }); });
-    cands = cands.slice(0, 8);
     box.innerHTML = cands.length ? cands.map(function (e) {
       return "<div class=\"mw-addrow-wrap\">" +
         "<button type=\"button\" class=\"mw-addrow\" data-action=\"mw-gr-add\" data-exid=\"" + esc(e.id) + "\"><b>" + esc(e.name) + "</b><span>" + (((e.muscles || []).length ? esc(e.muscles.join(", ")) : "Uncategorized")) + "</span><span class=\"mw-add\">+ Add</span></button>" +
