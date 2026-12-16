@@ -232,7 +232,7 @@
         ]
       })}
       ${statCard({
-        title: "Streaks", icon: "flame", cls: "amber",
+        title: "Streaks", icon: "flame", cls: "",
         rows: [
           { label: "Current streak", value: streak ? streak + " days" : "0 days", emoji: streak ? "🔥" : "", tip: "Consecutive training days up to today. The streak stays alive when today has no workout yet." },
           { label: "Longest streak", value: longest ? longest + " days" : "—", tip: "Longest run of consecutive training days in your whole history." },
@@ -722,7 +722,7 @@
     const has = g.calPerDay != null || g.durPerDay != null || g.workoutsPerWeek != null;
     if (!has && !weeklyRestRow()) {
       return statCard({
-        title: "Goals", icon: "target", cls: "amber",
+        title: "Goals", icon: "target", cls: "",
         rows: [{ label: "No goals set — add them in Settings", value: "🎯", emoji: "" }]
       });
     }
@@ -743,7 +743,7 @@
     // Shown even when no training goals are set.
     const restRow = weeklyRestRow();
     return statCard({
-      title: "Goals", icon: "target", cls: "amber",
+      title: "Goals", icon: "target", cls: "",
       rows: [
         row("Calories (today)", "🔥", cal, g.calPerDay, "kcal", !!(hits && hits.calHit)),
         row("Duration (today)", "⏱️", dur, g.durPerDay, "min", !!(hits && hits.timeHit)),

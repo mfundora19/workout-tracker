@@ -1717,6 +1717,31 @@ function dump() {
     Focus.UI.renderDashboard();
     const goalCard = document.getElementById("dashGrid").querySelector(".stat");
     ok("dashboard shows a goals card", document.getElementById("dashGrid").textContent.includes("Goals") && document.getElementById("dashGrid").textContent.includes("/ 400 kcal"), "has Goals card");
+    const statIconByTitle = (title) => { const card = [...document.querySelectorAll("#dashGrid .stat")].find((c) => ((c.querySelector(".stat-label") || {}).textContent || "").trim() === title); return card ? card.querySelector(".stat-icon") : null; };
+    const streaksStatIcon = statIconByTitle("Streaks");
+    const goalsStatIcon = statIconByTitle("Goals");
+    ok("Streaks and Goals icons use the theme tokens", (() => {
+      if (!streaksStatIcon || !goalsStatIcon) return false;
+      if (streaksStatIcon.classList.contains("amber") || goalsStatIcon.classList.contains("amber")) return false;
+      const root = document.documentElement;
+      const prevCtheme = root.getAttribute("data-ctheme"), prevTheme = root.getAttribute("data-theme");
+      try {
+        for (const [ct, th] of [["pulse", "dark"], ["forest", "light"]]) {
+          root.setAttribute("data-ctheme", ct); root.setAttribute("data-theme", th);
+          const probe = document.createElement("span");
+          probe.style.color = "var(--accent)"; probe.style.background = "var(--accent-soft)";
+          document.body.appendChild(probe);
+          const ps = getComputedStyle(probe), si = getComputedStyle(streaksStatIcon), gi = getComputedStyle(goalsStatIcon);
+          const match = si.color === ps.color && si.backgroundColor === ps.backgroundColor && gi.color === ps.color && gi.backgroundColor === ps.backgroundColor;
+          probe.remove();
+          if (!match) return false;
+        }
+        return true;
+      } finally {
+        if (prevCtheme == null) root.removeAttribute("data-ctheme"); else root.setAttribute("data-ctheme", prevCtheme);
+        if (prevTheme == null) root.removeAttribute("data-theme"); else root.setAttribute("data-theme", prevTheme);
+      }
+    })());
 
     // --- dashboard This week / This month multi-metric comparison cards ---
     Focus.UI.renderDashboard();
