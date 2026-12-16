@@ -891,21 +891,58 @@ function dump() {
     ok("group target muscles collapse as an optional field open on edit", (() => { const d = document.querySelector("#mwGrForm .mw-form-coll"); return !!d && d.open && d.querySelector("summary").textContent.trim().startsWith("Target muscle groups"); })());
     ok("group target muscles are alphabetical", (() => { const vals = [...document.querySelectorAll('#mwGrForm input[name="muscles"]')].map(c => c.value); return vals.length > 0 && vals.join("|") === vals.slice().sort((a, b) => a.localeCompare(b)).join("|"); })());
     ok("group editor is wide (all row fields fit)", document.getElementById("modal").classList.contains("wide"));
-    const mwGrGrid = document.querySelector("#mwGrEntries .mw-entry-grid");
+    const mwGrGrid = document.querySelector("#mwGrEntries .mw-gr-grid");
     const mwGrUnit = document.querySelector('#mwGrEntries [data-f="weightUnit"]');
     const mwGrCols = mwGrGrid ? getComputedStyle(mwGrGrid).gridTemplateColumns.split(" ").map(parseFloat) : [];
-    ok("group row fields sized: slim unit, compact reps, roomier weight", mwGrCols.length === 4 && mwGrCols[2] < mwGrCols[3] && !!mwGrUnit && parseFloat(getComputedStyle(mwGrUnit).width) <= 70, "cols=" + (mwGrGrid ? getComputedStyle(mwGrGrid).gridTemplateColumns : "none") + " unit=" + (mwGrUnit ? getComputedStyle(mwGrUnit).width : "none"));
-    const mwGrWeightIn = document.querySelector('#mwGrEntries [data-f="weight"]');
-    const mwGrGridH = mwGrGrid ? getComputedStyle(mwGrGrid).gridTemplateColumns.split(" ").length : 0;
-    ok("group weight field is sized for 4 digits without excess width", !!mwGrWeightIn && parseFloat(getComputedStyle(mwGrWeightIn).width) >= 100 && parseFloat(getComputedStyle(mwGrWeightIn).width) <= 150 && mwGrGridH === 4, mwGrWeightIn ? "w=" + getComputedStyle(mwGrWeightIn).width : "missing");
-    // Mode "Not set" hides Reps/Seconds — Weight must stay in the wide column.
+    ok("group row fields keep four fixed columns: slim unit, compact reps, roomier weight", mwGrCols.length === 4 && mwGrCols[2] < mwGrCols[3] && !!mwGrUnit && parseFloat(getComputedStyle(mwGrUnit).width) <= 70, "cols=" + (mwGrGrid ? getComputedStyle(mwGrGrid).gridTemplateColumns : "none") + " unit=" + (mwGrUnit ? getComputedStyle(mwGrUnit).width : "none"));
     const mwGrFirstRow = document.querySelector("#mwGrEntries .mw-entry");
-    const mwGrModeSel = mwGrFirstRow.querySelector('[data-f="mode"]');
-    mwGrModeSel.value = "";
-    mwGrModeSel.dispatchEvent(new Event("change", { bubbles: true }));
-    ok("weight stays sized when Mode is Not set", parseFloat(getComputedStyle(mwGrWeightIn).width) >= 100 && parseFloat(getComputedStyle(mwGrWeightIn).width) <= 150, "w=" + getComputedStyle(mwGrWeightIn).width);
-    mwGrModeSel.value = "reps";
-    mwGrModeSel.dispatchEvent(new Event("change", { bubbles: true }));
+    const mwGrFirstRadios = [...mwGrFirstRow.querySelectorAll('input[data-f="mode"]')];
+    const mwGrMeasure = mwGrFirstRow.querySelector('[data-f="measure"]');
+    const mwGrMeasureField = mwGrFirstRow.querySelector("[data-gr-measure]");
+    const mwGrMeasureLabel = mwGrFirstRow.querySelector("[data-gr-measure-label]");
+    const mwGrWeightIn = mwGrFirstRow.querySelector('[data-f="weight"]');
+    const mwGrWeightBox = mwGrFirstRow.querySelector("[data-gr-weight-box]");
+    const mwGrWeightCheck = mwGrFirstRow.querySelector('[data-f="weightOn"]');
+    ok("group row mode uses two mutually exclusive radios and one shared field",
+      mwGrFirstRadios.length === 2 && mwGrFirstRadios[0].value === "reps" && mwGrFirstRadios[1].value === "duration" &&
+      mwGrFirstRadios[0].checked && !mwGrFirstRadios[1].checked &&
+      !!mwGrMeasure && !mwGrMeasureField.hidden && mwGrMeasure.value === "8" && mwGrMeasure.placeholder === "e.g. 8" &&
+      mwGrMeasureLabel.textContent === "Reps",
+      mwGrFirstRadios.map((r) => r.value + "=" + r.checked).join(" ") + " measure=" + (mwGrMeasure ? mwGrMeasure.value : "missing"));
+    ok("group weight checkbox shows weight field and unit when checked",
+      !!mwGrWeightCheck && mwGrWeightCheck.checked && !!mwGrWeightIn && !mwGrWeightBox.hidden &&
+      mwGrWeightIn.value === "60" && mwGrWeightIn.min === "0.1" &&
+      parseFloat(getComputedStyle(mwGrWeightIn).width) >= 90 && parseFloat(getComputedStyle(mwGrWeightIn).width) <= 170,
+      mwGrWeightIn ? "w=" + getComputedStyle(mwGrWeightIn).width + " min=" + mwGrWeightIn.min : "missing");
+    const mwGrSecondRow = document.querySelectorAll("#mwGrEntries .mw-entry")[1];
+    const mwGrSecondRadios = [...mwGrSecondRow.querySelectorAll('input[data-f="mode"]')];
+    const mwGrSecondMeasure = mwGrSecondRow.querySelector("[data-gr-measure]");
+    const mwGrSecondMeasureIn = mwGrSecondRow.querySelector('[data-f="measure"]');
+    ok("existing duration row checks Duration and leaves weight unchecked",
+      mwGrSecondRadios[0].value === "reps" && !mwGrSecondRadios[0].checked && mwGrSecondRadios[1].checked &&
+      !mwGrSecondMeasure.hidden && mwGrSecondMeasureIn.value === "45" && mwGrSecondMeasureIn.placeholder === "e.g. 60" &&
+      mwGrSecondRow.querySelector("[data-gr-measure-label]").textContent === "Seconds" &&
+      !mwGrSecondRow.querySelector('[data-f="weightOn"]').checked && mwGrSecondRow.querySelector("[data-gr-weight-box]").hidden);
+    const mwGrColsBefore = getComputedStyle(mwGrGrid).gridTemplateColumns;
+    mwGrFirstRadios[1].click();
+    ok("choosing Duration switches the shared field to Seconds",
+      !mwGrFirstRadios[0].checked && mwGrFirstRadios[1].checked && !mwGrMeasureField.hidden &&
+      mwGrMeasureLabel.textContent === "Seconds" && mwGrMeasure.placeholder === "e.g. 60" && mwGrMeasure.value === "8",
+      "checked=" + mwGrFirstRadios.map((r) => r.checked).join(",") + " hidden=" + mwGrMeasureField.hidden + " label=" + mwGrMeasureLabel.textContent + " ph=" + mwGrMeasure.placeholder + " val=" + mwGrMeasure.value + " mode=" + mwGrFirstRow.dataset.grMode);
+    mwGrFirstRadios[1].click();
+    ok("clicking the active radio clears mode and hides the shared field without moving columns",
+      !mwGrFirstRadios[0].checked && !mwGrFirstRadios[1].checked && mwGrMeasureField.hidden &&
+      getComputedStyle(mwGrGrid).gridTemplateColumns === mwGrColsBefore);
+    mwGrFirstRadios[0].click();
+    ok("choosing Reps again shows the shared field with reps placeholder",
+      mwGrFirstRadios[0].checked && !mwGrFirstRadios[1].checked && !mwGrMeasureField.hidden &&
+      mwGrMeasureLabel.textContent === "Reps" && mwGrMeasure.placeholder === "e.g. 8");
+    mwGrWeightCheck.click();
+    ok("unchecking Weight hides the weight and unit field without moving columns",
+      !mwGrWeightCheck.checked && mwGrWeightBox.hidden && getComputedStyle(mwGrGrid).gridTemplateColumns === mwGrColsBefore);
+    mwGrWeightCheck.click();
+    ok("checking Weight shows the weight and unit field again",
+      mwGrWeightCheck.checked && !mwGrWeightBox.hidden && mwGrWeightIn.value === "60");
     ok("editor offers library search and no duplicates", !!document.getElementById("mwGrAddSearch") && !document.getElementById("mwGrAddResults").textContent.includes("MW3 Row"));
     ok("group editor rows use arrows only, without drag handles", (() => {
       const rows = Array.from(document.querySelectorAll("#mwGrEntries .mw-entry"));
@@ -939,16 +976,41 @@ function dump() {
     document.getElementById("mwGrName").value = "MW3 Notes Group";
     const mwNotesEntries = document.getElementById("mwGrEntries");
     mwNotesEntries.insertAdjacentHTML("beforeend", Focus.UI.mwGroupEntryRowHTML(Focus.UI.mwGroupBlankEntry(mwE1.exercise.id)));
-    const mwNewNoteBtn = mwNotesEntries.querySelector('[data-action="mw-gr-toggle-note"]');
-    const mwNewNoteField = mwNotesEntries.querySelector('[data-f="notes"]');
+    mwNotesEntries.insertAdjacentHTML("beforeend", Focus.UI.mwGroupEntryRowHTML(Focus.UI.mwGroupBlankEntry(mwE3.exercise.id)));
+    const mwNewRow = mwNotesEntries.querySelectorAll(".mw-entry")[0];
+    const mwNewBlank = mwNotesEntries.querySelectorAll(".mw-entry")[1];
+    ok("new exercise starts with only Sets visible: no mode, no shared field, no weight",
+      !!mwNewRow.querySelector('[data-f="sets"]') &&
+      [...mwNewRow.querySelectorAll('input[data-f="mode"]')].every((r) => !r.checked) &&
+      mwNewRow.querySelector("[data-gr-measure]").hidden &&
+      !mwNewRow.querySelector('[data-f="weightOn"]').checked && mwNewRow.querySelector("[data-gr-weight-box]").hidden &&
+      !!mwNewBlank && [...mwNewBlank.querySelectorAll('input[data-f="mode"]')].every((r) => !r.checked));
+    const mwNewNoteBtn = mwNewRow.querySelector('[data-action="mw-gr-toggle-note"]');
+    const mwNewNoteField = mwNewRow.querySelector('[data-f="notes"]');
     ok("new group exercise row starts with a hidden note field behind the emoji button", !!mwNewNoteBtn && mwNewNoteBtn.textContent.trim() === "📝" && !!mwNewNoteField && mwNewNoteField.hidden === true);
     Focus.UI.mwToggleEntryNote(mwNewNoteBtn);
     ok("notes button opens the exercise note field", mwNewNoteField.hidden === false && mwNewNoteBtn.getAttribute("aria-expanded") === "true");
     mwNewNoteField.value = "Pause at the bottom";
+    mwNewRow.querySelector('input[data-f="mode"][value="reps"]').click();
+    mwNewRow.querySelector('[data-f="measure"]').value = "12";
+    mwNewRow.querySelector('[data-f="weightOn"]').click();
+    mwNewRow.querySelector('[data-f="weight"]').value = "0";
+    document.getElementById("mwGrForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 100));
+    ok("checked weight rejects zero before saving",
+      !MW.groups().some((g) => g.name === "MW3 Notes Group") &&
+      !document.getElementById("mwGrError").hidden && /positive/.test(document.getElementById("mwGrError").textContent));
+    mwNewRow.querySelector('[data-f="weight"]').value = "22.5";
+    mwNewRow.querySelector('[data-f="weightUnit"]').value = "lb";
     document.getElementById("mwGrForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await new Promise((r) => setTimeout(r, 100));
     const mwNotesGroup = MW.groups().find((g) => g.name === "MW3 Notes Group");
-    ok("creating a group saves each exercise note", !!mwNotesGroup && mwNotesGroup.items[0].notes === "Pause at the bottom");
+    ok("creating a group saves notes, selected mode/weight and leaves an unset row empty",
+      !!mwNotesGroup && mwNotesGroup.items[0].notes === "Pause at the bottom" &&
+      mwNotesGroup.items[0].mode === "reps" && mwNotesGroup.items[0].reps === 12 && mwNotesGroup.items[0].durationSec === null &&
+      mwNotesGroup.items[0].weight === 22.5 && mwNotesGroup.items[0].weightUnit === "lb" &&
+      mwNotesGroup.items[1].mode === null && mwNotesGroup.items[1].reps === null && mwNotesGroup.items[1].durationSec === null &&
+      mwNotesGroup.items[1].weight === null && mwNotesGroup.items[1].weightUnit === null);
     if (mwNotesGroup) await MW.deleteGroup(mwNotesGroup.id);
     Focus.UI.mwDeleteGroup(mwGE.group.id);
     ok("used group shows blocked-delete explanation", document.getElementById("modal").textContent.includes("Can't delete") && document.getElementById("modal").textContent.includes("MW3 Plan"));
@@ -1275,7 +1337,7 @@ function dump() {
       const colorProbe = (varName) => { const p = document.createElement("span"); p.style.color = "var(" + varName + ")"; document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c; };
       const info = colorProbe("--info"), accent = colorProbe("--accent");
       const dayStyle = getComputedStyle(day), todayStyle = getComputedStyle(today);
-      return !day.textContent.includes("This week") && dayStyle.borderTopColor !== info && dayStyle.borderTopColor !== accent && dayStyle.boxShadow.indexOf(info) === -1 && todayStyle.borderTopColor === info && todayStyle.boxShadow.indexOf(info) !== -1;
+      return !day.textContent.includes("This week") && dayStyle.borderTopColor !== info && dayStyle.borderTopColor !== accent && dayStyle.boxShadow.indexOf(accent) === -1 && todayStyle.borderTopColor === accent && todayStyle.borderTopColor !== info && todayStyle.boxShadow.indexOf(accent) !== -1;
     })());
     // planned rest is a label only: no recovery records touched
     const mwRestCount = (Focus.Store.rest || []).length;

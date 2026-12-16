@@ -1338,21 +1338,60 @@
     return "\n      <h2>" + (g.id ? "Edit group" : "New group") + "</h2>\n      <p class=\"modal-sub\">Groups reuse library exercises. Sets, reps, duration, weight and notes set here belong to the group — not to the exercise.</p>\n      <form id=\"mwGrForm\">\n        <div class=\"field\"><label for=\"mwGrName\">Group name *</label>\n          <input class=\"input\" id=\"mwGrName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(g.name || "") + "\" placeholder=\"e.g. Back A\"></div>\n        " + optField("Target muscle groups <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\">" + muscleCheckboxesHTML(g.muscles, { includeMixed: true, customId: "mwGrMusclesCustom", placeholder: "Other muscles, comma-separated" }) + "<p class=\"mw-hint\">Choose Mixed when the group targets several muscle groups.</p></div>", (g.muscles || []).length) + "\n        <div class=\"field\"><label for=\"mwGrDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            " + diffRangeHTML("mwGrDifficulty", g.difficulty) + "</div>\n        <div class=\"field\"><label for=\"mwGrDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwGrDesc\" rows=\"2\" maxlength=\"2000\" placeholder=\"What is this group for…\">" + esc(g.description || "") + "</textarea></div>\n        <div class=\"field mw-gr-section mw-gr-add-section\"><label for=\"mwGrAddSearch\">Exercises to add</label>\n          <div class=\"mw-exbox mw-gr-addbox\">\n            <input class=\"input mw-searchrow\" id=\"mwGrAddSearch\" type=\"search\" placeholder=\"Search the exercise library…\" aria-label=\"Search exercises to add\">\n            <div id=\"mwGrAddResults\" class=\"mw-addresults\"></div>\n          </div>\n        </div>\n        <div class=\"field mw-gr-section mw-gr-sel-section\"><label>Selected exercises <span class=\"mw-gr-selcount\" id=\"mwGrSelCount\">" + items.length + "</span></label>\n          <div class=\"mw-exbox mw-gr-selbox\">\n            <div id=\"mwGrEntries\" class=\"mw-exentries\">" + items.map(entryRowHTML).join("") + "</div>\n            <p class=\"mw-hint\" id=\"mwGrEmptyHint\"" + (items.length ? " hidden" : "") + ">No exercises yet — add at least one to complete the group. Missing an exercise? <button type=\"button\" class=\"linkbtn\" data-action=\"mw-goto-exercises\">Create it in Exercises</button>.</p>\n          </div>\n        </div>\n        <p class=\"form-error\" id=\"mwGrError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (g.id ? "Save group" : "Create group") + "</button>\n        </div>\n      </form>";
   }
 
+  /** Sync a group-editor row's measurement radios and shared number field. */
+  function syncGroupModeRow(row, mode) {
+    if (!row) return;
+    var valid = mode === "reps" || mode === "duration" ? mode : "";
+    row.dataset.grMode = valid;
+    Array.prototype.forEach.call(row.querySelectorAll('input[data-f="mode"]'), function (radio) {
+      radio.checked = radio.value === valid;
+    });
+    var field = row.querySelector("[data-gr-measure]");
+    if (field) field.hidden = !valid;
+    var label = row.querySelector("[data-gr-measure-label]");
+    if (label) label.textContent = valid === "duration" ? "Seconds" : "Reps";
+    var input = row.querySelector('[data-f="measure"]');
+    if (input) input.placeholder = valid === "duration" ? "e.g. 60" : "e.g. 8";
+  }
+
+  /** Sync a group-editor row's Weight checkbox and its weight + unit field. */
+  function syncGroupWeightRow(row, on) {
+    if (!row) return;
+    var box = row.querySelector("[data-gr-weight-box]");
+    if (box) box.hidden = !on;
+    var check = row.querySelector('[data-f="weightOn"]');
+    if (check) check.checked = !!on;
+  }
+
   function entryRowHTML(it) {
     var ex = MW().getExercise(it.exerciseId);
     var name = ex ? ex.name : "Missing exercise";
     var mode = it.mode === "reps" || it.mode === "duration" ? it.mode : "";
+    var measure = mode === "reps" ? it.reps : (mode === "duration" ? it.durationSec : null);
+    var hasWeight = it.weight != null;
     var note = it.notes || "";
     var hasNote = !!String(note).trim();
-    return "<div class=\"mw-entry\" data-exid=\"" + esc(it.exerciseId) + "\">" +
+    var radioName = "mwGrMode-" + esc(it.exerciseId);
+    var measureLabel = mode === "duration" ? "Seconds" : "Reps";
+    var measurePlaceholder = mode === "duration" ? "e.g. 60" : "e.g. 8";
+    return "<div class=\"mw-entry\" data-exid=\"" + esc(it.exerciseId) + "\" data-gr-mode=\"" + mode + "\">" +
       "<div class=\"mw-entry-main\">" +
       "<b>" + esc(name) + "</b>" +
-      "<div class=\"mw-entry-grid\">" +
-      "<label>Sets<input class=\"input input-sm\" data-f=\"sets\" type=\"number\" min=\"1\" max=\"100\" step=\"1\" placeholder=\"—\" value=\"" + (it.sets == null ? "" : it.sets) + "\"></label>" +
-      "<label>Mode<select class=\"select input-sm\" data-f=\"mode\"><option value=\"\">Not set</option><option value=\"reps\"" + (mode === "reps" ? " selected" : "") + ">Reps</option><option value=\"duration\"" + (mode === "duration" ? " selected" : "") + ">Duration</option></select></label>" +
-      "<label class=\"mw-entry-val\" data-for=\"reps\"" + (mode === "reps" ? "" : " hidden") + ">Reps<input class=\"input input-sm\" data-f=\"reps\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"e.g. 8\" value=\"" + (it.reps == null ? "" : it.reps) + "\"></label>" +
-      "<label class=\"mw-entry-val\" data-for=\"duration\"" + (mode === "duration" ? "" : " hidden") + ">Seconds<input class=\"input input-sm\" data-f=\"durationSec\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"e.g. 60\" value=\"" + (it.durationSec == null ? "" : it.durationSec) + "\"></label>" +
-      "<label>Weight<div class=\"input-with-unit\"><input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0\" step=\"any\" placeholder=\"—\" value=\"" + (it.weight == null ? "" : it.weight) + "\"><select class=\"select input-sm\" data-f=\"weightUnit\" aria-label=\"Weight unit\">" + weightUnitOpts(weightUnitDefault(it)) + "</select></div></label>" +
+      "<div class=\"mw-entry-grid mw-gr-grid\">" +
+      "<label class=\"mw-entry-field mw-gr-sets\"><span class=\"mw-gr-label\">Sets</span><input class=\"input input-sm\" data-f=\"sets\" type=\"number\" min=\"1\" max=\"100\" step=\"1\" placeholder=\"—\" value=\"" + (it.sets == null ? "" : it.sets) + "\"></label>" +
+      "<div class=\"mw-entry-field mw-gr-mode\"><span class=\"mw-gr-label\">Mode</span>" +
+      "<div class=\"mw-radio-row\" role=\"radiogroup\" aria-label=\"Mode for " + esc(name) + "\">" +
+      "<label class=\"mw-radio\"><input type=\"radio\" name=\"" + radioName + "\" data-f=\"mode\" value=\"reps\"" + (mode === "reps" ? " checked" : "") + "><span>Reps</span></label>" +
+      "<label class=\"mw-radio\"><input type=\"radio\" name=\"" + radioName + "\" data-f=\"mode\" value=\"duration\"" + (mode === "duration" ? " checked" : "") + "><span>Duration</span></label>" +
+      "</div></div>" +
+      "<label class=\"mw-entry-field mw-gr-measure\" data-gr-measure" + (mode ? "" : " hidden") + "><span class=\"mw-gr-label\" data-gr-measure-label>" + measureLabel + "</span>" +
+      "<input class=\"input input-sm\" data-f=\"measure\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"" + measurePlaceholder + "\" value=\"" + (measure == null ? "" : measure) + "\"></label>" +
+      "<div class=\"mw-entry-field mw-gr-weight\">" +
+      "<label class=\"mw-check mw-gr-weight-check\"><input type=\"checkbox\" data-f=\"weightOn\"" + (hasWeight ? " checked" : "") + "><span>Weight</span></label>" +
+      "<div class=\"input-with-unit mw-gr-weight-box\" data-gr-weight-box" + (hasWeight ? "" : " hidden") + ">" +
+      "<input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0.1\" step=\"any\" placeholder=\"e.g. 60\" value=\"" + (it.weight == null ? "" : it.weight) + "\">" +
+      "<select class=\"select input-sm\" data-f=\"weightUnit\" aria-label=\"Weight unit\">" + weightUnitOpts(weightUnitDefault(it)) + "</select>" +
+      "</div></div>" +
       "</div>" +
       "<textarea class=\"textarea input-sm mw-entry-note\" data-f=\"notes\" rows=\"2\" maxlength=\"1000\" placeholder=\"How to do this exercise…\" aria-label=\"Note for " + esc(name) + "\"" + (hasNote ? "" : " hidden") + ">" + esc(note) + "</textarea>" +
       "<div class=\"mw-entry-foot\">" +
@@ -1441,12 +1480,24 @@
         var search = document.getElementById("mwGrAddSearch");
         if (search) search.addEventListener("input", refreshGrAddResults);
         var entries = document.getElementById("mwGrEntries");
-        // Mode toggle: reps vs duration inputs are mutually exclusive.
+        // Mode radios: one active at a time; clicking the active one clears it.
+        entries.addEventListener("click", function (e) {
+          var radio = e.target.closest ? e.target.closest('input[data-f="mode"]') : null;
+          if (!radio) return;
+          var row = radio.closest(".mw-entry");
+          if (!row) return;
+          var next = row.dataset.grMode === radio.value ? "" : radio.value;
+          syncGroupModeRow(row, next);
+        });
         entries.addEventListener("change", function (e) {
-          if (!e.target.matches('[data-f="mode"]')) return;
+          if (!e.target.matches) return;
           var row = e.target.closest(".mw-entry");
-          row.querySelector('[data-for="reps"]').hidden = e.target.value !== "reps";
-          row.querySelector('[data-for="duration"]').hidden = e.target.value !== "duration";
+          if (!row) return;
+          if (e.target.matches('input[data-f="mode"]')) {
+            if (e.target.checked) syncGroupModeRow(row, e.target.value);
+          } else if (e.target.matches('input[data-f="weightOn"]')) {
+            syncGroupWeightRow(row, e.target.checked);
+          }
         });
         entries.addEventListener("input", function (e) {
           if (!e.target.matches('[data-f="notes"]')) return;
@@ -1463,13 +1514,18 @@
             var input = row.querySelector('[data-f="' + k + '"]');
             return input ? input.value : "";
           };
-          var mode = val("mode") || null;
+          var mode = row.dataset.grMode === "reps" || row.dataset.grMode === "duration" ? row.dataset.grMode : null;
+          var amount = val("measure");
+          var weightOn = row.querySelector('[data-f="weightOn"]');
+          var hasWeight = !!(weightOn && weightOn.checked);
           return {
             exerciseId: row.dataset.exid,
             sets: val("sets"), mode: mode,
-            reps: mode === "reps" ? val("reps") : "",
-            durationSec: mode === "duration" ? val("durationSec") : "",
-            weight: val("weight"), weightUnit: val("weightUnit"), notes: val("notes")
+            reps: mode === "reps" ? amount : "",
+            durationSec: mode === "duration" ? amount : "",
+            weight: hasWeight ? val("weight") : "",
+            weightUnit: hasWeight ? val("weightUnit") : "",
+            notes: val("notes")
           };
         });
         var payload = {
