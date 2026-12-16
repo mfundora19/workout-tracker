@@ -674,7 +674,7 @@ window.FocusExerciseLibrary = {
       id: "lib-group-cindy-challenge",
       name: "Cindy Challenge",
       description: "Tom Holland's workout (also known as CrossFit Cindy): 5 pull-ups, 10 push-ups and 15 squats is one round. Repeat for 20 minutes total and see how many rounds you can do.",
-      muscles: ["Cardio", "Back", "Chest", "Legs", "Shoulders", "Core"],
+      muscles: ["Mixed"],
       difficulty: 4,
       items: [
         { exerciseName: "Pull Up", sets: null, mode: "reps", reps: 5 },

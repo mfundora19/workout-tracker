@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=46">
+<link rel="stylesheet" href="../css/app.css?v=53">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -11,14 +11,14 @@
 <script src="../lib/jspdf.umd.min.js"></script>
 <script src="../lib/fonts/fonts.js"></script>
 <script src="../js/seed-data.js"></script>
-<script src="../js/exercise-library.js?v=4"></script>
+<script src="../js/exercise-library.js?v=5"></script>
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=3"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=1"></script>
-  <script src="../js/myWorkouts/validation.js?v=2"></script>
-  <script src="../js/myWorkouts/models.js?v=2"></script>
-  <script src="../js/store.js?v=28"></script>
-  <script src="../js/myWorkouts/service.js?v=2"></script>
+  <script src="../js/myWorkouts/validation.js?v=4"></script>
+  <script src="../js/myWorkouts/models.js?v=4"></script>
+  <script src="../js/store.js?v=31"></script>
+  <script src="../js/myWorkouts/service.js?v=4"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=17"></script>
 <script src="../js/insightsEngine.js?v=3"></script>
@@ -27,7 +27,7 @@
   <script src="../js/charts.js?v=27"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
-<script src="../js/ui/core.js?v=3"></script>
+<script src="../js/ui/core.js?v=5"></script>
 <script src="../js/ui/shared/components.js?v=2"></script>
 <script src="../js/ui/shared/dialogs.js?v=2"></script>
 <script src="../js/ui/shared/forms.js?v=4"></script>
@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=5"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=14"></script>
+  <script src="../js/ui/views/myworkouts.js?v=21"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -108,12 +108,16 @@ function dump() {
     ok("Cindy Challenge group carries the circuit description",
       !!libCindyGroup && /5 pull-ups, 10 push-ups and 15 squats/i.test(libCindyGroup.description || "") && /20 minutes/i.test(libCindyGroup.description || ""),
       JSON.stringify(libCindyGroup && libCindyGroup.description));
+    ok("Cindy Challenge targets Mixed", !!libCindyGroup && libCindyGroup.muscles.length === 1 && libCindyGroup.muscles[0] === "Mixed", JSON.stringify(libCindyGroup && libCindyGroup.muscles));
     const libLongNames = libDefs.filter(function (d) { return String(d.name).trim().split(/\s+/).length > 3; });
     ok("starter names stay within 3 words", libLongNames.length === 0, JSON.stringify(libLongNames.map(function (d) { return d.name; })));
     const libReseed = await Focus.Store.seedExerciseLibrary();
     ok("library re-seed adds nothing", libReseed.added === 0, "added=" + libReseed.added);
     const libGrReseed = await Focus.Store.seedWorkoutGroups();
     ok("workout group re-seed adds nothing", libGrReseed.added === 0 && libGrReseed.removedLegacy === 0, JSON.stringify(libGrReseed));
+    libCindyGroup.muscles = ["Cardio", "Back", "Chest", "Legs", "Shoulders", "Core"];
+    const libGrMigrate = await Focus.Store.seedWorkoutGroups();
+    ok("old Cindy muscles migrate to Mixed", libGrMigrate.migrated === 1 && libCindyGroup.muscles.length === 1 && libCindyGroup.muscles[0] === "Mixed", JSON.stringify({ migrated: libGrMigrate.migrated, muscles: libCindyGroup.muscles }));
     const libBenchOrigNotes = libBench.notes;
     await Focus.MyWorkouts.updateExercise(libBench.id, { notes: "user note keeps" });
     const libReseed2 = await Focus.Store.seedExerciseLibrary();
@@ -728,6 +732,16 @@ function dump() {
     ok("exercises tab shows toolbar and rows", !!document.getElementById("mwExSearch") && document.querySelectorAll("#mwExList .mw-row").length === 4);
     ok("exercise cards open detail on click, no eye button", document.querySelectorAll('#mwExList .mw-row.is-clickable[data-action="mw-ex-detail"]').length === 4 && !document.querySelector('#mwExList [data-action="mw-ex-detail"].mini-btn'));
     ok("A-Z order applied", document.querySelector("#mwExList .mw-row b").textContent === "MW2 Alpha");
+    ok("favorites filter checkbox sits next to archived", !!document.getElementById("mwExFavorites") && !!document.getElementById("mwExArchived"));
+    const mwFavOn = await MW.setExerciseFavorite(mwA.exercise.id, true);
+    ok("favorite flag persists on exercise", mwFavOn.ok && MW.getExercise(mwA.exercise.id).favorite === true && MW.searchExercises("", { favorites: true }).length === 1);
+    Focus.UI.state.mwExFavorites = true;
+    Focus.UI.renderMyWorkouts();
+    ok("show favorites filters to marked exercises", document.querySelectorAll("#mwExList .mw-row").length === 1 && document.querySelector("#mwExList .mw-row b").textContent === "MW2 Alpha" && document.querySelector('#mwExList [data-action="mw-ex-favorite"]').getAttribute("aria-pressed") === "true" && document.querySelector("#mwExList .mw-fav-btn").classList.contains("is-fav"));
+    await Focus.UI.mwToggleExerciseFavorite(mwA.exercise.id);
+    ok("favorite toggle removes the mark", MW.getExercise(mwA.exercise.id).favorite === false && MW.searchExercises("", { favorites: true }).length === 0);
+    Focus.UI.state.mwExFavorites = false;
+    Focus.UI.renderMyWorkouts();
     const mwExGroupCats = [...document.querySelectorAll("#mwExList .mw-ex-group")].map(function (g) { return g.dataset.category; }).join("|");
     ok("exercises grouped by primary muscle, Uncategorized last", mwExGroupCats === "Back|Chest|Uncategorized", mwExGroupCats);
     const mwExHeadings = [...document.querySelectorAll("#mwExList .mw-ex-group-title")];
@@ -767,11 +781,11 @@ function dump() {
     ok("stage2 cleanup removes fixtures", mwDelA.ok && MW.exercises(true).length === 0 && MW.groups(true).length === 0);
 
     // --- My Workouts Stage 3: Workout Groups UI + reusable configs ---
-    const mwE1 = await MW.createExercise({ name: "MW3 Row" });
+    const mwE1 = await MW.createExercise({ name: "MW3 Row", instructions: "Pull the weight to your ribs." });
     const mwE2 = await MW.createExercise({ name: "MW3 Press", muscles: ["Chest"] });
     const mwE3 = await MW.createExercise({ name: "MW3 Plank" });
-    const mwGE = await MW.createGroup({ name: "MW3 Group", muscles: ["Back"], difficulty: 3, items: [
-      { exerciseId: mwE1.exercise.id, sets: 3, mode: "reps", reps: 8, weight: 60, weightUnit: "kg" },
+    const mwGE = await MW.createGroup({ name: "MW3 Group", description: "Rest 60 seconds between exercises", muscles: ["Back"], difficulty: 3, items: [
+      { exerciseId: mwE1.exercise.id, sets: 3, mode: "reps", reps: 8, weight: 60, weightUnit: "kg", notes: "Use a controlled tempo" },
       { exerciseId: mwE3.exercise.id, sets: 3, mode: "duration", durationSec: 45 }
     ] });
     ok("stage3 group created", mwGE.ok && mwGE.group.items.length === 2);
@@ -789,7 +803,40 @@ function dump() {
     Focus.UI.state.mwTab = "groups"; Focus.UI.state.mwGrSearch = "";
     Focus.UI.renderMyWorkouts();
     ok("groups tab shows toolbar and rows", !!document.getElementById("mwGrSearch") && document.querySelectorAll("#mwGrList .mw-row").length === 2);
-    ok("group row shows difficulty and usage", document.getElementById("mwGrList").textContent.includes("difficulty 3/5") && document.getElementById("mwGrList").textContent.includes("in 1 plan"));
+    const mwGrGroupCats = [...document.querySelectorAll("#mwGrList .mw-gr-group")].map(function (g) { return g.dataset.category; }).join("|");
+    ok("groups grouped by primary target muscle, Uncategorized last", mwGrGroupCats === "Back|Uncategorized", mwGrGroupCats);
+    const mwGrGroupHeads = [...document.querySelectorAll("#mwGrList .mw-ex-group-title")].map(function (h) { return h.textContent; }).join("|");
+    ok("group headings only appear for muscles with groups", mwGrGroupHeads.includes("Back") && mwGrGroupHeads.includes("Uncategorized") && !mwGrGroupHeads.includes("Chest"), mwGrGroupHeads);
+    ok("group favorites filter checkbox sits next to archived", !!document.getElementById("mwGrFavorites") && !!document.getElementById("mwGrArchived"));
+    const mwGrFavOn = await MW.setGroupFavorite(mwGE.group.id, true);
+    ok("favorite flag persists on group", mwGrFavOn.ok && MW.getGroup(mwGE.group.id).favorite === true);
+    Focus.UI.state.mwGrFavorites = true;
+    Focus.UI.renderMyWorkouts();
+    ok("show favorites filters groups to marked ones", document.querySelectorAll("#mwGrList .mw-gr-card").length === 1 && document.querySelector("#mwGrList .mw-gr-card .mw-gr-head b").textContent === "MW3 Group" && document.querySelector('#mwGrList [data-action="mw-gr-favorite"]').getAttribute("aria-pressed") === "true" && document.querySelector("#mwGrList .mw-fav-btn").classList.contains("is-fav"));
+    await Focus.UI.mwToggleGroupFavorite(mwGE.group.id);
+    ok("group favorite toggle removes the mark", MW.getGroup(mwGE.group.id).favorite === false);
+    Focus.UI.state.mwGrFavorites = false;
+    Focus.UI.renderMyWorkouts();
+    const mwGrCard = document.querySelector('#mwGrList .mw-gr-card[data-gr-id="' + mwGE.group.id + '"]');
+    const mwGrHead = mwGrCard && mwGrCard.querySelector(".mw-gr-head");
+    ok("group card uses a chevron icon", !!mwGrCard && !!mwGrCard.querySelector(".mw-gr-chev svg"));
+    ok("group card collapsed shows only name, count and target muscles",
+      !!mwGrCard && !!mwGrHead && mwGrHead.textContent.includes("MW3 Group") && mwGrHead.textContent.includes("2 exercises") && mwGrHead.textContent.includes("Back") &&
+      !mwGrHead.textContent.includes("difficulty 3/5") && !mwGrHead.textContent.includes("in 1 plan") && !mwGrHead.textContent.includes("Rest 60 seconds") && !mwGrHead.textContent.includes("MW3 Row") &&
+      mwGrCard.querySelector(".mw-gr-details").getAttribute("aria-hidden") === "true" && !mwGrCard.classList.contains("is-open"),
+      mwGrHead && mwGrHead.textContent);
+    Focus.UI.mwToggleGroupDetails(mwGE.group.id);
+    const mwGrDetails = mwGrCard && mwGrCard.querySelector(".mw-gr-details");
+    const mwGrStepNames = mwGrDetails ? [...mwGrDetails.querySelectorAll(".mw-gr-step-name")].map(function (n) { return n.textContent; }).join("|") : "";
+    ok("group card expands with ordered exercises, configs, notes and how-to",
+      !!mwGrDetails && mwGrDetails.getAttribute("aria-hidden") === "false" && mwGrCard.classList.contains("is-open") && mwGrStepNames === "MW3 Row|MW3 Plank" &&
+      mwGrDetails.textContent.includes("3 sets · × 8 reps · 60 kg") && mwGrDetails.textContent.includes("3 sets · × 45s") &&
+      mwGrDetails.textContent.includes("Rest 60 seconds between exercises") && mwGrDetails.textContent.includes("Use a controlled tempo") &&
+      !!mwGrDetails.querySelector(".mw-gr-step-reps") && mwGrDetails.querySelector(".mw-gr-step-reps").textContent.includes("× 8 reps") &&
+      mwGrDetails.textContent.includes("Pull the weight to your ribs.") && mwGrDetails.textContent.includes("Difficulty 3/5") && mwGrDetails.textContent.includes("Used in 1 plan"),
+      mwGrDetails && mwGrDetails.textContent);
+    Focus.UI.mwToggleGroupDetails(mwGE.group.id);
+    ok("group card collapses again", !!mwGrDetails && mwGrDetails.getAttribute("aria-hidden") === "true" && !mwGrCard.classList.contains("is-open") && mwGrCard.querySelector(".mw-gr-head").getAttribute("aria-expanded") === "false");
     Focus.UI.state.mwGrSearch = "other";
     Focus.UI.renderMyWorkouts();
     ok("group search filters the list", document.querySelectorAll("#mwGrList .mw-row").length === 1);
@@ -797,6 +844,7 @@ function dump() {
     Focus.UI.renderMyWorkouts();
     Focus.UI.mwOpenGroupEditor(mwGE.group.id);
     ok("group editor opens with entries", !!document.getElementById("mwGrForm") && document.querySelectorAll("#mwGrEntries .mw-entry").length === 2);
+    ok("group editor offers target muscles including Mixed", !!document.querySelector('#mwGrForm input[name="muscles"][value="Mixed"]') && !!document.getElementById("mwGrMusclesCustom") && document.querySelector('#mwGrForm input[name="muscles"][value="Back"]').checked);
     ok("group editor is wide (all row fields fit)", document.getElementById("modal").classList.contains("wide"));
     const mwGrGrid = document.querySelector("#mwGrEntries .mw-entry-grid");
     const mwGrUnit = document.querySelector('#mwGrEntries [data-f="weightUnit"]');
@@ -828,7 +876,7 @@ function dump() {
     ok("add list offers a read-only eye preview", !!mwEye && !mwEyeWrap.querySelector('[data-action="mw-ex-edit"]'));
     Focus.UI.mwToggleGrPreview(mwEye);
     const mwEyeDesc = mwEyeWrap.querySelector(".mw-adddesc");
-    ok("eye expands the description inline", mwEyeDesc && !mwEyeDesc.hidden && mwEyeDesc.textContent.includes("No description yet"));
+    ok("eye expands the description inline", mwEyeDesc && !mwEyeDesc.hidden && mwEyeDesc.textContent.includes("Pull the weight to your ribs."));
     Focus.UI.mwToggleGrPreview(mwEye);
     ok("eye collapses the description again", mwEyeDesc.hidden && mwEye.getAttribute("aria-expanded") === "false");
     Focus.UI.closeModal();
@@ -846,7 +894,7 @@ function dump() {
     await MW.deleteExercise(mwE2.exercise.id);
     await MW.deleteExercise(mwE3.exercise.id);
     mwHost3.remove();
-    Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwGrSearch = "";
+    Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwGrSearch = ""; Focus.UI.state.mwGrOpen = {};
     ok("stage3 cleanup removes fixtures", mwDelG.ok && MW.groups(true).length === 0 && MW.exercises(true).length === 0);
 
     // --- My Workouts Stage 4: plan templates UI + default management ---

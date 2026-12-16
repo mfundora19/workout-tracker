@@ -147,7 +147,8 @@
       videoUrl: vu.value,
       equipment: String((input && input.equipment) || "").trim().slice(0, 200),
       instructions: String((input && input.instructions) || "").trim().slice(0, 5000),
-      notes: String((input && (input.notes != null ? input.notes : input.personalNotes)) || "").trim().slice(0, 5000)
+      notes: String((input && (input.notes != null ? input.notes : input.personalNotes)) || "").trim().slice(0, 5000),
+      favorite: !!(input && input.favorite === true)
     };
     return { ok: true, code: "OK", value: clean };
   }
@@ -233,7 +234,8 @@
       value: {
         name: name,
         description: String((input && input.description) || "").trim().slice(0, 2000),
-        muscles: muscles.value, difficulty: diff.value, items: items.map(function (it) { return validateGroupEntry(it).value; })
+        muscles: muscles.value, difficulty: diff.value, items: items.map(function (it) { return validateGroupEntry(it).value; }),
+        favorite: !!(input && input.favorite === true)
       }
     };
   }
