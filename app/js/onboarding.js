@@ -3,8 +3,8 @@
  * -------------------------------------------------------------------------
  * Shows a short tour once per browser profile, skippable any time, and
  * replayable from Settings ("Replay App Tour"). All targets stay visible
- * from the dashboard (sidebar + topbar), so the tour never highlights
- * hidden sections. State reuses the existing settings object:
+ * from the dashboard (sidebar nav + dashboard grid), so the tour never
+ * highlights hidden sections. State reuses the existing settings object:
  * Focus.Store.setSetting("onboardingSeen", true). No migration needed.
  * ========================================================================= */
 (function (Focus) {
@@ -44,62 +44,53 @@
     return driverScriptLoading;
   }
 
-  /* Steps reference only views and controls that really exist. My Workouts
-   * is still unfinished, so the tour points at Settings instead of
-   * promising workout-plan features. Keep copy short and beginner-safe. */
+  /* Steps follow the sidebar order: Dashboard, Body Progress, Calendar,
+   * Analytics, My Workouts, Tools, Data, Settings. Copy never says "Focus"
+   * and never repeats the highlighted section's name in its own text —
+   * the highlight already shows which section it is. Keep copy short and
+   * beginner-safe. */
   function buildSteps() {
     return [
-      {
-        element: "#sidebar .brand",
-        title: "Welcome to Focus",
-        text: "Your private workout tracker. Everything stays in this browser. This tour takes about a minute — you can skip it any time."
-      },
       {
         element: "#view-dashboard #dashGrid",
         fallback: '.nav-item[data-view="dashboard"]',
         title: "Dashboard",
-        text: "Your starting point. See streaks, records and recent activity, and jump to the most important parts of Focus."
-      },
-      {
-        element: "#quickAddBtn",
-        title: "Add Workout",
-        text: "Log a workout, a measurement or a rest day in seconds. This is how new data enters Focus."
-      },
-      {
-        element: "#topbarRight .year-picker",
-        fallback: "#yearSelect",
-        title: "Travel through time",
-        text: "Switch years to review past training. The dashboard, calendar and charts all follow the selected year."
-      },
-      {
-        element: '.nav-item[data-view="calendar"]',
-        title: "Calendar",
-        text: "Open Calendar to see workout days, rest days and missed days across the year or a single month."
-      },
-      {
-        element: '.nav-item[data-view="analytics"]',
-        title: "Analytics",
-        text: "Open Analytics for charts and year-over-year insights about your training."
+        text: "Your starting point: streaks, records and recent activity, with shortcuts to the most important parts."
       },
       {
         element: '.nav-item[data-view="progress"]',
         title: "Body Progress",
-        text: "Open Body Progress to track measurements, BMI and body composition over time."
+        text: "Track measurements, BMI and body composition over time."
+      },
+      {
+        element: '.nav-item[data-view="calendar"]',
+        title: "Calendar",
+        text: "Workout days, rest days and missed days, across the whole year or a single month."
+      },
+      {
+        element: '.nav-item[data-view="analytics"]',
+        title: "Analytics",
+        text: "Charts and year-over-year insights about training."
+      },
+      {
+        element: '.nav-item[data-view="myworkouts"]',
+        title: "My Workouts",
+        text: "Plan reusable weeks with daily plans, workout groups and exercises."
       },
       {
         element: '.nav-item[data-view="tools"]',
         title: "Tools",
-        text: "Open Tools for the BMI, TDEE and weight converters."
+        text: "Converters for BMI, TDEE and weight."
       },
       {
         element: '.nav-item[data-view="data"]',
         title: "Data",
-        text: "Open Data to export backups, move your data to another browser, or delete records."
+        text: "Export backups, move everything to another browser, or delete records. Used the app before? Import that JSON backup here."
       },
       {
         element: '.nav-item[data-view="settings"]',
-        title: "Settings and replay",
-        text: "Change units, themes and reminders here. You can replay this tour any time from Settings → Preferences."
+        title: "Settings",
+        text: "Change units, themes and reminders. Replay this tour any time from Preferences."
       }
     ];
   }
