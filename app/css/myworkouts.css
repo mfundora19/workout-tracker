@@ -144,7 +144,7 @@ html[data-theme="dark"][data-ctheme="focus-classic"] .mw-checkgrid .mw-check:has
 
 /* Group editor: add-search results + draggable exercise rows. */
 .mw-searchrow { margin: 6px 0 8px; }
-.mw-addresults { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; max-height: 220px; overflow-y: auto; }
+.mw-addresults { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; max-height: 220px; overflow-y: auto; scrollbar-gutter: stable; }
 .mw-addrow { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 7px 10px; cursor: pointer; color: var(--text); font-size: 13px; }
 .mw-addrow:hover { border-color: var(--accent); }
 .mw-addrow span { color: var(--text-dim); font-size: 12px; }
@@ -213,7 +213,7 @@ html[data-theme="dark"][data-ctheme="focus-classic"] .mw-checkgrid .mw-check:has
    from the card background (nested entry fields keep surface-2). */
 .mw-exbox > .input { background: var(--surface); }
 .mw-exbox .mw-addrow, .mw-exbox .mw-entry { background: var(--surface); }
-.mw-exentries { max-height: 240px; overflow-y: auto; padding-right: 2px; }
+.mw-exentries { max-height: 240px; overflow-y: auto; scrollbar-gutter: stable; padding-right: 2px; }
 
 @media (max-width: 1100px) {
   .mw-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
