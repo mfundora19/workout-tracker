@@ -2057,7 +2057,14 @@ function dump() {
     await Focus.Store.setDayNote("2026-08-06", "");
     ok("clearing the note removes it", Focus.Store.getDayNote("2026-08-06") === "" && !("2026-08-06" in Focus.Store.settings.dayNotes));
     const typeOnlyPanel = Focus.UI.dayPanelHTML("2026-08-07");
-    ok("day workout cards show only exercise types", typeOnlyPanel.includes('class="type-badges"') && !typeOnlyPanel.includes('class="grow"'));
+    ok("day workout cards show only exercise types when there are no notes", typeOnlyPanel.includes('class="type-badges"') && !typeOnlyPanel.includes('class="grow"') && !typeOnlyPanel.includes("wk-note-preview"));
+    const wn = await Focus.Store.addWorkout({ date: "2026-08-04", type: "Strength", duration: 30, calories: 200, notes: "Felt ==strong== and **good**\nSecond line" });
+    const wnPanel = Focus.UI.dayPanelHTML("2026-08-04");
+    const wnWrap = document.createElement("div");
+    wnWrap.innerHTML = wnPanel;
+    const wnPrev = wnWrap.querySelector(".wk-note-preview");
+    ok("workout notes show in the calendar day panel with rich text", !!wnPrev && wnPrev.textContent === "Felt strong and good . . ." && wnPrev.title === "Felt strong and good\nSecond line" && !!wnPrev.querySelector(".rt-accent") && !!wnPrev.querySelector("b") && !wnPanel.includes("==") && !wnPanel.includes("**"), wnPrev ? wnPrev.innerHTML : "missing");
+    await Focus.Store.deleteWorkout(wn.id);
     await Focus.Store.setSetting("dayNotes", dayNotesPrev);
     Focus.UI.state.calDay = null;
     // Day panels never scroll sideways, even with long unbroken notes.
@@ -2716,6 +2723,8 @@ function dump() {
     Focus.UI.state.qaMode = "workout";
     Focus.UI.renderDashboard();
     ok("quick add notes toggle sits next to the calories box, not the label", (() => { const b = document.querySelector('#quickAddForm [data-action="toggle-qa-notes"]'); const box = document.getElementById("qaCalories"); const lab = document.querySelector('#quickAddForm label[for="qaCalories"]'); const dur = document.getElementById("qaDuration"); return !!b && !!box && b.textContent.includes("Notes") && b.textContent.includes("📝") && b.parentElement !== lab && !lab.contains(b) && box.placeholder === "e.g. 420" && dur.placeholder === "e.g. 45"; })());
+    ok("quick add notes stay plain inputs without rich text toolbar", !document.querySelector("#quickAddForm .rt-toolbar") && !document.querySelector("#quickRestForm .rt-toolbar") && !document.querySelector("#quickAddForm .rt-editor") && !document.querySelector("#quickRestForm .rt-editor") && document.getElementById("qaNotes").tagName === "INPUT" && document.getElementById("qaRestNotes").tagName === "INPUT");
+    ok("quick add workout notes keep rich markers", (() => { const qaF = document.getElementById("quickAddForm"); qaF.date.value = "2026-08-07"; qaF.type.value = "Strength"; qaF.notes.value = "Felt ==strong== and **good**"; qaF.duration.value = "30"; qaF.calories.value = "200"; const parsed = Focus.UI.readWorkoutForm(qaF); return !!parsed.data && parsed.data.notes === "Felt ==strong== and **good**"; })());
     Focus.UI.openRestForm({ date: "2026-08-12" });
     ok("rest modal opens with date + notes", !!document.getElementById("rfDate") && !!document.getElementById("rfNotes"));
     Focus.UI.closeModal();

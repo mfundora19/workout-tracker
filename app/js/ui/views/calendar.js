@@ -383,9 +383,13 @@
         ${restBlock}
         <div class="day-wk-list">
           ${all.map((w) => {
+            const note = w.notes ? String(w.notes).trim() : "";
             return `
             <div class="wk-item">
-              <span class="type-badges">${typeBadgesHTML(w.type)}</span>
+              <div class="wk-main">
+                <span class="type-badges">${typeBadgesHTML(w.type)}</span>
+                ${note ? `<span class="wk-note-preview" title="${esc(richPlain(note))}">${richText(notePreview(note))}</span>` : ""}
+              </div>
               <div class="wk-actions">
                 <button class="mini-btn" data-action="edit-workout" data-id="${w.id}" title="Edit">${ICONS.pencil}</button>
                 <button class="mini-btn danger" data-action="delete-workout" data-id="${w.id}" title="Delete">${ICONS.trash}</button>

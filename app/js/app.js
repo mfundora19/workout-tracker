@@ -405,6 +405,7 @@
         Focus.UI.toast("Workout added 💪");
         f.duration.value = "";
         f.calories.value = "";
+        if (f.notes) f.notes.value = "";
         f.calories.focus();
       }).catch((e) => Focus.UI.toast((e && e.message) || "Could not save the workout", "warn"));
     });
