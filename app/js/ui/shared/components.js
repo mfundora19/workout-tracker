@@ -45,10 +45,16 @@
     input.dataset.stepper = "1";
     const wrap = document.createElement("span");
     wrap.className = "stepper";
-    if (input.style.width) { // e.g. the age field has an inline width — keep it on the wrapper
-      wrap.style.width = input.style.width;
-      input.style.width = "";
-    }
+    // Inline sizing (e.g. the TDEE age field's max-width) belongs on the
+    // wrapper: the up/down buttons sit at its right edge, so leaving it on
+    // the input stretches the wrapper full-width and the buttons land
+    // outside the visible box.
+    ["width", "maxWidth"].forEach((prop) => {
+      if (input.style[prop]) {
+        wrap.style[prop] = input.style[prop];
+        input.style[prop] = "";
+      }
+    });
     input.parentNode.insertBefore(wrap, input);
     wrap.appendChild(input);
     ["up", "down"].forEach((dir) => {
