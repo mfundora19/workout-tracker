@@ -177,6 +177,12 @@
     showView(VIEW_META[v] ? v : "dashboard"); // also triggers the backup banner check
     rescheduleWorkoutReminder();
 
+    // First-visit onboarding: once per profile, after the first render.
+    // Never blocks boot; safe no-op when Driver.js is missing.
+    setTimeout(() => {
+      try { if (Focus.Onboarding) Focus.Onboarding.maybeAutoStart(); } catch (e) { /* tour is optional */ }
+    }, 600);
+
     // A mutation that fires while a modal is open must not rebuild the page
     // underneath the dialog; remember it and flush on modal close instead.
     let renderPending = false;
@@ -604,6 +610,9 @@
       switch (action) {
         case "goto":
           showView(target.dataset.view);
+          break;
+        case "replay-tour":
+          if (Focus.Onboarding) Focus.Onboarding.startTour({ manual: true });
           break;
         case "quick-add": {
           const date = target.dataset.date || S().todayISO();
