@@ -99,13 +99,22 @@
     return pass(s);
   }
 
-  function checkRestSec(v) {
+  function checkWeight(v) {
     if (v == null || v === "") return pass(null);
     var n = Number(v);
-    if (!isFinite(n) || Math.floor(n) !== n || n < 0 || n > 3600) {
-      return fail("INVALID_REST_INTERVAL", "Rest must be a whole number of seconds from 0 to 3600.", "restSec");
+    if (!isFinite(n) || n <= 0 || n > 5000) {
+      return fail("INVALID_WEIGHT", "Weight must be a positive number up to 5000.", "weight");
     }
-    return pass(n);
+    return pass(Math.round(n * 100) / 100);
+  }
+
+  function checkWeightUnit(v) {
+    if (v == null || v === "") return pass(null);
+    var s = String(v).toLowerCase();
+    if (s !== "kg" && s !== "lb") {
+      return fail("INVALID_WEIGHT_UNIT", "Weight unit must be kg or lb.", "weightUnit");
+    }
+    return pass(s);
   }
 
   /* ---------------- exercises ---------------- */
@@ -181,14 +190,18 @@
         return fail("DURATION_WITHOUT_MODE", "Choose the duration mode to set a time target.", "durationSec");
       }
     }
-    var rest = checkRestSec(input.restSec);
-    if (!rest.ok) return rest;
+    var weight = checkWeight(input.weight);
+    if (!weight.ok) return weight;
+    var wUnit = checkWeightUnit(input.weightUnit);
+    if (!wUnit.ok) return wUnit;
     return {
       ok: true, code: "OK",
       value: {
         exerciseId: input.exerciseId,
         sets: sets.value, mode: mode,
-        reps: reps.value, durationSec: durationSec.value, restSec: rest.value,
+        reps: reps.value, durationSec: durationSec.value,
+        weight: weight.value,
+        weightUnit: weight.value == null ? null : (wUnit.value || "kg"),
         notes: String(input.notes || "").trim().slice(0, 1000)
       }
     };
@@ -301,7 +314,8 @@
     OVERRIDE_OPS: OVERRIDE_OPS,
     checkDifficulty: checkDifficulty, checkMuscles: checkMuscles, checkVideoUrl: checkVideoUrl,
     checkSets: checkSets, checkReps: checkReps,
-    checkDurationSec: checkDurationSec, checkRestSec: checkRestSec
+    checkDurationSec: checkDurationSec, checkWeight: checkWeight,
+    checkWeightUnit: checkWeightUnit
   };
 
   window.Focus = window.Focus || {};

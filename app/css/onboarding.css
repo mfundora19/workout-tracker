@@ -1,0 +1,125 @@
+/* =========================================================================
+ * Focus — onboarding tour overrides (Driver.js vendor CSS stays intact)
+ * Uses the real app tokens (--surface, --text, --accent, --radius, ...)
+ * so light/dark + all six color themes keep working. No hardcoded palette.
+ * ========================================================================= */
+
+/* Dim layer: Driver.js paints the dim itself (overlayColor + overlayOpacity
+ * in onboarding.js) as an SVG path with a hole for the highlighted element.
+ * Never put a background here — it would paint over the hole and darken
+ * the very area the tour is pointing at. */
+
+/* Highlighted element: lift it above the dim layer with an accent ring. */
+.driver-active-element-raised {
+  border-radius: var(--radius-sm, 10px) !important;
+  box-shadow: 0 0 0 3px var(--accent, #4f7cff),
+    0 12px 32px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* Tour popover: same card language as the rest of Focus. */
+.focus-tour.driver-popover {
+  background: var(--surface, #fff) !important;
+  color: var(--text, #1a2233) !important;
+  border: 1px solid var(--border, #dfe5ef) !important;
+  border-radius: var(--radius, 16px) !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35) !important;
+  padding: 18px !important;
+  max-width: min(340px, calc(100vw - 48px)) !important;
+}
+
+.focus-tour .driver-popover-title {
+  color: var(--text, #1a2233) !important;
+  font: 700 1rem/1.4 var(--font, system-ui, sans-serif) !important;
+  margin-bottom: 6px !important;
+}
+
+.focus-tour .driver-popover-description {
+  color: var(--text-dim, #5a6578) !important;
+  font: 400 0.9rem/1.55 var(--font, system-ui, sans-serif) !important;
+}
+
+.focus-tour .driver-popover-progress-text {
+  color: var(--text-faint, #8a94a6) !important;
+  font-size: 0.78rem !important;
+}
+
+.focus-tour .driver-popover-footer {
+  margin-top: 14px !important;
+  gap: 8px !important;
+}
+
+/* Buttons mirror .btn / .btn-primary: Next stands out, Back/Close are quiet. */
+.focus-tour .driver-popover-btn {
+  border-radius: 11px !important;
+  padding: 9px 16px !important;
+  font: 600 0.85rem/1.2 var(--font, system-ui, sans-serif) !important;
+  cursor: pointer !important;
+}
+
+.focus-tour .driver-popover-next-btn {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)) !important;
+  color: var(--accent-contrast, #fff) !important;
+  border: 0 !important;
+  box-shadow: 0 6px 18px -6px var(--accent-shadow, rgba(56, 101, 190, 0.4)) !important;
+}
+
+.focus-tour .driver-popover-next-btn:hover {
+  filter: brightness(1.07) !important;
+}
+
+/* Corner close (×): a plain glyph, never a boxed button. The footer rule
+ * below no longer touches it, so theme borders (amber, tan, ...) cannot
+ * paint a colored square around it. The app-wide :focus-visible outline
+ * is swapped for the tour's own ring, using the same app tokens. */
+.focus-tour .driver-popover-close-btn {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: var(--text-faint, #8a94a6) !important;
+}
+
+.focus-tour .driver-popover-close-btn:hover {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--text, #1a2233) !important;
+}
+
+.focus-tour .driver-popover-close-btn:focus-visible {
+  outline: 2px solid var(--accent, #4f7cff) !important;
+  outline-offset: 1px !important;
+}
+
+/* Footer buttons only: Back (and the footer Close, if shown) stay quiet. */
+.focus-tour .driver-popover-footer .driver-popover-prev-btn,
+.focus-tour .driver-popover-footer .driver-popover-close-btn {
+  background: transparent !important;
+  color: var(--text, #1a2233) !important;
+  border: 1px solid var(--border-strong, #b9c4d4) !important;
+}
+
+.focus-tour .driver-popover-footer .driver-popover-prev-btn:hover,
+.focus-tour .driver-popover-footer .driver-popover-close-btn:hover {
+  border-color: var(--accent, #4f7cff) !important;
+  color: var(--accent, #4f7cff) !important;
+}
+
+.focus-tour .driver-popover-btn:focus-visible {
+  outline: 2px solid var(--accent, #4f7cff) !important;
+  outline-offset: 2px !important;
+}
+
+@media (max-width: 520px) {
+  .focus-tour.driver-popover {
+    max-width: calc(100vw - 32px) !important;
+    padding: 16px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .driver-overlay,
+  .focus-tour.driver-popover {
+    transition: none !important;
+    animation: none !important;
+  }
+}

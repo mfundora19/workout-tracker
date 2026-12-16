@@ -23,7 +23,7 @@ instructions and personal notes are optional.
   (multi-muscle exercises appear under each muscle), `Uncategorized` filter,
   equipment shown as metadata.
 - **Editing** updates the exercise everywhere it is referenced, but never
-  touches group- or plan-level sets/reps/duration/rest.
+  touches group- or plan-level sets/reps/duration/weight.
 - **Deleting** a referenced exercise is blocked with the list of places that
   use it; archiving keeps all references working.
 - **Starter library:** 30 curated exercises (`app/js/exercise-library.js`)
@@ -37,11 +37,12 @@ Groups bundle library exercises with their own per-exercise configuration.
 Multiple groups may target the same muscle; names are user-defined.
 
 - Each entry stores: exercise reference, order, optional sets, measurement
-  mode (**reps or duration, mutually exclusive**), optional rest interval.
+  mode (**reps or duration, mutually exclusive**), optional weight with a
+  kg/lb unit.
 - **Sets** must be a positive integer when given; empty means `Not configured`.
 - **Duration** is stored in seconds and formatted for display (`45s`, `2 min`).
-- **Rest** is optional; `0` is an explicit configured value, empty means
-  unset. Rest never creates a REST record.
+- **Weight** is optional with a kg/lb unit (defaults to your Settings weight
+  unit); empty means unset.
 - Reorder via drag-and-drop (HTML5) with Up/Down buttons as the
   touch/keyboard alternative; order persists after reload.
 - Exercises are picked from the library via search; duplicates inside one
@@ -71,7 +72,7 @@ flag and notes; empty days are allowed.
 - Add complete **groups** (the plan stores a private deep copy of the group
   composition) and **standalone exercises** side by side on any day.
 - Group copies can be customized per plan: replace/add/remove/reorder
-  exercises and edit sets, reps/duration and rest — the reusable group and
+  exercises and edit sets, reps/duration and weight — the reusable group and
   every other plan stay untouched.
 - **Planned Rest Day** is a label only: no REST record, no quota use, no
   statistics. It is exclusive with training entries — setting rest over

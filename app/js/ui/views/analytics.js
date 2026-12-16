@@ -15,7 +15,6 @@
   const ICONS = Focus.UI.ICONS;
   const typeStyle = Focus.UI.typeStyle;
   const fmtTypePct = Focus.UI.fmtTypePct;
-  const yearHeatGrid = Focus.UI.yearHeatGrid;
 
   /* =====================================================================
    * ANALYTICS
@@ -99,7 +98,7 @@
         </div>`
       : "";
 
-    // Workout / Rest / Missed by day of week — stacked recovery breakdown in
+    // Active / Rest / Missed — stacked recovery breakdown in
     // the configured week order. Colors come from the centralized recovery
     // roles: a fixed orange/blue/gray triple in every designed theme, so the
     // meaning never flips.
@@ -113,11 +112,11 @@
     const REC_COLORS = { workout: "var(--chart-recovery-workout)", rest: "var(--chart-recovery-rest)", missed: "var(--chart-recovery-missed)" };
     const recoveryDowCardHTML = (!recBd || !recEligible)
       ? `<div class="card">
-          <div class="card-title"><h3>Workout, Rest &amp; Missed days by day of week</h3><span class="sub">${year}</span></div>
+          <div class="card-title"><h3>Active / Rest / Missed</h3><span class="sub">${year}</span></div>
           <div class="chart-empty">No recovery data in ${year} yet.</div>
         </div>`
       : `<div class="card">
-          <div class="card-title"><h3>Workout, Rest &amp; Missed days by day of week</h3><span class="sub">${recEligible} eligible day${recEligible === 1 ? "" : "s"}</span></div>
+          <div class="card-title"><h3>Active / Rest / Missed</h3><span class="sub">${recEligible} eligible day${recEligible === 1 ? "" : "s"}</span></div>
           <div class="stack-legend">
             <span class="stk"><span class="sw" style="background:${REC_COLORS.workout}"></span>Workout</span>
             <span class="stk"><span class="sw" style="background:${REC_COLORS.rest}"></span>Rest</span>
@@ -146,11 +145,11 @@
             <div class="chart-wrap" id="acMonthly"></div>
           </div>
           <div class="card">
-            <div class="card-title"><h3>Workout duration · ${year}</h3><span class="sub">minutes</span></div>
+            <div class="card-title"><h3>Workout duration · ${year}</h3><span class="sub">hours</span></div>
             <div class="chart-wrap" id="acDuration"></div>
           </div>
           <div class="card">
-            <div class="card-title"><h3>Workouts by day of week · ${year}</h3><span class="sub"><span class="type-hint" title="Bar colors match the Workout types card">ℹ️</span></span></div>
+            <div class="card-title"><h3>Workouts by day of week · ${year}</h3><span class="sub"><button type="button" class="info-btn" data-dow-info aria-label="About workouts by day of week">${ICONS.info}</button></span></div>
             <div class="chart-wrap" id="acDayOfWeek"></div>
           </div>
           ${goalCardHTML}
@@ -193,7 +192,10 @@
     // metric keeps one color everywhere (averages included).
     C().barChart(document.getElementById("acMonthly"), labels, [{ name: "Workouts", values: ms.map((m) => m.workouts), color: "var(--chart-workouts)" }], { height: 180, valueFmt: (v) => v + " workouts", highlight: hl });
     C().barChart(document.getElementById("acCalories"), labels, [{ name: "kcal", values: ms.map((m) => m.calories), color: "var(--chart-calories)" }], { height: 180, valueFmt: (v) => St().fmtNum(v) + " kcal", highlight: hl });
-    C().barChart(document.getElementById("acDuration"), labels, [{ name: "min", values: ms.map((m) => m.duration), color: "var(--chart-duration)" }], { height: 180, valueFmt: (v) => St().fmtDuration(v) });
+    // Monthly training time reads in hours on both the axis and the hover —
+    // minutes pile up into unreadable 4-digit ticks over a full year.
+    const trimH = (h) => String(Math.round(h * 10) / 10);
+    C().barChart(document.getElementById("acDuration"), labels, [{ name: "hours", values: ms.map((m) => m.duration / 60), color: "var(--chart-duration)" }], { height: 180, valueFmt: (v) => trimH(v) + " h", yFmt: (v) => trimH(v), highlight: hl });
     C().lineChart(document.getElementById("acAvgCal"), labels, [{ name: "kcal / workout", values: ms.map((m) => (m.avgCal ? Math.round(m.avgCal) : null)), color: "var(--chart-calories)" }], { height: 180, valueFmt: (v) => St().fmtNum(v) + " kcal", hoverSlot: true });
 
     // workout types — clean horizontal bars instead of the donut
@@ -268,6 +270,21 @@
             + `<div class="row tip-sub">Eligible ${label}s: ${p.eligible}</div>`;
         }
       });
+    }
+
+    // day-of-week info: the shared popover used by Dashboard/Tools, so the
+    // hint works on click, hover, keyboard focus and touch — not just on
+    // desktop hover like a native title tooltip. Bound after every render
+    // because the card HTML is recreated each time.
+    const dowInfo = wrap.querySelector("[data-dow-info]");
+    if (dowInfo && Focus.UI.openInfoPop) {
+      const html = `<b>Workouts by day of week</b><p>Stacked bars show the year's top 5 workout types per weekday, plus an Other remainder. Bar colors match the Workout types card. A "Back, Biceps" session counts once for each listed type.</p>`;
+      let hoverOpen = false;
+      dowInfo.addEventListener("click", (e) => { e.stopPropagation(); hoverOpen = false; Focus.UI.openInfoPop(dowInfo, html); });
+      dowInfo.addEventListener("mouseenter", () => { hoverOpen = true; Focus.UI.openInfoPop(dowInfo, html); });
+      dowInfo.addEventListener("mouseleave", () => { if (hoverOpen) Focus.UI.closeInfoPopover(); hoverOpen = false; });
+      dowInfo.addEventListener("focus", () => { hoverOpen = false; Focus.UI.openInfoPop(dowInfo, html); });
+      dowInfo.addEventListener("blur", () => { Focus.UI.closeInfoPopover(); });
     }
 
     // comparison (only rendered when both years actually have workouts)

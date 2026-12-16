@@ -49,6 +49,32 @@
     </div>`;
   }
 
+  /* One shared day aggregation per render: month maps and goal statuses
+   * derive from it instead of rescanning the full history per month.
+   * Output is identical to Stats.monthDayMap / Stats.dailyGoalStatus. */
+  function monthMapFromAgg(agg, year, month) {
+    const map = new Map();
+    for (let d = 1; d <= St().daysInMonth(year, month); d++) {
+      const iso = year + "-" + String(month).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+      const a = agg.get(iso);
+      if (a) map.set(d, { level: St().intensityForCalories(a.calories), calories: a.calories, count: a.count, duration: a.duration });
+    }
+    return map;
+  }
+  function goalStatusFromAgg(agg, goals) {
+    const g = goals || {};
+    const hasCal = g.calPerDay != null;
+    const hasTime = g.durPerDay != null;
+    const out = new Map();
+    if (!hasCal && !hasTime) return out;
+    agg.forEach((a, iso) => {
+      out.set(iso, {
+        calHit: hasCal && a.calories >= g.calPerDay,
+        timeHit: hasTime && a.duration >= g.durPerDay
+      });
+    });
+    return out;
+  }
   function yearHeatGrid(all, year, interactive) {
     const ms = St().monthlyStats(all, year);
     // No workouts this year: no month cards, just the empty state.
@@ -57,7 +83,8 @@
     const recCtx = (R && Store().recoveryCtx) ? Store().recoveryCtx() : null;
     const g = Store().settings.goals || {};
     // Independent per-day goal statuses (🔥 calories and ⏱️ time evaluated separately).
-    const gs = St().dailyGoalStatus(all, g);
+    const agg = St().dayAggregates(all);
+    const gs = goalStatusFromAgg(agg, g);
     // Hoisted out of the 365-cell loop: today never changes mid-render.
     const todayISO = St().todayISO();
     const curYear = St().yearOf(todayISO);
@@ -68,7 +95,7 @@
     // The single most intense day of the year (most calories) gets a subtle dot.
     let bestDayISO = null, bestCal = -1;
     for (let mo = 1; mo <= 12; mo++) {
-      St().monthDayMap(all, year, mo).forEach((info, d) => {
+      monthMapFromAgg(agg, year, mo).forEach((info, d) => {
         if (info.calories > bestCal) {
           bestCal = info.calories;
           bestDayISO = St().isoDate(year, mo, d);
@@ -76,7 +103,7 @@
       });
     }
     const cards = ms.map((m, i) => {
-      const map = St().monthDayMap(all, year, i + 1);
+      const map = monthMapFromAgg(agg, year, i + 1);
       let calCnt = 0, durCnt = 0;
       const cells = [];
       const monthStart = St().isoDate(year, i + 1, 1);
@@ -137,14 +164,15 @@
       }
       return R.classifyDay(iso, recCtx);
     };
-    const map = St().monthDayMap(all, year, month);
+    const agg = St().dayAggregates(all);
+    const map = monthMapFromAgg(agg, year, month);
     const weekStartsOn = Store().settings.weekStartsOn;
     const firstWeekday = St().weekStartOffset(St().isoDate(year, month, 1), weekStartsOn);
     const dim = St().daysInMonth(year, month);
     const today = St().todayISO();
     const g = Store().settings.goals || {};
     // Independent per-day goal statuses (🔥 calories and ⏱️ time evaluated separately).
-    const gs = St().dailyGoalStatus(all, g);
+    const gs = goalStatusFromAgg(agg, g);
 
     // The month's most intense day (most calories) gets a subtle accent ring.
     let bestD = -1, bestCal = -1;

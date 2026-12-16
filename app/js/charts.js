@@ -25,6 +25,28 @@
   function cssVar(name, fallback) {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
   }
+  /* Read the theme colors once per chart render - a single
+   * getComputedStyle call instead of one forced style recalc per color.
+   * Re-read on every render call so theme switches stay correct. */
+  function themeVars() {
+    const cs = getComputedStyle(document.documentElement);
+    const get = (n, f) => cs.getPropertyValue(n).trim() || f;
+    const v = {
+      accent: get("--accent", "#6366f1"),
+      accent2: get("--accent-2", "#8b5cf6"),
+      success: get("--success", "#10b981"),
+      info: get("--info", "#0ea5e9"),
+      warn: get("--warn", "#f59e0b"),
+      grid: get("--chart-grid", "#e8eaf3"),
+      textFaint: get("--text-faint", "#9499ab")
+    };
+    v.chart1 = get("--chart-1", v.accent);
+    v.chart2 = get("--chart-2", v.accent2);
+    v.chart3 = get("--chart-3", v.success);
+    v.chart4 = get("--chart-4", v.info);
+    v.chart5 = get("--chart-5", v.warn);
+    return v;
+  }
 
   /* Draw-in animations are gated by the Settings toggle and reduced-motion. */
   const animsOn = () =>
@@ -95,7 +117,8 @@
    *           above each bar; stackTip(i, label, series, colors) — custom
    *           hover HTML for a whole stacked column (e.g. counts +
    *           percentages for every segment); without it each segment
-   *           shows only its own value }
+   *           shows only its own value; yFmt(v) — custom y-axis tick labels
+   *           (default: compact numbers, e.g. hours with one decimal) }
    */
   function barChart(container, labels, series, opts = {}) {
     if (!labels.length) { emptyChart(container); return; }
@@ -115,22 +138,25 @@
     const barGap = 3;
     const barW = Math.min(34, ((groupW - 6) / series.length) - barGap);
 
-    const accent = cssVar("--accent", "#6366f1");
-    const accent2 = cssVar("--accent-2", "#8b5cf6");
-    const success = cssVar("--success", "#10b981");
-    const grid = cssVar("--chart-grid", "#e8eaf3");
-    const textFaint = cssVar("--text-faint", "#9499ab");
+    const t = themeVars();
+    const accent = t.accent;
+    const grid = t.grid;
+    const textFaint = t.textFaint;
     // Theme chart palette: each theme paints its own 5 series colors.
-    const palette = [cssVar("--chart-1", accent), cssVar("--chart-2", accent2), cssVar("--chart-3", success), cssVar("--chart-4", cssVar("--info", "#0ea5e9")), cssVar("--chart-5", cssVar("--warn", "#f59e0b"))];
+    const palette = [t.chart1, t.chart2, t.chart3, t.chart4, t.chart5];
+    // Hoisted: matchMedia re-queries on every bar when left inline.
+    const anim = animsOn();
 
     const colors = series.map((s, i) => s.color || palette[i % palette.length]);
     const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": series.map((s) => s.name).join(" vs ") });
 
-    // grid + y labels
+    // grid + y labels (a caller-supplied yFmt renders converted units —
+    // e.g. hours — while the bars keep their own scale)
+    const yFmt = opts.yFmt || compact;
     for (let i = 0; i <= gridLines; i++) {
       const y = pad.t + plotH - (plotH * i) / gridLines;
       svg.appendChild(el("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: grid, "stroke-width": 1, class: "grid-major" }));
-      const label = compact((nice * i) / gridLines);
+      const label = yFmt((nice * i) / gridLines);
       const t = el("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", "font-size": 10.5, fill: textFaint });
       t.textContent = label;
       svg.appendChild(t);
@@ -152,7 +178,7 @@
           const bh = Math.max(2, (v / nice) * plotH);
           y -= bh;
           const dim = opts.highlight && !opts.highlight.includes(i) ? 0.4 : 0.88;
-          const delay = animsOn() ? `--bd:${Math.min(i * 35, 420)}ms` : "";
+          const delay = anim ? `--bd:${Math.min(i * 35, 420)}ms` : "";
           // Only the topmost segment gets rounded top corners (and only
           // when it is tall enough for the curve to fit inside it).
           const bar = (si === topSi && bh > 6)
@@ -161,7 +187,7 @@
               fill: colors[si], opacity: dim, style: delay
             })
             : el("rect", { x, y, width: bw, height: bh, fill: colors[si], opacity: dim, style: delay });
-          bindTip(bar, opts.stackTip ? opts.stackTip(i, lb, series, colors) : tipForSeries(s, lb, v, opts));
+          bindTip(bar, opts.stackTip ? opts.stackTip(i, lb, series, colors) : tipForSeries(s, lb, v, opts, accent));
           svg.appendChild(bar);
         });
         if (opts.stackTotals && total > 0) {
@@ -181,13 +207,13 @@
           d: `M${x} ${y + 5}Q${x} ${y} ${x + 5} ${y}L${x + barW - 5} ${y}Q${x + barW} ${y} ${x + barW} ${y + 5}L${x + barW} ${pad.t + plotH}L${x} ${pad.t + plotH}Z`,
           fill: colors[si],
           opacity: opts.highlight && !opts.highlight.includes(i) ? 0.4 : 0.88,
-          style: animsOn() ? `--bd:${Math.min((i + si) * 35, 420)}ms` : ""
+          style: anim ? `--bd:${Math.min((i + si) * 35, 420)}ms` : ""
         });
-        bindTip(bar, tipForSeries(s, lb, v, opts));
+        bindTip(bar, tipForSeries(s, lb, v, opts, accent));
         svg.appendChild(bar);
       });
     });
-    if (animsOn()) svg.setAttribute("class", "anim-bars");
+    if (anim) svg.setAttribute("class", "anim-bars");
 
     // x labels
     const every = n > 24 ? 3 : n > 12 ? 2 : 1;
@@ -202,8 +228,8 @@
     container.appendChild(svg);
   }
 
-  function tipForSeries(s, label, v, opts) {
-    const color = s.color || cssVar("--accent");
+  function tipForSeries(s, label, v, opts, fallbackColor) {
+    const color = s.color || fallbackColor;
     const val = (opts.valueFmt || ((x) => x))(v);
     return `<b>${label}</b><div class="row"><span class="sw" style="background:${color}"></span>${s.name}: <strong>${val}</strong></div>`;
   }
@@ -257,13 +283,12 @@
     const nice = niceMax(domainMax - domainMin);
     const n = labels.length;
     const step = plotW / Math.max(1, n - 1);
-    const accent = cssVar("--accent", "#6366f1");
-    const accent2 = cssVar("--accent-2", "#8b5cf6");
-    const success = cssVar("--success", "#10b981");
-    const grid = cssVar("--chart-grid", "#e8eaf3");
-    const textFaint = cssVar("--text-faint", "#9499ab");
+    const t = themeVars();
+    const accent = t.accent;
+    const grid = t.grid;
+    const textFaint = t.textFaint;
     // Theme chart palette: each theme paints its own 5 series colors.
-    const palette = [cssVar("--chart-1", accent), cssVar("--chart-2", accent2), cssVar("--chart-3", success), cssVar("--chart-4", cssVar("--info", "#0ea5e9")), cssVar("--chart-5", cssVar("--warn", "#f59e0b"))];
+    const palette = [t.chart1, t.chart2, t.chart3, t.chart4, t.chart5];
 
     const colors = series.map((s, i) => s.color || palette[i % palette.length]);
     const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
@@ -460,9 +485,10 @@
     const base = pad.t + plotH;
     const yOf = (v) => base - (Math.max(0, v) / nice) * plotH;
 
-    const color = s.color || cssVar("--chart-1", cssVar("--accent", "#6366f1"));
-    const grid = cssVar("--chart-grid", "#e8eaf3");
-    const textFaint = cssVar("--text-faint", "#9499ab");
+    const t = themeVars();
+    const color = s.color || t.chart1;
+    const grid = t.grid;
+    const textFaint = t.textFaint;
     const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": s.name });
 
     for (let i = 0; i <= 4; i++) {
@@ -527,9 +553,10 @@
     const W = 640;
     const pad = { l: 16, r: 16 };
     const plotW = W - pad.l - pad.r;
-    const muted = cssVar("--text-faint", "#9499ab");
-    const track = cssVar("--chart-grid", "#e8eaf3");
-    const accent = cssVar("--accent", "#6366f1");
+    const t = themeVars();
+    const muted = t.textFaint;
+    const track = t.grid;
+    const accent = t.accent;
     const wrap = document.createElement("div");
     wrap.className = "dumbbell";
     (rows || []).forEach((row) => {

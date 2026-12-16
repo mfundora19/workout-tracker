@@ -47,7 +47,8 @@
       mode: cfg.mode || null,
       reps: cfg.reps == null ? null : cfg.reps,
       durationSec: cfg.durationSec == null ? null : cfg.durationSec,
-      restSec: cfg.restSec == null ? null : cfg.restSec,
+      weight: cfg.weight == null ? null : cfg.weight,
+      weightUnit: cfg.weight == null ? null : (cfg.weightUnit || "kg"),
       notes: cfg.notes || ""
     };
   }
@@ -92,7 +93,8 @@
         mode: cfg.mode || null,
         reps: cfg.reps == null ? null : cfg.reps,
         durationSec: cfg.durationSec == null ? null : cfg.durationSec,
-        restSec: cfg.restSec == null ? null : cfg.restSec,
+        weight: cfg.weight == null ? null : cfg.weight,
+        weightUnit: cfg.weight == null ? null : (cfg.weightUnit || "kg"),
         notes: cfg.notes || ""
       },
       instance: null
@@ -115,7 +117,8 @@
           return {
             refId: uid(), exerciseId: e.exerciseId, order: e.order,
             sets: e.sets, mode: e.mode, reps: e.reps,
-            durationSec: e.durationSec, restSec: e.restSec, notes: e.notes || ""
+            durationSec: e.durationSec, weight: e.weight,
+            weightUnit: e.weightUnit, notes: e.notes || ""
           };
         })
       }
@@ -139,7 +142,7 @@
     if (cfg.sets != null) parts.push(cfg.sets + " sets");
     if (cfg.mode === "reps" && cfg.reps != null) parts.push("× " + cfg.reps + " reps");
     else if (cfg.mode === "duration" && cfg.durationSec != null) parts.push("× " + formatDuration(cfg.durationSec));
-    if (cfg.restSec != null) parts.push("rest " + formatDuration(cfg.restSec));
+    if (cfg.weight != null) parts.push(String(Math.round(Number(cfg.weight) * 100) / 100) + " " + (cfg.weightUnit || "kg"));
     return parts.length ? parts.join(" · ") : "Not configured";
   }
 

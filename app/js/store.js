@@ -24,7 +24,7 @@
     rests: [],               // [{ date:"YYYY-MM-DD", notes, createdAt, updatedAt }]
     // My Workouts planning data (planning only — never training records).
     mwExercises: [],         // [{ id, name, norm, description, muscles[], difficulty, equipment, instructions, notes, archived, createdAt, updatedAt }]
-    mwGroups: [],            // [{ id, name, description, muscles[], difficulty, items: [{refId, exerciseId, order, sets, mode, reps, durationSec, restSec, notes}], archived, createdAt, updatedAt }]
+    mwGroups: [],            // [{ id, name, description, muscles[], difficulty, items: [{refId, exerciseId, order, sets, mode, reps, durationSec, weight, weightUnit, notes}], archived, createdAt, updatedAt }]
     mwPlans: [],             // [{ id, name, description, difficulty, days: [7 x {rest, notes, items: [{itemId, kind, refId, order, config, instance}]}], createdAt, updatedAt }]
     mwOverrides: [],         // [{ id, planId, weekId, dayIndex, op, payload, target, createdAt, updatedAt }]
     settings: {},          // plain object persisted under key 'app'
@@ -347,9 +347,15 @@
     /** Boot: open DB, load everything into memory. */
     async init() {
       await openDB();
-      let rests = [];
-      try { rests = await getAll("rests"); } catch (e) { rests = []; /* pre-v3 database: store created on upgrade */ }
-      const [w, m, s] = await Promise.all([getAll("workouts"), getAll("measurements"), loadSettings()]);
+      // Independent readonly reads run in parallel: fewer serialized round-trips on every boot.
+      const [w, m, s, restsResult, mwResult] = await Promise.all([
+        getAll("workouts"),
+        getAll("measurements"),
+        loadSettings(),
+        getAll("rests").catch(() => []), /* pre-v3 database: store created on upgrade */
+        loadMwRecords().catch(() => null),
+      ]);
+      const rests = restsResult;
       state.workouts = w.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.measurements = m.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.rests = (rests || []).filter((r) => r && typeof r.date === "string").sort((a, b) => a.date < b.date ? -1 : 1);
@@ -371,8 +377,7 @@
       // Current builds store one record per key. Older builds used a single
       // "myworkouts" payload or mw_* stores: import those once, then keep the
       // per-record form so concurrent tabs cannot overwrite each other.
-      let mwData = null;
-      try { mwData = await loadMwRecords(); } catch (e) { mwData = null; }
+      const mwData = mwResult;
       let mwE = [], mwG = [], mwP = [], mwO = [];
       let mwMigrated = false;
       if (mwData && mwData.hasRecords) {
@@ -382,10 +387,12 @@
         mwE = P.exercises; mwG = P.groups; mwP = P.plans; mwO = P.overrides;
         mwMigrated = true;
       } else {
-        try { mwE = await getAll("mw_exercises"); } catch (e) { mwE = []; }
-        try { mwG = await getAll("mw_groups"); } catch (e) { mwG = []; }
-        try { mwP = await getAll("mw_plans"); } catch (e) { mwP = []; }
-        try { mwO = await getAll("mw_overrides"); } catch (e) { mwO = []; }
+        [mwE, mwG, mwP, mwO] = await Promise.all([
+          getAll("mw_exercises").catch(() => []),
+          getAll("mw_groups").catch(() => []),
+          getAll("mw_plans").catch(() => []),
+          getAll("mw_overrides").catch(() => []),
+        ]);
         if (mwE.length || mwG.length || mwP.length || mwO.length) mwMigrated = true;
       }
       state.mwExercises = sanitizeMwExercises(mwE);
@@ -503,9 +510,13 @@
         await bulkPut("measurements", state.measurements);
         await saveSettings();
       }
-      const diag = this.diagnostics();
-      if (!diag.healthy || diag.nearDuplicates) {
-        console.info("[Focus] data integrity check", diag);
+      // Full-history scan only when this boot changed data; a clean boot
+      // needs no scan (the integrity pass above already normalized).
+      if (touched || recoveryTouched || mwMigrated) {
+        const diag = this.diagnostics();
+        if (!diag.healthy || diag.nearDuplicates) {
+          console.info("[Focus] data integrity check", diag);
+        }
       }
       state.ready = true;
     },
@@ -1233,12 +1244,14 @@
     if (mode === "reps") durationSec = null;
     if (mode === "duration") reps = null;
     if (mode == null) { reps = null; durationSec = null; }
+    const wNum = numOrNull(raw.weight);
     return {
       refId: typeof raw.refId === "string" && raw.refId ? raw.refId : uid(),
       exerciseId: raw.exerciseId, order: isFinite(Number(raw.order)) ? Number(raw.order) : fallbackOrder,
       sets: numOrNull(raw.sets), mode, reps: reps == null ? null : Math.floor(reps),
       durationSec: durationSec == null ? null : Math.round(durationSec),
-      restSec: numOrNull(raw.restSec), notes: String(raw.notes || "").slice(0, 1000)
+      weight: wNum, weightUnit: wNum == null ? null : (raw.weightUnit === "lb" ? "lb" : "kg"),
+      notes: String(raw.notes || "").slice(0, 1000)
     };
   }
 
@@ -1270,12 +1283,14 @@
     if (raw.kind === "exercise" && raw.config && typeof raw.config === "object") {
       const cNum = (v) => (v == null || v === "" || !isFinite(Number(v)) ? null : Number(v));
       const cMode = raw.config.mode === "reps" || raw.config.mode === "duration" ? raw.config.mode : null;
+      const cWeight = cNum(raw.config.weight);
       config = {
         sets: cNum(raw.config.sets),
         mode: cMode,
         reps: cMode === "reps" ? cNum(raw.config.reps) : null,
         durationSec: cMode === "duration" ? cNum(raw.config.durationSec) : null,
-        restSec: cNum(raw.config.restSec),
+        weight: cWeight,
+        weightUnit: cWeight == null ? null : (raw.config.weightUnit === "lb" ? "lb" : "kg"),
         notes: String(raw.config.notes || "").slice(0, 1000)
       };
     }

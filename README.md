@@ -1,12 +1,20 @@
-# Focus — Workout & Fitness Tracker
+# 💪 Focus — Workout & Fitness Tracker
 
-A **private, 100% offline** web app for tracking workouts, calories, body
-measurements and yearly fitness statistics — a modern replacement for the
-`Workout Calendar.xlsx` spreadsheet, with Excel export/import for Google
-Sheets archiving.
+![100% offline](https://img.shields.io/badge/offline-100%25-brightgreen)
+![No accounts](https://img.shields.io/badge/accounts-none-blue)
+![No cloud](https://img.shields.io/badge/cloud-none-blue)
+![Vanilla JS](https://img.shields.io/badge/built_with-vanilla_JS-yellow)
+![GPLv3](https://img.shields.io/badge/license-GPLv3-lightgrey)
 
-**No installation. No accounts. No cloud. No internet required.** Just open
-the HTML file and start.
+> **Your training. Your data. Your device.**
+>
+> Focus is a private fitness companion that tracks your workouts, calories,
+> body measurements and yearly progress — all on your own computer, with no
+> accounts, no cloud and no internet needed.
+
+**No installation. No accounts. No tracking.** Just open the file and train. 🔥
+
+✨ [Features](#-features) · 🚀 [Getting started](#-getting-started) · 💾 [Data & Backups](#-data--backups) · 🔒 [Privacy](#-privacy) · 📖 [Guides](#how-workouts-work)
 
 ## Screenshots
 
@@ -17,76 +25,58 @@ the HTML file and start.
 | ![Tools](app/screenshots/tools-dark.png) | ![Data](app/screenshots/data-dark.png) |
 | ![Settings](app/screenshots/settings-dark.png) | |
 
-*Screenshots show the app in dark mode with the built-in demo data (your seed
-history of 92 workouts across Jan–Aug 2026) and **Ember**, the default color
-theme.*
+## ✨ Features
 
-## Features
+- 📊 **Dashboard** — your year at a glance: totals, streaks, goals, this week vs last, and recent activity.
+- 📅 **Calendar** — a GitHub-style heatmap with month and day views to log, edit and review.
+- 📏 **Body Progress** — any measurement, any frequency, with trend charts, future projections and smart insights.
+- 📈 **Analytics** — monthly stats, averages, workout mix, recovery breakdown and year-over-year comparison.
+- 💪 **My Workouts** — an exercise library, reusable workout groups and weekly plan templates.
+- 🧰 **Tools** — BMI + body-fat estimator, TDEE calculator and unit converter.
+- 🎯 **Goals** — daily calorie and duration targets, weekly active days and a rest-day quota.
+- ⚙️ **Settings** — dark/light mode, six color themes, week start, units, reminders and more.
+- 💾 **Data & Backup** — full backups, Excel and PDF reports, CSV exports and safe imports.
 
-- 📊 **Dashboard** — **Personal Records & Milestones** (longest session, best week by time, peak intensity, best calorie session, plus dynamic annual Active Days / Training Hours / Active Weeks with December-aware caps), then year totals (active days, average session duration, duration, monthly average, best month, plus **Rest days** and **Missed days**), streaks (current/longest streak, **Missed days streak**, consistency rate, frequency — each with an explanatory ⓘ popover), year-vs-year and goals KPI cards, then **This Week / This Month** cards that benchmark **9 metrics** against the previous period (hover any ▲/▼ pill to reveal the previous period's value), then the current-month calendar, the Body Measurements card (latest Weight and Waist values with their change and date, then the last 3 readings of each as dots) and recent activity — tapping any month day or recent row opens that day in the Calendar, where every log of the day can be added, edited or deleted
-- 📅 **Calendar** — GitHub-style heatmap with intensity levels, a month view with a day panel (tap a day to drill in, tap elsewhere to return to the month summary), and subtle marking of your best day and the current month
-- 📏 **Body Progress** — weight, waist, neck, height… any measurement, any frequency. Trend charts with a Month/3M/6M/1Y horizon selector (Trend is recalculated inside the selected period: weekly buckets for Month/3M, monthly for 6M/1Y; Projection uses the recent ~90 days and stays identical across Views; Month projects 14 days, longer views add one extra calendar month; actual readings dominant, trend and projection faded, reliability labeled), a **Body composition** card (current BMI + estimated body fat %, computed from your records — no re-entry) and a quiet Journey summary (current, lowest/highest, total change) with 1–4 insight cards (key finding + expandable evidence)
-- 📈 **Analytics** — monthly workouts / calories / duration, average calories per workout, average duration per session, workouts by day of week, workout-type distribution, daily goal hit rates, a stacked **Workout / Rest / Missed by day of week** recovery breakdown (orange/blue/gray with eligible-day totals), and a year-over-year comparison (current vs previous year by default); the calendar is the sole home for the consistency heatmap
-- 💪 **My Workouts** — a reusable planning system (never a training log): an **Exercises** library with case-insensitive duplicate prevention, reusable **Workout Groups** with per-exercise sets / reps-or-duration / rest and drag-and-drop ordering, and multiple **Weekly Plan** templates with a default plan, all seven days always visible, standalone exercises beside groups, planned rest days, and per-edit **this-week-only vs permanent** scope with automatic weekly reset
-- 💾 **Data & Backup** — a full-fidelity **JSON backup** front and center (the one that restores everything), plus a friendly **Excel workbook**, a local **PDF annual report** and CSV exports, with a safe import preview that adds & updates but never deletes — plus an **automatic backup reminder** so your JSON backups never go stale
-- 🧰 **Tools** — one tool at a time behind tabs: **BMI + body-fat calculator** (U.S. Navy method, male/female formulas) with a combined interpretation and a ⓘ explainer, a **TDEE calculator** (Mifflin-St Jeor + activity factor + maintain/lose/gain targets, prefilled from your profile), plus a weight converter
-- 🎯 **Goals** — daily **calorie (🔥)** and **duration (⏱️)** goals complete independently, plus a weekly active-days target and a **Rest days (this week)** recovery quota (`used / allowed`).
-- ⚙️ **Settings** — seven tabs (Profile, Preferences, Goals, **Recovery**, Notifications, Data & Privacy, About): appearance mode (dark / light / follow system) plus a **color theme** (Ember by default, then Focus Classic, Monokai, Pulse, Forest and Cyan — each with its own surfaces, charts and calendar heat, in dark and light variants; the row shows the active theme and a **Change** button that expands the six-theme grid), an **animations** toggle (ambient background glows, card highlights, chart draw-ins; on by default and respects your system's reduced-motion preference), configurable **week start** (Monday by default, or Sunday), weight unit (kg/lb), body profile (sex, **height**, age — set once), all goals including target weight, workout + **backup reminders** (JSON backup countdown, default every 10 days, configurable in days/weeks/years), data management and the app version
+## 🚀 Getting started
 
-## Getting started
-
-1. Copy the folder anywhere you like (USB stick, laptop, desktop).
+1. Put the folder anywhere you like (laptop, desktop, USB stick).
 2. Double-click **`index.html`** — it opens in Chrome, Edge, Firefox or Safari.
-3. Start using it. There is no server, no build step, no terminal, no install.
+3. Start training. No server, no build step, no terminal, no install.
 
-> **Opening from `file://`** — everything works when opening the HTML directly,
-> including storage, charts, PDF reports and Excel import/export. Data lives in
-> the browser's IndexedDB, which is tied to how the browser treats the
-> `file://` location (Chrome/Edge may keep data even if the folder moves;
-> Firefox/Safari may tie it to the exact path). Keep the folder somewhere
-> permanent, and before moving machines or clearing browser data use
-> **Export JSON backup** and import it on the other side.
+> 💡 Keep the folder somewhere permanent: your data lives in the
+> browser alongside it. Before moving computers or clearing browser data,
+> export a backup (see below) and import it on the other side.
 
-## Data & backups
+## 💾 Data & backups
 
-All data lives in your browser's **IndexedDB** — a real local database. Every
-change saves automatically (there is no "Save" button) and nothing is ever sent
-anywhere. Storage is per-browser, so to move data between browsers or computers:
+Everything lives in your browser's **IndexedDB** — a real local database.
+Every change saves automatically and nothing is ever sent anywhere.
 
-1. **Data → Export JSON backup** — a complete snapshot (workouts, measurements, settings, planning data), saved as `focus-workout-YYYY-MM-DD.json`.
-2. Move the file, then **Data → Import JSON backup** on the other side.
-   Imports are deduplicated — importing twice never creates duplicates.
-
-- **Export JSON backup** is the most important export: it is the only one that restores *everything* — workouts, measurements and settings (profile, units, goals, appearance, custom types). Make it regularly; it is highlighted first in **Data → Export** for that reason. A restore keeps this browser's own bookkeeping local: the selected year and the backup/import reminder timestamps do not come from the file.
-- **Export Excel** produces a spreadsheet-friendly copy with clean, human-readable sheets (`Overview`, `Workouts`, `Measurements`, `Monthly Summary`, `Yearly Summary`, `Analytics`) that read perfectly in Google Sheets. A hidden `_AppData` sheet carries the internal record IDs and timestamps, so re-import is exact.
-- **Google Sheets archiving**: export → upload → archive; later download as `.xlsx` and import back. Imports show a preview (will add / will update / unchanged / invalid) and never delete local records — they match on stable ID, then identical content, then a human-edit key, and only add what's genuinely new.
-- **Export PDF Report** builds a multi-page **Progress & Analytics Report** locally — see below.
-- **Backup reminder** — a dismissible banner at the top of the Dashboard that appears **every N days after your last JSON backup** (N defaults to 10, configurable in **Settings → Notifications** in days, weeks or years; it also shows if you've never backed up). **Back up now** exports and restarts the countdown, **Not now** / **✕** dismisses it for the day, and the whole thing can be switched off in Settings.
+- 📦 **Backup:** Data → Export JSON backup. This restores *everything*.
+- 📥 **Restore:** Data → Import JSON backup. Imports only add or update — they never delete.
+- 📊 **Excel** export opens cleanly in Google Sheets, and re-imports exactly.
+- 📄 **PDF annual report** with charts, comparisons and key takeaways, built locally.
+- ⏰ A friendly **backup reminder** nudges you when your last backup goes stale.
 
 <details>
-<summary><b>PDF report — what's inside</b></summary>
+<summary><b>PDF report — what’s inside</b></summary>
 
-The report doesn't just print numbers — it interprets them, with every statement
-backed by your data (nothing estimated or invented):
-
-1. **Cover / Executive summary** — reporting period, a plain-language summary, four highlight metrics and the top insights
-2. **Executive Summary** — narrative insight cards (volume, consistency, month-by-month, body measurements)
-3. **Key Performance Indicators** — KPI cards with year-over-year deltas plus a training-mix donut
-4. **Progress Analysis** — monthly charts for workouts / calories / duration, each with a written interpretation (peak month, quietest month, biggest jump)
-5. **Monthly Performance** — one compact table of every month with a totals row and at-a-glance highlights
-6. **Year-over-Year** — comparison KPIs, grouped monthly bars and cumulative calorie lines, plus a written reading; skipped when the comparison year has no workouts
-7. **Measurements** — per type: initial / latest / change (+%), a trend line, and a neutral interpretation
-8. **Consistency & Streaks** — a full-year activity heatmap, active-day %, streaks and the longest inactivity gap
-9. **Key Takeaways** — 3–7 closing insights
-
-Technical notes: insights come from a pure analytics engine in `stats.js`;
-a layout engine reserves each block's height so charts are never clipped and
-headings never dangle at a page bottom; training mix counts **type mentions**
-(explicitly labeled, e.g. "120 mentions across 102 workouts") with the tail
-folded into a single Other bucket; charts stay vector with value labels, and a
-bundled Unicode font keeps symbols legible.
+Cover + plain-language summary, KPI cards with year-over-year deltas,
+monthly charts with written interpretations, a monthly performance table,
+year-over-year comparison, per-measurement trends, a full-year consistency
+heatmap with streaks, and closing takeaways — every statement backed by
+your data, nothing invented.
 
 </details>
+
+## 🔒 Privacy
+
+**Focus never sends data anywhere.** No analytics, no telemetry, no external
+requests — the entire app (including the Excel and PDF libraries and every
+chart) is bundled in this folder and runs from your own files. Disconnect the
+internet completely and everything keeps working.
+
+---
 
 ## How workouts work
 
@@ -270,9 +260,15 @@ python app/tools/bump-version.py
 ```
 
 The script fingerprints the source files, compares them with the last run and
-classifies the combined change itself — **major** for a big rework (a large
-amount of churn, never bumped lightly), **minor** for a solid change, **patch**
-for a small touch-up — then updates `app/js/version.js` and prints what it found.
-The version keeps to the project's limits: the **minor** digit never passes 20
-and the **patch** digit never passes 100; at those ceilings the next bump rolls
-into a major / minor respectively.
+classifies the combined change itself — **minor** for any bigger change
+(a feature, a noticeable change, a rework), **patch** for a small touch-up —
+then updates `app/js/version.js` and prints what it found. Automatic bumps
+never go above minor. A **major** bump is only done by hand, for an important
+feature or a new deploy:
+
+```
+python app/tools/bump-version.py --major
+```
+
+The **patch** digit never passes 100; at that ceiling the next bump rolls
+into a minor.
