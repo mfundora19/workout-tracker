@@ -24,7 +24,7 @@
 <script src="../js/insightsEngine.js?v=3"></script>
 <script src="../js/progressEngine.js?v=8"></script>
 <script src="../js/tdeeEngine.js?v=1"></script>
-<script src="../js/charts.js?v=26"></script>
+  <script src="../js/charts.js?v=27"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf.js"></script>
 <script src="../js/ui/core.js?v=3"></script>
@@ -37,7 +37,7 @@
 <script src="../js/ui/views/settings.js?v=2"></script>
 <script src="../js/ui/views/progress.js?v=5"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
-<script src="../js/ui/views/analytics.js?v=3"></script>
+  <script src="../js/ui/views/analytics.js?v=4"></script>
   <script src="../js/ui/views/myworkouts.js?v=10"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
@@ -1364,6 +1364,7 @@ function dump() {
     ok("analytics columns hold the 7 chart cards", gridA && gridA.querySelectorAll(".card").length === 7, "cards=" + (gridA ? gridA.querySelectorAll(".card").length : 0));
     ok("analytics splits into two independent card columns", !!gridA && gridA.querySelectorAll(":scope > .ana-col").length === 2, "cols=" + (gridA ? gridA.querySelectorAll(":scope > .ana-col").length : 0));
     ok("workout types render as horizontal bars", document.querySelectorAll("#acTypeBars .type-bar-row").length > 0, "rows=" + document.querySelectorAll("#acTypeBars .type-bar-row").length);
+    ok("duration chart reads in hours", !!document.querySelector("#acDuration svg") && [...document.querySelectorAll("#analyticsCharts .card")].some((c) => c.textContent.includes("Workout duration") && c.querySelector(".sub") && c.querySelector(".sub").textContent === "hours"), document.querySelector("#acDuration") && document.querySelector("#acDuration").textContent.slice(0, 60));
     ok("columns have day-of-week + avg-duration, no Active days or Cumulative workouts", gridA && gridA.textContent.includes("Workouts by day of week") && gridA.textContent.includes("Average workout duration") && !gridA.textContent.includes("Active days") && !gridA.textContent.includes("Cumulative workouts"), gridA && gridA.textContent.slice(0, 160));
     // --- new analytics charts: rendering, empty states, week-start order ---
     const DOW_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];

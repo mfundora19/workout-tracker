@@ -145,7 +145,7 @@
             <div class="chart-wrap" id="acMonthly"></div>
           </div>
           <div class="card">
-            <div class="card-title"><h3>Workout duration · ${year}</h3><span class="sub">minutes</span></div>
+            <div class="card-title"><h3>Workout duration · ${year}</h3><span class="sub">hours</span></div>
             <div class="chart-wrap" id="acDuration"></div>
           </div>
           <div class="card">
@@ -192,7 +192,10 @@
     // metric keeps one color everywhere (averages included).
     C().barChart(document.getElementById("acMonthly"), labels, [{ name: "Workouts", values: ms.map((m) => m.workouts), color: "var(--chart-workouts)" }], { height: 180, valueFmt: (v) => v + " workouts", highlight: hl });
     C().barChart(document.getElementById("acCalories"), labels, [{ name: "kcal", values: ms.map((m) => m.calories), color: "var(--chart-calories)" }], { height: 180, valueFmt: (v) => St().fmtNum(v) + " kcal", highlight: hl });
-    C().barChart(document.getElementById("acDuration"), labels, [{ name: "min", values: ms.map((m) => m.duration), color: "var(--chart-duration)" }], { height: 180, valueFmt: (v) => St().fmtDuration(v) });
+    // Monthly training time reads in hours on both the axis and the hover —
+    // minutes pile up into unreadable 4-digit ticks over a full year.
+    const trimH = (h) => String(Math.round(h * 10) / 10);
+    C().barChart(document.getElementById("acDuration"), labels, [{ name: "hours", values: ms.map((m) => m.duration / 60), color: "var(--chart-duration)" }], { height: 180, valueFmt: (v) => trimH(v) + " h", yFmt: (v) => trimH(v), highlight: hl });
     C().lineChart(document.getElementById("acAvgCal"), labels, [{ name: "kcal / workout", values: ms.map((m) => (m.avgCal ? Math.round(m.avgCal) : null)), color: "var(--chart-calories)" }], { height: 180, valueFmt: (v) => St().fmtNum(v) + " kcal", hoverSlot: true });
 
     // workout types — clean horizontal bars instead of the donut
