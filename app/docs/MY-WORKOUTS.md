@@ -26,7 +26,7 @@ instructions and personal notes are optional.
   touches group- or plan-level sets/reps/duration/weight.
 - **Deleting** a referenced exercise is blocked with the list of places that
   use it; archiving keeps all references working.
-- **Starter library:** 30 curated exercises (`app/js/exercise-library.js`)
+- **Starter library:** 57 curated exercises (`app/js/exercise-library.js`)
   are seeded on boot (`Store.seedExerciseLibrary`). Entries missing from
   the library are added by normalized name; user edits are never
   overwritten and re-seeds add nothing. Covered by smoke tests.

@@ -11,7 +11,7 @@
 <script src="../lib/jspdf.umd.min.js"></script>
 <script src="../lib/fonts/fonts.js"></script>
 <script src="../js/seed-data.js"></script>
-<script src="../js/exercise-library.js"></script>
+<script src="../js/exercise-library.js?v=2"></script>
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=3"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=1"></script>
@@ -86,8 +86,9 @@ function dump() {
 
     // --- built-in exercise starter library (seeded once on boot) ---
     const libDefs = (window.FocusExerciseLibrary && window.FocusExerciseLibrary.exercises) || [];
-    ok("starter library ships 30 curated exercises", libDefs.length === 30, "got " + libDefs.length);
+    ok("starter library ships 57 curated exercises", libDefs.length === 57, "got " + libDefs.length);
     const libNorm = function (n) { return Focus.MyWorkoutsValidation.normalizeExerciseName(n); };
+    ok("starter library names are unique", new Set(libDefs.map(function (d) { return libNorm(d.name); })).size === libDefs.length);
     const libMissing = libDefs.filter(function (d) {
       return !Focus.Store.mwExercises.some(function (x) { return x.norm === libNorm(d.name); });
     });
