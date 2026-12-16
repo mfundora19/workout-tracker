@@ -560,26 +560,91 @@
 
   /* ---------------- measurements ---------------- */
 
-  /** Stats per measurement type across all dates. */
-  function measurementStats(records) {
+  /**
+   * Physical kind of a measurement unit, used before any comparison.
+   * Mass and length units can be converted; unknown/custom units are never
+   * mixed with a different unit.
+   */
+  function measurementUnitKind(unit) {
+    const u = String(unit || "").toLowerCase();
+    if (u === "kg" || u === "lb" || u === "g") return "mass";
+    if (u === "cm" || u === "in" || u === "mm" || u === "m") return "length";
+    return null;
+  }
+
+  /** Display unit chosen for a normalized group (latest readable unit). */
+  function preferredMeasurementUnit(unit) {
+    const u = String(unit || "").toLowerCase();
+    if (u === "lb" || u === "kg" || u === "in" || u === "cm") return u;
+    if (u === "g") return "kg";
+    if (u === "mm" || u === "m") return "cm";
+    return String(unit || "");
+  }
+
+  /**
+   * Normalize records of one measurement type to a single display unit.
+   * Incompatible or invalid readings are excluded instead of being mixed.
+   */
+  function normalizeMeasurementRecords(list, requestedUnit) {
+    const valid = (list || []).filter((r) => r && typeof r.date === "string" && validISODate(r.date) &&
+      isFinite(Number(r.value)) && Number(r.value) > 0);
+    if (!valid.length) return { targetUnit: "", records: [], excluded: (list || []).length };
+    valid.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.id || "") < String(b.id || "") ? -1 : 1);
+    const latestUnit = valid[valid.length - 1].unit || "";
+    const targetUnit = requestedUnit != null ? preferredMeasurementUnit(requestedUnit) : preferredMeasurementUnit(latestUnit);
+    const kind = measurementUnitKind(targetUnit);
+    const records = [];
+    let excluded = 0;
+    for (const raw of valid) {
+      const value = Number(raw.value);
+      const rawUnit = raw.unit || "";
+      let normalized = value;
+      let unit = targetUnit;
+      if (rawUnit !== targetUnit) {
+        if (kind) {
+          normalized = convertTo(value, rawUnit, targetUnit);
+          if (normalized == null) { excluded++; continue; }
+        } else {
+          excluded++;
+          continue;
+        }
+      } else {
+        unit = rawUnit;
+      }
+      records.push(Object.assign({}, raw, { value: normalized, unit }));
+    }
+    return { targetUnit, records, excluded: excluded + ((list || []).length - valid.length) };
+  }
+
+  /**
+   * Stats per measurement type across all dates, always inside one coherent
+   * unit per type. Mixed compatible units (kg/lb, cm/in, etc.) are converted
+   * to the latest reading's unit; incompatible units are excluded.
+   */
+  function measurementStats(records, opts) {
+    const options = opts || {};
     const byType = new Map();
-    for (const r of records) {
+    for (const r of records || []) {
+      if (!r || !r.type) continue;
       if (!byType.has(r.type)) byType.set(r.type, []);
       byType.get(r.type).push(r);
     }
     const out = [];
-    for (const [type, list] of byType) {
-      list.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
+    for (const [type, rawList] of byType) {
+      const norm = normalizeMeasurementRecords(rawList, options.unit);
+      const list = norm.records;
+      if (!list.length) continue;
       const values = list.map((r) => Number(r.value));
       const first = list[0];
       const latest = list[list.length - 1];
       const change = latest.value - first.value;
-      const pct = first.value !== 0 ? (change / Math.abs(first.value)) * 100 : 0;
+      const pct = first.value !== 0 ? (change / Math.abs(first.value)) * 100 : null;
       const sum = values.reduce((a, b) => a + b, 0);
       out.push({
         type,
-        unit: latest.unit,
+        unit: norm.targetUnit,
         count: list.length,
+        excluded: norm.excluded,
         first: first,
         latest: latest,
         change,
@@ -1304,6 +1369,352 @@
     return true;
   }
 
+  /* ---------------- report analytics (pure, pdfmake-independent) ---------------- */
+
+  function validOptionalNumber(v) {
+    if (v == null || v === "") return null;
+    const n = Number(v);
+    return isFinite(n) && n >= 0 ? n : null;
+  }
+
+  /**
+   * Year-to-date aware workout analytics. Future dates after the selected
+   * period cutoff are never included. Missing optional fields are counted as
+   * coverage, never treated as zero.
+   */
+  function workoutReportAnalytics(workouts, year, opts) {
+    const options = opts || {};
+    const ref = validISODate(options.todayISO) ? options.todayISO : todayISO();
+    const refYear = yearOf(ref);
+    const yStr = String(year).padStart(4, "0");
+    const yearStart = yStr + "-01-01";
+    const yearEnd = yStr + "-12-31";
+    const isCurrentYear = year === refYear;
+    const isPastYear = year < refYear;
+    const cutoff = isCurrentYear ? ref : (isPastYear ? yearEnd : yearEnd);
+    const totalYearDays = dayOfYear(yearEnd);
+    const elapsedDays = isPastYear ? totalYearDays : isCurrentYear ? dayOfYear(ref) : 0;
+    const weekStartsOn = options.weekStartsOn === "sunday" ? "sunday" : "monday";
+    const inYear = (workouts || []).filter((w) => w && typeof w.date === "string" && validISODate(w.date) &&
+      yearOf(w.date) === year && w.date >= yearStart && w.date <= cutoff);
+    const activeSet = new Set(inYear.map((w) => w.date));
+    const activeDays = activeSet.size;
+    const inactiveDays = Math.max(0, elapsedDays - activeDays);
+
+    const monthNames = MONTHS_SHORT;
+    const months = [];
+    for (let m = 1; m <= 12; m++) {
+      const mStart = isoDate(year, m, 1);
+      const mEnd = isoDate(year, m, daysInMonth(year, m));
+      const mCutoff = cutoff < mEnd ? cutoff : mEnd;
+      let mElapsed = 0;
+      if (isPastYear) mElapsed = daysInMonth(year, m);
+      else if (isCurrentYear) {
+        if (monthOf(ref) > m) mElapsed = daysInMonth(year, m);
+        else if (monthOf(ref) === m) mElapsed = dayOf(ref);
+      }
+      const rows = inYear.filter((w) => monthOf(w.date) === m && w.date <= mCutoff);
+      const mDays = new Set(rows.map((w) => w.date));
+      const durationVals = rows.map((w) => validOptionalNumber(w.duration)).filter((v) => v != null);
+      const calorieVals = rows.map((w) => validOptionalNumber(w.calories)).filter((v) => v != null);
+      const dSum = durationVals.reduce((a, b) => a + b, 0);
+      const cSum = calorieVals.reduce((a, b) => a + b, 0);
+      months.push({
+        month: m,
+        label: monthNames[m - 1],
+        start: mStart,
+        end: mEnd,
+        cutoff: mCutoff,
+        elapsedDays: mElapsed,
+        workouts: rows.length,
+        activeDays: mDays.size,
+        consistencyPct: mElapsed > 0 ? (mDays.size / mElapsed) * 100 : null,
+        duration: {
+          recorded: durationVals.length,
+          missing: rows.length - durationVals.length,
+          total: durationVals.length ? dSum : null,
+          avg: durationVals.length ? dSum / durationVals.length : null
+        },
+        calories: {
+          recorded: calorieVals.length,
+          missing: rows.length - calorieVals.length,
+          total: calorieVals.length ? cSum : null,
+          avg: calorieVals.length ? cSum / calorieVals.length : null
+        }
+      });
+    }
+
+    const allDuration = [];
+    const allCalories = [];
+    let longestWorkout = null;
+    for (const w of inYear) {
+      const d = validOptionalNumber(w.duration);
+      if (d != null) {
+        allDuration.push(d);
+        if (!longestWorkout || d > longestWorkout.value) {
+          longestWorkout = { value: d, date: w.date, type: w.type || "", id: w.id || "" };
+        }
+      }
+      const c = validOptionalNumber(w.calories);
+      if (c != null) allCalories.push(c);
+    }
+    const dSum = allDuration.reduce((a, b) => a + b, 0);
+    const cSum = allCalories.reduce((a, b) => a + b, 0);
+
+    const startIdx = weekStartIndex(weekStartsOn);
+    const order = Array.from({ length: 7 }, (_, i) => (startIdx + i) % 7);
+    const dayNamesByIdx = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const shortByIdx = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+    const wCounts = Array(7).fill(0);
+    const wActiveSets = Array.from({ length: 7 }, () => new Set());
+    for (const w of inYear) {
+      const idx = weekdayOf(w.date);
+      wCounts[idx] += 1;
+      wActiveSets[idx].add(w.date);
+    }
+    const weekdayDistribution = order.map((idx) => ({
+      weekday: idx,
+      day: dayNamesByIdx[idx],
+      short: shortByIdx[idx],
+      workouts: wCounts[idx],
+      activeDays: wActiveSets[idx].size
+    }));
+    let mostActiveWeekday = null;
+    for (const row of weekdayDistribution) {
+      if (!mostActiveWeekday || row.workouts > mostActiveWeekday.workouts ||
+          (row.workouts === mostActiveWeekday.workouts && row.activeDays > mostActiveWeekday.activeDays)) {
+        mostActiveWeekday = row;
+      }
+    }
+    if (mostActiveWeekday && mostActiveWeekday.workouts === 0) mostActiveWeekday = null;
+
+    const withActivity = months.filter((m) => m.activeDays > 0);
+    const mostActiveMonth = withActivity.length
+      ? withActivity.slice().sort((a, b) => (b.activeDays - a.activeDays) || (b.workouts - a.workouts) || (a.month - b.month))[0]
+      : null;
+    const currentStreak = isCurrentYear ? streaks(workouts || [], ref).current : null;
+
+    return {
+      year,
+      isCurrentYear,
+      isPastYear,
+      isFutureYear: year > refYear,
+      cutoff,
+      periodStart: yearStart,
+      periodEnd: cutoff,
+      elapsedDays,
+      totalYearDays,
+      workouts: inYear.length,
+      activeDays,
+      inactiveDays,
+      activeRate: elapsedDays > 0 ? (activeDays / elapsedDays) * 100 : null,
+      monthsWithActivity: withActivity.length,
+      monthsElapsed: months.filter((m) => m.elapsedDays > 0).length,
+      months,
+      duration: {
+        recorded: allDuration.length,
+        missing: inYear.length - allDuration.length,
+        total: allDuration.length ? dSum : null,
+        avg: allDuration.length ? dSum / allDuration.length : null,
+        coveragePct: inYear.length ? (allDuration.length / inYear.length) * 100 : null,
+        longest: longestWorkout
+      },
+      calories: {
+        recorded: allCalories.length,
+        missing: inYear.length - allCalories.length,
+        total: allCalories.length ? cSum : null,
+        avg: allCalories.length ? cSum / allCalories.length : null,
+        coveragePct: inYear.length ? (allCalories.length / inYear.length) * 100 : null
+      },
+      avgSessionsPerWeek: elapsedDays > 0 ? inYear.length / (elapsedDays / 7) : null,
+      longestStreak: longestStreakInSet(activeSet),
+      currentStreak,
+      weekdayDistribution,
+      mostActiveWeekday,
+      mostActiveMonth,
+      weekStartsOn,
+      weekdayLabels: order.map((idx) => shortByIdx[idx])
+    };
+  }
+
+  /** Summary of one date-bounded range, including per-month values. */
+  function summarizeWorkoutRange(workouts, year, startISO, endISO, monthCount) {
+    const rows = (workouts || []).filter((w) => w && typeof w.date === "string" && validISODate(w.date) &&
+      yearOf(w.date) === year && w.date >= startISO && w.date <= endISO);
+    const days = new Set(rows.map((w) => w.date));
+    const monthRows = Array.from({ length: monthCount }, () => []);
+    for (const w of rows) {
+      const mi = monthOf(w.date) - 1;
+      if (mi >= 0 && mi < monthCount) monthRows[mi].push(w);
+    }
+    let dSum = 0, dCount = 0, cSum = 0, cCount = 0;
+    for (const w of rows) {
+      const d = validOptionalNumber(w.duration);
+      if (d != null) { dSum += d; dCount++; }
+      const c = validOptionalNumber(w.calories);
+      if (c != null) { cSum += c; cCount++; }
+    }
+    const months = monthRows.map((mr, i) => {
+      let mdSum = 0, mdCount = 0, mcSum = 0, mcCount = 0;
+      for (const w of mr) {
+        const d = validOptionalNumber(w.duration);
+        if (d != null) { mdSum += d; mdCount++; }
+        const c = validOptionalNumber(w.calories);
+        if (c != null) { mcSum += c; mcCount++; }
+      }
+      return {
+        month: i + 1,
+        label: MONTHS_SHORT[i],
+        workouts: mr.length,
+        activeDays: new Set(mr.map((w) => w.date)).size,
+        duration: mdCount ? mdSum : null,
+        calories: mcCount ? mcSum : null,
+        durationRecorded: mdCount,
+        caloriesRecorded: mcCount
+      };
+    });
+    return {
+      start: startISO,
+      end: endISO,
+      workouts: rows.length,
+      activeDays: days.size,
+      duration: { sum: dCount ? dSum : null, recorded: dCount, avg: dCount ? dSum / dCount : null },
+      calories: { sum: cCount ? cSum : null, recorded: cCount, avg: cCount ? cSum / cCount : null },
+      months
+    };
+  }
+
+  /**
+   * Compare two years over equivalent elapsed periods. If yearA is the current
+   * year, both sides stop at the same month/day; complete years compare full
+   * Jan 1 - Dec 31 ranges. Percentage change is null when the baseline is 0.
+   */
+  function compareYearsEquivalent(workouts, yearA, yearB, throughISO) {
+    const ref = todayISO();
+    const refYear = yearOf(ref);
+    const endA = validISODate(throughISO) ? throughISO
+      : (yearA === refYear ? ref : yearA + "-12-31");
+    const monthA = monthOf(endA);
+    const dayA = dayOf(endA);
+    const endB = String(yearB).padStart(4, "0") + "-" + String(monthA).padStart(2, "0") + "-" +
+      String(Math.min(dayA, daysInMonth(yearB, monthA))).padStart(2, "0");
+    const startA = yearA + "-01-01";
+    const startB = yearB + "-01-01";
+    const monthsToShow = monthA;
+    const a = summarizeWorkoutRange(workouts, yearA, startA, endA, monthsToShow);
+    const b = summarizeWorkoutRange(workouts, yearB, startB, endB, monthsToShow);
+    const cumA = { workouts: 0, duration: 0, calories: 0 };
+    const cumB = { workouts: 0, duration: 0, calories: 0 };
+    const months = [];
+    for (let i = 0; i < monthsToShow; i++) {
+      cumA.workouts += a.months[i].workouts;
+      cumB.workouts += b.months[i].workouts;
+      cumA.duration += a.months[i].duration || 0;
+      cumB.duration += b.months[i].duration || 0;
+      cumA.calories += a.months[i].calories || 0;
+      cumB.calories += b.months[i].calories || 0;
+      months.push({
+        m: i + 1,
+        label: MONTHS_SHORT[i],
+        a: { workouts: a.months[i].workouts, days: a.months[i].activeDays, duration: a.months[i].duration, calories: a.months[i].calories },
+        b: { workouts: b.months[i].workouts, days: b.months[i].activeDays, duration: b.months[i].duration, calories: b.months[i].calories },
+        cumA: { workouts: cumA.workouts, duration: cumA.duration, calories: cumA.calories },
+        cumB: { workouts: cumB.workouts, duration: cumB.duration, calories: cumB.calories }
+      });
+    }
+    const row = (va, vb) => {
+      const diff = va != null && vb != null ? va - vb : null;
+      const pct = va != null && vb != null ? pctChange(va, vb) : null;
+      return { a: va, b: vb, diff, pct };
+    };
+    const totals = {
+      workouts: row(a.workouts, b.workouts),
+      days: row(a.activeDays, b.activeDays),
+      duration: row(a.duration.sum, b.duration.sum),
+      calories: row(a.calories.sum, b.calories.sum),
+      avgDuration: row(a.duration.avg, b.duration.avg),
+      avgCalories: row(a.calories.avg, b.calories.avg)
+    };
+    return {
+      yearA,
+      yearB,
+      rangeA: { start: startA, end: endA },
+      rangeB: { start: startB, end: endB },
+      partialA: endA < yearA + "-12-31",
+      partialB: endB < yearB + "-12-31",
+      months,
+      totals,
+      coverageA: { duration: a.duration.recorded, calories: a.calories.recorded, workouts: a.workouts },
+      coverageB: { duration: b.duration.recorded, calories: b.calories.recorded, workouts: b.workouts }
+    };
+  }
+
+  /**
+   * Body-composition snapshot from normalized, dated records. Missing sex is
+   * never defaulted; body-fat classification is omitted unless the user
+   * explicitly supplied sex and all required circumference readings exist.
+   */
+  function bodyCompositionSnapshot(measurements, settings, year) {
+    const stt = settings || {};
+    const inYear = (measurements || []).filter((m) => m && typeof m.date === "string" && validISODate(m.date) &&
+      (year == null || yearOf(m.date) === year));
+    const stats = measurementStats(inYear);
+    const byType = new Map(stats.map((s) => [String(s.type).toLowerCase(), s]));
+    const latestVal = (type) => {
+      const s = byType.get(String(type).toLowerCase());
+      return s && s.latest ? { value: Number(s.latest.value), unit: s.unit || s.latest.unit || "", date: s.latest.date } : null;
+    };
+    const wRec = latestVal("Weight");
+    const hRec = latestVal("Height");
+    const weightKg = wRec ? toKg(wRec.value, wRec.unit) : null;
+    let heightCm = hRec ? toCm(hRec.value, hRec.unit) : null;
+    let heightSource = hRec ? "measurement" : null;
+    if (heightCm == null && stt.height != null) {
+      heightCm = toCm(stt.height, stt.heightUnit || "cm");
+      if (heightCm != null) heightSource = "profile";
+    }
+    const bmi = weightKg != null && heightCm != null ? calcBMI(heightCm, weightKg) : null;
+    const bmiCat = bmi != null ? bmiCategory(bmi) : null;
+    const sex = stt.sex === "male" || stt.sex === "female" ? stt.sex : null;
+    const neckRec = latestVal("Neck");
+    const waistRec = latestVal("Waist");
+    const hipsRec = latestVal("Hips");
+    const neckCm = neckRec ? toCm(neckRec.value, neckRec.unit) : null;
+    const waistCm = waistRec ? toCm(waistRec.value, waistRec.unit) : null;
+    const hipsCm = hipsRec ? toCm(hipsRec.value, hipsRec.unit) : null;
+    const needsHips = sex === "female";
+    const canBodyFat = !!sex && heightCm != null && neckCm != null && waistCm != null && (!needsHips || hipsCm != null);
+    const bodyFat = canBodyFat ? calcNavyBodyFat(sex, heightCm, neckCm, waistCm, needsHips ? hipsCm : null) : null;
+    const bodyFatCategory = bodyFat != null ? bodyCompClass(sex, bmi, bodyFat) : null;
+    const fatMassKg = weightKg != null && bodyFat != null ? weightKg * (bodyFat / 100) : null;
+    const leanMassKg = weightKg != null && bodyFat != null ? weightKg - fatMassKg : null;
+    const waistToHeight = waistCm != null && heightCm != null && heightCm > 0 ? waistCm / heightCm : null;
+    const missing = [];
+    if (weightKg == null) missing.push("weight");
+    if (heightCm == null) missing.push("height");
+    if (!sex) {
+      missing.push("sex (optional profile field; required only for a body-fat estimate)");
+    } else {
+      if (neckCm == null) missing.push("neck circumference");
+      if (waistCm == null) missing.push("waist circumference");
+      if (needsHips && hipsCm == null) missing.push("hips circumference");
+    }
+    return {
+      weight: wRec ? { value: wRec.value, unit: wRec.unit, kg: weightKg, date: wRec.date } : null,
+      height: heightCm != null ? { value: heightCm, unit: "cm", date: hRec ? hRec.date : null, source: heightSource } : null,
+      bmi,
+      bmiCategory: bmiCat ? bmiCat.label : null,
+      sexProvided: sex != null,
+      bodyFat,
+      bodyFatCategory: bodyFatCategory ? bodyFatCategory.label : null,
+      fatMassKg,
+      leanMassKg,
+      waistToHeight,
+      missing,
+      isEstimate: true
+    };
+  }
+
   window.Focus = window.Focus || {};
   window.Focus.Stats = {
     MONTHS_SHORT, MONTHS_LONG,
@@ -1311,7 +1722,7 @@
     dayAggregates, workoutDays, streaks, weeklyStats, monthlyStats, yearlyStats, compareYears,
     validISODate,
     periodRecoveryStats, trainingRecoveryStats, trainingRecoveryMonthStats, workoutHistoryStats, bestTrainingDay, monthRange,
-    typeBreakdown, measurementStats, latestMeasurementInMonth, latestNOfType,
+    typeBreakdown, measurementStats, normalizeMeasurementRecords, measurementUnitKind, latestMeasurementInMonth, latestNOfType,
     weekdayTypeStacks, monthlyAvgDuration, intensityForCalories,
     toCm, toKg, convertTo, latestOfType, calcBMI, bmiCategory, navyNeeds,
     calcNavyBodyFat, bodyCompClass, bfInfoRanges,
@@ -1319,6 +1730,7 @@
     measurementInsights, consistencyInsights, chartCaptions, execSummary, keyTakeaways, yearActivityGrid,
     monthDayMap, availableYears, workoutYears, longestStreakInSet, longestRestStreak, restStreakEnd, backupReminderDue, REMINDER_UNIT_DAYS, dailyGoalStatus,
     weekStartIndex, weekStartOffset, weekdayLabels,
+    workoutReportAnalytics, compareYearsEquivalent, bodyCompositionSnapshot,
     fmtNum, fmtDuration, fmtCal, fmtDelta, prettyDate, shortDate, weekdayName
   };
 })();
