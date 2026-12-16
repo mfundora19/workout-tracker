@@ -778,6 +778,7 @@
         "<div class=\"mw-row-main\"><div><b>" + esc(g.name) + "</b>" +
         (g.archived ? " <span class=\"badge mw-arch-badge\">Archived</span>" : "") +
         "<p class=\"desc\">" + groupMetaHTML(g) + (use.plans.length ? " · in " + use.plans.length + " plan" + (use.plans.length === 1 ? "" : "s") : "") + "</p>" +
+        (g.description ? "<p class=\"desc mw-group-desc\">" + esc(g.description) + "</p>" : "") +
         (preview ? "<p class=\"desc mw-preview\">" + preview + "</p>" : "") + "</div>" +
         "<div class=\"mw-row-actions\">" +
         "<button class=\"mini-btn\" data-action=\"mw-gr-open\" data-id=\"" + esc(g.id) + "\" title=\"Open editor\">" + icon("pencil") + "</button>" +

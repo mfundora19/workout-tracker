@@ -11,13 +11,13 @@
 <script src="../lib/jspdf.umd.min.js"></script>
 <script src="../lib/fonts/fonts.js"></script>
 <script src="../js/seed-data.js"></script>
-<script src="../js/exercise-library.js?v=3"></script>
+<script src="../js/exercise-library.js?v=4"></script>
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=3"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=1"></script>
   <script src="../js/myWorkouts/validation.js?v=2"></script>
   <script src="../js/myWorkouts/models.js?v=2"></script>
-  <script src="../js/store.js?v=25"></script>
+  <script src="../js/store.js?v=28"></script>
   <script src="../js/myWorkouts/service.js?v=2"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=17"></script>
@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=5"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=13"></script>
+  <script src="../js/ui/views/myworkouts.js?v=14"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -86,7 +86,7 @@ function dump() {
 
     // --- built-in exercise starter library (seeded once on boot) ---
     const libDefs = (window.FocusExerciseLibrary && window.FocusExerciseLibrary.exercises) || [];
-    ok("starter library ships 67 curated exercises", libDefs.length === 67, "got " + libDefs.length);
+    ok("starter library ships 66 curated exercises", libDefs.length === 66, "got " + libDefs.length);
     const libNorm = function (n) { return Focus.MyWorkoutsValidation.normalizeExerciseName(n); };
     ok("starter library names are unique", new Set(libDefs.map(function (d) { return libNorm(d.name); })).size === libDefs.length);
     const libMissing = libDefs.filter(function (d) {
@@ -97,14 +97,23 @@ function dump() {
     ok("bench press carries muscles, difficulty and barbell note",
       !!libBench && libBench.muscles.indexOf("Chest") !== -1 && libBench.difficulty === 3 && /barbell/i.test(libBench.notes || ""),
       JSON.stringify(libBench && { muscles: libBench.muscles, difficulty: libBench.difficulty, notes: libBench.notes }));
-    const libCindy = Focus.Store.mwExercises.find(function (x) { return x.name === "Cindy Challenge"; });
-    ok("Cindy Challenge carries the circuit notes",
-      !!libCindy && /5 pull-ups, 10 push-ups and 15 squats/i.test(libCindy.notes || "") && /20 minutes/i.test(libCindy.notes || ""),
-      JSON.stringify(libCindy && libCindy.notes));
+    ok("Cindy Challenge is not an individual exercise", !Focus.Store.mwExercises.some(function (x) { return x.name === "Cindy Challenge"; }));
+    const libGroups = (window.FocusExerciseLibrary && window.FocusExerciseLibrary.groups) || [];
+    const libCindyGroup = Focus.Store.mwGroups.find(function (g) { return g.name === "Cindy Challenge"; });
+    const libCindyItems = libCindyGroup ? libCindyGroup.items.map(function (it) { var ex = Focus.Store.mwGetExercise(it.exerciseId); return ex ? ex.name : "Missing"; }).join("|") : "";
+    const libCindyReps = libCindyGroup ? libCindyGroup.items.map(function (it) { return it.reps; }).join("|") : "";
+    ok("Cindy Challenge is a starter workout group with its exercises",
+      libGroups.length === 1 && !!libCindyGroup && libCindyItems === "Pull Up|Push Up|Squat" && libCindyReps === "5|10|15",
+      JSON.stringify({ groups: libGroups.length, items: libCindyItems, reps: libCindyReps }));
+    ok("Cindy Challenge group carries the circuit description",
+      !!libCindyGroup && /5 pull-ups, 10 push-ups and 15 squats/i.test(libCindyGroup.description || "") && /20 minutes/i.test(libCindyGroup.description || ""),
+      JSON.stringify(libCindyGroup && libCindyGroup.description));
     const libLongNames = libDefs.filter(function (d) { return String(d.name).trim().split(/\s+/).length > 3; });
     ok("starter names stay within 3 words", libLongNames.length === 0, JSON.stringify(libLongNames.map(function (d) { return d.name; })));
     const libReseed = await Focus.Store.seedExerciseLibrary();
     ok("library re-seed adds nothing", libReseed.added === 0, "added=" + libReseed.added);
+    const libGrReseed = await Focus.Store.seedWorkoutGroups();
+    ok("workout group re-seed adds nothing", libGrReseed.added === 0 && libGrReseed.removedLegacy === 0, JSON.stringify(libGrReseed));
     const libBenchOrigNotes = libBench.notes;
     await Focus.MyWorkouts.updateExercise(libBench.id, { notes: "user note keeps" });
     const libReseed2 = await Focus.Store.seedExerciseLibrary();

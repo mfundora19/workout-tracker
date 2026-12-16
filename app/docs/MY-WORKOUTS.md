@@ -28,10 +28,13 @@ instructions and personal notes are optional.
   touches group- or plan-level sets/reps/duration/weight.
 - **Deleting** a referenced exercise is blocked with the list of places that
   use it; archiving keeps all references working.
-- **Starter library:** 67 curated exercises (`app/js/exercise-library.js`)
-  are seeded on boot (`Store.seedExerciseLibrary`). Entries missing from
-  the library are added by normalized name; user edits are never
-  overwritten and re-seeds add nothing. Covered by smoke tests.
+- **Starter library:** 66 curated exercises (`app/js/exercise-library.js`)
+  are seeded on boot (`Store.seedExerciseLibrary`). The file also ships the
+  **Cindy Challenge** starter workout group (`Store.seedWorkoutGroups` —
+  Pull Up 5 reps, Push Up 10 reps, Squat 15 reps; circuit description
+  included). Entries missing from the library are added by normalized name;
+  user edits are never overwritten and re-seeds add nothing. Covered by
+  smoke tests.
 
 ## 2. Workout Groups — reusable combinations
 

@@ -6,7 +6,7 @@
  * once; user edits are never overwritten. Works fully offline.
  * ========================================================================= */
 window.FocusExerciseLibrary = {
-  version: 3,
+  version: 4,
   exercises: [
     {
       id: "lib-pull-up",
@@ -668,15 +668,19 @@ window.FocusExerciseLibrary = {
       instructions: "Lie on one side with the elbow under the shoulder. Lift the hips until the body forms a straight line. Hold 20-45 seconds, then switch sides.",
       notes: "Keep the hips stacked and breathe steadily; drop to the knee to make it easier."
     },
+  ],
+  groups: [
     {
-      id: "lib-cindy-challenge",
+      id: "lib-group-cindy-challenge",
       name: "Cindy Challenge",
-      description: "Bodyweight benchmark workout: 20-minute AMRAP of pull-ups, push-ups and squats.",
+      description: "Tom Holland's workout (also known as CrossFit Cindy): 5 pull-ups, 10 push-ups and 15 squats is one round. Repeat for 20 minutes total and see how many rounds you can do.",
       muscles: ["Cardio", "Back", "Chest", "Legs", "Shoulders", "Core"],
       difficulty: 4,
-      equipment: "Pull-up bar",
-      instructions: "Do 5 pull-ups, 10 push-ups and 15 squats. That is one round. Repeat the round for 20 minutes total and count how many rounds you complete.",
-      notes: "Tom Holland's workout (also known as CrossFit Cindy): 5 pull-ups, 10 push-ups and 15 squats is one round. Repeat for 20 minutes total and see how many rounds you can do."
+      items: [
+        { exerciseName: "Pull Up", sets: null, mode: "reps", reps: 5 },
+        { exerciseName: "Push Up", sets: null, mode: "reps", reps: 10 },
+        { exerciseName: "Squat", sets: null, mode: "reps", reps: 15 }
+      ]
     }
   ]
 };
