@@ -203,6 +203,7 @@
     Focus.UI.openModal("\n      <h2>" + (isGroup ? "Add a workout group" : "Add a standalone exercise") + "</h2>\n      <p class=\"modal-sub\">" + esc(scopeDayName(planId, dayIndex)) + "</p>\n      <form id=\"mwDayAddForm\">\n        <div class=\"field\"><label for=\"mwDayAddSearch\">Search</label>\n          <input class=\"input\" id=\"mwDayAddSearch\" type=\"search\" placeholder=\"Type to filter\" autocomplete=\"off\"></div>\n        <div id=\"mwDayAddPick\">" + (isGroup ? "" : "<input type=\"hidden\" id=\"mwDayExId\" value=\"\">") + "</div>\n        <div id=\"mwDayAddResults\" class=\"mw-addresults\"></div>" +
         (isGroup ? "" : "<div class=\"field\" id=\"mwDayExCfgWrap\" hidden><label>Settings for this plan <span class=\"mw-opt\">(optional)</span></label>" + exConfigFieldsHTML("mwDayEx") + "</div>") +
         scopeShellHTML("", isGroup ? "Add to day" : "Add exercise") + "\n      </form>", {
+      wide: !isGroup, // plan exercise settings need the roomy row layout; the group picker stays compact
       onOpen: function () {
         refreshDayAddResults(planId, isGroup, "");
         document.getElementById("mwDayAddSearch").addEventListener("input", function (e) {
@@ -308,6 +309,7 @@
     var ex = MW().getExercise(it.refId);
     Focus.UI.openModal("\n      <h2>Edit plan exercise</h2>\n      <p class=\"modal-sub\">" + esc((ex ? ex.name : "Exercise") + " - " + scopeDayName(planId, dayIndex)) + ". Library stays untouched.</p>\n      <form id=\"mwDayEditForm\">" + exConfigFieldsHTML("mwDayEdit", it.config || {}) +
         scopeShellHTML("", "Save settings") + "\n      </form>", {
+      wide: true, // plan exercise settings need the roomy row layout
       onOpen: function () { wireExModeToggle("mwDayEdit"); wireScopeConfirm(); },
       onSubmit: function (f, ctl) {
         var cfg = readExConfig(f, "mwDayEdit");
@@ -430,6 +432,7 @@
     var entries = it.instance.items.slice().sort(function (a, b) { return a.order - b.order; });
     Focus.UI.openModal("\n      <h2>Customize group copy</h2>\n      <p class=\"modal-sub\">" + esc((it.instance.groupName || "Group") + " - " + scopeDayName(planId, dayIndex)) + ". This edits only this plan's copy — the reusable group stays untouched.</p>\n      <form id=\"mwInstForm\">\n        <div class=\"field\"><label>Exercises in this copy</label>\n          <input class=\"input mw-searchrow\" id=\"mwInstAddSearch\" type=\"search\" placeholder=\"Find an exercise to add\" autocomplete=\"off\">\n          <div id=\"mwInstAddResults\" class=\"mw-addresults\"></div>\n          <div id=\"mwInstEntries\">" + entries.map(function (e) { return instanceRowHTML(e, lib); }).join("") + "</div>\n          <p class=\"mw-hint\" id=\"mwInstEmptyHint\"" + (entries.length ? " hidden" : "") + ">Empty copy — the group shows nothing on this day. Add exercises above.</p>\n        </div>" +
         scopeShellHTML("", "Save customization") + "\n      </form>", {
+      wide: true, // exercise rows need the roomy layout
       onOpen: function () {
         refreshInstAddResults(itemId, "");
         document.getElementById("mwInstAddSearch").addEventListener("input", function (e) { refreshInstAddResults(itemId, e.target.value); });
@@ -854,6 +857,7 @@
     if (id && !g) { Focus.UI.toast("This group no longer exists.", "warn"); return; }
     editingGroupId = id || null;
     Focus.UI.openModal(groupEditorHTML(g), {
+      wide: true, // exercise rows (sets/mode/reps-or-seconds/weight+unit) need the room
       onOpen: function () {
         wireDiffRange(document, "mwGrDifficulty");
         refreshGrAddResults();
