@@ -15,7 +15,6 @@
   const ICONS = Focus.UI.ICONS;
   const typeStyle = Focus.UI.typeStyle;
   const fmtTypePct = Focus.UI.fmtTypePct;
-  const yearHeatGrid = Focus.UI.yearHeatGrid;
 
   /* =====================================================================
    * ANALYTICS
