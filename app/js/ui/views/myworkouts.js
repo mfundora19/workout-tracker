@@ -217,7 +217,8 @@
       if (!pendingScope) return;
       var box = document.getElementById("mwScopeConfirm");
       if (box) box.hidden = true;
-      submitDayMutation(pendingScope.planId, pendingScope.dayIndex, pendingScope.mut, pendingScope.ctl, true, pendingScope.opts);
+      if (pendingScope.muts) submitDayMutations(pendingScope.planId, pendingScope.dayIndex, pendingScope.muts, pendingScope.ctl, true, pendingScope.opts);
+      else submitDayMutation(pendingScope.planId, pendingScope.dayIndex, pendingScope.mut, pendingScope.ctl, true, pendingScope.opts);
       pendingScope = null;
     });
   }
@@ -244,6 +245,43 @@
     });
   }
 
+  function submitDayMutations(planId, dayIndex, muts, ctl, confirmed, opts) {
+    opts = opts || {};
+    muts = muts || [];
+    var box = document.getElementById("mwPermBox");
+    var permanent = !!(box && box.checked);
+    var err = document.getElementById("mwScopeError");
+    if (confirmed) muts = muts.map(function (m) { return Object.assign({}, m, { confirmed: true }); });
+    var total = muts.length;
+    var doneCount = 0;
+    function run(i) {
+      if (i >= total) {
+        if (!opts.stayOpen) ctl.close();
+        Focus.UI.toast(opts.toast || (permanent ? "Saved to the Weekly Plan" : "Saved for this week only"));
+        if (typeof opts.onSuccess === "function") opts.onSuccess({ ok: true, permanent: permanent, count: total });
+        return;
+      }
+      return MW().saveDayMutation(planId, dayIndex, muts[i], permanent).then(function (res) {
+        if (!res.ok && res.needsConfirm) {
+          pendingScope = { planId: planId, dayIndex: dayIndex, muts: muts.slice(i), ctl: ctl, opts: opts };
+          var msg = document.getElementById("mwScopeConfirmMsg");
+          var warn = document.getElementById("mwScopeConfirm");
+          if (msg) msg.textContent = res.message;
+          if (warn) warn.hidden = false;
+          return;
+        }
+        if (!res.ok) {
+          if (err) { err.textContent = res.message; err.hidden = false; }
+          if (doneCount > 0 && typeof opts.onSuccess === "function") opts.onSuccess({ ok: true, partial: true, permanent: permanent, count: doneCount });
+          return;
+        }
+        doneCount++;
+        return run(i + 1);
+      });
+    }
+    return run(0);
+  }
+
   function scopeDayName(planId, dayIndex) {
     var p = MW().getPlan(planId);
     var D = Focus.MyWorkoutsDates;
@@ -251,11 +289,32 @@
     return (p ? p.name : "Plan") + " - " + dn;
   }
 
-  function renderGroupPick(pick, name) {
+  function getGroupPickIds(pick) {
+    if (!pick) return [];
+    var ids = [];
+    try { ids = JSON.parse(pick.dataset.groupIds || "[]"); } catch (e) { ids = []; }
+    return Array.isArray(ids) ? ids.filter(function (id) { return typeof id === "string" && id; }) : [];
+  }
+
+  function setGroupPickIds(pick, ids) {
     if (!pick) return;
-    if (name) {
+    if (ids && ids.length) pick.dataset.groupIds = JSON.stringify(ids);
+    else delete pick.dataset.groupIds;
+  }
+
+  function renderGroupPick(pick, ids) {
+    if (!pick) return;
+    ids = Array.isArray(ids) ? ids : (ids ? [ids] : []);
+    if (ids.length) {
       pick.classList.add("has-pick");
-      pick.innerHTML = "<span class=\"mw-dayadd-picked-label\">Selected group</span><span class=\"mw-dayadd-picked-name\">✓ " + esc(name) + "</span>";
+      var chips = ids.map(function (id) {
+        var g = null;
+        try { g = MW().getGroup(id); } catch (e) { /* keep the id visible */ }
+        return "<span class=\"mw-dayadd-chip\">✓ " + esc(g ? g.name : id) + "</span>";
+      }).join("");
+      pick.innerHTML = "<span class=\"mw-dayadd-picked-label\">" +
+        (ids.length === 1 ? "Selected group" : "Selected groups (" + ids.length + ")") +
+        "</span><span class=\"mw-dayadd-picked-chips\">" + chips + "</span>";
     } else {
       pick.classList.remove("has-pick");
       pick.innerHTML = "<span class=\"mw-dayadd-picked-label\">Selected</span><span class=\"mw-dayadd-picked-empty\">No group selected yet</span>";
@@ -264,12 +323,12 @@
 
   function openDayAdd(planId, dayIndex, kind) {
     var isGroup = kind === "group";
-    Focus.UI.openModal("\n      <h2>" + (isGroup ? "Add a workout group" : "Add a standalone exercise") + "</h2>\n      <p class=\"modal-sub\">" + esc(scopeDayName(planId, dayIndex)) + (isGroup ? ". Pick a group and add it; the window stays open so you can add more." : "") + "</p>\n      <form id=\"mwDayAddForm\" data-plan=\"" + esc(planId) + "\" data-day=\"" + dayIndex + "\">\n        <div class=\"field\"><label for=\"mwDayAddSearch\">Search</label>\n          <input class=\"input\" id=\"mwDayAddSearch\" type=\"search\" placeholder=\"Type to filter\" autocomplete=\"off\"></div>\n        <div id=\"mwDayAddPick\" class=\"mw-dayadd-picked\">" + (isGroup ? "" : "<input type=\"hidden\" id=\"mwDayExId\" value=\"\">") + "</div>\n        <div id=\"mwDayAddResults\" class=\"mw-addresults\"></div>" +
+    Focus.UI.openModal("\n      <h2>" + (isGroup ? "Add a workout group" : "Add a standalone exercise") + "</h2>\n      <p class=\"modal-sub\">" + esc(scopeDayName(planId, dayIndex)) + (isGroup ? ". Pick one or more groups and add them together; the window stays open so you can add more." : "") + "</p>\n      <form id=\"mwDayAddForm\" data-plan=\"" + esc(planId) + "\" data-day=\"" + dayIndex + "\">\n        <div class=\"field\"><label for=\"mwDayAddSearch\">Search</label>\n          <input class=\"input\" id=\"mwDayAddSearch\" type=\"search\" placeholder=\"Type to filter\" autocomplete=\"off\"></div>\n        <div id=\"mwDayAddPick\" class=\"mw-dayadd-picked\">" + (isGroup ? "" : "<input type=\"hidden\" id=\"mwDayExId\" value=\"\">") + "</div>\n        <div id=\"mwDayAddResults\" class=\"mw-addresults\"></div>" +
         (isGroup ? "" : "<div class=\"field\" id=\"mwDayExCfgWrap\" hidden><label>Settings for this plan <span class=\"mw-opt\">(optional)</span></label>" + exConfigFieldsHTML("mwDayEx") + "</div>") +
         scopeShellHTML("", isGroup ? "Add to day" : "Add exercise") + "\n      </form>", {
       wide: !isGroup, // plan exercise settings need the roomy row layout; the group picker stays compact
       onOpen: function () {
-        if (isGroup) renderGroupPick(document.getElementById("mwDayAddPick"), "");
+        if (isGroup) renderGroupPick(document.getElementById("mwDayAddPick"), []);
         refreshDayAddResults(planId, dayIndex, isGroup, "");
         document.getElementById("mwDayAddSearch").addEventListener("input", function (e) {
           refreshDayAddResults(planId, dayIndex, isGroup, e.target.value);
@@ -279,20 +338,24 @@
       onSubmit: function (f, ctl) {
         var err = f.querySelector("#mwScopeError");
         if (isGroup) {
-          var gid = f.querySelector("#mwDayAddPick").dataset.groupId;
-          if (!gid) { err.textContent = "Pick a group from the list first."; err.hidden = false; return; }
-          var gitem = MW().buildGroupDayItem(gid);
-          if (!gitem) { err.textContent = "This group no longer exists."; err.hidden = false; return; }
+          var selectedIds = getGroupPickIds(f.querySelector("#mwDayAddPick"));
+          if (!selectedIds.length) { err.textContent = "Pick one or more groups from the list first."; err.hidden = false; return; }
+          var muts = [];
+          for (var gi = 0; gi < selectedIds.length; gi++) {
+            var gitem = MW().buildGroupDayItem(selectedIds[gi]);
+            if (!gitem) { err.textContent = "One of the selected groups no longer exists."; err.hidden = false; return; }
+            muts.push({ op: "add-item", payload: { item: gitem }, target: "day" });
+          }
           var searchEl = f.querySelector("#mwDayAddSearch");
-          submitDayMutation(planId, dayIndex, { op: "add-item", payload: { item: gitem }, target: "day" }, ctl, false, {
+          submitDayMutations(planId, dayIndex, muts, ctl, false, {
             stayOpen: true,
-            toast: "Group added to this day",
-            onSuccess: function () {
+            toast: muts.length === 1 ? "Group added to this day" : (muts.length + " groups added to this day"),
+            onSuccess: function (res) {
               var pickNow = document.getElementById("mwDayAddPick");
-              if (pickNow) { delete pickNow.dataset.groupId; pickNow.dataset.name = ""; renderGroupPick(pickNow, ""); }
+              if (pickNow) { setGroupPickIds(pickNow, []); renderGroupPick(pickNow, []); }
               refreshDayAddResults(planId, dayIndex, true, searchEl ? searchEl.value : "");
               var errNow = document.getElementById("mwScopeError");
-              if (errNow) { errNow.hidden = true; errNow.textContent = ""; }
+              if (errNow && !(res && res.partial)) { errNow.hidden = true; errNow.textContent = ""; }
             }
           });
           return;
@@ -326,11 +389,11 @@
         } catch (e) { /* keep the picker usable */ }
       }
       var pick = document.getElementById("mwDayAddPick");
-      var selectedId = pick ? (pick.dataset.groupId || "") : "";
+      var selectedIds = getGroupPickIds(pick);
       rows = MW().groups().filter(function (g) { return !query || g.name.toLowerCase().indexOf(query) !== -1; })
         .map(function (g) {
           var isAdded = !!added[g.id];
-          var selected = !isAdded && selectedId === g.id;
+          var selected = !isAdded && selectedIds.indexOf(g.id) !== -1;
           return '<button type="button" class="mw-addrow' + (isAdded ? " is-added" : "") + (selected ? " is-selected" : "") + '"' +
             (isAdded
               ? ' disabled aria-disabled="true" title="Already in this day"'
@@ -363,15 +426,12 @@
         } catch (e) { /* fall through */ }
       }
       if (already) return;
-      if (pick.dataset.groupId === refId) {
-        delete pick.dataset.groupId;
-        pick.dataset.name = "";
-        renderGroupPick(pick, "");
-      } else {
-        pick.dataset.groupId = refId;
-        pick.dataset.name = name || "";
-        renderGroupPick(pick, name || refId);
-      }
+      var ids = getGroupPickIds(pick);
+      var pos = ids.indexOf(refId);
+      if (pos !== -1) ids.splice(pos, 1);
+      else ids.push(refId);
+      setGroupPickIds(pick, ids);
+      renderGroupPick(pick, ids);
       var search = document.getElementById("mwDayAddSearch");
       refreshDayAddResults(planId, dayIndex, true, search ? search.value : "");
       return;
