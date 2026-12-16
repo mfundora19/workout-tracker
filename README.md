@@ -260,9 +260,15 @@ python app/tools/bump-version.py
 ```
 
 The script fingerprints the source files, compares them with the last run and
-classifies the combined change itself — **major** for a big rework (a large
-amount of churn, never bumped lightly), **minor** for a solid change, **patch**
-for a small touch-up — then updates `app/js/version.js` and prints what it found.
-The version keeps to the project's limits: the **minor** digit never passes 20
-and the **patch** digit never passes 100; at those ceilings the next bump rolls
-into a major / minor respectively.
+classifies the combined change itself — **minor** for any bigger change
+(a feature, a noticeable change, a rework), **patch** for a small touch-up —
+then updates `app/js/version.js` and prints what it found. Automatic bumps
+never go above minor. A **major** bump is only done by hand, for an important
+feature or a new deploy:
+
+```
+python app/tools/bump-version.py --major
+```
+
+The **patch** digit never passes 100; at that ceiling the next bump rolls
+into a minor.

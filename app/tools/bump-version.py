@@ -4,22 +4,25 @@
 Run after making changes to the program (from the project root):
 
     python app/tools/bump-version.py
+    python app/tools/bump-version.py --major   # important feature or new deploy
 
 It fingerprints every source file, compares with the last run, classifies the
-combined change as major / minor / patch, bumps the version shown in
+combined change as minor / patch, bumps the version shown in
 Settings > About (app/js/version.js) and records the new fingerprint.
 
-Classification (tweak the thresholds at the top if they don't match taste):
-  * major (X.y.z) — a genuinely big change: a large amount of code churned.
-    The major digit is never bumped lightly.
-  * minor (x.Y.z) — a solid feature or noticeable change.
-  * patch (x.y.Z) — a small touch-up (a CSS tweak, a one-liner).
+Classification:
+  * patch (x.y.Z) — a small change (a CSS tweak, a one-liner, a small fix).
+  * minor (x.Y.z) — any bigger change (a feature, a noticeable change, a rework).
+    Automatic bumps never go above minor; the minor digit grows freely.
+  * major (X.y.z) — only by hand with --major: an important feature or a new
+    deploy. Never automatic.
 
 Rollovers keep the digits inside the agreed limits:
-  * the minor digit never passes 20  (the 21st minor bump rolls into a major)
+  * the minor digit grows freely while major is 0 (0.21.0, 0.22.0, ...)
   * the patch digit never passes 100 (the 101st patch rolls into a minor)
 """
 
+import argparse
 import glob
 import hashlib
 import json
@@ -35,10 +38,11 @@ STATE_FILE = os.path.join(ROOT, "app", "tools", ".version-state.json")
 # --- classification thresholds -----------------------------------------
 # "Churn" = sum over changed files of |new bytes - old bytes|, plus a small
 # bonus per touched file so editing many files counts for more than a one-liner.
-MAJOR_CHURN = 12000   # a substantial feature / big rework
+# Churn only decides between patch (small change) and minor (any bigger
+# change). A major bump is never automatic — pass --major for an important
+# feature or a new deploy.
 MINOR_CHURN = 1000    # a solid change
 PER_FILE_BONUS = 150
-MINOR_MAX = 20        # the minor digit never passes this value
 PATCH_MAX = 100       # the patch digit never passes this value
 
 # Source files the version tracks — everything the user edits to change the
@@ -100,19 +104,19 @@ def bump(ver, kind):
     if kind == "major":
         return (major + 1, 0, 0)
     if kind == "minor":
-        if minor >= MINOR_MAX:
-            return (major + 1, 0, 0)
         return (major, minor + 1, 0)
     # patch
     if patch >= PATCH_MAX:
-        minor += 1
-        if minor > MINOR_MAX:
-            return (major + 1, 0, 0)
-        return (major, minor, 0)
+        return (major, minor + 1, 0)
     return (major, minor, patch + 1)
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Bump the Focus app version.")
+    parser.add_argument("--major", action="store_true",
+                        help="important feature or new deploy: bump X in X.y.z")
+    args = parser.parse_args(argv)
+
     files = tracked_files()
     snapshot = {rel: fingerprint(path) for rel, path in sorted(files.items())}
 
@@ -149,7 +153,7 @@ def main():
         print("No changes since the last bump — version stays %s." % ".".join(map(str, read_version())))
         return 0
 
-    if churn >= MAJOR_CHURN:
+    if args.major:
         kind = "major"
     elif churn >= MINOR_CHURN:
         kind = "minor"
