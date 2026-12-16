@@ -766,18 +766,7 @@
   function groupEditorHTML(group) {
     var g = group || { name: "", description: "", muscles: [], difficulty: null, items: [] };
     var items = (g.items || []).slice().sort(function (a, b) { return a.order - b.order; });
-    return "\n      <h2>" + (g.id ? "Edit group" : "New group") + "</h2>\n      <p class=\"modal-sub\">Groups reuse library exercises. Sets, reps, duration and rest set here belong to the group — not to the exercise.</p>\n      <form id=\"mwGrForm\">\n        <div class=\"field\"><label for=\"mwGrName\">Group name *</label>\n          <input class=\"input\" id=\"mwGrName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(g.name || "") + "\" placeholder=\"e.g. Back A\"></div>\n        <div class=\"form-grid\">\n          <div class=\"field\"><label>Target muscles <span class=\"mw-opt\">(optional)</span></label>" + groupMuscleHTML(g.muscles) + "</div>\n          <div class=\"field\"><label for=\"mwGrDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            " + diffRangeHTML("mwGrDifficulty", g.difficulty) + "</div>\n        </div>\n        <div class=\"field\"><label for=\"mwGrDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwGrDesc\" rows=\"2\" maxlength=\"2000\" placeholder=\"What is this group for…\">" + esc(g.description || "") + "</textarea></div>\n        <div class=\"field\"><label>Exercises</label>\n          <input class=\"input mw-searchrow\" id=\"mwGrAddSearch\" type=\"search\" placeholder=\"Search the exercise library…\" aria-label=\"Search exercises to add\">\n          <div id=\"mwGrAddResults\" class=\"mw-addresults\"></div>\n          <div id=\"mwGrEntries\">" + items.map(entryRowHTML).join("") + "</div>\n          <p class=\"mw-hint\" id=\"mwGrEmptyHint\"" + (items.length ? " hidden" : "") + ">No exercises yet — add at least one to complete the group. Missing an exercise? <button type=\"button\" class=\"linkbtn\" data-action=\"mw-goto-exercises\">Create it in Exercises</button>.</p>\n        </div>\n        <p class=\"form-error\" id=\"mwGrError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (g.id ? "Save group" : "Create group") + "</button>\n        </div>\n      </form>";
-  }
-
-  function groupMuscleHTML(selected) {
-    var sel = {};
-    (selected || []).forEach(function (m) { sel[m] = true; });
-    var sugg = Focus.MyWorkoutsModels.MUSCLE_SUGGESTIONS;
-    var extra = (selected || []).filter(function (m) { return sugg.indexOf(m) === -1; });
-    return "<div class=\"mw-checkgrid\">" + sugg.map(function (m) {
-      return "<label class=\"mw-check\"><input type=\"checkbox\" name=\"gmuscles\" value=\"" + esc(m) + "\"" + (sel[m] ? " checked" : "") + "> " + esc(m) + "</label>";
-    }).join("") + "</div>" +
-      "<input class=\"input\" id=\"mwGrMusclesCustom\" type=\"text\" placeholder=\"Other muscles, comma-separated\" value=\"" + esc(extra.join(", ")) + "\">";
+    return "\n      <h2>" + (g.id ? "Edit group" : "New group") + "</h2>\n      <p class=\"modal-sub\">Groups reuse library exercises. Sets, reps, duration and rest set here belong to the group — not to the exercise.</p>\n      <form id=\"mwGrForm\">\n        <div class=\"field\"><label for=\"mwGrName\">Group name *</label>\n          <input class=\"input\" id=\"mwGrName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(g.name || "") + "\" placeholder=\"e.g. Back A\"></div>\n        <div class=\"field\"><label for=\"mwGrDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            " + diffRangeHTML("mwGrDifficulty", g.difficulty) + "</div>\n        <div class=\"field\"><label for=\"mwGrDesc\">Description <span class=\"mw-opt\">(optional)</span></label>\n          <textarea class=\"textarea\" id=\"mwGrDesc\" rows=\"2\" maxlength=\"2000\" placeholder=\"What is this group for…\">" + esc(g.description || "") + "</textarea></div>\n        <div class=\"field\"><label>Exercises</label>\n\n          <div class=\"mw-exbox\">          <input class=\"input mw-searchrow\" id=\"mwGrAddSearch\" type=\"search\" placeholder=\"Search the exercise library…\" aria-label=\"Search exercises to add\">\n          <div id=\"mwGrAddResults\" class=\"mw-addresults\"></div>\n          <div id=\"mwGrEntries\" class=\"mw-exentries\">" + items.map(entryRowHTML).join("") + "</div>\n          <p class=\"mw-hint\" id=\"mwGrEmptyHint\"" + (items.length ? " hidden" : "") + ">No exercises yet — add at least one to complete the group. Missing an exercise? <button type=\"button\" class=\"linkbtn\" data-action=\"mw-goto-exercises\">Create it in Exercises</button>.</p>\n          </div>\n        </div>\n        <p class=\"form-error\" id=\"mwGrError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (g.id ? "Save group" : "Create group") + "</button>\n        </div>\n      </form>";
   }
 
   function entryRowHTML(it) {
@@ -814,7 +803,7 @@
     Array.from(document.querySelectorAll("#mwGrEntries .mw-entry")).forEach(function (r) { present[r.dataset.exid] = true; });
     var q = search ? search.value.trim().toLowerCase() : "";
     var cands = MW().exercises().filter(function (e) { return !present[e.id]; });
-    if (q) cands = cands.filter(function (e) { return e.name.toLowerCase().indexOf(q) !== -1; });
+    if (q) cands = cands.filter(function (e) { return e.name.toLowerCase().indexOf(q) !== -1 || (e.muscles || []).some(function (m) { return String(m || '').toLowerCase().indexOf(q) !== -1; }); });
     cands = cands.slice(0, 8);
     box.innerHTML = cands.length ? cands.map(function (e) {
       return "<div class=\"mw-addrow-wrap\">" +
@@ -894,9 +883,8 @@
       },
       onSubmit: function (f, ctl) {
         var err = f.querySelector("#mwGrError");
-        var muscles = Array.from(f.querySelectorAll('input[name="gmuscles"]:checked')).map(function (c) { return c.value; });
-        f.querySelector("#mwGrMusclesCustom").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
-          .forEach(function (m) { if (muscles.indexOf(m) === -1) muscles.push(m); });
+        var prevGr = editingGroupId ? MW().getGroup(editingGroupId) : null;
+        var muscles = prevGr && prevGr.muscles ? prevGr.muscles.slice() : [];
         var items = Array.from(f.querySelectorAll("#mwGrEntries .mw-entry")).map(function (row) {
           var val = function (k) {
             var input = row.querySelector('[data-f="' + k + '"]');
