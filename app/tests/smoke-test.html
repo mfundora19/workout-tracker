@@ -11,13 +11,13 @@
 <script src="../lib/jspdf.umd.min.js"></script>
 <script src="../lib/fonts/fonts.js"></script>
 <script src="../js/seed-data.js"></script>
-<script src="../js/exercise-library.js"></script>
+<script src="../js/exercise-library.js?v=4"></script>
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=3"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=1"></script>
   <script src="../js/myWorkouts/validation.js?v=2"></script>
   <script src="../js/myWorkouts/models.js?v=2"></script>
-  <script src="../js/store.js?v=25"></script>
+  <script src="../js/store.js?v=28"></script>
   <script src="../js/myWorkouts/service.js?v=2"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=17"></script>
@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=5"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=12"></script>
+  <script src="../js/ui/views/myworkouts.js?v=14"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -86,8 +86,9 @@ function dump() {
 
     // --- built-in exercise starter library (seeded once on boot) ---
     const libDefs = (window.FocusExerciseLibrary && window.FocusExerciseLibrary.exercises) || [];
-    ok("starter library ships 30 curated exercises", libDefs.length === 30, "got " + libDefs.length);
+    ok("starter library ships 66 curated exercises", libDefs.length === 66, "got " + libDefs.length);
     const libNorm = function (n) { return Focus.MyWorkoutsValidation.normalizeExerciseName(n); };
+    ok("starter library names are unique", new Set(libDefs.map(function (d) { return libNorm(d.name); })).size === libDefs.length);
     const libMissing = libDefs.filter(function (d) {
       return !Focus.Store.mwExercises.some(function (x) { return x.norm === libNorm(d.name); });
     });
@@ -96,10 +97,23 @@ function dump() {
     ok("bench press carries muscles, difficulty and barbell note",
       !!libBench && libBench.muscles.indexOf("Chest") !== -1 && libBench.difficulty === 3 && /barbell/i.test(libBench.notes || ""),
       JSON.stringify(libBench && { muscles: libBench.muscles, difficulty: libBench.difficulty, notes: libBench.notes }));
+    ok("Cindy Challenge is not an individual exercise", !Focus.Store.mwExercises.some(function (x) { return x.name === "Cindy Challenge"; }));
+    const libGroups = (window.FocusExerciseLibrary && window.FocusExerciseLibrary.groups) || [];
+    const libCindyGroup = Focus.Store.mwGroups.find(function (g) { return g.name === "Cindy Challenge"; });
+    const libCindyItems = libCindyGroup ? libCindyGroup.items.map(function (it) { var ex = Focus.Store.mwGetExercise(it.exerciseId); return ex ? ex.name : "Missing"; }).join("|") : "";
+    const libCindyReps = libCindyGroup ? libCindyGroup.items.map(function (it) { return it.reps; }).join("|") : "";
+    ok("Cindy Challenge is a starter workout group with its exercises",
+      libGroups.length === 1 && !!libCindyGroup && libCindyItems === "Pull Up|Push Up|Squat" && libCindyReps === "5|10|15",
+      JSON.stringify({ groups: libGroups.length, items: libCindyItems, reps: libCindyReps }));
+    ok("Cindy Challenge group carries the circuit description",
+      !!libCindyGroup && /5 pull-ups, 10 push-ups and 15 squats/i.test(libCindyGroup.description || "") && /20 minutes/i.test(libCindyGroup.description || ""),
+      JSON.stringify(libCindyGroup && libCindyGroup.description));
     const libLongNames = libDefs.filter(function (d) { return String(d.name).trim().split(/\s+/).length > 3; });
     ok("starter names stay within 3 words", libLongNames.length === 0, JSON.stringify(libLongNames.map(function (d) { return d.name; })));
     const libReseed = await Focus.Store.seedExerciseLibrary();
     ok("library re-seed adds nothing", libReseed.added === 0, "added=" + libReseed.added);
+    const libGrReseed = await Focus.Store.seedWorkoutGroups();
+    ok("workout group re-seed adds nothing", libGrReseed.added === 0 && libGrReseed.removedLegacy === 0, JSON.stringify(libGrReseed));
     const libBenchOrigNotes = libBench.notes;
     await Focus.MyWorkouts.updateExercise(libBench.id, { notes: "user note keeps" });
     const libReseed2 = await Focus.Store.seedExerciseLibrary();
@@ -694,15 +708,16 @@ function dump() {
     const mwA = await MW.createExercise({ name: "MW2 Alpha", muscles: ["Back"], difficulty: 5, equipment: "Bar" });
     const mwB = await MW.createExercise({ name: "MW2 Beta", muscles: ["Chest", "Triceps"] });
     const mwC = await MW.createExercise({ name: "MW2 Gamma" });
-    ok("stage2 fixtures created", mwA.ok && mwB.ok && mwC.ok);
+    const mwD = await MW.createExercise({ name: "MW2 Delta", muscles: ["Back"] });
+    ok("stage2 fixtures created", mwA.ok && mwB.ok && mwC.ok && mwD.ok);
     const mwG = await MW.createGroup({ name: "MW2 Group", items: [{ exerciseId: mwA.exercise.id, sets: 3, mode: "reps", reps: 8 }] });
     ok("stage2 group created", mwG.ok);
     await MW.archiveExercise(mwA.exercise.id, true);
-    ok("archive hides from the library but keeps references", MW.getExercise(mwA.exercise.id).archived === true && MW.searchExercises("", {}).length === 2 && MW.exerciseUsage(mwA.exercise.id).groups.length === 1);
+    ok("archive hides from the library but keeps references", MW.getExercise(mwA.exercise.id).archived === true && MW.searchExercises("", {}).length === 3 && MW.exerciseUsage(mwA.exercise.id).groups.length === 1);
     await MW.archiveExercise(mwA.exercise.id, false);
-    ok("unarchive restores library visibility", MW.getExercise(mwA.exercise.id).archived === false && MW.searchExercises("", {}).length === 3);
+    ok("unarchive restores library visibility", MW.getExercise(mwA.exercise.id).archived === false && MW.searchExercises("", {}).length === 4);
     const mwFacets = MW.muscleFacets();
-    ok("muscle facets count multi-muscle exercises per muscle", mwFacets.muscles.indexOf("Back") !== -1 && mwFacets.muscles.indexOf("Triceps") !== -1 && mwFacets.counts.Chest === 1 && mwFacets.uncategorized === 1, JSON.stringify(mwFacets));
+    ok("muscle facets count multi-muscle exercises per muscle", mwFacets.muscles.indexOf("Back") !== -1 && mwFacets.muscles.indexOf("Triceps") !== -1 && mwFacets.counts.Chest === 1 && mwFacets.counts.Back === 2 && mwFacets.uncategorized === 1, JSON.stringify(mwFacets));
     Focus.UI.state.mwTab = "exercises";
     Focus.UI.state.mwExSearch = ""; Focus.UI.state.mwExSort = "az"; Focus.UI.state.mwExMuscle = "";
     // Own host: the shared UI harness (incl. #myWorkoutsBody) is built later.
@@ -710,21 +725,27 @@ function dump() {
     mwHost2.innerHTML = '<div id="myWorkoutsBody"></div><div class="modal-backdrop" id="modalBackdrop" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div><div class="toast-region" id="toastRegion"></div>';
     document.body.appendChild(mwHost2);
     Focus.UI.renderMyWorkouts();
-    ok("exercises tab shows toolbar and rows", !!document.getElementById("mwExSearch") && document.querySelectorAll("#mwExList .mw-row").length === 3);
-    ok("exercise cards open detail on click, no eye button", document.querySelectorAll('#mwExList .mw-row.is-clickable[data-action="mw-ex-detail"]').length === 3 && !document.querySelector('#mwExList [data-action="mw-ex-detail"].mini-btn'));
+    ok("exercises tab shows toolbar and rows", !!document.getElementById("mwExSearch") && document.querySelectorAll("#mwExList .mw-row").length === 4);
+    ok("exercise cards open detail on click, no eye button", document.querySelectorAll('#mwExList .mw-row.is-clickable[data-action="mw-ex-detail"]').length === 4 && !document.querySelector('#mwExList [data-action="mw-ex-detail"].mini-btn'));
     ok("A-Z order applied", document.querySelector("#mwExList .mw-row b").textContent === "MW2 Alpha");
+    const mwExGroupCats = [...document.querySelectorAll("#mwExList .mw-ex-group")].map(function (g) { return g.dataset.category; }).join("|");
+    ok("exercises grouped by primary muscle, Uncategorized last", mwExGroupCats === "Back|Chest|Uncategorized", mwExGroupCats);
+    const mwExHeadings = [...document.querySelectorAll("#mwExList .mw-ex-group-title")];
+    ok("category headings show the muscle name", mwExHeadings.length === 3 && mwExHeadings[0].textContent.includes("Back") && mwExHeadings[1].textContent.includes("Chest") && mwExHeadings[2].textContent.includes("Uncategorized"), mwExHeadings.map(function (h) { return h.textContent; }).join("|"));
+    ok("multi-muscle exercise appears only under its primary muscle", document.querySelectorAll('#mwExList .mw-ex-group[data-category="Chest"] .mw-row').length === 1 && !document.querySelector('#mwExList .mw-ex-group[data-category="Triceps"]'));
     Focus.UI.state.mwExSearch = "beta";
     Focus.UI.renderMyWorkouts();
     ok("search filters the list", document.querySelectorAll("#mwExList .mw-row").length === 1 && document.querySelector("#mwExList .mw-row b").textContent === "MW2 Beta");
     Focus.UI.state.mwExSearch = ""; Focus.UI.state.mwExMuscle = "Back";
     Focus.UI.renderMyWorkouts();
-    ok("muscle filter narrows to tagged exercises", document.querySelectorAll("#mwExList .mw-row").length === 1);
+    ok("muscle filter narrows to tagged exercises", document.querySelectorAll("#mwExList .mw-row").length === 2);
     Focus.UI.state.mwExMuscle = "__none__";
     Focus.UI.renderMyWorkouts();
     ok("uncategorized filter holds untagged exercises", document.querySelectorAll("#mwExList .mw-row").length === 1 && document.querySelector("#mwExList .mw-row b").textContent === "MW2 Gamma");
     Focus.UI.state.mwExMuscle = ""; Focus.UI.state.mwExSort = "za";
     Focus.UI.renderMyWorkouts();
-    ok("Z-A order applied", document.querySelector("#mwExList .mw-row b").textContent === "MW2 Gamma");
+    const mwExBackOrder = [...document.querySelectorAll('#mwExList .mw-ex-group[data-category="Back"] .mw-row b')].map(function (b) { return b.textContent; }).join("|");
+    ok("Z-A order applied inside primary category", mwExBackOrder === "MW2 Delta|MW2 Alpha", mwExBackOrder);
     Focus.UI.state.mwExSort = "az";
     Focus.UI.mwOpenExerciseDetail(mwB.exercise.id);
     ok("exercise detail modal shows metadata and usage", document.getElementById("modal").textContent.includes("MW2 Beta") && document.getElementById("modal").textContent.includes("Chest"));
@@ -739,6 +760,7 @@ function dump() {
     const mwDelA = await MW.deleteExercise(mwA.exercise.id);
     await MW.deleteExercise(mwB.exercise.id);
     await MW.deleteExercise(mwC.exercise.id);
+    await MW.deleteExercise(mwD.exercise.id);
     await MW.deleteGroup(mwG.group.id);
     mwHost2.remove();
     Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwExSearch = ""; Focus.UI.state.mwExMuscle = "";
