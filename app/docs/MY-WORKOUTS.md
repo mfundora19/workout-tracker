@@ -120,6 +120,13 @@ flag and notes; empty days are allowed.
 
 - Add complete **groups** (the plan stores a private deep copy of the group
   composition) and **standalone exercises** side by side on any day.
+- The standalone exercise picker mirrors Customize group copy: a dashed
+  `Workouts` card lists every remaining library exercise (A–Z, searchable),
+  and an accent-bordered `Selected` card holds the chosen rows with a live
+  count. Clicking exercises adds configurable rows (sets, mode with reps or
+  seconds, weight + unit; arrows and trash to reorder/remove), so several
+  exercises can be selected and added to the day together. Both dialogs use
+  larger section headings and extra spacing between cards.
 - The group picker supports selecting several groups at once without a
   separate `Selected group` summary card. Selected rows are highlighted with
   an accent border, background, left bar and `✓ Selected`; clicking a

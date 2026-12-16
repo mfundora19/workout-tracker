@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=87">
+<link rel="stylesheet" href="../css/app.css?v=88">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=44"></script>
+  <script src="../js/ui/views/myworkouts.js?v=45"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -1175,20 +1175,71 @@ function dump() {
     ok("a duplicate group in the same day is rejected by the service",
       !mwDup.ok && mwDup.code === "PLAN_GROUP_DUPLICATE" && MW.templateDay(mwP5.plan.id, 0).items.length === 0 &&
       MW.effectiveDay(mwP5.plan.id, 0).day.items.length === 3);
-    // permanent standalone exercise add with config
+    // permanent standalone exercise add with config, using the same two-card picker
     Focus.UI.mwOpenDayAdd(mwP5.plan.id, 1, "exercise");
+    ok("standalone exercise picker uses Workouts and Selected cards like Customize group copy", (() => {
+      const addCard = document.querySelector("#mwDayAddForm .mw-inst-add-section .mw-exbox.mw-gr-addbox");
+      const selCard = document.querySelector("#mwDayAddForm .mw-inst-sel-section .mw-exbox.mw-gr-selbox");
+      const addLabel = document.querySelector("#mwDayAddForm .mw-inst-add-section > label");
+      const selLabel = document.querySelector("#mwDayAddForm .mw-inst-sel-section > label");
+      const rows = Array.from(document.querySelectorAll("#mwDayAddResults .mw-addrow"));
+      return !!addCard && !!selCard && !!document.getElementById("mwDayExEntries") &&
+        addLabel.textContent.trim() === "Workouts" && selLabel.textContent.includes("Selected") &&
+        parseFloat(getComputedStyle(addLabel).fontSize) >= 15 && parseFloat(getComputedStyle(selLabel).fontSize) >= 15 &&
+        rows.length === 2 && rows.some((r) => r.dataset.name === "MW5 Row") && rows.some((r) => r.dataset.name === "MW5 Press") &&
+        !document.getElementById("mwDayAddEmptyHint").hidden &&
+        document.querySelector('#mwDayAddForm button[type="submit"]').textContent.trim() === "Add exercises";
+    })());
     Focus.UI.mwPickDayAdd("exercise", mwE5a.exercise.id, "MW5 Row");
-    ok("picking an exercise reveals its plan settings", document.getElementById("mwDayExId").value === mwE5a.exercise.id && !document.getElementById("mwDayExCfgWrap").hidden);
-    document.getElementById("mwDayExSets").value = "4";
-    document.getElementById("mwDayExMode").value = "reps";
-    document.getElementById("mwDayExMode").dispatchEvent(new Event("change", { bubbles: true }));
-    document.getElementById("mwDayExReps").value = "10";
+    ok("picking an exercise adds a configurable row to Selected", (() => {
+      const rows = Array.from(document.querySelectorAll("#mwDayExEntries .mw-entry"));
+      return rows.length === 1 && rows[0].querySelector('[data-f="ex"]').value === mwE5a.exercise.id &&
+        !!rows[0].querySelector('[data-f="sets"]') && !!rows[0].querySelector('[data-f="mode"]') &&
+        !!rows[0].querySelector('[data-f="reps"]') && !!rows[0].querySelector('[data-f="durationSec"]') &&
+        !!rows[0].querySelector('[data-f="weight"]') && !!rows[0].querySelector('[data-f="weightUnit"]') &&
+        document.getElementById("mwDayAddSelCount").textContent === "1" &&
+        document.getElementById("mwDayAddEmptyHint").hidden &&
+        !document.getElementById("mwDayAddResults").textContent.includes("MW5 Row");
+    })());
+    Focus.UI.mwPickDayAdd("exercise", mwE5b.exercise.id, "MW5 Press");
+    ok("standalone exercise picker supports selecting several exercises at once", (() => {
+      const rows = Array.from(document.querySelectorAll("#mwDayExEntries .mw-entry"));
+      const up = rows[1].querySelector('[data-action="mw-day-ex-move"][data-dir="-1"]');
+      const del = rows[1].querySelector('[data-action="mw-day-ex-remove"]');
+      return rows.length === 2 && document.getElementById("mwDayAddSelCount").textContent === "2" &&
+        !!up && !!del && !rows[1].hasAttribute("draggable") && !rows[1].querySelector(".mw-grip") &&
+        document.querySelectorAll("#mwDayAddResults .mw-addrow").length === 0 &&
+        document.getElementById("mwDayAddResults").textContent.includes("already selected");
+    })());
+    const mwDayExRefs = Array.from(document.querySelectorAll("#mwDayExEntries .mw-entry")).map((r) => r.dataset.ref);
+    Focus.UI.mwDayExMove(mwDayExRefs[1], -1);
+    ok("standalone exercise rows reorder with the arrow button", document.querySelectorAll("#mwDayExEntries .mw-entry")[0].dataset.ref === mwDayExRefs[1]);
+    Focus.UI.mwDayExMove(mwDayExRefs[1], 1);
+    Focus.UI.mwDayExRemove(mwDayExRefs[1]);
+    ok("removing a selected exercise frees it back to Workouts", (() => {
+      const rows = Array.from(document.querySelectorAll("#mwDayExEntries .mw-entry"));
+      return rows.length === 1 && document.getElementById("mwDayAddSelCount").textContent === "1" &&
+        document.getElementById("mwDayAddResults").textContent.includes("MW5 Press");
+    })());
+    Focus.UI.mwPickDayAdd("exercise", mwE5b.exercise.id, "MW5 Press");
+    const mwDayExRows = () => Array.from(document.querySelectorAll("#mwDayExEntries .mw-entry"));
+    mwDayExRows()[0].querySelector('[data-f="sets"]').value = "4";
+    mwDayExRows()[0].querySelector('[data-f="mode"]').value = "reps";
+    mwDayExRows()[0].querySelector('[data-f="mode"]').dispatchEvent(new Event("change", { bubbles: true }));
+    mwDayExRows()[0].querySelector('[data-f="reps"]').value = "10";
+    mwDayExRows()[1].querySelector('[data-f="sets"]').value = "3";
+    mwDayExRows()[1].querySelector('[data-f="mode"]').value = "duration";
+    mwDayExRows()[1].querySelector('[data-f="mode"]').dispatchEvent(new Event("change", { bubbles: true }));
+    mwDayExRows()[1].querySelector('[data-f="durationSec"]').value = "45";
     document.getElementById("mwPermBox").checked = true;
     document.getElementById("mwDayAddForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    await mwWait();
+    await new Promise((r) => setTimeout(r, 350));
     const mwTplDay1 = MW.templateDay(mwP5.plan.id, 1);
-    ok("checked add updates the plan template with its config",
-      mwTplDay1.items.length === 1 && mwTplDay1.items[0].config.sets === 4 && mwTplDay1.items[0].config.reps === 10 && MW.planDayOverrides(mwP5.plan.id, MW.weekIdNow(), 1).length === 0);
+    ok("checked add updates the plan template with all selected exercises and their config",
+      mwTplDay1.items.length === 2 && mwTplDay1.items[0].refId === mwE5a.exercise.id && mwTplDay1.items[0].config.sets === 4 && mwTplDay1.items[0].config.reps === 10 &&
+      mwTplDay1.items[1].refId === mwE5b.exercise.id && mwTplDay1.items[1].config.sets === 3 &&
+      mwTplDay1.items[1].config.mode === "duration" && mwTplDay1.items[1].config.durationSec === 45 &&
+      MW.planDayOverrides(mwP5.plan.id, MW.weekIdNow(), 1).length === 0);
     // temporary edit of the standalone config
     const mwExItemId = mwTplDay1.items[0].itemId;
     Focus.UI.mwOpenDayEditEx(mwP5.plan.id, 1, mwExItemId);
@@ -1199,7 +1250,7 @@ function dump() {
       MW.getPlan(mwP5.plan.id).days[1].items[0].config.reps === 10 && MW.effectiveDay(mwP5.plan.id, 1).day.items[0].config.reps === 12);
     // permanent move of a second item
     const mwAdd2 = await MW.saveDayMutation(mwP5.plan.id, 1, { op: "add-item", payload: { item: MW.buildExerciseDayItem(mwE5b.exercise.id, {}) }, target: "day" }, true);
-    ok("second permanent item added", mwAdd2.ok && MW.templateDay(mwP5.plan.id, 1).items.length === 2);
+    ok("another permanent item added", mwAdd2.ok && MW.templateDay(mwP5.plan.id, 1).items.length === 3);
     const mwSecondId = MW.templateDay(mwP5.plan.id, 1).items[1].itemId;
     Focus.UI.mwOpenDayMove(mwP5.plan.id, 1, mwSecondId, -1, 1, "MW5 Press");
     document.getElementById("mwDayMoveForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -1241,7 +1292,7 @@ function dump() {
     document.getElementById("mwDayRemoveForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await mwWait();
     ok("unchecked remove hides the item for this week only",
-      MW.effectiveDay(mwP5.plan.id, 1).day.items.length === 1 && MW.templateDay(mwP5.plan.id, 1).items.length === 2);
+      MW.effectiveDay(mwP5.plan.id, 1).day.items.length === 2 && MW.templateDay(mwP5.plan.id, 1).items.length === 3);
     // group subcards inside days: only today's copies start expanded
     const mwP5b = await MW.createPlan({ name: "MW5 Layout" });
     const mwLayoutToday = Focus.MyWorkoutsDates.todayDayIndex();
@@ -1330,6 +1381,8 @@ function dump() {
         addCard.contains(document.getElementById("mwInstAddResults")) &&
         selCard.contains(document.getElementById("mwInstEntries")) &&
         addLabel.textContent.trim() === "Workouts" && selLabel.textContent.includes("Selected") &&
+        parseFloat(getComputedStyle(addLabel).fontSize) >= 15 && parseFloat(getComputedStyle(selLabel).fontSize) >= 15 &&
+        parseFloat(getComputedStyle(addCard).marginTop) >= 10 &&
         document.getElementById("mwInstSelCount").textContent === "2" &&
         getComputedStyle(addCard).backgroundColor !== "rgba(0, 0, 0, 0)" &&
         parseFloat(getComputedStyle(selCard).borderLeftWidth) >= 3;

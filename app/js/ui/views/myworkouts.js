@@ -302,16 +302,44 @@
 
   function openDayAdd(planId, dayIndex, kind) {
     var isGroup = kind === "group";
-    Focus.UI.openModal("\n      <h2>" + (isGroup ? "Add a workout group" : "Add a standalone exercise") + "</h2>\n      <p class=\"modal-sub\">" + esc(scopeDayName(planId, dayIndex)) + (isGroup ? ". Click groups to select or deselect them for adding, or click a highlighted group to remove it from this day." : "") + "</p>\n      <form id=\"mwDayAddForm\" data-plan=\"" + esc(planId) + "\" data-day=\"" + dayIndex + "\">\n        <div class=\"field\"><label for=\"mwDayAddSearch\">Search</label>\n          <input class=\"input\" id=\"mwDayAddSearch\" type=\"search\" placeholder=\"Type to filter\" autocomplete=\"off\"></div>\n        " + (isGroup ? "" : "<div id=\"mwDayAddPick\"><input type=\"hidden\" id=\"mwDayExId\" value=\"\"></div>") + "\n        <div id=\"mwDayAddResults\" class=\"mw-addresults\"></div>" +
-        (isGroup ? "" : "<div class=\"field\" id=\"mwDayExCfgWrap\" hidden><label>Settings for this plan <span class=\"mw-opt\">(optional)</span></label>" + exConfigFieldsHTML("mwDayEx") + "</div>") +
-        scopeShellHTML("", isGroup ? "Done" : "Add exercise") + "\n      </form>", {
-      wide: !isGroup, // plan exercise settings need the roomy row layout; the group picker stays compact
+    var modalTitle = isGroup ? "Add a workout group" : "Add standalone exercises";
+    var modalSub = esc(scopeDayName(planId, dayIndex)) + (isGroup
+      ? ". Click groups to select or deselect them for adding, or click a highlighted group to remove it from this day."
+      : ". Pick exercises from the library and set sets, reps or duration, and weight. This adds them only to this day.");
+    var body = isGroup
+      ? "\n        <div class=\"field\"><label for=\"mwDayAddSearch\">Search</label>\n          <input class=\"input\" id=\"mwDayAddSearch\" type=\"search\" placeholder=\"Type to filter\" autocomplete=\"off\"></div>\n        <div id=\"mwDayAddResults\" class=\"mw-addresults\"></div>"
+      : "\n        <div class=\"field mw-gr-section mw-inst-add-section\"><label for=\"mwDayAddSearch\">Workouts</label>\n          <div class=\"mw-exbox mw-gr-addbox mw-inst-addbox\">\n            <input class=\"input mw-searchrow\" id=\"mwDayAddSearch\" type=\"search\" placeholder=\"Find a workout to add\" aria-label=\"Find a workout to add\" autocomplete=\"off\">\n            <div id=\"mwDayAddResults\" class=\"mw-addresults\"></div>\n          </div>\n        </div>\n        <div class=\"field mw-gr-section mw-inst-sel-section\"><label>Selected <span class=\"mw-gr-selcount\" id=\"mwDayAddSelCount\">0</span></label>\n          <div class=\"mw-exbox mw-gr-selbox mw-inst-selbox\">\n            <div id=\"mwDayExEntries\"></div>\n            <p class=\"mw-hint\" id=\"mwDayAddEmptyHint\">Pick one or more exercises above to add them to this day.</p>\n          </div>\n        </div>";
+    Focus.UI.openModal("\n      <h2>" + modalTitle + "</h2>\n      <p class=\"modal-sub\">" + modalSub + "</p>\n      <form id=\"mwDayAddForm\" data-plan=\"" + esc(planId) + "\" data-day=\"" + dayIndex + "\">\n        " + body + "\n        " +
+        scopeShellHTML("", isGroup ? "Done" : "Add exercises") + "\n      </form>", {
+      wide: !isGroup, // exercise rows need the roomy layout; the group picker stays compact
       onOpen: function () {
-        if (isGroup) dayAddGroupSelection = [];
-        refreshDayAddResults(planId, dayIndex, isGroup, "");
-        document.getElementById("mwDayAddSearch").addEventListener("input", function (e) {
-          refreshDayAddResults(planId, dayIndex, isGroup, e.target.value);
-        });
+        var search = document.getElementById("mwDayAddSearch");
+        if (isGroup) {
+          dayAddGroupSelection = [];
+          refreshDayAddResults(planId, dayIndex, true, "");
+          search.addEventListener("input", function (e) { refreshDayAddResults(planId, dayIndex, true, e.target.value); });
+        } else {
+          refreshDayExAddResults("");
+          search.addEventListener("input", function (e) { refreshDayExAddResults(e.target.value); });
+          var dayEntries = document.getElementById("mwDayExEntries");
+          if (dayEntries) {
+            dayEntries.addEventListener("change", function (e) {
+              if (e.target.matches && e.target.matches('[data-f="ex"]')) {
+                refreshDayExAddResults(search ? search.value : "");
+                return;
+              }
+              if (!e.target.matches || !e.target.matches('[data-f="mode"]')) return;
+              var row = e.target.closest(".mw-entry");
+              if (!row) return;
+              row.querySelector('[data-for="reps"]').hidden = e.target.value !== "reps";
+              row.querySelector('[data-for="duration"]').hidden = e.target.value !== "duration";
+            });
+          }
+          var dayForm = document.getElementById("mwDayAddForm");
+          if (dayForm) dayForm.addEventListener("keydown", function (e) {
+            if (e.target && e.target.matches && e.target.matches('select[data-f="ex"]')) typeAheadExercise(e.target, e);
+          });
+        }
         wireScopeConfirm();
       },
       onSubmit: function (f, ctl) {
@@ -335,52 +363,108 @@
           });
           return;
         }
-        var exId = f.querySelector("#mwDayExId").value;
-        if (!exId) { err.textContent = "Pick an exercise from the list first."; err.hidden = false; return; }
-        var cfg = readExConfig(f, "mwDayEx");
-        var eitem = MW().buildExerciseDayItem(exId, cfg);
-        if (!eitem) { err.textContent = "This exercise no longer exists."; err.hidden = false; return; }
-        submitDayMutation(planId, dayIndex, { op: "add-item", payload: { item: eitem }, target: "day" }, ctl);
+        var rows = Array.from(f.querySelectorAll("#mwDayExEntries .mw-entry"));
+        if (!rows.length) { err.textContent = "Pick one or more exercises from the list first."; err.hidden = false; return; }
+        var exMuts = [];
+        for (var ri = 0; ri < rows.length; ri++) {
+          var cfg = readInstRow(rows[ri]);
+          if (!cfg.exerciseId) { err.textContent = "Pick an exercise for every selected row."; err.hidden = false; return; }
+          var eitem = MW().buildExerciseDayItem(cfg.exerciseId, cfg);
+          if (!eitem) { err.textContent = "One of the selected exercises no longer exists."; err.hidden = false; return; }
+          exMuts.push({ op: "add-item", payload: { item: eitem }, target: "day" });
+        }
+        submitDayMutations(planId, dayIndex, exMuts, ctl, false, {
+          toast: exMuts.length === 1 ? "Exercise added to this day" : (exMuts.length + " exercises added to this day"),
+          onSuccess: function (res) {
+            if (res && res.partial) {
+              var entries = document.getElementById("mwDayExEntries");
+              if (entries) Array.from(entries.querySelectorAll(".mw-entry")).slice(0, res.count || 0).forEach(function (r) { r.remove(); });
+              var partialSearch = f.querySelector("#mwDayAddSearch");
+              refreshDayExAddResults(partialSearch ? partialSearch.value : "");
+            }
+          }
+        });
       }
     });
   }
 
   function refreshDayAddResults(planId, dayIndex, isGroup, q) {
+    if (!isGroup) { refreshDayExAddResults(q); return; }
     var box = document.getElementById("mwDayAddResults");
     if (!box) return;
     var query = (q || "").trim().toLowerCase();
-    var rows;
-    if (isGroup) {
-      var added = {};
-      if (planId) {
-        try {
-          var effDay = MW().effectiveDay(planId, Number(dayIndex)).day;
-          ((effDay && effDay.items) || []).forEach(function (it) {
-            if (it.kind === "group") {
-              if (it.refId) added[it.refId] = true;
-              if (it.instance && it.instance.groupId) added[it.instance.groupId] = true;
-            }
-          });
-        } catch (e) { /* keep the picker usable */ }
-      }
-      var selectedIds = dayAddGroupSelection;
-      rows = MW().groups().filter(function (g) { return !query || g.name.toLowerCase().indexOf(query) !== -1; })
-        .map(function (g) {
-          var isAdded = !!added[g.id];
-          var selected = !isAdded && selectedIds.indexOf(g.id) !== -1;
-          var active = isAdded || selected;
-          return '<button type="button" class="mw-addrow' + (isAdded ? " is-added" : "") + (active ? " is-selected" : "") + '"' +
-            ' data-action="mw-day-pick" data-kind="group" data-ref="' + esc(g.id) + '" data-name="' + esc(g.name) + '" data-added="' + (isAdded ? "1" : "0") + '" aria-pressed="' + (active ? "true" : "false") + '"' +
-            (isAdded ? ' title="Click to remove this group from the day"' : (selected ? ' title="Click to deselect"' : '')) +
-            '><b>' + esc(g.name) + '</b><span>' + esc(groupMetaHTML(g)) + '</span><span class="mw-add">' + (isAdded ? "✓ Added" : selected ? "✓ Selected" : "Select") + "</span></button>";
+    var added = {};
+    if (planId) {
+      try {
+        var effDay = MW().effectiveDay(planId, Number(dayIndex)).day;
+        ((effDay && effDay.items) || []).forEach(function (it) {
+          if (it.kind === "group") {
+            if (it.refId) added[it.refId] = true;
+            if (it.instance && it.instance.groupId) added[it.instance.groupId] = true;
+          }
         });
-    } else {
-      rows = MW().searchExercises(query, {}).slice(0, 10)
-        .map(function (e) {
-          return "<button type=\"button\" class=\"mw-addrow\" data-action=\"mw-day-pick\" data-kind=\"exercise\" data-ref=\"" + esc(e.id) + "\" data-name=\"" + esc(e.name) + "\"><b>" + esc(e.name) + "</b><span>Select</span></button>";
-        });
+      } catch (e) { /* keep the picker usable */ }
     }
+    var selectedIds = dayAddGroupSelection;
+    var rows = MW().groups().filter(function (g) { return !query || g.name.toLowerCase().indexOf(query) !== -1; })
+      .map(function (g) {
+        var isAdded = !!added[g.id];
+        var selected = !isAdded && selectedIds.indexOf(g.id) !== -1;
+        var active = isAdded || selected;
+        return '<button type="button" class="mw-addrow' + (isAdded ? " is-added" : "") + (active ? " is-selected" : "") + '"' +
+          ' data-action="mw-day-pick" data-kind="group" data-ref="' + esc(g.id) + '" data-name="' + esc(g.name) + '" data-added="' + (isAdded ? "1" : "0") + '" aria-pressed="' + (active ? "true" : "false") + '"' +
+          (isAdded ? ' title="Click to remove this group from the day"' : (selected ? ' title="Click to deselect"' : '')) +
+          '><b>' + esc(g.name) + '</b><span>' + esc(groupMetaHTML(g)) + '</span><span class="mw-add">' + (isAdded ? "✓ Added" : selected ? "✓ Selected" : "Select") + "</span></button>";
+      });
     box.innerHTML = rows.length ? rows.join("") : "<p class=\"mw-hint\">No matches.</p>";
+  }
+
+  function refreshDayExSelectionMeta() {
+    var entries = document.getElementById("mwDayExEntries");
+    var count = entries ? entries.querySelectorAll(".mw-entry").length : 0;
+    var countEl = document.getElementById("mwDayAddSelCount");
+    if (countEl) countEl.textContent = String(count);
+    var hint = document.getElementById("mwDayAddEmptyHint");
+    if (hint) hint.hidden = count > 0;
+  }
+
+  function refreshDayExAddResults(q) {
+    refreshDayExSelectionMeta();
+    var box = document.getElementById("mwDayAddResults");
+    if (!box) return;
+    var query = String(q || "").trim().toLowerCase();
+    var present = {};
+    Array.from(document.querySelectorAll("#mwDayExEntries .mw-entry")).forEach(function (r) {
+      var sel = r.querySelector('[data-f="ex"]');
+      if (sel) present[sel.value] = true;
+    });
+    var rows = instanceExerciseChoices().filter(function (e) {
+      return !present[e.id] && (!query || e.name.toLowerCase().indexOf(query) !== -1 ||
+        (e.muscles || []).some(function (m) { return String(m || "").toLowerCase().indexOf(query) !== -1; }));
+    }).map(function (e) {
+      return "<button type=\"button\" class=\"mw-addrow\" data-action=\"mw-day-pick\" data-kind=\"exercise\" data-ref=\"" + esc(e.id) + "\" data-name=\"" + esc(e.name) + "\"><b>" + esc(e.name) + "</b><span>Select</span></button>";
+    });
+    box.innerHTML = rows.length ? rows.join("") : "<p class=\"mw-hint\">" + (query ? "No matches — try another search." : "Every library exercise is already selected.") + "</p>";
+  }
+
+  function blankDayExRowHTML(exerciseId) {
+    return instanceRowHTML({
+      refId: Focus.MyWorkoutsModels.uid(), exerciseId: exerciseId,
+      sets: null, mode: null, reps: null, durationSec: null, weight: null, weightUnit: null
+    }, instanceExerciseChoices(), { move: "mw-day-ex-move", remove: "mw-day-ex-remove" });
+  }
+
+  function moveDayExRow(ref, dir) {
+    moveRowInBox("mwDayExEntries", ref, dir);
+  }
+
+  function removeDayExRow(ref) {
+    var box = document.getElementById("mwDayExEntries");
+    if (!box) return;
+    var row = Array.from(box.querySelectorAll(".mw-entry")).filter(function (r) { return r.dataset.ref === ref; })[0];
+    if (row) row.remove();
+    var search = document.getElementById("mwDayAddSearch");
+    refreshDayExAddResults(search ? search.value : "");
   }
 
   function pickDayAdd(kind, refId, name) {
@@ -413,17 +497,12 @@
       refreshDayAddResults(planId, dayIndex, true, search ? search.value : "");
       return;
     }
-    var hid = document.getElementById("mwDayExId");
-    if (hid) hid.value = refId;
-    var wrap = document.getElementById("mwDayExCfgWrap");
-    if (wrap) wrap.hidden = false;
-    var label = document.querySelector("#mwDayAddPick");
-    if (label) {
-      label.innerHTML = "<p class=\"mw-picked\"><b>" + esc(name) + "</b></p>";
-      if (hid) label.insertBefore(hid, label.firstChild);
-    }
-    var form2 = document.getElementById("mwDayAddForm");
-    refreshDayAddResults(form2 ? form2.dataset.plan : null, form2 ? Number(form2.dataset.day) : 0, false, document.getElementById("mwDayAddSearch").value);
+    var entries = document.getElementById("mwDayExEntries");
+    if (!entries) return;
+    var already = Array.from(entries.querySelectorAll('.mw-entry [data-f="ex"]')).some(function (sel) { return sel.value === refId; });
+    if (!already) entries.insertAdjacentHTML("beforeend", blankDayExRowHTML(refId));
+    var daySearch = document.getElementById("mwDayAddSearch");
+    refreshDayExAddResults(daySearch ? daySearch.value : "");
   }
 
   function exConfigFieldsHTML(prefix, cfg) {
@@ -527,7 +606,10 @@
     return isFinite(n) ? n : v;
   }
 
-  function instanceRowHTML(e, lib) {
+  function instanceRowHTML(e, lib, actions) {
+    actions = actions || {};
+    var moveAction = actions.move || "mw-inst-move";
+    var removeAction = actions.remove || "mw-inst-remove-entry";
     var mode = e.mode === "reps" || e.mode === "duration" ? e.mode : "";
     var opts = (lib || []).map(function (x) {
       return "<option value=\"" + esc(x.id) + "\"" + (x.id === e.exerciseId ? " selected" : "") + ">" + esc(x.name) + "</option>";
@@ -543,9 +625,9 @@
       "<label>Weight<div class=\"input-with-unit\"><input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0\" step=\"any\" placeholder=\"-\" value=\"" + (e.weight == null ? "" : e.weight) + "\"><select class=\"select input-sm\" data-f=\"weightUnit\" aria-label=\"Weight unit\">" + weightUnitOpts(weightUnitDefault(e)) + "</select></div></label>" +
       "</div>" +
       "<div class=\"mw-entry-foot\">" +
-      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-inst-move\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"-1\" title=\"Move up\" aria-label=\"Move up\">↑</button>" +
-      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-inst-move\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"1\" title=\"Move down\" aria-label=\"Move down\">↓</button>" +
-      "<button type=\"button\" class=\"mini-btn danger\" data-action=\"mw-inst-remove-entry\" data-ref=\"" + esc(e.refId || "") + "\" title=\"Remove\" aria-label=\"Remove\">" + icon("trash") + "</button>" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"" + moveAction + "\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"-1\" title=\"Move up\" aria-label=\"Move up\">↑</button>" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"" + moveAction + "\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"1\" title=\"Move down\" aria-label=\"Move down\">↓</button>" +
+      "<button type=\"button\" class=\"mini-btn danger\" data-action=\"" + removeAction + "\" data-ref=\"" + esc(e.refId || "") + "\" title=\"Remove\" aria-label=\"Remove\">" + icon("trash") + "</button>" +
       "</div></div></div>";
   }
 
@@ -585,8 +667,8 @@
     box.innerHTML = rows.length ? rows.join("") : "<p class=\"mw-hint\">No matches — every library exercise is already in this copy, or try another search.</p>";
   }
 
-  function moveInstRow(ref, dir) {
-    var box = document.getElementById("mwInstEntries");
+  function moveRowInBox(boxId, ref, dir) {
+    var box = document.getElementById(boxId);
     if (!box) return;
     var rows = Array.from(box.querySelectorAll(".mw-entry"));
     var i = rows.findIndex(function (r) { return r.dataset.ref === ref; });
@@ -594,6 +676,10 @@
     var j = Math.max(0, Math.min(rows.length - 1, i + Number(dir)));
     if (i === j) return;
     box.insertBefore(rows[i], j > i ? rows[j].nextSibling : rows[j]);
+  }
+
+  function moveInstRow(ref, dir) {
+    moveRowInBox("mwInstEntries", ref, dir);
   }
 
   function typeAheadExercise(sel, e) {
@@ -1542,6 +1628,8 @@
     mwOpenDayAdd: openDayAdd, mwPickDayAdd: pickDayAdd, mwOpenDayEditEx: openDayEditExercise,
     mwOpenDayMove: openDayMove, mwOpenDayRemove: openDayRemove, mwOpenDayRest: openDayRest, mwOpenDayNotes: openDayNotes,
     mwOpenInstanceEditor: openInstanceEditor, mwInstBlankRowHTML: blankInstanceRowHTML, mwInstMoveRow: moveInstRow,
-    mwRefreshInstAddResults: refreshInstAddResults
+    mwRefreshInstAddResults: refreshInstAddResults,
+    mwDayExBlankRowHTML: blankDayExRowHTML, mwDayExMove: moveDayExRow, mwDayExRemove: removeDayExRow,
+    mwRefreshDayExAddResults: refreshDayExAddResults
   });
 })(window.Focus);

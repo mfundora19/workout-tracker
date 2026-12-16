@@ -963,6 +963,12 @@
         case "mw-day-pick":
           Focus.UI.mwPickDayAdd(target.dataset.kind, target.dataset.ref, target.dataset.name);
           break;
+        case "mw-day-ex-move":
+          Focus.UI.mwDayExMove(target.dataset.ref, target.dataset.dir);
+          break;
+        case "mw-day-ex-remove":
+          Focus.UI.mwDayExRemove(target.dataset.ref);
+          break;
         case "mw-day-edit-ex":
           Focus.UI.mwOpenDayEditEx(target.dataset.plan, Number(target.dataset.day), target.dataset.item);
           break;

@@ -279,7 +279,11 @@ html[data-theme="dark"][data-ctheme="focus-classic"] .mw-checkgrid .mw-check:has
 .mw-exbox { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; margin-top: 8px; }
 .mw-gr-section { margin-top: 12px; }
 .mw-gr-section > label { display: flex; align-items: center; gap: 8px; }
-.mw-gr-selcount { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 700; }
+.modal .mw-inst-add-section, .modal .mw-inst-sel-section { margin-top: 20px; }
+.modal .mw-inst-add-section > label, .modal .mw-inst-sel-section > label { margin: 0 0 2px; font-size: 15px; font-weight: 800; letter-spacing: -.1px; color: var(--text); }
+.modal .mw-inst-add-section .mw-exbox, .modal .mw-inst-sel-section .mw-exbox { margin-top: 10px; padding: 14px; }
+#mwInstEntries .mw-entry:last-child, #mwDayExEntries .mw-entry:last-child { margin-bottom: 0; }
+.mw-gr-selcount { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11.5px; font-weight: 700; }
 .mw-gr-addbox { border-style: dashed; }
 .mw-gr-addbox .mw-addresults { margin-bottom: 0; }
 .mw-gr-selbox { border-left: 3px solid var(--accent); }
