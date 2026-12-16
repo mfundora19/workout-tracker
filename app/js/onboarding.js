@@ -13,6 +13,37 @@
   var SEEN_KEY = "onboardingSeen";
   var activeDriver = null;
 
+  /* Driver.js + its stylesheet load lazily the first time the tour starts,
+   * so all other boots skip ~55KB of parse plus a render-blocking sheet.
+   * Same on-demand injection pattern as Focus.App.ensureLibs; the vendored
+   * files are local, so the one-time load is fast and fully offline. */
+  var DRIVER_JS_URL = "app/vendor/driver.js/driver.js.iife.js";
+  var DRIVER_CSS_URL = "app/vendor/driver.js/driver.css";
+  var driverScriptLoading = null;
+
+  function ensureDriverCss() {
+    try {
+      if (document.querySelector('link[href="' + DRIVER_CSS_URL + '"]')) return;
+      var link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = DRIVER_CSS_URL;
+      document.head.appendChild(link);
+    } catch (e) { /* tour styling is optional, never break the app */ }
+  }
+
+  function ensureDriverJs() {
+    if (driverFactory()) return Promise.resolve(true);
+    if (driverScriptLoading) return driverScriptLoading;
+    driverScriptLoading = new Promise(function (resolve, reject) {
+      var el = document.createElement("script");
+      el.src = DRIVER_JS_URL;
+      el.onload = function () { resolve(true); };
+      el.onerror = function () { driverScriptLoading = null; reject(new Error("Could not load " + DRIVER_JS_URL)); };
+      document.head.appendChild(el);
+    });
+    return driverScriptLoading;
+  }
+
   /* Steps reference only views and controls that really exist. My Workouts
    * is still unfinished, so the tour points at Settings instead of
    * promising workout-plan features. Keep copy short and beginner-safe. */
@@ -124,10 +155,11 @@
     activeDriver = null;
   }
 
-  /* Start the tour. Manual replays never reset data or prefs. Marks the
-   * automatic tour as seen as soon as it starts, so Skip and Close also
-   * prevent it from showing again. Returns true on start. */
-  function startTour() {
+  /* Run the tour once Driver.js is present. Manual replays never reset
+   * data or prefs. Marks the automatic tour as seen as soon as it starts,
+   * so Skip and Close also prevent it from showing again. Returns true
+   * on start. */
+  function runTour() {
     var create = driverFactory();
     if (!create) return false;
     if (activeDriver) {
@@ -181,6 +213,17 @@
     /* The tour is on screen: first-visit logic is done, even for Skip. */
     markSeen();
     return true;
+  }
+
+  /* Start the tour, loading Driver.js on demand the first time. Skipped
+   * profiles never download or parse the tour library. Returns true (or a
+   * promise of true) on start, false when the tour cannot run. */
+  function startTour() {
+    ensureDriverCss();
+    if (driverFactory()) return runTour();
+    try {
+      return ensureDriverJs().then(function () { return runTour(); }, function () { return false; });
+    } catch (e) { return false; }
   }
 
   /* Auto-start once per profile, after boot has rendered the dashboard.

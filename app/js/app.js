@@ -1227,7 +1227,7 @@
         case "export-excel": {
           if (App._exportBusy.excel) break;
           App._exportBusy.excel = true;
-          ensureLibs(["xlsx"]).then(() => {
+          Focus.UI.ensureDataWrappers().then(() => ensureLibs(["xlsx"])).then(() => {
             const blob = Focus.Excel.exportExcel();
             if (!blob || !blob.size) throw new Error("empty workbook");
             downloadBlob(blob, "focus-export-" + S().todayISO() + ".xlsx");
@@ -1249,7 +1249,7 @@
           Focus.UI.closeModal();
           if (App._exportBusy.pdf) break;
           App._exportBusy.pdf = true;
-          ensureLibs(["pdf"]).then(() => {
+          Focus.UI.ensureDataWrappers().then(() => ensureLibs(["pdf"])).then(() => {
             const { blob, filename } = Focus.Pdf.exportPdf({ year, compareYear: cmp });
             downloadBlob(blob, filename);
             Focus.App.setSetting("lastPdfExportAt", new Date().toISOString()).then(() => Focus.UI.renderData());
@@ -1280,15 +1280,23 @@
           break;
         }
         case "export-csv": {
-          const blob = Focus.Excel.exportCsv("workouts");
-          downloadBlob(blob, "focus-workouts-" + S().todayISO() + ".csv");
-          Focus.UI.toast("Workouts CSV downloaded");
+          Focus.UI.ensureDataWrappers().then(() => {
+            const blob = Focus.Excel.exportCsv("workouts");
+            downloadBlob(blob, "focus-workouts-" + S().todayISO() + ".csv");
+            Focus.UI.toast("Workouts CSV downloaded");
+          }).catch((e) => {
+            Focus.UI.toast("CSV export failed: " + (e && e.message ? e.message : e), "error", 5000);
+          });
           break;
         }
         case "export-csv-meas": {
-          const blob = Focus.Excel.exportCsv("measurements");
-          downloadBlob(blob, "focus-measurements-" + S().todayISO() + ".csv");
-          Focus.UI.toast("Measurements CSV downloaded");
+          Focus.UI.ensureDataWrappers().then(() => {
+            const blob = Focus.Excel.exportCsv("measurements");
+            downloadBlob(blob, "focus-measurements-" + S().todayISO() + ".csv");
+            Focus.UI.toast("Measurements CSV downloaded");
+          }).catch((e) => {
+            Focus.UI.toast("CSV export failed: " + (e && e.message ? e.message : e), "error", 5000);
+          });
           break;
         }
         case "restore-seed":

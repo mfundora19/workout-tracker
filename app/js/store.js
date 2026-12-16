@@ -347,9 +347,15 @@
     /** Boot: open DB, load everything into memory. */
     async init() {
       await openDB();
-      let rests = [];
-      try { rests = await getAll("rests"); } catch (e) { rests = []; /* pre-v3 database: store created on upgrade */ }
-      const [w, m, s] = await Promise.all([getAll("workouts"), getAll("measurements"), loadSettings()]);
+      // Independent readonly reads run in parallel: fewer serialized round-trips on every boot.
+      const [w, m, s, restsResult, mwResult] = await Promise.all([
+        getAll("workouts"),
+        getAll("measurements"),
+        loadSettings(),
+        getAll("rests").catch(() => []), /* pre-v3 database: store created on upgrade */
+        loadMwRecords().catch(() => null),
+      ]);
+      const rests = restsResult;
       state.workouts = w.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.measurements = m.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.rests = (rests || []).filter((r) => r && typeof r.date === "string").sort((a, b) => a.date < b.date ? -1 : 1);
@@ -371,8 +377,7 @@
       // Current builds store one record per key. Older builds used a single
       // "myworkouts" payload or mw_* stores: import those once, then keep the
       // per-record form so concurrent tabs cannot overwrite each other.
-      let mwData = null;
-      try { mwData = await loadMwRecords(); } catch (e) { mwData = null; }
+      const mwData = mwResult;
       let mwE = [], mwG = [], mwP = [], mwO = [];
       let mwMigrated = false;
       if (mwData && mwData.hasRecords) {
@@ -382,10 +387,12 @@
         mwE = P.exercises; mwG = P.groups; mwP = P.plans; mwO = P.overrides;
         mwMigrated = true;
       } else {
-        try { mwE = await getAll("mw_exercises"); } catch (e) { mwE = []; }
-        try { mwG = await getAll("mw_groups"); } catch (e) { mwG = []; }
-        try { mwP = await getAll("mw_plans"); } catch (e) { mwP = []; }
-        try { mwO = await getAll("mw_overrides"); } catch (e) { mwO = []; }
+        [mwE, mwG, mwP, mwO] = await Promise.all([
+          getAll("mw_exercises").catch(() => []),
+          getAll("mw_groups").catch(() => []),
+          getAll("mw_plans").catch(() => []),
+          getAll("mw_overrides").catch(() => []),
+        ]);
         if (mwE.length || mwG.length || mwP.length || mwO.length) mwMigrated = true;
       }
       state.mwExercises = sanitizeMwExercises(mwE);
@@ -503,9 +510,13 @@
         await bulkPut("measurements", state.measurements);
         await saveSettings();
       }
-      const diag = this.diagnostics();
-      if (!diag.healthy || diag.nearDuplicates) {
-        console.info("[Focus] data integrity check", diag);
+      // Full-history scan only when this boot changed data; a clean boot
+      // needs no scan (the integrity pass above already normalized).
+      if (touched || recoveryTouched || mwMigrated) {
+        const diag = this.diagnostics();
+        if (!diag.healthy || diag.nearDuplicates) {
+          console.info("[Focus] data integrity check", diag);
+        }
       }
       state.ready = true;
     },
