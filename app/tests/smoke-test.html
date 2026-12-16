@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=47">
+<link rel="stylesheet" href="../css/app.css?v=50">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=5"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=16"></script>
+  <script src="../js/ui/views/myworkouts.js?v=19"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -803,20 +803,20 @@ function dump() {
     ok("group card collapsed shows only name, count and target muscles",
       !!mwGrCard && !!mwGrHead && mwGrHead.textContent.includes("MW3 Group") && mwGrHead.textContent.includes("2 exercises") && mwGrHead.textContent.includes("Back") &&
       !mwGrHead.textContent.includes("difficulty 3/5") && !mwGrHead.textContent.includes("in 1 plan") && !mwGrHead.textContent.includes("Rest 60 seconds") && !mwGrHead.textContent.includes("MW3 Row") &&
-      mwGrCard.querySelector(".mw-gr-details").hidden,
+      mwGrCard.querySelector(".mw-gr-details").getAttribute("aria-hidden") === "true" && !mwGrCard.classList.contains("is-open"),
       mwGrHead && mwGrHead.textContent);
     Focus.UI.mwToggleGroupDetails(mwGE.group.id);
     const mwGrDetails = mwGrCard && mwGrCard.querySelector(".mw-gr-details");
     const mwGrStepNames = mwGrDetails ? [...mwGrDetails.querySelectorAll(".mw-gr-step-name")].map(function (n) { return n.textContent; }).join("|") : "";
     ok("group card expands with ordered exercises, configs, notes and how-to",
-      !!mwGrDetails && !mwGrDetails.hidden && mwGrStepNames === "MW3 Row|MW3 Plank" &&
+      !!mwGrDetails && mwGrDetails.getAttribute("aria-hidden") === "false" && mwGrCard.classList.contains("is-open") && mwGrStepNames === "MW3 Row|MW3 Plank" &&
       mwGrDetails.textContent.includes("3 sets · × 8 reps · 60 kg") && mwGrDetails.textContent.includes("3 sets · × 45s") &&
       mwGrDetails.textContent.includes("Rest 60 seconds between exercises") && mwGrDetails.textContent.includes("Use a controlled tempo") &&
       !!mwGrDetails.querySelector(".mw-gr-step-reps") && mwGrDetails.querySelector(".mw-gr-step-reps").textContent.includes("× 8 reps") &&
       mwGrDetails.textContent.includes("Pull the weight to your ribs.") && mwGrDetails.textContent.includes("Difficulty 3/5") && mwGrDetails.textContent.includes("Used in 1 plan"),
       mwGrDetails && mwGrDetails.textContent);
     Focus.UI.mwToggleGroupDetails(mwGE.group.id);
-    ok("group card collapses again", !!mwGrDetails && mwGrDetails.hidden && mwGrCard.querySelector(".mw-gr-head").getAttribute("aria-expanded") === "false");
+    ok("group card collapses again", !!mwGrDetails && mwGrDetails.getAttribute("aria-hidden") === "true" && !mwGrCard.classList.contains("is-open") && mwGrCard.querySelector(".mw-gr-head").getAttribute("aria-expanded") === "false");
     Focus.UI.state.mwGrSearch = "other";
     Focus.UI.renderMyWorkouts();
     ok("group search filters the list", document.querySelectorAll("#mwGrList .mw-row").length === 1);

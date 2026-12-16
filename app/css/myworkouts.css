@@ -61,8 +61,9 @@
 .mw-gr-chev svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .mw-gr-head:hover .mw-gr-chev { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .mw-gr-head[aria-expanded="true"] .mw-gr-chev { transform: rotate(180deg); color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
-.mw-gr-details { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
-.mw-gr-details[hidden] { display: none; }
+.mw-gr-details { display: block; max-height: none; opacity: 1; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); overflow: hidden; transition: max-height .3s cubic-bezier(.4, 0, .2, 1), opacity .24s ease, margin-top .3s cubic-bezier(.4, 0, .2, 1), padding-top .3s cubic-bezier(.4, 0, .2, 1), border-color .3s ease, border-top-width .3s cubic-bezier(.4, 0, .2, 1); }
+.mw-gr-card:not(.is-open) .mw-gr-details { max-height: 0; opacity: 0; margin-top: 0; padding-top: 0; border-top-width: 0; border-top-color: transparent; pointer-events: none; }
+.mw-gr-details-inner { display: flex; flex-direction: column; gap: 12px; }
 .mw-gr-detail-meta { margin: 0; font-size: 12.5px; color: var(--text-dim); }
 .mw-gr-detail-title { margin: 0 0 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-faint); }
 .mw-gr-notes { margin: 0; font-size: 13px; color: var(--text-dim); line-height: 1.45; white-space: pre-wrap; }
@@ -76,7 +77,7 @@
 .mw-gr-step-desc, .mw-gr-step-how, .mw-gr-step-note { margin: 5px 0 0; font-size: 12.5px; color: var(--text-dim); line-height: 1.45; }
 .mw-gr-step-desc { color: var(--text-faint); }
 .mw-gr-step-how b, .mw-gr-step-note b { color: var(--text); font-weight: 600; }
-@media (prefers-reduced-motion: reduce) { .mw-gr-chev { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .mw-gr-chev, .mw-gr-details { transition: none; } }
 
 /* Search + filter row: local toolbar (the old global .filters pattern was removed). */
 .mw-toolbar { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }

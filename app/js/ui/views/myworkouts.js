@@ -789,7 +789,7 @@
       "<button class=\"mini-btn danger\" data-action=\"mw-gr-delete\" data-id=\"" + esc(g.id) + "\" title=\"Delete\">" + icon("trash") + "</button>" +
       icon("chevron", "mw-gr-chev") +
       "</div></div>" +
-      "<div class=\"mw-gr-details\" id=\"" + detailsId + "\"" + (open ? "" : " hidden") + ">" + groupDetailsHTML(g, items, use) + "</div>" +
+      "<div class=\"mw-gr-details\" id=\"" + detailsId + "\" aria-hidden=\"" + (open ? "false" : "true") + "\"><div class=\"mw-gr-details-inner\">" + groupDetailsHTML(g, items, use) + "</div></div>" +
       "</div>";
   }
 
@@ -869,6 +869,47 @@
     return out;
   }
 
+  function animateGroupDetails(details, open, current) {
+    if (!details) return;
+    var token = (details._mwGrAnim || 0) + 1;
+    details._mwGrAnim = token;
+    if (details._mwGrEnd) {
+      details.removeEventListener("transitionend", details._mwGrEnd);
+      details._mwGrEnd = null;
+    }
+    if (open) {
+      details.style.maxHeight = current + "px";
+      void details.offsetHeight;
+      var inner = details.querySelector(".mw-gr-details-inner");
+      var target = (inner ? inner.scrollHeight : 0) + 13;
+      details.style.maxHeight = target + "px";
+    } else {
+      details.style.maxHeight = current + "px";
+      void details.offsetHeight;
+      details.style.maxHeight = "0px";
+    }
+    var finish = function () {
+      if (details._mwGrAnim !== token) return;
+      details.style.maxHeight = "";
+    };
+    var onEnd = function (e) {
+      if (e.target !== details || e.propertyName !== "max-height") return;
+      details.removeEventListener("transitionend", onEnd);
+      if (details._mwGrEnd === onEnd) details._mwGrEnd = null;
+      finish();
+    };
+    details._mwGrEnd = onEnd;
+    details.addEventListener("transitionend", onEnd);
+    setTimeout(function () {
+      if (details._mwGrAnim !== token) return;
+      if (details._mwGrEnd === onEnd) {
+        details.removeEventListener("transitionend", onEnd);
+        details._mwGrEnd = null;
+      }
+      finish();
+    }, 360);
+  }
+
   function toggleGroupDetails(id) {
     if (!id) return;
     state.mwGrOpen = state.mwGrOpen || {};
@@ -879,9 +920,11 @@
       if (cards[i].dataset.grId !== id) continue;
       var head = cards[i].querySelector(".mw-gr-head");
       var details = cards[i].querySelector(".mw-gr-details");
+      var current = details ? details.getBoundingClientRect().height : 0;
       cards[i].classList.toggle("is-open", open);
       if (head) head.setAttribute("aria-expanded", String(open));
-      if (details) details.hidden = !open;
+      if (details) details.setAttribute("aria-hidden", String(!open));
+      animateGroupDetails(details, open, current);
       return;
     }
     refreshGrList();
