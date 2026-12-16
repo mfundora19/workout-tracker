@@ -27,12 +27,18 @@
         element: "#view-dashboard #dashGrid",
         fallback: '.nav-item[data-view="dashboard"]',
         title: "Dashboard",
-        text: "Your main overview. See streaks, records and recent activity, and jump to the most important parts of Focus."
+        text: "Your starting point. See streaks, records and recent activity, and jump to the most important parts of Focus."
       },
       {
         element: "#quickAddBtn",
-        title: "Quick Add",
+        title: "Add Workout",
         text: "Log a workout, a measurement or a rest day in seconds. This is how new data enters Focus."
+      },
+      {
+        element: "#topbarRight .year-picker",
+        fallback: "#yearSelect",
+        title: "Travel through time",
+        text: "Switch years to review past training. The dashboard, calendar and charts all follow the selected year."
       },
       {
         element: '.nav-item[data-view="calendar"]',
@@ -55,9 +61,14 @@
         text: "Open Tools for the BMI, TDEE and weight converters."
       },
       {
+        element: '.nav-item[data-view="data"]',
+        title: "Data",
+        text: "Open Data to export backups, move your data to another browser, or delete records."
+      },
+      {
         element: '.nav-item[data-view="settings"]',
         title: "Settings and replay",
-        text: "Change units, themes and reminders here. Back up your data in the Data view. You can replay this tour any time from Settings."
+        text: "Change units, themes and reminders here. You can replay this tour any time from Settings → Preferences."
       }
     ];
   }
@@ -81,8 +92,14 @@
     if (window.driver && window.driver.js && typeof window.driver.js.driver === "function") {
       return window.driver.js.driver;
     }
-    if (window.Driver && typeof window.Driver === "function") return window.Driver;
+    if (typeof window.Driver === "function") return window.Driver;
     return null;
+  }
+
+  function prefersReducedMotion() {
+    try {
+      return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch (e) { return false; }
   }
 
   function markSeen() {
@@ -102,20 +119,15 @@
   function destroyActive() {
     if (!activeDriver) return;
     try {
-      if (typeof activeDriver.isActive === "function" && activeDriver.isActive()) {
-        activeDriver.destroy();
-      } else if (typeof activeDriver.destroy === "function") {
-        activeDriver.destroy();
-      }
+      if (typeof activeDriver.destroy === "function") activeDriver.destroy();
     } catch (e) { /* ignore teardown errors */ }
     activeDriver = null;
   }
 
-  /* Start the tour. Manual replays must never reset data or prefs.
-   * Marks the automatic tour as seen as soon as it starts, so Skip and
-   * Close also prevent it from showing again. Returns true on start. */
-  function startTour(opts) {
-    var manual = !!(opts && opts.manual);
+  /* Start the tour. Manual replays never reset data or prefs. Marks the
+   * automatic tour as seen as soon as it starts, so Skip and Close also
+   * prevent it from showing again. Returns true on start. */
+  function startTour() {
     var create = driverFactory();
     if (!create) return false;
     if (activeDriver) {
@@ -137,10 +149,17 @@
     var instance;
     try {
       instance = create({
-        showProgress: true,
+        animate: !prefersReducedMotion(),
+        smoothScroll: true,
         allowClose: true,
         allowKeyboardControl: true,
         overlayClickBehavior: "close",
+        overlayColor: "#0b1220",
+        overlayOpacity: 0.5,
+        stagePadding: 8,
+        stageRadius: 12,
+        showProgress: true,
+        showButtons: ["next", "previous", "close"],
         popoverClass: "focus-tour",
         nextBtnText: "Next",
         prevBtnText: "Back",
@@ -160,8 +179,7 @@
       return false;
     }
     /* The tour is on screen: first-visit logic is done, even for Skip. */
-    if (!manual) markSeen();
-    else markSeen();
+    markSeen();
     return true;
   }
 
@@ -171,7 +189,7 @@
     try {
       if (isSeen()) return false;
       if (activeDriver) return false;
-      return startTour({ manual: false });
+      return startTour();
     } catch (e) { return false; }
   }
 
