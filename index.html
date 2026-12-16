@@ -27,7 +27,8 @@
     } catch (e) { /* cache unreadable: CSS baseline + boot-time init apply */ }
   })();
   </script>
-  <link rel="stylesheet" href="app/css/app.css?v=49">
+  <link rel="stylesheet" href="app/vendor/driver.js/driver.css">
+  <link rel="stylesheet" href="app/css/app.css?v=50">
 </head>
 <body>
 <div class="app">
@@ -177,7 +178,9 @@
   <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></div>
 </div>
 <div class="toast-region" id="toastRegion" aria-live="polite"></div>
-<div class="tooltip" id="chartTooltip" hidden></div>  <script src="app/js/version.js?v=2"></script>
+<div class="tooltip" id="chartTooltip" hidden></div>  <script src="app/vendor/driver.js/driver.js.iife.js"></script>
+  <script src="app/js/onboarding.js?v=1"></script>
+  <script src="app/js/version.js?v=2"></script>
   <script src="app/js/exercise-library.js"></script>
   <script src="app/js/myWorkouts/dateUtils.js?v=1"></script>
   <script src="app/js/myWorkouts/validation.js?v=1"></script>

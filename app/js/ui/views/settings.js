@@ -289,6 +289,10 @@
               <button class="seg-btn ${wt === "lb" ? "is-active" : ""}" data-action="set-weightunit" data-set-weightunit="lb">lb</button>
             </div>
           </div>
+          <div class="setting-row">
+            <div class="setting-label"><b>Replay App Tour</b><span>Start the introductory tour again to review the main sections of Focus.</span></div>
+            <button class="btn" data-action="replay-tour">▶ Replay App Tour</button>
+          </div>
         </div>` : ""}
 
         ${tab === "profile" ? `<div class="card data-card">

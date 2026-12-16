@@ -1,0 +1,69 @@
+/* =========================================================================
+ * Focus — onboarding tour overrides (Driver.js vendor CSS stays intact)
+ * Uses existing design tokens so every theme + custom palette works.
+ * ========================================================================= */
+
+/* Driver overlay + highlight: reuse app tokens, never hardcoded theme colors. */
+.driver-overlay {
+  background: var(--color-overlay, rgba(5, 8, 16, 0.72)) !important;
+}
+
+.driver-active-element-raised {
+  border-radius: var(--radius-lg, 14px) !important;
+}
+
+/* Tour popover: card look, readable in light/dark + all color themes. */
+.focus-tour.driver-popover {
+  background: var(--color-surface, #1b2233) !important;
+  color: var(--color-text, #e8edf7) !important;
+  border: 1px solid var(--color-border, #3a4763) !important;
+  border-radius: var(--radius-lg, 14px) !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45) !important;
+  max-width: min(340px, calc(100vw - 48px)) !important;
+}
+
+.focus-tour .driver-popover-title {
+  color: var(--color-text, #e8edf7) !important;
+  font: 600 1rem/1.4 system-ui, sans-serif !important;
+}
+
+.focus-tour .driver-popover-description {
+  color: var(--color-muted, #aab4c8) !important;
+  font: 400 0.9rem/1.55 system-ui, sans-serif !important;
+}
+
+.focus-tour .driver-popover-progress-text {
+  color: var(--color-muted, #aab4c8) !important;
+}
+
+.focus-tour .driver-popover-btn {
+  border-radius: 9px !important;
+  font: 600 0.85rem/1.2 system-ui, sans-serif !important;
+}
+
+.focus-tour .driver-popover-next-btn {
+  background: var(--color-accent, #4f7cff) !important;
+  color: #fff !important;
+  border: 0 !important;
+}
+
+.focus-tour .driver-popover-prev-btn,
+.focus-tour .driver-popover-close-btn {
+  background: transparent !important;
+  color: var(--color-text, #e8edf7) !important;
+  border: 1px solid var(--color-border, #3a4763) !important;
+}
+
+@media (max-width: 520px) {
+  .focus-tour.driver-popover {
+    max-width: calc(100vw - 32px) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .driver-overlay,
+  .focus-tour.driver-popover {
+    transition: none !important;
+    animation: none !important;
+  }
+}
