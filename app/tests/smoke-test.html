@@ -710,7 +710,7 @@ function dump() {
 
     // --- My Workouts Stage 2: Exercises library UI + archive semantics ---
     const mwA = await MW.createExercise({ name: "MW2 Alpha", muscles: ["Back"], difficulty: 5, equipment: "Bar" });
-    const mwB = await MW.createExercise({ name: "MW2 Beta", muscles: ["Chest", "Triceps"] });
+    const mwB = await MW.createExercise({ name: "MW2 Beta", muscles: ["Chest", "Triceps"], description: "Beta **desc**", instructions: "Press *up*", notes: "Keep ==tight==", videoUrl: "https://example.com/beta" });
     const mwC = await MW.createExercise({ name: "MW2 Gamma" });
     const mwD = await MW.createExercise({ name: "MW2 Delta", muscles: ["Back"] });
     ok("stage2 fixtures created", mwA.ok && mwB.ok && mwC.ok && mwD.ok);
@@ -723,14 +723,14 @@ function dump() {
     const mwFacets = MW.muscleFacets();
     ok("muscle facets count multi-muscle exercises per muscle", mwFacets.muscles.indexOf("Back") !== -1 && mwFacets.muscles.indexOf("Triceps") !== -1 && mwFacets.counts.Chest === 1 && mwFacets.counts.Back === 2 && mwFacets.uncategorized === 1, JSON.stringify(mwFacets));
     Focus.UI.state.mwTab = "exercises";
-    Focus.UI.state.mwExSearch = ""; Focus.UI.state.mwExSort = "az"; Focus.UI.state.mwExMuscle = "";
+    Focus.UI.state.mwExSearch = ""; Focus.UI.state.mwExSort = "az"; Focus.UI.state.mwExMuscle = ""; Focus.UI.state.mwExOpen = {};
     // Own host: the shared UI harness (incl. #myWorkoutsBody) is built later.
     const mwHost2 = document.createElement("div");
     mwHost2.innerHTML = '<div id="myWorkoutsBody"></div><div class="modal-backdrop" id="modalBackdrop" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div><div class="toast-region" id="toastRegion"></div>';
     document.body.appendChild(mwHost2);
     Focus.UI.renderMyWorkouts();
     ok("exercises tab shows toolbar and rows", !!document.getElementById("mwExSearch") && document.querySelectorAll("#mwExList .mw-row").length === 4);
-    ok("exercise cards open detail on click, no eye button", document.querySelectorAll('#mwExList .mw-row.is-clickable[data-action="mw-ex-detail"]').length === 4 && !document.querySelector('#mwExList [data-action="mw-ex-detail"].mini-btn'));
+    ok("exercise cards expand inline on click, no eye button", document.querySelectorAll('#mwExList .mw-ex-card .mw-ex-head[data-action="mw-ex-toggle"]').length === 4 && document.querySelectorAll('#mwExList .mw-ex-card .mw-ex-chev svg').length === 4 && !document.querySelector('#mwExList [data-action="mw-ex-detail"]'));
     ok("A-Z order applied", document.querySelector("#mwExList .mw-row b").textContent === "MW2 Alpha");
     ok("favorites filter checkbox sits next to archived", !!document.getElementById("mwExFavorites") && !!document.getElementById("mwExArchived"));
     const mwFavOn = await MW.setExerciseFavorite(mwA.exercise.id, true);
@@ -761,11 +761,20 @@ function dump() {
     const mwExBackOrder = [...document.querySelectorAll('#mwExList .mw-ex-group[data-category="Back"] .mw-row b')].map(function (b) { return b.textContent; }).join("|");
     ok("Z-A order applied inside primary category", mwExBackOrder === "MW2 Delta|MW2 Alpha", mwExBackOrder);
     Focus.UI.state.mwExSort = "az";
-    Focus.UI.mwOpenExerciseDetail(mwB.exercise.id);
-    ok("exercise detail modal shows metadata and usage", document.getElementById("modal").textContent.includes("MW2 Beta") && document.getElementById("modal").textContent.includes("Chest"));
-    ok("detail shows Description first and already open", (() => { const secs = [...document.querySelectorAll("#modal .mw-coll")]; return secs.length > 0 && secs[0].querySelector("summary").textContent.trim() === "Description" && secs[0].open; })());
-    ok("plus marker is geometric (stays centered on rotate)", (() => { const p = document.querySelector("#modal .mw-plus"); return p && p.textContent === ""; })());
-    Focus.UI.closeModal();
+    Focus.UI.mwToggleExerciseDetails(mwB.exercise.id);
+    const mwExCard = document.querySelector('#mwExList .mw-ex-card[data-ex-id="' + mwB.exercise.id + '"]');
+    const mwExHead = mwExCard && mwExCard.querySelector(".mw-ex-head");
+    const mwExDetails = mwExCard && mwExCard.querySelector(".mw-ex-details");
+    ok("exercise card expands inline with rich details and usage", !!mwExCard && !!mwExHead && !!mwExDetails && mwExCard.classList.contains("is-open") && mwExHead.getAttribute("aria-expanded") === "true" && mwExDetails.getAttribute("aria-hidden") === "false" && !!mwExDetails.querySelector("b") && mwExDetails.querySelector("b").textContent === "desc" && mwExDetails.textContent.includes("Press up") && mwExDetails.textContent.includes("Keep tight") && mwExDetails.textContent.includes("Not used in any group or plan yet.") && mwExDetails.textContent.includes("https://example.com/beta") && !!mwExDetails.querySelector('[data-action="mw-ex-copy-video"]'), mwExDetails && mwExDetails.textContent);
+    ok("exercise detail no longer opens a modal", document.getElementById("modalBackdrop").hidden === true && document.getElementById("modal").innerHTML === "");
+    Focus.UI.mwToggleExerciseDetails(mwB.exercise.id);
+    ok("exercise card collapses again", !!mwExCard && !mwExCard.classList.contains("is-open") && mwExHead.getAttribute("aria-expanded") === "false" && mwExDetails.getAttribute("aria-hidden") === "true");
+    document.documentElement.classList.add("no-anim");
+    Focus.UI.mwToggleExerciseDetails(mwB.exercise.id);
+    ok("no-anim opens exercise details directly without height animation", !!mwExCard && mwExCard.classList.contains("is-open") && mwExDetails.style.maxHeight === "");
+    Focus.UI.mwToggleExerciseDetails(mwB.exercise.id);
+    ok("no-anim closes exercise details directly without height animation", !!mwExCard && !mwExCard.classList.contains("is-open") && mwExDetails.style.maxHeight === "");
+    document.documentElement.classList.remove("no-anim");
     Focus.UI.mwOpenExerciseForm(null);
     ok("exercise form keeps name the only required field", !!document.getElementById("mwExForm") && document.getElementById("mwExName").required && !document.getElementById("mwExDifficulty").required);
     ok("notes fields expose rich text toolbar", document.querySelectorAll("#mwExForm .rt-toolbar").length === 3 && !!document.querySelector('#mwExForm .rt-editor [data-rt="bold"]') && !!document.querySelector('#mwExForm .rt-editor [data-rt="italic"]') && !!document.querySelector('#mwExForm .rt-editor [data-rt="accent"]'));
@@ -851,6 +860,12 @@ function dump() {
       mwGrDetails && mwGrDetails.textContent);
     Focus.UI.mwToggleGroupDetails(mwGE.group.id);
     ok("group card collapses again", !!mwGrDetails && mwGrDetails.getAttribute("aria-hidden") === "true" && !mwGrCard.classList.contains("is-open") && mwGrCard.querySelector(".mw-gr-head").getAttribute("aria-expanded") === "false");
+    document.documentElement.classList.add("no-anim");
+    Focus.UI.mwToggleGroupDetails(mwGE.group.id);
+    ok("no-anim opens group details directly without height animation", !!mwGrCard && mwGrCard.classList.contains("is-open") && mwGrDetails.style.maxHeight === "");
+    Focus.UI.mwToggleGroupDetails(mwGE.group.id);
+    ok("no-anim closes group details directly without height animation", !!mwGrCard && !mwGrCard.classList.contains("is-open") && mwGrDetails.style.maxHeight === "");
+    document.documentElement.classList.remove("no-anim");
     Focus.UI.state.mwGrSearch = "other";
     Focus.UI.renderMyWorkouts();
     ok("group search filters the list", document.querySelectorAll("#mwGrList .mw-row").length === 1);
@@ -910,7 +925,7 @@ function dump() {
     await MW.deleteExercise(mwE2.exercise.id);
     await MW.deleteExercise(mwE3.exercise.id);
     mwHost3.remove();
-    Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwGrSearch = ""; Focus.UI.state.mwGrOpen = {};
+    Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwGrSearch = ""; Focus.UI.state.mwGrOpen = {}; Focus.UI.state.mwExOpen = {};
     ok("stage3 cleanup removes fixtures", mwDelG.ok && MW.groups(true).length === 0 && MW.exercises(true).length === 0);
 
     // --- My Workouts Stage 4: plan templates UI + default management ---

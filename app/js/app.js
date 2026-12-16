@@ -851,8 +851,8 @@
         case "mw-ex-create":
           Focus.UI.mwOpenExerciseForm(null);
           break;
-        case "mw-ex-detail":
-          Focus.UI.mwOpenExerciseDetail(id);
+        case "mw-ex-toggle":
+          Focus.UI.mwToggleExerciseDetails(id);
           break;
         case "mw-ex-edit": {
           const ex = window.Focus.MyWorkouts.getExercise(id);
@@ -1327,10 +1327,10 @@
       }
     });
 
-    // Workout group cards expand/collapse from the keyboard too.
+    // Workout group and exercise cards expand/collapse from the keyboard too.
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
-      const target = e.target && e.target.closest && e.target.closest('[data-action="mw-gr-toggle"]');
+      const target = e.target && e.target.closest && e.target.closest('[data-action="mw-gr-toggle"], [data-action="mw-ex-toggle"]');
       if (!target || target !== e.target) return;
       e.preventDefault();
       target.click();

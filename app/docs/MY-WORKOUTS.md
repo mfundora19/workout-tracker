@@ -65,6 +65,12 @@ Multiple groups may target the same muscle; names are user-defined.
   on click or keyboard to show notes, difficulty/usage, and the ordered
   exercise list with configs, notes and how-to instructions. Reps are
   highlighted in the theme accent color.
+- Exercise cards use the same expandable pattern: the compact header shows
+  name, target muscles, difficulty, equipment and usage count; clicking or
+  pressing Enter/Space expands description, instructions, personal notes,
+  video link and full usage inline instead of opening a modal.
+- Card expand/collapse animations are smooth by default and become instant
+  when Settings turns Animations off or the system requests reduced motion.
 - Deleting a group used by plans is blocked with an explanation; archiving
   keeps plan copies working.
 

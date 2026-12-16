@@ -556,11 +556,14 @@
     return m || "Uncategorized";
   }
 
-  function exerciseRowHTML(e) {
+  function exerciseRowHTML(e, openMap) {
     var use = MW().exerciseUsage(e.id);
     var refs = use.groups.length + use.plans.length;
-    return "<div class=\"card mw-row is-clickable" + (e.archived ? " is-archived\"" : "\"") + " data-action=\"mw-ex-detail\" data-id=\"" + esc(e.id) + "\" title=\"View details\">" +
-      "<div class=\"mw-row-main\"><div><b>" + esc(e.name) + "</b>" +
+    var open = !!(openMap && openMap[e.id] === true);
+    var detailsId = "mwExDetails-" + esc(e.id);
+    return "<div class=\"card mw-row mw-ex-card" + (e.archived ? " is-archived" : "") + (open ? " is-open" : "") + "\" data-ex-id=\"" + esc(e.id) + "\">" +
+      "<div class=\"mw-row-main mw-ex-head\" data-action=\"mw-ex-toggle\" data-id=\"" + esc(e.id) + "\" role=\"button\" tabindex=\"0\" aria-expanded=\"" + (open ? "true" : "false") + "\" aria-controls=\"" + detailsId + "\">" +
+      "<div><b>" + esc(e.name) + "</b>" +
       (e.archived ? " <span class=\"badge mw-arch-badge\">Archived</span>" : "") +
       "<p class=\"desc\">" + exerciseMetaHTML(e) + (refs ? " · used in " + refs + " place" + (refs === 1 ? "" : "s") : "") + "</p></div>" +
       "<div class=\"mw-row-actions\">" +
@@ -568,7 +571,29 @@
       "<button class=\"mini-btn\" data-action=\"mw-ex-edit\" data-id=\"" + esc(e.id) + "\" title=\"Edit\">" + icon("pencil") + "</button>" +
       "<button class=\"mini-btn\" data-action=\"mw-ex-archive\" data-id=\"" + esc(e.id) + "\" title=\"" + (e.archived ? "Unarchive" : "Archive") + "\">" + (e.archived ? "↩" : "📦") + "</button>" +
       "<button class=\"mini-btn danger\" data-action=\"mw-ex-delete\" data-id=\"" + esc(e.id) + "\" title=\"Delete\">" + icon("trash") + "</button>" +
-      "</div></div></div>";
+      icon("chevron", "mw-ex-chev") +
+      "</div></div>" +
+      "<div class=\"mw-ex-details\" id=\"" + detailsId + "\" aria-hidden=\"" + (open ? "false" : "true") + "\"><div class=\"mw-ex-details-inner\">" + exerciseDetailsHTML(e, use) + "</div></div>" +
+      "</div>";
+  }
+
+  function exerciseDetailsHTML(e, use) {
+    var refs = MW().describeUsage(use);
+    var out = "<p class=\"mw-gr-detail-meta\">" + (refs.length ? "Used in " + esc(refs.join(" · ")) : "Not used in any group or plan yet.") + "</p>";
+    out += "<section class=\"mw-gr-detail-section\"><h4 class=\"mw-gr-detail-title\">Description</h4>" +
+      (e.description ? "<p class=\"mw-gr-notes\">" + richText(e.description) + "</p>" : "<p class=\"mw-gr-notes mw-empty-note\">No description yet — edit the exercise to add one.</p>") + "</section>";
+    if (e.instructions) {
+      out += "<section class=\"mw-gr-detail-section\"><h4 class=\"mw-gr-detail-title\">Instructions</h4><p class=\"mw-gr-notes\">" + richText(e.instructions) + "</p></section>";
+    }
+    if (e.notes) {
+      out += "<section class=\"mw-gr-detail-section\"><h4 class=\"mw-gr-detail-title\">Personal notes</h4><p class=\"mw-gr-notes\">" + richText(e.notes) + "</p></section>";
+    }
+    if (e.videoUrl) {
+      out += "<section class=\"mw-gr-detail-section\"><h4 class=\"mw-gr-detail-title\">Video</h4><div class=\"mw-video-cell\">" +
+        "<a href=\"" + esc(e.videoUrl) + "\" target=\"_blank\" rel=\"noopener\" class=\"mw-video-link\">" + esc(e.videoUrl) + "</a>" +
+        " <button type=\"button\" class=\"mini-btn\" data-action=\"mw-ex-copy-video\" data-id=\"" + esc(e.id) + "\" title=\"Copy video link\">Copy</button></div></section>";
+    }
+    return out;
   }
 
   function exerciseRowsHTML() {
@@ -581,6 +606,7 @@
     if (!list.length) {
       return "<div class=\"empty-state card\"><h3>No matches</h3><p>No exercises match this search. Clear the filters or create a new exercise.</p></div>";
     }
+    var openMap = state.mwExOpen || {};
     var groups = {};
     list.forEach(function (e) {
       var category = primaryMuscle(e);
@@ -596,7 +622,7 @@
       var rows = groups[category];
       return "<section class=\"mw-ex-group\" data-category=\"" + esc(category) + "\">" +
         "<h3 class=\"mw-ex-group-title\">" + esc(category) + " <span class=\"mw-ex-group-count\">" + rows.length + "</span></h3>" +
-        "<div class=\"mw-list\">" + rows.map(exerciseRowHTML).join("") + "</div></section>";
+        "<div class=\"mw-list\">" + rows.map(function (e) { return exerciseRowHTML(e, openMap); }).join("") + "</div></section>";
     }).join("");
   }
 
@@ -698,29 +724,6 @@
     });
   }
 
-  function mwCollSection(title, bodyHTML, isOpen) {
-    return "<details class=\"mw-coll\"" + (isOpen ? " open" : "") + "><summary><span>" + esc(title) + "</span><span class=\"mw-plus\" aria-hidden=\"true\"></span></summary><div class=\"mw-coll-body\">" + bodyHTML + "</div></details>";
-  }
-
-  function openExerciseDetail(id) {
-    var e = MW().getExercise(id);
-    if (!e) { Focus.UI.toast("This exercise no longer exists.", "warn"); return; }
-    var use = MW().exerciseUsage(id);
-    var refs = MW().describeUsage(use);
-    var rows = [];
-    if (e.difficulty != null) rows.push(["Difficulty", e.difficulty + " / 5"]);
-    if (e.equipment) rows.push(["Equipment", esc(e.equipment)]);
-    var collHTML = mwCollSection("Description", e.description ? richText(e.description) : "<span class=\"mw-empty-note\">No description yet — edit the exercise to add one.</span>", true);
-    collHTML += mwCollSection("Target muscle groups", esc((e.muscles || []).length ? e.muscles.join(", ") : "Uncategorized"));
-    if (e.instructions) collHTML += mwCollSection("Instructions", richText(e.instructions));
-    if (e.notes) collHTML += mwCollSection("Personal notes", richText(e.notes));
-    var videoHTML = null;
-    if (e.videoUrl) {
-      videoHTML = "<a href=\"" + esc(e.videoUrl) + "\" target=\"_blank\" rel=\"noopener\" class=\"mw-video-link\">" + esc(e.videoUrl) + "</a>" +
-        " <button type=\"button\" class=\"mini-btn\" data-action=\"mw-ex-copy-video\" data-id=\"" + esc(e.id) + "\" title=\"Copy video link\">Copy</button>";
-    }
-    Focus.UI.openModal("\n      <h2>💪 " + esc(e.name) + "</h2>\n      <p class=\"modal-sub\">" + (refs.length ? "Used in " + esc(refs.join(" · ")) : "Not used in any group or plan yet.") + "</p>\n      "+ (rows.length || videoHTML ? "<dl class=\"mw-dl\">" + rows.map(function (r) { return "<div><dt>" + r[0] + "</dt><dd>" + r[1] + "</dd></div>"; }).join("") + (videoHTML ? "<div><dt>Video</dt><dd class=\"mw-video-cell\">" + videoHTML + "</dd></div>" : "") + "</dl>\n" : "")+ collHTML + "\n      <div class=\"modal-actions\">\n        <button class=\"btn btn-ghost\" data-close>Close</button>\n        <button class=\"btn btn-ghost\" data-action=\"mw-ex-edit\" data-id=\"" + esc(e.id) + "\">Edit</button>\n      </div>");
-  }
 
   function toggleExerciseFavorite(id) {
     var ex = MW().getExercise(id);
@@ -889,18 +892,30 @@
     return out;
   }
 
-  function animateGroupDetails(details, open, current) {
+  function motionEnabled() {
+    if (document.documentElement.classList.contains("no-anim")) return false;
+    try {
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+    } catch (e) {}
+    return true;
+  }
+
+  function animateCardDetails(details, open, current) {
     if (!details) return;
-    var token = (details._mwGrAnim || 0) + 1;
-    details._mwGrAnim = token;
-    if (details._mwGrEnd) {
-      details.removeEventListener("transitionend", details._mwGrEnd);
-      details._mwGrEnd = null;
+    var token = (details._mwAnim || 0) + 1;
+    details._mwAnim = token;
+    if (details._mwAnimEnd) {
+      details.removeEventListener("transitionend", details._mwAnimEnd);
+      details._mwAnimEnd = null;
+    }
+    if (!motionEnabled()) {
+      details.style.maxHeight = "";
+      return;
     }
     if (open) {
       details.style.maxHeight = current + "px";
       void details.offsetHeight;
-      var inner = details.querySelector(".mw-gr-details-inner");
+      var inner = details.querySelector(".mw-gr-details-inner, .mw-ex-details-inner");
       var target = (inner ? inner.scrollHeight : 0) + 13;
       details.style.maxHeight = target + "px";
     } else {
@@ -909,22 +924,22 @@
       details.style.maxHeight = "0px";
     }
     var finish = function () {
-      if (details._mwGrAnim !== token) return;
+      if (details._mwAnim !== token) return;
       details.style.maxHeight = "";
     };
     var onEnd = function (e) {
       if (e.target !== details || e.propertyName !== "max-height") return;
       details.removeEventListener("transitionend", onEnd);
-      if (details._mwGrEnd === onEnd) details._mwGrEnd = null;
+      if (details._mwAnimEnd === onEnd) details._mwAnimEnd = null;
       finish();
     };
-    details._mwGrEnd = onEnd;
+    details._mwAnimEnd = onEnd;
     details.addEventListener("transitionend", onEnd);
     setTimeout(function () {
-      if (details._mwGrAnim !== token) return;
-      if (details._mwGrEnd === onEnd) {
+      if (details._mwAnim !== token) return;
+      if (details._mwAnimEnd === onEnd) {
         details.removeEventListener("transitionend", onEnd);
-        details._mwGrEnd = null;
+        details._mwAnimEnd = null;
       }
       finish();
     }, 360);
@@ -944,10 +959,30 @@
       cards[i].classList.toggle("is-open", open);
       if (head) head.setAttribute("aria-expanded", String(open));
       if (details) details.setAttribute("aria-hidden", String(!open));
-      animateGroupDetails(details, open, current);
+      animateCardDetails(details, open, current);
       return;
     }
     refreshGrList();
+  }
+
+  function toggleExerciseDetails(id) {
+    if (!id) return;
+    state.mwExOpen = state.mwExOpen || {};
+    var open = !state.mwExOpen[id];
+    state.mwExOpen[id] = open;
+    var cards = document.querySelectorAll(".mw-ex-card");
+    for (var i = 0; i < cards.length; i++) {
+      if (cards[i].dataset.exId !== id) continue;
+      var head = cards[i].querySelector(".mw-ex-head");
+      var details = cards[i].querySelector(".mw-ex-details");
+      var current = details ? details.getBoundingClientRect().height : 0;
+      cards[i].classList.toggle("is-open", open);
+      if (head) head.setAttribute("aria-expanded", String(open));
+      if (details) details.setAttribute("aria-hidden", String(!open));
+      animateCardDetails(details, open, current);
+      return;
+    }
+    refreshExList();
   }
 
   function refreshGrList() {
@@ -1236,9 +1271,9 @@
   Object.assign(Focus.UI, {
     renderMyWorkouts: renderMyWorkouts, mwCurrentTab: currentTab, mwCurrentPlan: currentPlan,
     refreshMwExList: refreshExList, refreshMwGrList: refreshGrList,
-    mwOpenExerciseForm: openExerciseForm, mwOpenExerciseDetail: openExerciseDetail,
+    mwOpenExerciseForm: openExerciseForm,
     mwDeleteExercise: deleteExerciseFlow, mwArchiveExercise: archiveExerciseFlow,
-    mwToggleExerciseFavorite: toggleExerciseFavorite,
+    mwToggleExerciseFavorite: toggleExerciseFavorite, mwToggleExerciseDetails: toggleExerciseDetails,
     mwCopyExerciseVideo: copyExerciseVideo,
     mwOpenGroupEditor: openGroupEditor, mwToggleGroupDetails: toggleGroupDetails, mwDeleteGroup: deleteGroupFlow, mwArchiveGroup: archiveGroupFlow,
     mwToggleGroupFavorite: toggleGroupFavorite,
