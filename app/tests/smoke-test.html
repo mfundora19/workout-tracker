@@ -876,6 +876,15 @@ function dump() {
     Focus.UI.renderMyWorkouts();
     Focus.UI.mwOpenGroupEditor(mwGE.group.id);
     ok("group editor opens with entries", !!document.getElementById("mwGrForm") && document.querySelectorAll("#mwGrEntries .mw-entry").length === 2);
+    ok("group editor separates exercises to add from selected exercises",
+      !!document.querySelector("#mwGrForm .mw-gr-addbox #mwGrAddSearch") &&
+      !!document.querySelector("#mwGrForm .mw-gr-addbox #mwGrAddResults") &&
+      !!document.querySelector("#mwGrForm .mw-gr-selbox #mwGrEntries") &&
+      !document.querySelector("#mwGrForm .mw-gr-addbox #mwGrEntries") &&
+      !document.querySelector("#mwGrForm .mw-gr-selbox #mwGrAddResults") &&
+      document.getElementById("mwGrSelCount").textContent === "2" &&
+      Array.from(document.querySelectorAll("#mwGrForm .mw-gr-section > label")).map((l) => l.textContent).join("|").includes("Exercises to add") &&
+      Array.from(document.querySelectorAll("#mwGrForm .mw-gr-section > label")).map((l) => l.textContent).join("|").includes("Selected exercises"));
     ok("group editor shows an emoji-only notes button and saved exercise notes", (() => { const btn = document.querySelector('#mwGrEntries [data-action="mw-gr-toggle-note"]'); const notes = document.querySelectorAll('#mwGrEntries [data-f="notes"]'); return !!btn && btn.textContent.trim() === "📝" && notes.length === 2 && notes[0].value === "Use a controlled tempo" && !notes[0].hidden && notes[1].hidden; })());
     ok("group editor notes button toggles the exercise note field", (() => { const btns = document.querySelectorAll('#mwGrEntries [data-action="mw-gr-toggle-note"]'); const note = document.querySelectorAll('#mwGrEntries [data-f="notes"]')[1]; Focus.UI.mwToggleEntryNote(btns[1]); const opened = !note.hidden && btns[1].getAttribute("aria-expanded") === "true" && document.activeElement === note; Focus.UI.mwToggleEntryNote(btns[1]); return opened && note.hidden && btns[1].getAttribute("aria-expanded") === "false"; })());
     ok("group editor offers target muscles including Mixed", !!document.querySelector('#mwGrForm input[name="muscles"][value="Mixed"]') && !!document.getElementById("mwGrMusclesCustom") && document.querySelector('#mwGrForm input[name="muscles"][value="Back"]').checked);
@@ -906,6 +915,7 @@ function dump() {
     mwEntriesBox.querySelector('[data-exid="' + mwE1.exercise.id + '"]').remove();
     Focus.UI.mwRefreshGrAddResults();
     ok("removing a row frees it back to the add list", document.getElementById("mwGrAddResults").textContent.includes("MW3 Row"));
+    ok("selected exercises count updates after removing a row", document.getElementById("mwGrSelCount").textContent === "1");
     const mwEyeRow = document.querySelector('#mwGrAddResults [data-action="mw-gr-add"][data-exid="' + mwE1.exercise.id + '"]');
     const mwEyeWrap = mwEyeRow && mwEyeRow.closest(".mw-addrow-wrap");
     const mwEye = mwEyeWrap && mwEyeWrap.querySelector('[data-action="mw-gr-view"]');
@@ -917,6 +927,11 @@ function dump() {
     ok("eye collapses the description again", mwEyeDesc.hidden && mwEye.getAttribute("aria-expanded") === "false");
     Focus.UI.closeModal();
     Focus.UI.mwOpenGroupEditor(null);
+    ok("new group starts with an empty Selected exercises box",
+      document.querySelectorAll("#mwGrEntries .mw-entry").length === 0 &&
+      document.getElementById("mwGrSelCount").textContent === "0" &&
+      !document.getElementById("mwGrEmptyHint").hidden &&
+      document.getElementById("mwGrAddResults").textContent.includes("MW3 Row"));
     document.getElementById("mwGrName").value = "MW3 Notes Group";
     const mwNotesEntries = document.getElementById("mwGrEntries");
     mwNotesEntries.insertAdjacentHTML("beforeend", Focus.UI.mwGroupEntryRowHTML(Focus.UI.mwGroupBlankEntry(mwE1.exercise.id)));

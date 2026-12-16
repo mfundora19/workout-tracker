@@ -55,8 +55,12 @@ Multiple groups may target the same muscle; names are user-defined.
   unit); empty means unset.
 - Reorder via drag-and-drop (HTML5) with Up/Down buttons as the
   touch/keyboard alternative; order persists after reload.
-- Exercises are picked from the library via search; duplicates inside one
-  group are prevented; nothing is ever duplicated or auto-created.
+- The Group editor separates **Exercises to add** (library search results,
+  with an inline eye preview) from **Selected exercises** (chosen rows with a
+  count badge, settings, notes, reorder and remove controls). Adding moves an
+  exercise into Selected exercises; removing frees it back into Exercises to
+  add. Duplicates inside one group are prevented; nothing is ever duplicated
+  or auto-created.
 - Group difficulty is user-defined, never derived from exercises.
 - **Favorites:** each group has a star toggle. `Show favorites` sits next to
   `Show archived` and filters the list to marked groups only.
