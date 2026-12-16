@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=84">
+<link rel="stylesheet" href="../css/app.css?v=85">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=40"></script>
+  <script src="../js/ui/views/myworkouts.js?v=41"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -977,9 +977,13 @@ function dump() {
       const sw = head && head.querySelector(".mw-plan-switcher");
       const select = sw && sw.querySelector("#mwPlanSelect");
       const gear = sw && sw.querySelector("#mwPlanOptions > summary.mw-gear-btn");
-      return !!head && !document.querySelector(".mw-planbar") && !!sw && !!select && !!gear &&
+      const label = sw && sw.querySelector("#mwPlanSelectLabel");
+      const lcs = label && getComputedStyle(label);
+      return !!head && !document.querySelector(".mw-planbar") && !!sw && !!select && !!gear && !!label &&
         !!gear.querySelector("svg") && getComputedStyle(head).justifyContent === "flex-end" &&
         getComputedStyle(select).textAlign === "center" && getComputedStyle(select).textAlignLast === "center" &&
+        lcs.display === "flex" && lcs.alignItems === "center" && lcs.justifyContent === "center" &&
+        label.textContent === "MW4 Alpha" &&
         select.options[select.selectedIndex].textContent === "MW4 Alpha";
     })());
     ok("gear menu offers New, Edit, Duplicate and Delete actions",
