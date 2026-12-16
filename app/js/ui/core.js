@@ -186,12 +186,14 @@
       '<button type="button" class="rt-btn rt-btn-accent" data-rt="accent" title="Accent highlight (Ctrl+E)" aria-label="Accent highlight"><span>A</span></button>' +
       '</div>';
   }
-  function enhanceRichTextareas(root, selector) {
+  function enhanceRichTextareas(root, selector, opts) {
+    const showToolbar = !opts || opts.toolbar !== false;
     const list = root.querySelectorAll(selector || "textarea[data-rich]");
     Array.prototype.forEach.call(list, (ta) => {
       if (ta._rtEnhanced) return;
       ta._rtEnhanced = true;
       ta.setAttribute("data-rich", "1");
+      if (!showToolbar) return;
       const editor = document.createElement("div");
       editor.className = "rt-editor";
       ta.parentNode.insertBefore(editor, ta);
@@ -226,9 +228,9 @@
     ta.focus();
     ta.dispatchEvent(new Event("input", { bubbles: true }));
   }
-  function wireRichText(root, selector) {
+  function wireRichText(root, selector, opts) {
     if (!root) return;
-    enhanceRichTextareas(root, selector);
+    enhanceRichTextareas(root, selector, opts);
     if (root._rtWired) return;
     root._rtWired = true;
     root.addEventListener("click", (e) => {

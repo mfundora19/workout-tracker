@@ -14,9 +14,17 @@
   var state = Focus.UI.state;
   var esc = Focus.UI.esc;
   var icon = Focus.UI.icon;
+  var ICONS = Focus.UI.ICONS;
   var richText = Focus.UI.richText;
   var RICH_TEXTAREA_SELECTOR = "#mwExDesc, #mwExInstr, #mwExNotes, #mwGrDesc, #mwPlanDesc, #mwDayNotesText";
-  function wireRichText(root) { Focus.UI.wireRichText(root, RICH_TEXTAREA_SELECTOR); }
+  var RICH_TEXT_HELP_HTML = "<b>Text formatting</b>" +
+    "<div class=\"rt-help-list\">" +
+    "<div class=\"rt-help-row\"><span>Bold</span><code>**text**</code></div>" +
+    "<div class=\"rt-help-row\"><span>Italic</span><code>*text*</code></div>" +
+    "<div class=\"rt-help-row\"><span>Highlight</span><code>==text==</code></div>" +
+    "</div>" +
+    "<p>Type these symbols directly in Description, Instructions or Personal notes. Saved text renders the formatting automatically.</p>";
+  function wireRichText(root, opts) { Focus.UI.wireRichText(root, RICH_TEXTAREA_SELECTOR, opts); }
 
   var TABS = [
     ["daily", "📅 Daily Plans"],
@@ -690,7 +698,7 @@
 
   function exerciseFormHTML(values) {
     values = values || {};
-    return "\n      <h2>" + (values.id ? "Edit exercise" : "New exercise") + "</h2>\n      <p class=\"modal-sub\">" + (values.id ? "References across groups and plans pick up the new details automatically." : "Only the name is required — everything else is optional.") + "</p>\n      <form id=\"mwExForm\">\n        <div class=\"field\"><label for=\"mwExName\">Name *</label>\n          <input class=\"input\" id=\"mwExName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(values.name || "") + "\" placeholder=\"e.g. Pull Ups\"></div>\n        " + optField("Target muscle groups <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\">" + muscleCheckboxesHTML(values.muscles) + "</div>", (values.muscles || []).length) + "\n        <div class=\"field\"><label for=\"mwExDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            " + diffRangeHTML("mwExDifficulty", values.difficulty) + "</div>\n        " + optField("Equipment <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\"><label for=\"mwExEquipment\">Equipment</label>\n            <input class=\"input\" id=\"mwExEquipment\" name=\"equipment\" type=\"text\" maxlength=\"200\" value=\"" + esc(values.equipment || "") + "\" placeholder=\"e.g. Pull-up bar\"></div>", values.equipment) + "\n        " + optField("Video link <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\"><label for=\"mwExVideo\">Video link</label>\n          <input class=\"input\" id=\"mwExVideo\" name=\"videoUrl\" type=\"url\" inputmode=\"url\" maxlength=\"2000\" value=\"" + esc(values.videoUrl || "") + "\" placeholder=\"https://youtube.com/watch?v=...\"></div>", values.videoUrl) + "\n\n        " + optField("Description <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\"><label for=\"mwExDesc\">Description</label>\n          <textarea class=\"textarea\" id=\"mwExDesc\" name=\"description\" rows=\"2\" maxlength=\"2000\" placeholder=\"Short explanation…\">" + esc(values.description || "") + "</textarea></div>", values.description) + "\n        " + optField("Instructions <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\"><label for=\"mwExInstr\">Instructions</label>\n          <textarea class=\"textarea\" id=\"mwExInstr\" name=\"instructions\" rows=\"3\" maxlength=\"5000\" placeholder=\"How to perform it…\">" + esc(values.instructions || "") + "</textarea></div>", values.instructions) + "\n        " + optField("Personal notes <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\"><label for=\"mwExNotes\">Personal notes</label>\n          <textarea class=\"textarea\" id=\"mwExNotes\" name=\"notes\" rows=\"2\" maxlength=\"5000\" placeholder=\"Anything only you need to remember…\">" + esc(values.notes || "") + "</textarea></div>", values.notes) + "\n        <p class=\"form-error\" id=\"mwExError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (values.id ? "Save changes" : "Create exercise") + "</button>\n        </div>\n      </form>";
+    return "\n      <div class=\"mw-modal-title-row\"><h2>" + (values.id ? "Edit exercise" : "New exercise") + "</h2><button type=\"button\" class=\"info-btn\" data-rt-help aria-label=\"How to format notes\" title=\"Text formatting\">" + ICONS.info + "</button></div>\n      <p class=\"modal-sub\">" + (values.id ? "References across groups and plans pick up the new details automatically." : "Only the name is required — everything else is optional.") + "</p>\n      <form id=\"mwExForm\">\n        <div class=\"field\"><label for=\"mwExName\">Name *</label>\n          <input class=\"input\" id=\"mwExName\" name=\"name\" type=\"text\" maxlength=\"120\" required value=\"" + esc(values.name || "") + "\" placeholder=\"e.g. Pull Ups\"></div>\n        " + optField("Target muscle groups <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\">" + muscleCheckboxesHTML(values.muscles) + "</div>", (values.muscles || []).length) + "\n        <div class=\"field\"><label for=\"mwExDifficulty\">Difficulty <span class=\"mw-opt\">(optional)</span></label>\n            " + diffRangeHTML("mwExDifficulty", values.difficulty) + "</div>\n        " + optField("Equipment <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\"><label for=\"mwExEquipment\">Equipment</label>\n            <input class=\"input\" id=\"mwExEquipment\" name=\"equipment\" type=\"text\" maxlength=\"200\" value=\"" + esc(values.equipment || "") + "\" placeholder=\"e.g. Pull-up bar\"></div>", values.equipment) + "\n        " + optField("Video link <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\"><label for=\"mwExVideo\">Video link</label>\n          <input class=\"input\" id=\"mwExVideo\" name=\"videoUrl\" type=\"url\" inputmode=\"url\" maxlength=\"2000\" value=\"" + esc(values.videoUrl || "") + "\" placeholder=\"https://youtube.com/watch?v=...\"></div>", values.videoUrl) + "\n\n        " + optField("Description <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\"><label for=\"mwExDesc\">Description</label>\n          <textarea class=\"textarea\" id=\"mwExDesc\" name=\"description\" rows=\"2\" maxlength=\"2000\" placeholder=\"Short explanation…\">" + esc(values.description || "") + "</textarea></div>", values.description) + "\n        " + optField("Instructions <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\"><label for=\"mwExInstr\">Instructions</label>\n          <textarea class=\"textarea\" id=\"mwExInstr\" name=\"instructions\" rows=\"3\" maxlength=\"5000\" placeholder=\"How to perform it…\">" + esc(values.instructions || "") + "</textarea></div>", values.instructions) + "\n        " + optField("Personal notes <span class=\"mw-opt\">(optional)</span>", "<div class=\"field\"><label for=\"mwExNotes\">Personal notes</label>\n          <textarea class=\"textarea\" id=\"mwExNotes\" name=\"notes\" rows=\"2\" maxlength=\"5000\" placeholder=\"Anything only you need to remember…\">" + esc(values.notes || "") + "</textarea></div>", values.notes) + "\n        <p class=\"form-error\" id=\"mwExError\" hidden></p>\n        <div class=\"modal-actions\">\n          <button type=\"button\" class=\"btn btn-ghost\" data-close>Cancel</button>\n          <button type=\"submit\" class=\"btn btn-primary\">" + (values.id ? "Save changes" : "Create exercise") + "</button>\n        </div>\n      </form>";
   }
 
   function readExerciseForm(f) {
@@ -709,7 +717,18 @@
 
   function openExerciseForm(values) {
     Focus.UI.openModal(exerciseFormHTML(values || {}), {
-      onOpen: function (m) { wireDiffRange(m, "mwExDifficulty"); wireRichText(m); },
+      onOpen: function (m) {
+        wireDiffRange(m, "mwExDifficulty");
+        wireRichText(m, { toolbar: false });
+        var help = m.querySelector("[data-rt-help]");
+        if (help) help.addEventListener("click", function (e) {
+          e.stopPropagation();
+          if (Focus.UI.openInfoPop) Focus.UI.openInfoPop(help, RICH_TEXT_HELP_HTML);
+        });
+      },
+      onClose: function () {
+        if (Focus.UI.closeInfoPopover) Focus.UI.closeInfoPopover();
+      },
       onSubmit: function (f, ctl) {
         var err = f.querySelector("#mwExError");
         var data = readExerciseForm(f);

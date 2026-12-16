@@ -777,21 +777,22 @@ function dump() {
     document.documentElement.classList.remove("no-anim");
     Focus.UI.mwOpenExerciseForm(null);
     ok("exercise form keeps name the only required field", !!document.getElementById("mwExForm") && document.getElementById("mwExName").required && !document.getElementById("mwExDifficulty").required);
-    ok("notes fields expose rich text toolbar", document.querySelectorAll("#mwExForm .rt-toolbar").length === 3 && !!document.querySelector('#mwExForm .rt-editor [data-rt="bold"]') && !!document.querySelector('#mwExForm .rt-editor [data-rt="italic"]') && !!document.querySelector('#mwExForm .rt-editor [data-rt="accent"]'));
+    ok("exercise notes use plain textareas with no repeating format buttons", document.querySelectorAll("#mwExForm .rt-toolbar").length === 0 && document.querySelectorAll("#mwExForm .rt-editor").length === 0 && document.querySelectorAll("#mwExForm .rt-btn").length === 0 && document.querySelectorAll("#mwExForm textarea[data-rich]").length === 3);
+    ok("exercise form has one formatting info icon explaining the symbols", (() => { const btns = document.querySelectorAll("#modal [data-rt-help]"); if (btns.length !== 1 || document.querySelectorAll("#modal .info-btn").length !== 1) return false; const b = btns[0]; b.click(); const pop = document.querySelector(".info-pop"); return b.classList.contains("info-btn") && !!b.querySelector("svg") && !!pop && pop.textContent.includes("**text**") && pop.textContent.includes("*text*") && pop.textContent.includes("==text==") && pop.textContent.includes("Bold") && pop.textContent.includes("Italic") && pop.textContent.includes("Highlight"); })());
     ok("shared rich text renders safely", Focus.UI.richText("**B** *I* ==A== <b>x</b>") === "<b>B</b> <i>I</i> <span class=\"rt-accent\">A</span> &lt;b&gt;x&lt;/b&gt;");
     ok("rich plain strips formatting markers", Focus.UI.richPlain("**B** *I* ==A==") === "B I A");
     (() => {
       const ta = document.getElementById("mwExDesc");
+      ta.value = "**hello** ==world== *ital*";
+      ok("exercise notes accept formatting symbols directly", Focus.UI.richText(ta.value) === '<b>hello</b> <span class="rt-accent">world</span> <i>ital</i>', ta.value);
       ta.value = "hello world"; ta.setSelectionRange(0, 5);
-      ta.closest(".rt-editor").querySelector('[data-rt="bold"]').click();
-      ok("bold toolbar wraps the selection", ta.value === "**hello** world", ta.value);
-      ta.value = "hello world"; ta.setSelectionRange(0, 5);
-      ta.closest(".rt-editor").querySelector('[data-rt="accent"]').click();
-      ok("accent toolbar wraps the selection", ta.value === "==hello== world", ta.value);
+      ta.dispatchEvent(new KeyboardEvent("keydown", { key: "b", ctrlKey: true, bubbles: true, cancelable: true }));
+      ok("Ctrl+B still wraps the selected exercise note", ta.value === "**hello** world", ta.value);
     })();
     ok("exercise form packs target muscles as a collapsed optional field", (() => { const d = document.querySelector("#mwExForm .mw-form-coll"); return !!d && !d.open && d.querySelector("summary").textContent.trim().startsWith("Target muscle groups") && d.querySelectorAll('input[name="muscles"]').length > 0; })());
     ok("exercise target muscles are alphabetical", (() => { const vals = [...document.querySelectorAll('#mwExForm input[name="muscles"]')].map(c => c.value); return vals.length > 0 && vals.join("|") === vals.slice().sort((a, b) => a.localeCompare(b)).join("|"); })());
     Focus.UI.closeModal();
+    ok("closing the exercise form closes the formatting info popover", !document.querySelector(".info-pop"));
     // cleanup: unreference, delete, reset UI state
     await MW.removeGroupEntry(mwG.group.id, mwG.group.items[0].refId);
     const mwDelA = await MW.deleteExercise(mwA.exercise.id);
