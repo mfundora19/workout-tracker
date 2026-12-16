@@ -33,6 +33,7 @@
       difficulty: clean.difficulty == null ? null : clean.difficulty,
       equipment: clean.equipment || "", instructions: clean.instructions || "",
       notes: clean.notes || "", videoUrl: clean.videoUrl || "",
+      favorite: clean.favorite === true,
       archived: false, createdAt: t, updatedAt: t
     };
   }
@@ -62,6 +63,7 @@
       muscles: clean.muscles || [],
       difficulty: clean.difficulty == null ? null : clean.difficulty,
       items: items,
+      favorite: clean.favorite === true,
       archived: false, createdAt: t, updatedAt: t
     };
   }

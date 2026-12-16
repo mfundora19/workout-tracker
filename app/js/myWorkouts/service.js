@@ -65,6 +65,9 @@
     if (opts && opts.uncategorized) {
       list = list.filter(function (e) { return !(e.muscles || []).length; });
     }
+    if (opts && opts.favorites) {
+      list = list.filter(function (e) { return e.favorite === true; });
+    }
     var dir = (opts && opts.sort === "za") ? -1 : 1;
     return list.sort(function (a, b) { return a.name.localeCompare(b.name) * dir; });
   }
@@ -128,6 +131,14 @@
     var cur = getExercise(id);
     if (!cur) return fail("EXERCISE_NOT_FOUND", "This exercise no longer exists.");
     var rec = stamp(Object.assign({}, cur, { archived: archived !== false }));
+    await S().mwSaveExercise(rec);
+    return pass({ exercise: rec });
+  }
+
+  async function setExerciseFavorite(id, favorite) {
+    var cur = getExercise(id);
+    if (!cur) return fail("EXERCISE_NOT_FOUND", "This exercise no longer exists.");
+    var rec = stamp(Object.assign({}, cur, { favorite: favorite === true }));
     await S().mwSaveExercise(rec);
     return pass({ exercise: rec });
   }
@@ -233,6 +244,14 @@
     var cur = getGroup(id);
     if (!cur) return fail("GROUP_NOT_FOUND", "This group no longer exists.");
     var rec = stamp(Object.assign({}, cur, { archived: archived !== false }));
+    await S().mwSaveGroup(rec);
+    return pass({ group: rec });
+  }
+
+  async function setGroupFavorite(id, favorite) {
+    var cur = getGroup(id);
+    if (!cur) return fail("GROUP_NOT_FOUND", "This group no longer exists.");
+    var rec = stamp(Object.assign({}, cur, { favorite: favorite === true }));
     await S().mwSaveGroup(rec);
     return pass({ group: rec });
   }
@@ -712,10 +731,10 @@
     searchExercises: searchExercises, muscleFacets: muscleFacets,
     createExercise: createExercise, updateExercise: updateExercise,
     exerciseUsage: exerciseUsage, describeUsage: describeUsage,
-    archiveExercise: archiveExercise, deleteExercise: deleteExercise,
+    archiveExercise: archiveExercise, setExerciseFavorite: setExerciseFavorite, deleteExercise: deleteExercise,
     createGroup: createGroup, updateGroup: updateGroup,
     moveGroupEntry: moveGroupEntry, removeGroupEntry: removeGroupEntry,
-    groupUsage: groupUsage, archiveGroup: archiveGroup, deleteGroup: deleteGroup,
+    groupUsage: groupUsage, archiveGroup: archiveGroup, setGroupFavorite: setGroupFavorite, deleteGroup: deleteGroup,
     createPlan: createPlan, updatePlan: updatePlan, duplicatePlan: duplicatePlan,
     deletePlan: deletePlan, getDefaultPlanId: getDefaultPlanId,
     getDefaultPlan: getDefaultPlan, setDefaultPlan: setDefaultPlan,

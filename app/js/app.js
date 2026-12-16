@@ -440,7 +440,9 @@
       if (e.target.id === "mwExSort") { Focus.UI.state.mwExSort = e.target.value; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwExMuscle") { Focus.UI.state.mwExMuscle = e.target.value; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwExArchived") { Focus.UI.state.mwExArchived = e.target.checked; Focus.UI.refreshMwExList(); }
+      if (e.target.id === "mwExFavorites") { Focus.UI.state.mwExFavorites = e.target.checked; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwGrArchived") { Focus.UI.state.mwGrArchived = e.target.checked; Focus.UI.refreshMwGrList(); }
+      if (e.target.id === "mwGrFavorites") { Focus.UI.state.mwGrFavorites = e.target.checked; Focus.UI.refreshMwGrList(); }
     });
 
     // quick add: switch between workout and measurement modes (persisted so
@@ -863,6 +865,9 @@
         case "mw-ex-archive":
           Focus.UI.mwArchiveExercise(id, target.dataset.fromModal === "1");
           break;
+        case "mw-ex-favorite":
+          Focus.UI.mwToggleExerciseFavorite(id);
+          break;
         case "mw-ex-copy-video":
           if (id && window.Focus.UI.mwCopyExerciseVideo) window.Focus.UI.mwCopyExerciseVideo(id);
           break;
@@ -872,11 +877,17 @@
         case "mw-gr-open":
           Focus.UI.mwOpenGroupEditor(id);
           break;
+        case "mw-gr-toggle":
+          Focus.UI.mwToggleGroupDetails(id);
+          break;
         case "mw-gr-delete":
           Focus.UI.mwDeleteGroup(id);
           break;
         case "mw-gr-archive":
           Focus.UI.mwArchiveGroup(id, target.dataset.fromModal === "1");
+          break;
+        case "mw-gr-favorite":
+          Focus.UI.mwToggleGroupFavorite(id);
           break;
         case "mw-gr-add": {
           const entriesBox = document.getElementById("mwGrEntries");
@@ -1314,6 +1325,15 @@
           });
           break;
       }
+    });
+
+    // Workout group cards expand/collapse from the keyboard too.
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const target = e.target && e.target.closest && e.target.closest('[data-action="mw-gr-toggle"]');
+      if (!target || target !== e.target) return;
+      e.preventDefault();
+      target.click();
     });
 
     // calendar Year/Month mode toggle
