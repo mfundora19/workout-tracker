@@ -871,15 +871,15 @@
 
   function groupItemConfigHTML(it) {
     var parts = [];
-    if (it.sets != null) parts.push(esc(String(it.sets) + " sets"));
+    if (it.sets != null) parts.push("<span class=\"mw-gr-step-val\">" + esc(String(it.sets) + " sets") + "</span>");
     if (it.mode === "reps" && it.reps != null) {
       parts.push("<span class=\"mw-gr-step-reps\">× " + esc(String(it.reps)) + " reps</span>");
     } else if (it.mode === "duration" && it.durationSec != null) {
-      parts.push(esc("× " + Focus.MyWorkoutsModels.formatDuration(it.durationSec)));
+      parts.push("<span class=\"mw-gr-step-val\">× " + esc(Focus.MyWorkoutsModels.formatDuration(it.durationSec)) + "</span>");
     }
     if (it.weight != null) {
       var w = Math.round(Number(it.weight) * 100) / 100;
-      parts.push(esc(String(w) + " " + (it.weightUnit || "kg")));
+      parts.push("<span class=\"mw-gr-step-val\">" + esc(String(w) + " " + (it.weightUnit || "kg")) + "</span>");
     }
     return parts.length ? parts.join(" · ") : "Not configured";
   }

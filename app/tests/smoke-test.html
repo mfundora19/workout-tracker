@@ -858,6 +858,7 @@ function dump() {
       mwGrDetails.textContent.includes("3 sets · × 8 reps · 60 kg") && mwGrDetails.textContent.includes("3 sets · × 45s") &&
       mwGrDetails.textContent.includes("Rest 60 seconds between exercises") && mwGrDetails.textContent.includes("Use a controlled tempo") &&
       !!mwGrDetails.querySelector(".mw-gr-step-reps") && mwGrDetails.querySelector(".mw-gr-step-reps").textContent.includes("× 8 reps") &&
+      (() => { const first = [...mwGrDetails.querySelectorAll(".mw-gr-step")][0]; const vals = first ? [...first.querySelectorAll(".mw-gr-step-val, .mw-gr-step-reps")].map((n) => n.textContent) : []; return vals.length === 3 && vals[0] === "3 sets" && vals[1] === "× 8 reps" && vals[2] === "60 kg"; })() &&
       mwGrDetails.textContent.includes("Pull the weight to your ribs.") && mwGrDetails.textContent.includes("Difficulty 3/5") && mwGrDetails.textContent.includes("Used in 1 plan"),
       mwGrDetails && mwGrDetails.textContent);
     Focus.UI.mwToggleGroupDetails(mwGE.group.id);

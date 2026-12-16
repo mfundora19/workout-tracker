@@ -66,8 +66,8 @@ Multiple groups may target the same muscle; names are user-defined.
   only for categories that contain at least one group.
 - Group cards stay compact (name, exercise count, target muscles) and expand
   on click or keyboard to show notes, difficulty/usage, and the ordered
-  exercise list with configs, notes and how-to instructions. Reps are
-  highlighted in the theme accent color.
+  exercise list with configs, notes and how-to instructions. Sets, reps or
+  duration, and weight are highlighted in the theme accent color.
 - Exercise cards use the same expandable pattern: the compact header shows
   name, target muscles, difficulty, equipment and usage count; clicking or
   pressing Enter/Space expands description, instructions, personal notes,
