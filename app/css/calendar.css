@@ -250,10 +250,13 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
   padding: 10px 12px; transition: border-color .15s;
 }
 .wk-item:hover { border-color: var(--accent); }
-/* Calendar day panel: only the exercise types stay in each workout card;
-   calories and time are already summed in the day totals above. */
+/* Calendar day panel: exercise types stay in each workout card and any
+   workout notes show underneath as a rich-text preview. */
+.wk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.wk-note-preview { min-width: 0; max-width: 100%; font-size: 12px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .day-wk-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.day-wk-list .wk-item { flex: 1 1 190px; min-width: 170px; max-width: 320px; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.day-wk-list .wk-item { flex: 1 1 190px; min-width: 170px; max-width: 320px; flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.day-wk-list .wk-item .wk-main { min-width: 0; }
 .day-wk-list .wk-item .type-badges { min-width: 0; }
 .day-wk-list .wk-item .wk-actions { flex: none; margin-left: auto; }
 .wk-actions { display: flex; gap: 6px; }

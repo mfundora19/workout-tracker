@@ -118,6 +118,138 @@
     t.innerHTML = html.trim();
     return t.content.firstChild;
   }
+
+  /* ---------------- rich text (inline notes formatting) ----------------
+     Notes store lightweight **bold**, *italic* and ==accent== markers.
+     Render safely and cache the escaped HTML: plain notes use an
+     escape-only fast path, and repeated renders reuse the same result. */
+  const RICH_CACHE_LIMIT = 250;
+  const richCache = new Map();
+  function renderRichMarkup(s) {
+    let out = "", i = 0;
+    while (i < s.length) {
+      if (s.substr(i, 3) === "***") {
+        const end3 = s.indexOf("***", i + 3);
+        if (end3 !== -1) {
+          out += "<b><i>" + renderRichMarkup(s.slice(i + 3, end3)) + "</i></b>";
+          i = end3 + 3;
+          continue;
+        }
+      }
+      if (s.substr(i, 2) === "**" || s.substr(i, 2) === "==") {
+        const marker = s.substr(i, 2);
+        const end = s.indexOf(marker, i + 2);
+        if (end !== -1 && end > i + 2) {
+          const inner = renderRichMarkup(s.slice(i + 2, end));
+          out += marker === "**" ? "<b>" + inner + "</b>" : '<span class="rt-accent">' + inner + "</span>";
+          i = end + 2;
+          continue;
+        }
+      }
+      if (s.charAt(i) === "*") {
+        const endI = s.indexOf("*", i + 1);
+        if (endI !== -1 && endI > i + 1) {
+          out += "<i>" + renderRichMarkup(s.slice(i + 1, endI)) + "</i>";
+          i = endI + 1;
+          continue;
+        }
+      }
+      let next = s.length;
+      for (let j = i + 1; j < s.length; j++) {
+        const ch = s.charAt(j);
+        if (ch === "*" || (ch === "=" && s.charAt(j + 1) === "=")) { next = j; break; }
+      }
+      out += esc(s.slice(i, next));
+      i = next;
+    }
+    return out;
+  }
+  function richText(text) {
+    const src = String(text == null ? "" : text);
+    if (!src) return "";
+    const hit = richCache.get(src);
+    if (hit !== undefined) return hit;
+    const html = src.indexOf("*") === -1 && src.indexOf("==") === -1 ? esc(src) : renderRichMarkup(src);
+    if (richCache.size >= RICH_CACHE_LIMIT) richCache.delete(richCache.keys().next().value);
+    richCache.set(src, html);
+    return html;
+  }
+  function richPlain(text) {
+    const src = String(text == null ? "" : text);
+    if (src.indexOf("*") === -1 && src.indexOf("==") === -1) return src;
+    return src.replace(/\*\*\*|\*\*|\*|==/g, "");
+  }
+  function richToolbarHTML() {
+    return '<div class="rt-toolbar" role="toolbar" aria-label="Text formatting">' +
+      '<button type="button" class="rt-btn" data-rt="bold" title="Bold (Ctrl+B)" aria-label="Bold"><b>B</b></button>' +
+      '<button type="button" class="rt-btn" data-rt="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i>I</i></button>' +
+      '<button type="button" class="rt-btn rt-btn-accent" data-rt="accent" title="Accent highlight (Ctrl+E)" aria-label="Accent highlight"><span>A</span></button>' +
+      '</div>';
+  }
+  function enhanceRichTextareas(root, selector, opts) {
+    const showToolbar = !opts || opts.toolbar !== false;
+    const list = root.querySelectorAll(selector || "textarea[data-rich]");
+    Array.prototype.forEach.call(list, (ta) => {
+      if (ta._rtEnhanced) return;
+      ta._rtEnhanced = true;
+      ta.setAttribute("data-rich", "1");
+      if (!showToolbar) return;
+      const editor = document.createElement("div");
+      editor.className = "rt-editor";
+      ta.parentNode.insertBefore(editor, ta);
+      const tpl = document.createElement("template");
+      tpl.innerHTML = richToolbarHTML();
+      editor.appendChild(tpl.content.firstChild);
+      editor.appendChild(ta);
+    });
+  }
+  function wrapRichSelection(ta, type) {
+    if (!ta) return;
+    const marks = { bold: "**", italic: "*", accent: "==" }[type];
+    if (!marks) return;
+    const val = ta.value;
+    const start = ta.selectionStart == null ? val.length : ta.selectionStart;
+    const end = ta.selectionEnd == null ? val.length : ta.selectionEnd;
+    const sel = val.slice(start, end);
+    const isItalic = type === "italic";
+    if (start >= marks.length && end + marks.length <= val.length &&
+        val.slice(start - marks.length, start) === marks &&
+        val.slice(end, end + marks.length) === marks &&
+        (!isItalic || (val.charAt(start - 2) !== "*" && val.charAt(end + 1) !== "*"))) {
+      ta.value = val.slice(0, start - marks.length) + sel + val.slice(end + marks.length);
+      ta.selectionStart = start - marks.length;
+      ta.selectionEnd = end - marks.length;
+    } else {
+      const text = sel || "text";
+      ta.value = val.slice(0, start) + marks + text + marks + val.slice(end);
+      ta.selectionStart = start + marks.length;
+      ta.selectionEnd = start + marks.length + text.length;
+    }
+    ta.focus();
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  function wireRichText(root, selector, opts) {
+    if (!root) return;
+    enhanceRichTextareas(root, selector, opts);
+    if (root._rtWired) return;
+    root._rtWired = true;
+    root.addEventListener("click", (e) => {
+      const btn = e.target.closest ? e.target.closest("[data-rt]") : null;
+      if (!btn || !root.contains(btn)) return;
+      e.preventDefault();
+      const editor = btn.closest(".rt-editor");
+      const ta = editor ? editor.querySelector("textarea[data-rich]") : null;
+      if (ta) wrapRichSelection(ta, btn.getAttribute("data-rt"));
+    });
+    root.addEventListener("keydown", (e) => {
+      const ta = e.target.closest ? e.target.closest("textarea[data-rich]") : null;
+      if (!ta || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const type = { b: "bold", i: "italic", e: "accent" }[String(e.key).toLowerCase()];
+      if (!type) return;
+      e.preventDefault();
+      wrapRichSelection(ta, type);
+    });
+  }
   const ICONS = {
     pencil: '<svg viewBox="0 0 24 24"><path d="M17 3l4 4L8 20l-5 1 1-5L17 3z"/></svg>',
     trash: '<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 11v6M14 11v6"/></svg>',
@@ -178,6 +310,7 @@
     state, markDashEnter,
     TYPE_STYLES, typeStyle, fmtTypePct, splitTypes, existingTypes, existingMeasTypes,
     esc, el, icon, ICONS,
+    richText, richPlain, wireRichText,
     COLOR_THEMES, currentCtheme, cssColor
   };
 })();
