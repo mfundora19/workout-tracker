@@ -108,3 +108,13 @@ svg { display: block; }
 .page-subtitle { margin: 2px 0 0; font-size: 13.5px; color: var(--text-dim); }
 .topbar-right { display: flex; align-items: center; gap: 12px; }
 
+/* ---------- App scrollbars ---------- */
+/* Thin scrollbars in app colors for every scrollable region (modals,
+   result lists, exercise lists). New scrollable elements inherit this
+   automatically — verify they do, never assume the native look is fine. */
+* { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: var(--border); border: 2px solid transparent; background-clip: padding-box; border-radius: 99px; }
+*::-webkit-scrollbar-thumb:hover { background: var(--accent); border: 2px solid transparent; background-clip: padding-box; }
+
