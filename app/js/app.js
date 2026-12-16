@@ -872,6 +872,9 @@
         case "mw-gr-open":
           Focus.UI.mwOpenGroupEditor(id);
           break;
+        case "mw-gr-toggle":
+          Focus.UI.mwToggleGroupDetails(id);
+          break;
         case "mw-gr-delete":
           Focus.UI.mwDeleteGroup(id);
           break;
@@ -1314,6 +1317,15 @@
           });
           break;
       }
+    });
+
+    // Workout group cards expand/collapse from the keyboard too.
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const target = e.target && e.target.closest && e.target.closest('[data-action="mw-gr-toggle"]');
+      if (!target || target !== e.target) return;
+      e.preventDefault();
+      target.click();
     });
 
     // calendar Year/Month mode toggle

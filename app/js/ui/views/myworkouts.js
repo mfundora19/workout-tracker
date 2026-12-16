@@ -767,32 +767,77 @@
     if (!list.length) {
       return "<div class=\"empty-state card\"><h3>No matches</h3><p>No groups match this search. Clear it or create a new group.</p></div>";
     }
+    var openMap = state.mwGrOpen || {};
     return list.map(function (g) {
       var use = MW().groupUsage(g.id);
       var items = (g.items || []).slice().sort(function (a, b) { return a.order - b.order; });
-      var preview = items.slice(0, 3).map(function (it) {
-        var ex = MW().getExercise(it.exerciseId);
-        return esc(ex ? ex.name : "Missing");
-      }).join(", ") + (items.length > 3 ? " +" + (items.length - 3) + " more" : "");
-      return "<div class=\"card mw-row" + (g.archived ? " is-archived\"" : "\"") + ">" +
-        "<div class=\"mw-row-main\"><div><b>" + esc(g.name) + "</b>" +
+      var open = openMap[g.id] === true;
+      var detailsId = "mwGrDetails-" + esc(g.id);
+      return "<div class=\"card mw-row mw-gr-card" + (g.archived ? " is-archived" : "") + (open ? " is-open" : "") + "\" data-gr-id=\"" + esc(g.id) + "\">" +
+        "<div class=\"mw-row-main mw-gr-head\" data-action=\"mw-gr-toggle\" data-id=\"" + esc(g.id) + "\" role=\"button\" tabindex=\"0\" aria-expanded=\"" + (open ? "true" : "false") + "\" aria-controls=\"" + detailsId + "\">" +
+        "<div><b>" + esc(g.name) + "</b>" +
         (g.archived ? " <span class=\"badge mw-arch-badge\">Archived</span>" : "") +
-        "<p class=\"desc\">" + groupMetaHTML(g) + (use.plans.length ? " · in " + use.plans.length + " plan" + (use.plans.length === 1 ? "" : "s") : "") + "</p>" +
-        (g.description ? "<p class=\"desc mw-group-desc\">" + esc(g.description) + "</p>" : "") +
-        (preview ? "<p class=\"desc mw-preview\">" + preview + "</p>" : "") + "</div>" +
+        "<p class=\"desc\">" + groupMetaHTML(g) + "</p></div>" +
         "<div class=\"mw-row-actions\">" +
         "<button class=\"mini-btn\" data-action=\"mw-gr-open\" data-id=\"" + esc(g.id) + "\" title=\"Open editor\">" + icon("pencil") + "</button>" +
         "<button class=\"mini-btn\" data-action=\"mw-gr-archive\" data-id=\"" + esc(g.id) + "\" title=\"" + (g.archived ? "Unarchive" : "Archive") + "\">" + (g.archived ? "↩" : "📦") + "</button>" +
         "<button class=\"mini-btn danger\" data-action=\"mw-gr-delete\" data-id=\"" + esc(g.id) + "\" title=\"Delete\">" + icon("trash") + "</button>" +
-        "</div></div></div>";
+        "<span class=\"mw-gr-chev\" aria-hidden=\"true\">▾</span>" +
+        "</div></div>" +
+        "<div class=\"mw-gr-details\" id=\"" + detailsId + "\"" + (open ? "" : " hidden") + ">" + groupDetailsHTML(g, items, use) + "</div>" +
+        "</div>";
     }).join("");
   }
 
   function groupMetaHTML(g) {
     var bits = [(g.items || []).length + " exercise" + ((g.items || []).length === 1 ? "" : "s")];
     if ((g.muscles || []).length) bits.push(esc(g.muscles.join(", ")));
-    if (g.difficulty != null) bits.push("difficulty " + g.difficulty + "/5");
     return bits.join(" · ");
+  }
+
+  function groupDetailsHTML(g, items, use) {
+    var meta = [];
+    if (g.difficulty != null) meta.push("Difficulty " + g.difficulty + "/5");
+    if (use && use.plans.length) meta.push("Used in " + use.plans.length + " plan" + (use.plans.length === 1 ? "" : "s"));
+    var out = "";
+    if (meta.length) out += "<p class=\"mw-gr-detail-meta\">" + esc(meta.join(" · ")) + "</p>";
+    if (g.description) {
+      out += "<section class=\"mw-gr-detail-section\"><h4 class=\"mw-gr-detail-title\">Notes</h4><p class=\"mw-gr-notes\">" + esc(g.description) + "</p></section>";
+    }
+    if (items.length) {
+      out += "<section class=\"mw-gr-detail-section\"><h4 class=\"mw-gr-detail-title\">Exercises · in order</h4><ol class=\"mw-gr-steps\">";
+      items.forEach(function (it, idx) {
+        var ex = MW().getExercise(it.exerciseId);
+        var name = ex ? ex.name : "Missing exercise";
+        var cfg = Focus.MyWorkoutsModels.configSummary(it);
+        out += "<li class=\"mw-gr-step\">" +
+          "<div class=\"mw-gr-step-head\"><span class=\"mw-gr-step-num\">" + (idx + 1) + "</span><span class=\"mw-gr-step-name\">" + esc(name) + "</span><span class=\"mw-gr-step-config\">" + esc(cfg) + "</span></div>" +
+          (it.notes ? "<p class=\"mw-gr-step-note\"><b>Note:</b> " + esc(it.notes) + "</p>" : "") +
+          (ex && ex.description ? "<p class=\"mw-gr-step-desc\">" + esc(ex.description) + "</p>" : "") +
+          (ex && ex.instructions ? "<p class=\"mw-gr-step-how\"><b>How:</b> " + esc(ex.instructions) + "</p>" : "") +
+          "</li>";
+      });
+      out += "</ol></section>";
+    }
+    return out;
+  }
+
+  function toggleGroupDetails(id) {
+    if (!id) return;
+    state.mwGrOpen = state.mwGrOpen || {};
+    var open = !state.mwGrOpen[id];
+    state.mwGrOpen[id] = open;
+    var cards = document.querySelectorAll(".mw-gr-card");
+    for (var i = 0; i < cards.length; i++) {
+      if (cards[i].dataset.grId !== id) continue;
+      var head = cards[i].querySelector(".mw-gr-head");
+      var details = cards[i].querySelector(".mw-gr-details");
+      cards[i].classList.toggle("is-open", open);
+      if (head) head.setAttribute("aria-expanded", String(open));
+      if (details) details.hidden = !open;
+      return;
+    }
+    refreshGrList();
   }
 
   function refreshGrList() {
@@ -1075,7 +1120,7 @@
     mwOpenExerciseForm: openExerciseForm, mwOpenExerciseDetail: openExerciseDetail,
     mwDeleteExercise: deleteExerciseFlow, mwArchiveExercise: archiveExerciseFlow,
     mwCopyExerciseVideo: copyExerciseVideo,
-    mwOpenGroupEditor: openGroupEditor, mwDeleteGroup: deleteGroupFlow, mwArchiveGroup: archiveGroupFlow,
+    mwOpenGroupEditor: openGroupEditor, mwToggleGroupDetails: toggleGroupDetails, mwDeleteGroup: deleteGroupFlow, mwArchiveGroup: archiveGroupFlow,
     mwMoveEntryRow: moveEntryRow, mwGroupBlankEntry: blankEntry, mwGroupEntryRowHTML: entryRowHTML,
     mwToggleGrPreview: toggleGrPreview,
     mwRefreshGrAddResults: refreshGrAddResults,

@@ -54,6 +54,27 @@
 .mw-row.is-clickable { cursor: pointer; transition: border-color .15s; }
 .mw-row.is-clickable:hover { border-color: var(--accent); }
 .mw-row .desc { margin: 4px 0 0; font-size: 12.5px; color: var(--text-dim); }
+.mw-gr-head { cursor: pointer; border-radius: var(--radius-sm); }
+.mw-gr-head:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.mw-gr-card.is-open { border-color: var(--accent); }
+.mw-gr-chev { flex: none; width: 18px; text-align: center; font-size: 12px; color: var(--text-faint); transition: transform .18s ease, color .18s ease; }
+.mw-gr-head:hover .mw-gr-chev { color: var(--text); }
+.mw-gr-head[aria-expanded="true"] .mw-gr-chev { transform: rotate(180deg); color: var(--accent); }
+.mw-gr-details { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
+.mw-gr-details[hidden] { display: none; }
+.mw-gr-detail-meta { margin: 0; font-size: 12.5px; color: var(--text-dim); }
+.mw-gr-detail-title { margin: 0 0 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-faint); }
+.mw-gr-notes { margin: 0; font-size: 13px; color: var(--text-dim); line-height: 1.45; white-space: pre-wrap; }
+.mw-gr-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mw-gr-step { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 11px; }
+.mw-gr-step-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.mw-gr-step-num { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 700; }
+.mw-gr-step-name { font-size: 13px; font-weight: 700; color: var(--text); }
+.mw-gr-step-config { margin-left: auto; font-size: 12px; color: var(--text-dim); }
+.mw-gr-step-desc, .mw-gr-step-how, .mw-gr-step-note { margin: 5px 0 0; font-size: 12.5px; color: var(--text-dim); line-height: 1.45; }
+.mw-gr-step-desc { color: var(--text-faint); }
+.mw-gr-step-how b, .mw-gr-step-note b { color: var(--text); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .mw-gr-chev { transition: none; } }
 
 /* Search + filter row: local toolbar (the old global .filters pattern was removed). */
 .mw-toolbar { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
