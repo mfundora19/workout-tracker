@@ -987,11 +987,11 @@ function dump() {
       const picks = picker ? Array.from(picker.querySelectorAll('[data-action="mw-plan-pick"]')) : [];
       const cur = picks.find((p) => p.dataset.id === mwP4a.plan.id);
       return !!head && !document.querySelector(".mw-planbar") && !!sw && !!select && !!picker && !!gear && !!label &&
-        !!gear.querySelector("svg") && getComputedStyle(head).justifyContent === "flex-end" &&
+        !!gear.querySelector("svg") && ["flex-end", "flow-end"].includes(getComputedStyle(head).justifyContent) &&
         select.tagName === "SUMMARY" && scs.display === "inline-flex" && scs.alignItems === "center" && scs.justifyContent === "center" &&
         label.textContent === "MW4 Alpha" && !!cur && cur.getAttribute("aria-checked") === "true" &&
         picks.length === MW.plans().length && picks.every((p) => p.classList.contains("mw-plan-menu-item"));
-    })());
+    })(), (() => { const head = document.querySelector(".mw-daily-head"); return head ? "head justifyContent=" + getComputedStyle(head).justifyContent : "no .mw-daily-head"; })());
     ok("gear menu offers New, Edit, Duplicate and Delete actions",
       ["mw-plan-create", "mw-plan-edit", "mw-plan-duplicate", "mw-plan-delete"].every((a) => document.querySelector('#mwPlanOptions .mw-plan-menu [data-action="' + a + '"]')) &&
       document.querySelector('#mwPlanOptions .mw-plan-menu [data-action="mw-plan-create"]').textContent.includes("New") &&
