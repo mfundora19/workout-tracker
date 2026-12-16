@@ -15,6 +15,125 @@
   var esc = Focus.UI.esc;
   var icon = Focus.UI.icon;
 
+  /* Lightweight rich text for notes: **bold**, *italic*, ==accent==.
+     Markup stays in the saved strings, so backups and plain text remain intact. */
+  function richText(text) {
+    return renderRich(String(text == null ? "" : text));
+  }
+  function renderRich(s) {
+    var out = "", i = 0;
+    while (i < s.length) {
+      if (s.substr(i, 3) === "***") {
+        var end3 = s.indexOf("***", i + 3);
+        if (end3 !== -1) {
+          out += "<b><i>" + renderRich(s.slice(i + 3, end3)) + "</i></b>";
+          i = end3 + 3;
+          continue;
+        }
+      }
+      if (s.substr(i, 2) === "**" || s.substr(i, 2) === "==") {
+        var marker = s.substr(i, 2);
+        var end = s.indexOf(marker, i + 2);
+        if (end !== -1 && end > i + 2) {
+          var inner = renderRich(s.slice(i + 2, end));
+          out += marker === "**" ? "<b>" + inner + "</b>" : '<span class="mw-rt-accent">' + inner + "</span>";
+          i = end + 2;
+          continue;
+        }
+      }
+      if (s.charAt(i) === "*") {
+        var endI = s.indexOf("*", i + 1);
+        if (endI !== -1 && endI > i + 1) {
+          out += "<i>" + renderRich(s.slice(i + 1, endI)) + "</i>";
+          i = endI + 1;
+          continue;
+        }
+      }
+      var next = s.length;
+      for (var j = i + 1; j < s.length; j++) {
+        var ch = s.charAt(j);
+        if (ch === "*" || (ch === "=" && s.charAt(j + 1) === "=")) { next = j; break; }
+      }
+      out += esc(s.slice(i, next));
+      i = next;
+    }
+    return out;
+  }
+
+  function richToolbarHTML() {
+    return '<div class="rt-toolbar" role="toolbar" aria-label="Text formatting">' +
+      '<button type="button" class="rt-btn" data-rt="bold" title="Bold (Ctrl+B)" aria-label="Bold"><b>B</b></button>' +
+      '<button type="button" class="rt-btn" data-rt="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i>I</i></button>' +
+      '<button type="button" class="rt-btn rt-btn-accent" data-rt="accent" title="Accent highlight (Ctrl+E)" aria-label="Accent highlight"><span>A</span></button>' +
+      '</div>';
+  }
+  function richEditorHTML(textareaHTML) {
+    return '<div class="rt-editor">' + richToolbarHTML() + textareaHTML + '</div>';
+  }
+  function wrapRichSelection(ta, type) {
+    if (!ta) return;
+    var marks = { bold: "**", italic: "*", accent: "==" }[type];
+    if (!marks) return;
+    var val = ta.value;
+    var start = ta.selectionStart == null ? val.length : ta.selectionStart;
+    var end = ta.selectionEnd == null ? val.length : ta.selectionEnd;
+    var sel = val.slice(start, end);
+    var isItalic = type === "italic";
+    if (start >= marks.length && end + marks.length <= val.length &&
+        val.slice(start - marks.length, start) === marks &&
+        val.slice(end, end + marks.length) === marks &&
+        (!isItalic || (val.charAt(start - 2) !== "*" && val.charAt(end + 1) !== "*"))) {
+      ta.value = val.slice(0, start - marks.length) + sel + val.slice(end + marks.length);
+      ta.selectionStart = start - marks.length;
+      ta.selectionEnd = end - marks.length;
+    } else {
+      var text = sel || "text";
+      ta.value = val.slice(0, start) + marks + text + marks + val.slice(end);
+      ta.selectionStart = start + marks.length;
+      ta.selectionEnd = start + marks.length + text.length;
+    }
+    ta.focus();
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  var RICH_TEXTAREA_SELECTOR = "#mwExDesc, #mwExInstr, #mwExNotes, #mwGrDesc, #mwPlanDesc, #mwDayNotesText";
+  function enhanceRichTextareas(root) {
+    var list = root.querySelectorAll(RICH_TEXTAREA_SELECTOR);
+    Array.prototype.forEach.call(list, function (ta) {
+      if (ta._mwRich) return;
+      ta._mwRich = true;
+      ta.setAttribute("data-rich", "1");
+      var editor = document.createElement("div");
+      editor.className = "rt-editor";
+      ta.parentNode.insertBefore(editor, ta);
+      var tpl = document.createElement("template");
+      tpl.innerHTML = richToolbarHTML();
+      editor.appendChild(tpl.content.firstChild);
+      editor.appendChild(ta);
+    });
+  }
+  function wireRichText(root) {
+    if (!root) return;
+    enhanceRichTextareas(root);
+    if (root._mwRichWired) return;
+    root._mwRichWired = true;
+    root.addEventListener("click", function (e) {
+      var btn = e.target.closest ? e.target.closest("[data-rt]") : null;
+      if (!btn || !root.contains(btn)) return;
+      e.preventDefault();
+      var editor = btn.closest(".rt-editor");
+      var ta = editor ? editor.querySelector("textarea[data-rich]") : null;
+      if (ta) wrapRichSelection(ta, btn.getAttribute("data-rt"));
+    });
+    root.addEventListener("keydown", function (e) {
+      var ta = e.target.closest ? e.target.closest("textarea[data-rich]") : null;
+      if (!ta || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+      var type = { b: "bold", i: "italic", e: "accent" }[String(e.key).toLowerCase()];
+      if (!type) return;
+      e.preventDefault();
+      wrapRichSelection(ta, type);
+    });
+  }
+
   var TABS = [
     ["daily", "📅 Daily Plans"],
     ["groups", "🗂️ Workout Groups"],
@@ -62,7 +181,7 @@
     var days = week;
     return "\n      <div class=\"card mw-planbar\">\n        <div class=\"mw-planbar-row\">\n          <label class=\"field\" style=\"margin:0;flex:1;min-width:180px\"><span>Weekly Plan</span>\n            <select class=\"select\" id=\"mwPlanSelect\">" + opts + "</select>\n          </label>\n          " + (isDefault
             ? "<span class=\"badge mw-default-badge\">★ Default</span>"
-            : "<button class=\"btn btn-ghost btn-sm\" data-action=\"mw-set-default\" data-id=\"" + esc(plan.id) + "\">Set as Default</button>") + "\n        </div>\n        " + (plan.description ? "<p class=\"desc\">" + esc(plan.description) + "</p>" : "") + "\n        <div class=\"mw-plan-actions\">\n          <button class=\"btn btn-ghost btn-sm\" data-action=\"mw-plan-create\">" + icon("plus") + " New</button>\n          <button class=\"btn btn-ghost btn-sm\" data-action=\"mw-plan-edit\" data-id=\"" + esc(plan.id) + "\">" + icon("pencil") + " Edit</button>\n          <button class=\"btn btn-ghost btn-sm\" data-action=\"mw-plan-duplicate\" data-id=\"" + esc(plan.id) + "\">⧉ Duplicate</button>\n          <button class=\"btn btn-ghost btn-sm mw-danger-link\" data-action=\"mw-plan-delete\" data-id=\"" + esc(plan.id) + "\">" + icon("trash") + " Delete</button>\n        </div>\n      </div>\n      <div class=\"mw-week\">" + days + "</div>";
+            : "<button class=\"btn btn-ghost btn-sm\" data-action=\"mw-set-default\" data-id=\"" + esc(plan.id) + "\">Set as Default</button>") + "\n        </div>\n        " + (plan.description ? "<p class=\"desc\">" + richText(plan.description) + "</p>" : "") + "\n        <div class=\"mw-plan-actions\">\n          <button class=\"btn btn-ghost btn-sm\" data-action=\"mw-plan-create\">" + icon("plus") + " New</button>\n          <button class=\"btn btn-ghost btn-sm\" data-action=\"mw-plan-edit\" data-id=\"" + esc(plan.id) + "\">" + icon("pencil") + " Edit</button>\n          <button class=\"btn btn-ghost btn-sm\" data-action=\"mw-plan-duplicate\" data-id=\"" + esc(plan.id) + "\">⧉ Duplicate</button>\n          <button class=\"btn btn-ghost btn-sm mw-danger-link\" data-action=\"mw-plan-delete\" data-id=\"" + esc(plan.id) + "\">" + icon("trash") + " Delete</button>\n        </div>\n      </div>\n      <div class=\"mw-week\">" + days + "</div>";
   }
 
   function weekdayToday() {
@@ -85,12 +204,12 @@
     var body;
     if (day.rest) {
       body = "<div class=\"mw-restday\">Planned rest</div>" +
-        (day.notes ? "<p class=\"mw-day-notes\">" + esc(day.notes) + "</p>" : "");
+        (day.notes ? "<p class=\"mw-day-notes\">" + richText(day.notes) + "</p>" : "");
     } else {
       var items = (day.items || []).slice().sort(function (a, b) { return a.order - b.order; });
       body = items.length ? items.map(function (it) { return dayItemHTML(plan, idx, it); }).join("") :
         "<div class=\"mw-empty-day\">Nothing planned.</div>";
-      if (day.notes) body += "<p class=\"mw-day-notes\">" + esc(day.notes) + "</p>";
+      if (day.notes) body += "<p class=\"mw-day-notes\">" + richText(day.notes) + "</p>";
     }
     var ctrls = "<div class=\"mw-day-controls\">" +
       "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-add-group\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\">+ Group</button>" +
@@ -355,7 +474,7 @@
     var eff = MW().effectiveDay(planId, dayIndex);
     Focus.UI.openModal("\n      <h2>Day notes</h2>\n      <form id=\"mwDayNotesForm\">\n        <p class=\"modal-sub\">" + esc(scopeDayName(planId, dayIndex)) + ".</p>\n        <div class=\"field\"><label for=\"mwDayNotesText\">Notes</label>\n          <textarea class=\"textarea\" id=\"mwDayNotesText\" rows=\"3\" maxlength=\"1000\" placeholder=\"Anything to remember…\">" + esc(eff.day.notes || "") + "</textarea></div>" +
         scopeShellHTML("", "Save notes") + "\n      </form>", {
-      onOpen: function () { wireScopeConfirm(); },
+      onOpen: function (m) { wireScopeConfirm(); wireRichText(m); },
       onSubmit: function (f, ctl) {
         submitDayMutation(planId, dayIndex, { op: "set-notes", payload: { notes: f.querySelector("#mwDayNotesText").value }, target: "day" }, ctl);
       }
@@ -680,7 +799,7 @@
 
   function openExerciseForm(values) {
     Focus.UI.openModal(exerciseFormHTML(values || {}), {
-      onOpen: function (m) { wireDiffRange(m, "mwExDifficulty"); },
+      onOpen: function (m) { wireDiffRange(m, "mwExDifficulty"); wireRichText(m); },
       onSubmit: function (f, ctl) {
         var err = f.querySelector("#mwExError");
         var data = readExerciseForm(f);
@@ -707,10 +826,10 @@
     var rows = [];
     if (e.difficulty != null) rows.push(["Difficulty", e.difficulty + " / 5"]);
     if (e.equipment) rows.push(["Equipment", esc(e.equipment)]);
-    var collHTML = mwCollSection("Description", e.description ? esc(e.description) : "<span class=\"mw-empty-note\">No description yet — edit the exercise to add one.</span>", true);
+    var collHTML = mwCollSection("Description", e.description ? richText(e.description) : "<span class=\"mw-empty-note\">No description yet — edit the exercise to add one.</span>", true);
     collHTML += mwCollSection("Target muscle groups", esc((e.muscles || []).length ? e.muscles.join(", ") : "Uncategorized"));
-    if (e.instructions) collHTML += mwCollSection("Instructions", esc(e.instructions));
-    if (e.notes) collHTML += mwCollSection("Personal notes", esc(e.notes));
+    if (e.instructions) collHTML += mwCollSection("Instructions", richText(e.instructions));
+    if (e.notes) collHTML += mwCollSection("Personal notes", richText(e.notes));
     var videoHTML = null;
     if (e.videoUrl) {
       videoHTML = "<a href=\"" + esc(e.videoUrl) + "\" target=\"_blank\" rel=\"noopener\" class=\"mw-video-link\">" + esc(e.videoUrl) + "</a>" +
@@ -866,7 +985,7 @@
     var out = "";
     if (meta.length) out += "<p class=\"mw-gr-detail-meta\">" + esc(meta.join(" · ")) + "</p>";
     if (g.description) {
-      out += "<section class=\"mw-gr-detail-section\"><h4 class=\"mw-gr-detail-title\">Notes</h4><p class=\"mw-gr-notes\">" + esc(g.description) + "</p></section>";
+      out += "<section class=\"mw-gr-detail-section\"><h4 class=\"mw-gr-detail-title\">Notes</h4><p class=\"mw-gr-notes\">" + richText(g.description) + "</p></section>";
     }
     if (items.length) {
       out += "<section class=\"mw-gr-detail-section\"><h4 class=\"mw-gr-detail-title\">Exercises · in order</h4><ol class=\"mw-gr-steps\">";
@@ -876,9 +995,9 @@
         var cfg = groupItemConfigHTML(it);
         out += "<li class=\"mw-gr-step\">" +
           "<div class=\"mw-gr-step-head\"><span class=\"mw-gr-step-num\">" + (idx + 1) + "</span><span class=\"mw-gr-step-name\">" + esc(name) + "</span><span class=\"mw-gr-step-config\">" + cfg + "</span></div>" +
-          (it.notes ? "<p class=\"mw-gr-step-note\"><b>Note:</b> " + esc(it.notes) + "</p>" : "") +
-          (ex && ex.description ? "<p class=\"mw-gr-step-desc\">" + esc(ex.description) + "</p>" : "") +
-          (ex && ex.instructions ? "<p class=\"mw-gr-step-how\"><b>How:</b> " + esc(ex.instructions) + "</p>" : "") +
+          (it.notes ? "<p class=\"mw-gr-step-note\"><b>Note:</b> " + richText(it.notes) + "</p>" : "") +
+          (ex && ex.description ? "<p class=\"mw-gr-step-desc\">" + richText(ex.description) + "</p>" : "") +
+          (ex && ex.instructions ? "<p class=\"mw-gr-step-how\"><b>How:</b> " + richText(ex.instructions) + "</p>" : "") +
           "</li>";
       });
       out += "</ol></section>";
@@ -1013,8 +1132,8 @@
     if (e.difficulty != null) meta.push("difficulty " + e.difficulty + "/5");
     if (e.equipment) meta.push(esc(e.equipment));
     if (meta.length) out += "<p>" + meta.join(" · ") + "</p>";
-    if (e.description) out += "<p>" + esc(e.description) + "</p>";
-    if (e.instructions) out += "<p><b>How:</b> " + esc(e.instructions) + "</p>";
+    if (e.description) out += "<p>" + richText(e.description) + "</p>";
+    if (e.instructions) out += "<p><b>How:</b> " + richText(e.instructions) + "</p>";
     if (!out) out = "<p>No description yet — add one in Exercises.</p>";
     return out;
   }
@@ -1033,7 +1152,8 @@
     editingGroupId = id || null;
     Focus.UI.openModal(groupEditorHTML(g), {
       wide: true, // exercise rows (sets/mode/reps-or-seconds/weight+unit) need the room
-      onOpen: function () {
+      onOpen: function (m) {
+        wireRichText(m);
         wireDiffRange(document, "mwGrDifficulty");
         refreshGrAddResults();
         var search = document.getElementById("mwGrAddSearch");
@@ -1164,7 +1284,7 @@
 
   function openPlanForm(values) {
     Focus.UI.openModal(planFormHTML(values || {}), {
-      onOpen: function (m) { wireDiffRange(m, "mwPlanDiff"); },
+      onOpen: function (m) { wireDiffRange(m, "mwPlanDiff"); wireRichText(m); },
       onSubmit: function (f, ctl) {
         var err = f.querySelector("#mwPlanError");
         var payload = {

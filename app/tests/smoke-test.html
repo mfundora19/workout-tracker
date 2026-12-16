@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=54">
+<link rel="stylesheet" href="../css/app.css?v=55">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -11,13 +11,13 @@
 <script src="../lib/jspdf.umd.min.js"></script>
 <script src="../lib/fonts/fonts.js"></script>
 <script src="../js/seed-data.js"></script>
-<script src="../js/exercise-library.js?v=5"></script>
+<script src="../js/exercise-library.js?v=6"></script>
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=3"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=1"></script>
   <script src="../js/myWorkouts/validation.js?v=4"></script>
   <script src="../js/myWorkouts/models.js?v=4"></script>
-  <script src="../js/store.js?v=31"></script>
+  <script src="../js/store.js?v=32"></script>
   <script src="../js/myWorkouts/service.js?v=4"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=17"></script>
@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=5"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=23"></script>
+  <script src="../js/ui/views/myworkouts.js?v=24"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -106,7 +106,7 @@ function dump() {
       libGroups.length === 1 && !!libCindyGroup && libCindyItems === "Pull Up|Push Up|Squat" && libCindyReps === "5|10|15",
       JSON.stringify({ groups: libGroups.length, items: libCindyItems, reps: libCindyReps }));
     ok("Cindy Challenge group carries the circuit description",
-      !!libCindyGroup && /5 pull-ups, 10 push-ups and 15 squats/i.test(libCindyGroup.description || "") && /20 minutes/i.test(libCindyGroup.description || ""),
+      !!libCindyGroup && /5 pull-ups, 10 push-ups and 15 squats/i.test(libCindyGroup.description || "") && /==Repeat==/i.test(libCindyGroup.description || "") && /==20 minutes==/i.test(libCindyGroup.description || ""),
       JSON.stringify(libCindyGroup && libCindyGroup.description));
     ok("Cindy Challenge targets Mixed", !!libCindyGroup && libCindyGroup.muscles.length === 1 && libCindyGroup.muscles[0] === "Mixed", JSON.stringify(libCindyGroup && libCindyGroup.muscles));
     const libLongNames = libDefs.filter(function (d) { return String(d.name).trim().split(/\s+/).length > 3; });
@@ -768,6 +768,16 @@ function dump() {
     Focus.UI.closeModal();
     Focus.UI.mwOpenExerciseForm(null);
     ok("exercise form keeps name the only required field", !!document.getElementById("mwExForm") && document.getElementById("mwExName").required && !document.getElementById("mwExDifficulty").required);
+    ok("notes fields expose rich text toolbar", document.querySelectorAll("#mwExForm .rt-toolbar").length === 3 && !!document.querySelector('#mwExForm .rt-editor [data-rt="bold"]') && !!document.querySelector('#mwExForm .rt-editor [data-rt="italic"]') && !!document.querySelector('#mwExForm .rt-editor [data-rt="accent"]'));
+    (() => {
+      const ta = document.getElementById("mwExDesc");
+      ta.value = "hello world"; ta.setSelectionRange(0, 5);
+      ta.closest(".rt-editor").querySelector('[data-rt="bold"]').click();
+      ok("bold toolbar wraps the selection", ta.value === "**hello** world", ta.value);
+      ta.value = "hello world"; ta.setSelectionRange(0, 5);
+      ta.closest(".rt-editor").querySelector('[data-rt="accent"]').click();
+      ok("accent toolbar wraps the selection", ta.value === "==hello== world", ta.value);
+    })();
     ok("exercise form packs target muscles as a collapsed optional field", (() => { const d = document.querySelector("#mwExForm .mw-form-coll"); return !!d && !d.open && d.querySelector("summary").textContent.trim().startsWith("Target muscle groups") && d.querySelectorAll('input[name="muscles"]').length > 0; })());
     ok("exercise target muscles are alphabetical", (() => { const vals = [...document.querySelectorAll('#mwExForm input[name="muscles"]')].map(c => c.value); return vals.length > 0 && vals.join("|") === vals.slice().sort((a, b) => a.localeCompare(b)).join("|"); })());
     Focus.UI.closeModal();
