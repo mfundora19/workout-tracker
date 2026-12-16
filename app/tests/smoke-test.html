@@ -15,10 +15,10 @@
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=3"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=1"></script>
-<script src="../js/myWorkouts/validation.js?v=1"></script>
-<script src="../js/myWorkouts/models.js?v=1"></script>
-<script src="../js/store.js?v=24"></script>
-<script src="../js/myWorkouts/service.js?v=1"></script>
+  <script src="../js/myWorkouts/validation.js?v=2"></script>
+  <script src="../js/myWorkouts/models.js?v=2"></script>
+  <script src="../js/store.js?v=25"></script>
+  <script src="../js/myWorkouts/service.js?v=2"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=17"></script>
 <script src="../js/insightsEngine.js?v=3"></script>
@@ -38,7 +38,7 @@
 <script src="../js/ui/views/progress.js?v=5"></script>
 <script src="../js/ui/views/data.js?v=2"></script>
 <script src="../js/ui/views/analytics.js?v=3"></script>
-<script src="../js/ui/views/myworkouts.js?v=9"></script>
+  <script src="../js/ui/views/myworkouts.js?v=10"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -576,7 +576,8 @@ function dump() {
     ok("exercise difficulty 6 rejected", MWV.validateExercise({ name: "X", difficulty: 6 }).code === "INVALID_DIFFICULTY");
     ok("exercise difficulty 1 and 5 accepted", MWV.validateExercise({ name: "X", difficulty: 1 }).ok && MWV.validateExercise({ name: "X", difficulty: 5 }).ok);
     ok("reps+duration conflict rejected", MWV.validateGroupEntry({ exerciseId: "e1", mode: "reps", reps: 8, durationSec: 60 }).code === "REPS_AND_DURATION_CONFLICT");
-    ok("zero rest is a configured value, not missing", MWM.configSummary({ sets: 3, mode: "reps", reps: 8, restSec: 0 }) === "3 sets · × 8 reps · rest 0s");
+    ok("weight shows in the config summary", MWM.configSummary({ sets: 3, mode: "reps", reps: 8, weight: 80, weightUnit: "kg" }) === "3 sets · × 8 reps · 80 kg");
+    ok("bad weight rejected, missing unit defaults to kg", MWV.validateGroupEntry({ exerciseId: "e1", weight: -5 }).code === "INVALID_WEIGHT" && MWV.validateGroupEntry({ exerciseId: "e1", weight: 22.5 }).value.weightUnit === "kg");
 
     // --- My Workouts exercises: CRUD + case-insensitive duplicates ---
     const exPull = await MW.createExercise({ name: "Pull Ups", muscles: ["Back"], difficulty: 4 });
@@ -603,8 +604,8 @@ function dump() {
     ]});
     ok("duplicate exercise inside one group blocked", grpBad.ok === false && grpBad.code === "GROUP_EXERCISE_DUPLICATE", grpBad.code);
     const grpBack = await MW.createGroup({ name: "Back A", muscles: ["Back"], difficulty: 4, items: [
-      { exerciseId: exPull.exercise.id, sets: 3, mode: "reps", reps: 8, restSec: 60 },
-      { exerciseId: exRow.exercise.id, sets: 3, mode: "reps", reps: 10, restSec: 90 }
+      { exerciseId: exPull.exercise.id, sets: 3, mode: "reps", reps: 8, weight: 80, weightUnit: "kg" },
+      { exerciseId: exRow.exercise.id, sets: 3, mode: "reps", reps: 10, weight: 22.5, weightUnit: "kg" }
     ]});
     ok("group created with per-exercise configs", grpBack.ok && grpBack.group.items.length === 2, JSON.stringify(grpBack.code));
     const grpDur = await MW.createGroup({ name: "Core A", items: [{ exerciseId: exPlank.exercise.id, sets: 3, mode: "duration", durationSec: 60 }] });
@@ -748,13 +749,13 @@ function dump() {
     const mwE2 = await MW.createExercise({ name: "MW3 Press", muscles: ["Chest"] });
     const mwE3 = await MW.createExercise({ name: "MW3 Plank" });
     const mwGE = await MW.createGroup({ name: "MW3 Group", muscles: ["Back"], difficulty: 3, items: [
-      { exerciseId: mwE1.exercise.id, sets: 3, mode: "reps", reps: 8, restSec: 60 },
+      { exerciseId: mwE1.exercise.id, sets: 3, mode: "reps", reps: 8, weight: 60, weightUnit: "kg" },
       { exerciseId: mwE3.exercise.id, sets: 3, mode: "duration", durationSec: 45 }
     ] });
     ok("stage3 group created", mwGE.ok && mwGE.group.items.length === 2);
     const mwGE2 = await MW.createGroup({ name: "MW3 Other", items: [{ exerciseId: mwE1.exercise.id, sets: 4, mode: "reps", reps: 12 }] });
     ok("same exercise reused across groups with different config", mwGE2.ok && mwGE2.group.items[0].reps === 12 && mwGE.group.items[0].reps === 8);
-    ok("zero rest accepted, empty sets stay Not configured", (await MW.createGroup({ name: "MW3 Zero", items: [{ exerciseId: mwE2.exercise.id, sets: "", mode: "reps", reps: 5, restSec: 0 }] })).ok);
+    ok("empty weight accepted, empty sets stay allowed", (await MW.createGroup({ name: "MW3 Zero", items: [{ exerciseId: mwE2.exercise.id, sets: "", mode: "reps", reps: 5, weight: "", weightUnit: "" }] })).ok);
     await MW.deleteGroup((await MW.groups()).find((g) => g.name === "MW3 Zero").id);
     const mwP3 = await MW.createPlan({ name: "MW3 Plan" });
     await MW.saveDayMutation(mwP3.plan.id, 0, { op: "add-item", payload: { item: MW.buildGroupDayItem(mwGE.group.id) }, target: "day" }, true);

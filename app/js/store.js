@@ -24,7 +24,7 @@
     rests: [],               // [{ date:"YYYY-MM-DD", notes, createdAt, updatedAt }]
     // My Workouts planning data (planning only — never training records).
     mwExercises: [],         // [{ id, name, norm, description, muscles[], difficulty, equipment, instructions, notes, archived, createdAt, updatedAt }]
-    mwGroups: [],            // [{ id, name, description, muscles[], difficulty, items: [{refId, exerciseId, order, sets, mode, reps, durationSec, restSec, notes}], archived, createdAt, updatedAt }]
+    mwGroups: [],            // [{ id, name, description, muscles[], difficulty, items: [{refId, exerciseId, order, sets, mode, reps, durationSec, weight, weightUnit, notes}], archived, createdAt, updatedAt }]
     mwPlans: [],             // [{ id, name, description, difficulty, days: [7 x {rest, notes, items: [{itemId, kind, refId, order, config, instance}]}], createdAt, updatedAt }]
     mwOverrides: [],         // [{ id, planId, weekId, dayIndex, op, payload, target, createdAt, updatedAt }]
     settings: {},          // plain object persisted under key 'app'
@@ -1244,12 +1244,14 @@
     if (mode === "reps") durationSec = null;
     if (mode === "duration") reps = null;
     if (mode == null) { reps = null; durationSec = null; }
+    const wNum = numOrNull(raw.weight);
     return {
       refId: typeof raw.refId === "string" && raw.refId ? raw.refId : uid(),
       exerciseId: raw.exerciseId, order: isFinite(Number(raw.order)) ? Number(raw.order) : fallbackOrder,
       sets: numOrNull(raw.sets), mode, reps: reps == null ? null : Math.floor(reps),
       durationSec: durationSec == null ? null : Math.round(durationSec),
-      restSec: numOrNull(raw.restSec), notes: String(raw.notes || "").slice(0, 1000)
+      weight: wNum, weightUnit: wNum == null ? null : (raw.weightUnit === "lb" ? "lb" : "kg"),
+      notes: String(raw.notes || "").slice(0, 1000)
     };
   }
 
@@ -1281,12 +1283,14 @@
     if (raw.kind === "exercise" && raw.config && typeof raw.config === "object") {
       const cNum = (v) => (v == null || v === "" || !isFinite(Number(v)) ? null : Number(v));
       const cMode = raw.config.mode === "reps" || raw.config.mode === "duration" ? raw.config.mode : null;
+      const cWeight = cNum(raw.config.weight);
       config = {
         sets: cNum(raw.config.sets),
         mode: cMode,
         reps: cMode === "reps" ? cNum(raw.config.reps) : null,
         durationSec: cMode === "duration" ? cNum(raw.config.durationSec) : null,
-        restSec: cNum(raw.config.restSec),
+        weight: cWeight,
+        weightUnit: cWeight == null ? null : (raw.config.weightUnit === "lb" ? "lb" : "kg"),
         notes: String(raw.config.notes || "").slice(0, 1000)
       };
     }
