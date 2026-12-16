@@ -6,7 +6,7 @@
  * once; user edits are never overwritten. Works fully offline.
  * ========================================================================= */
 window.FocusExerciseLibrary = {
-  version: 2,
+  version: 3,
   exercises: [
     {
       id: "lib-pull-up",
@@ -577,6 +577,106 @@ window.FocusExerciseLibrary = {
       equipment: "",
       instructions: "Start in a high plank with hands under shoulders. Drive one knee toward the chest, then switch legs quickly. Keep the hips low and the core tight.",
       notes: "Slow down if the hips start bouncing."
+    },
+    {
+      id: "lib-prone-leg-raise",
+      name: "Prone Leg Raise",
+      description: "Lying face down on a bench, raise both legs together to the body line for the lower back and glutes.",
+      muscles: ["Back", "Glutes", "Legs"],
+      difficulty: 3,
+      equipment: "Flat bench",
+      instructions: "Lie face down on a bench with hips near the edge and legs straight. Raise both legs together until they reach the line of the body. Squeeze the glutes and lower slowly.",
+      notes: "Keep the neck neutral and avoid swinging the legs."
+    },
+    {
+      id: "lib-side-plank-raise",
+      name: "Side Plank Raise",
+      description: "Side plank with the top leg lifted for the lateral core, glutes and lower back.",
+      muscles: ["Back", "Core", "Abs", "Glutes"],
+      difficulty: 3,
+      equipment: "",
+      instructions: "Lie on one side and prop up on the forearm with the elbow under the shoulder. Lift the hips into a straight side plank, raise the top leg, then lower it with control. Switch sides.",
+      notes: "Keep the hips stacked and stop the waist from sinking."
+    },
+    {
+      id: "lib-kneeling-diagonal-raise",
+      name: "Kneeling Diagonal Raise",
+      description: "Kneeling dumbbell raise from the hip diagonally up past the opposite shoulder.",
+      muscles: ["Back", "Core", "Shoulders", "Abs"],
+      difficulty: 2,
+      equipment: "Dumbbell",
+      instructions: "Kneel tall holding a dumbbell at one hip. Raise it diagonally across the body to above the opposite shoulder. Lower slowly along the same path and switch sides.",
+      notes: "Also called a kneeling woodchop. Keep the torso tall and control the movement."
+    },
+    {
+      id: "lib-ab-wheel-rollout",
+      name: "Ab Wheel Rollout",
+      description: "Kneeling rollout with an ab wheel for the abs, core and shoulders.",
+      muscles: ["Abs", "Core", "Shoulders"],
+      difficulty: 4,
+      equipment: "Ab wheel",
+      instructions: "Kneel with hands on the handles and the wheel under the shoulders. Roll forward while keeping the core tight and back flat. Pull back to the start without letting the hips sag.",
+      notes: "Start with a short range and build up; avoid arching the lower back."
+    },
+    {
+      id: "lib-inverted-dumbbell-row",
+      name: "Inverted Dumbbell Row",
+      description: "Inverted row variation using dumbbells as handles under a bench or on the floor.",
+      muscles: ["Back", "Biceps", "Shoulders", "Forearms"],
+      difficulty: 3,
+      equipment: "Dumbbells, flat bench",
+      instructions: "Place two dumbbells under a bench or on the floor at shoulder width. Lie face up and grip the handles with the body straight and heels down. Pull the chest up by bending the elbows, then lower slowly.",
+      notes: "Elbows tucked close to the body targets the lats; flared elbows target the upper back and rear shoulders."
+    },
+    {
+      id: "lib-shrug",
+      name: "Shrug",
+      description: "Shoulder shrug for the upper trapezius.",
+      muscles: ["Back", "Shoulders"],
+      difficulty: 1,
+      equipment: "Barbell or dumbbells",
+      instructions: "Stand tall holding weights at your sides with straight arms. Lift the shoulders straight up toward the ears. Squeeze at the top, then lower slowly.",
+      notes: "Do not roll the shoulders; keep the neck relaxed."
+    },
+    {
+      id: "lib-prone-y-raise",
+      name: "Prone Y Raise",
+      description: "Face-down Y raise for the lower trapezius and rear shoulders.",
+      muscles: ["Back", "Shoulders"],
+      difficulty: 2,
+      equipment: "Light dumbbells or bodyweight",
+      instructions: "Lie face down with arms overhead forming a Y. Lift the arms off the floor by squeezing the lower shoulder blades. Hold briefly, then lower slowly.",
+      notes: "Targets the lower trapezius; use very light weight or no weight."
+    },
+    {
+      id: "lib-v-up",
+      name: "V-Up",
+      description: "Lying crunch variation that lifts the torso and legs together into a V.",
+      muscles: ["Abs", "Core"],
+      difficulty: 3,
+      equipment: "",
+      instructions: "Lie face up with arms extended overhead and legs straight. Lift the torso and legs together to form a V, reaching toward the toes. Lower slowly.",
+      notes: "Bend the knees or keep the arms forward to make it easier; keep the lower back from arching."
+    },
+    {
+      id: "lib-side-plank",
+      name: "Side Plank",
+      description: "Static side hold for the obliques, abs and core.",
+      muscles: ["Abs", "Core", "Shoulders"],
+      difficulty: 2,
+      equipment: "",
+      instructions: "Lie on one side with the elbow under the shoulder. Lift the hips until the body forms a straight line. Hold 20-45 seconds, then switch sides.",
+      notes: "Keep the hips stacked and breathe steadily; drop to the knee to make it easier."
+    },
+    {
+      id: "lib-cindy-challenge",
+      name: "Cindy Challenge",
+      description: "Bodyweight benchmark workout: 20-minute AMRAP of pull-ups, push-ups and squats.",
+      muscles: ["Cardio", "Back", "Chest", "Legs", "Shoulders", "Core"],
+      difficulty: 4,
+      equipment: "Pull-up bar",
+      instructions: "Do 5 pull-ups, 10 push-ups and 15 squats. That is one round. Repeat the round for 20 minutes total and count how many rounds you complete.",
+      notes: "Tom Holland's workout (also known as CrossFit Cindy): 5 pull-ups, 10 push-ups and 15 squats is one round. Repeat for 20 minutes total and see how many rounds you can do."
     }
   ]
 };

@@ -11,7 +11,7 @@
 <script src="../lib/jspdf.umd.min.js"></script>
 <script src="../lib/fonts/fonts.js"></script>
 <script src="../js/seed-data.js"></script>
-<script src="../js/exercise-library.js?v=2"></script>
+<script src="../js/exercise-library.js?v=3"></script>
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=3"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=1"></script>
@@ -86,7 +86,7 @@ function dump() {
 
     // --- built-in exercise starter library (seeded once on boot) ---
     const libDefs = (window.FocusExerciseLibrary && window.FocusExerciseLibrary.exercises) || [];
-    ok("starter library ships 57 curated exercises", libDefs.length === 57, "got " + libDefs.length);
+    ok("starter library ships 67 curated exercises", libDefs.length === 67, "got " + libDefs.length);
     const libNorm = function (n) { return Focus.MyWorkoutsValidation.normalizeExerciseName(n); };
     ok("starter library names are unique", new Set(libDefs.map(function (d) { return libNorm(d.name); })).size === libDefs.length);
     const libMissing = libDefs.filter(function (d) {
@@ -97,6 +97,10 @@ function dump() {
     ok("bench press carries muscles, difficulty and barbell note",
       !!libBench && libBench.muscles.indexOf("Chest") !== -1 && libBench.difficulty === 3 && /barbell/i.test(libBench.notes || ""),
       JSON.stringify(libBench && { muscles: libBench.muscles, difficulty: libBench.difficulty, notes: libBench.notes }));
+    const libCindy = Focus.Store.mwExercises.find(function (x) { return x.name === "Cindy Challenge"; });
+    ok("Cindy Challenge carries the circuit notes",
+      !!libCindy && /5 pull-ups, 10 push-ups and 15 squats/i.test(libCindy.notes || "") && /20 minutes/i.test(libCindy.notes || ""),
+      JSON.stringify(libCindy && libCindy.notes));
     const libLongNames = libDefs.filter(function (d) { return String(d.name).trim().split(/\s+/).length > 3; });
     ok("starter names stay within 3 words", libLongNames.length === 0, JSON.stringify(libLongNames.map(function (d) { return d.name; })));
     const libReseed = await Focus.Store.seedExerciseLibrary();
