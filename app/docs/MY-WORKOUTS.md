@@ -50,7 +50,7 @@ Multiple groups may target the same muscle; names are user-defined.
   It opens a note field for instructions specific to that exercise in the
   group; saved notes appear on the group card under the exercise.
 - **Sets** must be a positive integer when given; empty means `Not configured`.
-- **Duration** is stored in seconds and formatted for display (`45s`, `2 min`).
+- **Duration** is stored in seconds and formatted for display (`45s`, `2 min`). Durations over 90 seconds show in minutes, with one decimal when needed (`100` → `1.7 min`).
 - **Weight** is optional with a kg/lb unit (defaults to your Settings weight
   unit); empty means unset.
 - Reorder with the Up/Down arrow buttons only; drag-and-drop is disabled.

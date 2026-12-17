@@ -152,6 +152,10 @@
     var s = Math.round(Number(sec));
     if (!isFinite(s) || s < 0) return "—";
     if (s < 60) return s + "s";
+    if (s > 90) {
+      var mins = Math.round(s / 6) / 10;
+      return (mins % 1 === 0 ? String(mins) : mins.toFixed(1)) + " min";
+    }
     var m = Math.floor(s / 60), r = s % 60;
     return r ? m + "m " + r + "s" : m + " min";
   }

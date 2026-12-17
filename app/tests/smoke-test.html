@@ -683,6 +683,11 @@ function dump() {
     ok("exercise difficulty 1 and 5 accepted", MWV.validateExercise({ name: "X", difficulty: 1 }).ok && MWV.validateExercise({ name: "X", difficulty: 5 }).ok);
     ok("reps+duration conflict rejected", MWV.validateGroupEntry({ exerciseId: "e1", mode: "reps", reps: 8, durationSec: 60 }).code === "REPS_AND_DURATION_CONFLICT");
     ok("weight shows in the config summary", MWM.configSummary({ sets: 3, mode: "reps", reps: 8, weight: 80, weightUnit: "kg" }) === "3 sets · × 8 reps · 80 kg");
+    ok("durations over 90 seconds display in minutes",
+      MWM.formatDuration(45) === "45s" && MWM.formatDuration(90) === "1m 30s" &&
+      MWM.formatDuration(91) === "1.5 min" && MWM.formatDuration(100) === "1.7 min" &&
+      MWM.formatDuration(120) === "2 min" && MWM.formatDuration(150) === "2.5 min" &&
+      MWM.configSummary({ sets: 3, mode: "duration", durationSec: 120 }) === "3 sets · × 2 min");
     ok("bad weight rejected, missing unit defaults to kg", MWV.validateGroupEntry({ exerciseId: "e1", weight: -5 }).code === "INVALID_WEIGHT" && MWV.validateGroupEntry({ exerciseId: "e1", weight: 22.5 }).value.weightUnit === "kg");
 
     // --- My Workouts exercises: CRUD + case-insensitive duplicates ---
