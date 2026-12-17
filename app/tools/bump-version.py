@@ -50,6 +50,8 @@ PATCH_MAX = 100       # the patch digit never passes this value
 # libraries are deliberately excluded.
 TRACKED_GLOBS = [
     "index.html",
+    "manifest.webmanifest",
+    "sw.js",
     "app/css/*.css",
     "app/js/**/*.js",
     "app/tests/*.html",

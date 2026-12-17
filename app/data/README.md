@@ -7,6 +7,11 @@ Keep your Excel exports, CSV exports and JSON backups in this folder.
 - **Import** (Data → Import): pick files from here when restoring on this
   computer or after moving them to another machine.
 
+Storage is separate for the local `file://` copy, a hosted HTTPS address,
+different domains and different browser profiles. To move workouts between
+them manually, export a JSON backup in the old one and import it in the new
+one. Focus never syncs or uploads data automatically.
+
 Suggested filenames (the app already names them this way):
 
 ```
