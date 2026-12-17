@@ -1007,7 +1007,7 @@ function dump() {
         const txt = lbl ? lbl.querySelector("span") : null;
         if (!lbl || !txt || !mwGrUnit) return false;
         const lr = lbl.getBoundingClientRect(), tr = txt.getBoundingClientRect(), cr = mwGrWeightCheck.getBoundingClientRect(), ur = mwGrUnit.getBoundingClientRect();
-        return tr.left <= lr.left + 2 && cr.left >= tr.right && cr.right >= lr.right - 2 && Math.abs(cr.right - ur.right) <= 2;
+        return tr.left >= lr.left && cr.left >= tr.right && cr.left - tr.right <= 12 && cr.right >= lr.right - 2 && Math.abs(cr.right - ur.right) <= 2;
       })());
     const mwGrSecondRow = document.querySelectorAll("#mwGrEntries .mw-entry")[1];
     const mwGrSecondRadios = [...mwGrSecondRow.querySelectorAll('input[data-f="mode"]')];
