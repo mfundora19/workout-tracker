@@ -16,10 +16,10 @@
 <script src="../js/myWorkouts/dateUtils.js?v=1"></script>
   <script src="../js/myWorkouts/validation.js?v=4"></script>
   <script src="../js/myWorkouts/models.js?v=4"></script>
-  <script src="../js/store.js?v=34"></script>
+  <script src="../js/store.js?v=35"></script>
   <script src="../js/myWorkouts/service.js?v=5"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
-<script src="../js/stats.js?v=19"></script>
+<script src="../js/stats.js?v=20"></script>
 <script src="../js/insightsEngine.js?v=3"></script>
 <script src="../js/progressEngine.js?v=8"></script>
 <script src="../js/tdeeEngine.js?v=1"></script>
@@ -275,6 +275,10 @@ function dump() {
     ok("reminder: backup datetime string handled (9 days) -> not due", S.backupReminderDue("2026-08-12", { lastBackupAt: "2026-08-03T12:00:00.000Z" }) === false);
     ok("reminder: already shown today -> not due", S.backupReminderDue("2026-08-12", { lastShownAt: "2026-08-12" }) === false);
     ok("reminder: invalid days falls back to 10", S.backupReminderDue("2026-08-12", { lastBackupAt: "2026-08-03", days: "abc" }) === false);
+    ok("reminder: no data to back up -> not due", S.backupReminderDue("2026-08-12", { hasData: false }) === false);
+    ok("reminder: first app launch -> not due", S.backupReminderDue("2026-08-12", { firstLaunch: true }) === false);
+    ok("reminder: data present after first launch -> due", S.backupReminderDue("2026-08-12", { hasData: true, firstLaunch: false }) === true);
+    ok("fresh settings include the first-open marker", Focus.Store.settings.appOpenedBefore === false);
 
     // --- measurement stats ---
     const mstats = S.measurementStats(Focus.Store.measurements);

@@ -223,7 +223,7 @@ calories by overwriting a day cell in a yearly grid, so the import assumed:
 - [x] Export Excel — opens in Excel & Google Sheets; re-import → "0 new"
 - [x] Export PDF report for a year with data
 - [x] Export JSON backup, reset, import backup → everything restored
-- [x] Backup reminder: banner on the Dashboard every N days since the last JSON backup (default 10); "Back up now" exports and restarts the countdown, ✕ dismisses for the day; interval + toggle in Settings → Notifications
+- [x] Backup reminder: banner on the Dashboard every N days since the last JSON backup (default 10) only after at least 1 logged record exists; never on the first app launch; "Back up now" exports and restarts the countdown, ✕ dismisses for the day; interval + toggle in Settings → Notifications
 - [x] Dark / light / system mode plus six color themes (remembered between sessions); ambient glows, card highlights and chart draw-ins turn off with the toggle or reduced motion
 - [x] Close the browser, reopen `index.html` → data is still there
 - [x] Works with the network cable unplugged
