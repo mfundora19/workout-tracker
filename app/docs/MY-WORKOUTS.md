@@ -137,7 +137,8 @@ reorder/remove), so several
   all selected groups together and closes the picker. Groups already in
   that day stay visible as highlighted `✓ Added` rows; clicking one removes it
   from that day and removes the highlight. The service rejects a duplicate
-  group in one day with `PLAN_GROUP_DUPLICATE`.
+  group in one day with `PLAN_GROUP_DUPLICATE`. Each group row has an eye
+  button that shows only the names of the exercises in that group.
 - Entries in a day move freely with the ↑/↓ arrows: the move applies
   immediately with no dialog and no confirmation. A day without
   current-week tweaks updates the plan template; a day with tweaks keeps the

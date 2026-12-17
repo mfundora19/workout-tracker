@@ -1270,6 +1270,19 @@ function dump() {
     ok("group picker rows start unhighlighted and clickable",
       document.querySelectorAll("#mwDayAddResults .mw-addrow").length === 3 &&
       Array.from(document.querySelectorAll("#mwDayAddResults .mw-addrow")).every((r) => r.textContent.includes("Select") && !r.disabled && !r.classList.contains("is-selected") && !r.classList.contains("is-added")));
+    const mwPickEye = document.querySelector('#mwDayAddResults .mw-addrow-wrap [data-action="mw-gr-view"]');
+    ok("group picker rows offer an eye preview with only exercise names", (() => {
+      if (!mwPickEye) return false;
+      const wrap = mwPickEye.closest(".mw-addrow-wrap");
+      const desc = wrap.querySelector(".mw-adddesc");
+      const hiddenBefore = desc.hidden;
+      Focus.UI.mwToggleGrPreview(mwPickEye);
+      const names = Array.from(desc.querySelectorAll("p")).map((p) => p.textContent);
+      const visible = !desc.hidden && mwPickEye.getAttribute("aria-expanded") === "true";
+      const onlyNames = names.join("|") === "MW5 Row|MW5 Press";
+      Focus.UI.mwToggleGrPreview(mwPickEye);
+      return hiddenBefore && visible && onlyNames && desc.hidden && mwPickEye.getAttribute("aria-expanded") === "false";
+    })());
     ok("plan save checkbox is checked by default", !!document.getElementById("mwPermBox") && document.getElementById("mwPermBox").checked === true);
     document.getElementById("mwPermBox").checked = false;
     Focus.UI.mwPickDayAdd("group", mwG5.group.id, "MW5 Group");
