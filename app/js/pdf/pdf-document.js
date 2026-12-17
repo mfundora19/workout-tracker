@@ -39,7 +39,7 @@
               { text: meta.title, font: TY.displayFont, fontSize: 23, bold: true, color: C.coverText, margin: [0, 0, 0, 8] },
               { text: meta.description, fontSize: 9.5, color: C.coverMuted, lineHeight: 1.35 }
             ],
-            fillColor: C.dark,
+            fillColor: C.coverBg,
             margin: [24, 24, 24, 26],
             border: [false, false, false, false]
           }]]
@@ -187,19 +187,33 @@
       }
 
       if (t.typeDistribution.length) {
+        const sortedTypes = t.typeDistribution.slice().sort((a, b) => b.value - a.value);
+        const maxSlices = 7;
+        const slices = sortedTypes.slice(0, maxSlices).map((s, i) => ({
+          label: s.label,
+          value: s.value,
+          color: CH.colors[i % CH.colors.length]
+        }));
+        if (sortedTypes.length > maxSlices) {
+          const rest = sortedTypes.slice(maxSlices).reduce((sum, s) => sum + s.value, 0);
+          if (rest > 0) slices.push({ label: "Other types", value: rest, color: CH.muted });
+        }
         const svg = G.donutChart({
           width: CW,
-          height: 158,
-          slices: t.typeDistribution.map((s, i) => ({ label: s.label, value: s.value, color: CH.colors[i % CH.colors.length] })),
+          height: 172,
+          slices,
           centerLabel: "type mentions",
           centerFormatter: (n) => String(n)
         });
-        const top = t.typeDistribution.slice().sort((a, b) => b.value - a.value)[0];
+        const top = sortedTypes[0];
+        const groupedNote = sortedTypes.length > maxSlices
+          ? " Types beyond the top " + maxSlices + " are grouped as Other types."
+          : "";
         nodes.push(L.chartCard({
           title: "Training mix by type mentions",
           subtitle: t.typeMentions + " type mentions across " + t.totalWorkouts + " workouts",
           svg,
-          caption: "**" + top.label + "** was the most frequent type mention (**" + Math.round(top.pct) + "%**). Each workout counts once per type it was tagged with; multi-type sessions therefore add more than one mention.",
+          caption: "**" + top.label + "** was the most frequent type mention (**" + Math.round(top.pct) + "%**). Each workout counts once per type it was tagged with; multi-type sessions therefore add more than one mention." + groupedNote,
           after: 12
         }));
       }
@@ -842,6 +856,9 @@
         color: C.ink,
         lineHeight: 1.18
       },
+      background: (currentPage, pageSize) => ({
+        canvas: [{ type: "rect", x: 0, y: 0, w: pageSize.width, h: pageSize.height, color: C.pageBg }]
+      }),
       header: (currentPage) => {
         if (currentPage === 1) return { text: "" };
         return {

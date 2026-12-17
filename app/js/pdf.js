@@ -41,7 +41,12 @@
       if (f && !seen.has(f)) { seen.add(f); fonts.push(f); }
     }
     const theme = window.Focus.PdfTheme && window.Focus.PdfTheme.THEME
-      ? { id: window.Focus.PdfTheme.THEME.id, name: window.Focus.PdfTheme.THEME.name, source: window.Focus.PdfTheme.THEME.source }
+      ? {
+          id: window.Focus.PdfTheme.THEME.id,
+          name: window.Focus.PdfTheme.THEME.name,
+          mode: window.Focus.PdfTheme.THEME.mode,
+          source: window.Focus.PdfTheme.THEME.source
+        }
       : null;
     return {
       pages,
