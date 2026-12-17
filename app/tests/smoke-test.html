@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=88">
+<link rel="stylesheet" href="../css/app.css?v=95">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -15,7 +15,7 @@
 <script src="../js/myWorkouts/dateUtils.js?v=1"></script>
   <script src="../js/myWorkouts/validation.js?v=4"></script>
   <script src="../js/myWorkouts/models.js?v=4"></script>
-  <script src="../js/store.js?v=32"></script>
+  <script src="../js/store.js?v=33"></script>
   <script src="../js/myWorkouts/service.js?v=5"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=19"></script>
@@ -39,12 +39,13 @@
 <script src="../js/ui/views/dashboard.js?v=9"></script>
 <script src="../js/ui/views/calendar.js?v=11"></script>
 <script src="../js/ui/views/tools.js?v=3"></script>
-<script src="../js/ui/views/settings.js?v=2"></script>
+<script src="../js/ui/views/settings.js?v=8"></script>
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=4"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
   <script src="../js/ui/views/myworkouts.js?v=50"></script>
 <script src="../js/ui.js?v=45"></script>
+<script src="../js/pwa.js?v=4"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
 const out = document.getElementById("out");
@@ -2883,7 +2884,7 @@ function dump() {
     ok("privacy collapses into a styled ⓘ info button", !!privCard && !privCard.querySelector(".about-list") && privCard.textContent.includes("Privacy") && !!privBtn && !!privBtn.querySelector("svg"), privCard ? privCard.textContent.replace(/\s+/g, " ").slice(0, 60) : "no privacy card");
     document.getElementById("privacyInfoBtn").click();
     const privPop = document.querySelector(".info-pop");
-    ok("privacy ⓘ popover shows the details", !!privPop && privPop.textContent.includes("No account") && privPop.textContent.includes("No internet connection") && privPop.textContent.includes("stored in this browser"), privPop ? privPop.textContent.replace(/\s+/g, " ").slice(0, 90) : "no popover");
+    ok("privacy ⓘ popover shows the details", !!privPop && privPop.textContent.includes("No account") && privPop.textContent.includes("No workout or personal data") && privPop.textContent.includes("stored in this browser"), privPop ? privPop.textContent.replace(/\s+/g, " ").slice(0, 90) : "no popover");
     Focus.UI.closeInfoPopover();
     ok("privacy popover closes", !document.querySelector(".info-pop"));
     // About card shows the app version (app/js/version.js), with a sane fallback
@@ -3558,6 +3559,42 @@ function dump() {
     await Focus.Store.deleteRest("2026-08-05");
     Focus.Store.settings.recovery.activationDate = origActivation;
     Focus.UI.renderDashboard();
+
+    // --- PWA registration guardrails + About offline status ---
+    ok("PWA module exposes registration API", !!(Focus.Pwa && typeof Focus.Pwa.init === "function" && typeof Focus.Pwa.canRegister === "function"));
+    const swStub = { serviceWorker: { register() {} } };
+    ok("PWA registers on an HTTPS secure context", Focus.Pwa.canRegister({ protocol: "https:" }, swStub, true) === true);
+    ok("PWA registers on secure localhost HTTP", Focus.Pwa.canRegister({ protocol: "http:" }, swStub, true) === true);
+    ok("PWA skips file:// pages", Focus.Pwa.canRegister({ protocol: "file:" }, swStub, true) === false);
+    ok("PWA skips insecure HTTP", Focus.Pwa.canRegister({ protocol: "http:" }, swStub, false) === false);
+    ok("PWA skips browsers without serviceWorker", Focus.Pwa.canRegister({ protocol: "https:" }, {}, true) === false);
+    ok("PWA skips non-web protocols", Focus.Pwa.canRegister({ protocol: "chrome-extension:" }, swStub, true) === false);
+    ok("PWA reads the live secure-context flag correctly", typeof window.isSecureContext === "boolean" && Focus.Pwa.canRegister() === (window.isSecureContext === true), "secure=" + window.isSecureContext + " can=" + Focus.Pwa.canRegister());
+    Focus.UI.state.settingsTab = "about";
+    Focus.UI.renderSettings();
+    ok("About shows the PWA offline status", document.getElementById("settingsBody").textContent.includes("Offline") && document.getElementById("settingsBody").textContent.includes(Focus.Pwa.offlineStatusText()), document.getElementById("settingsBody").textContent.replace(/\s+/g, " ").slice(0, 160));
+    const storageProbe = await Focus.Pwa.storageInfo();
+    ok("PWA storage probe is feature-detected and safe", storageProbe && typeof storageProbe.supported === "boolean" && typeof storageProbe.persisted === "boolean", JSON.stringify(storageProbe));
+    const grantStub = { persisted: async () => false, persist: async () => true, estimate: async () => ({ usage: 2048, quota: 8192 }) };
+    const denyStub = { persisted: async () => false, persist: async () => false };
+    const errorStub = { persisted: async () => false, persist: async () => { throw new Error("blocked"); } };
+    const alreadyStub = { persisted: async () => true, persist: async () => { throw new Error("should not be called"); } };
+    const infoStub = await Focus.Pwa.storageInfo(grantStub);
+    ok("PWA storage probe reads persisted state, usage and quota", infoStub.supported && infoStub.persisted === false && infoStub.usage === 2048 && infoStub.quota === 8192, JSON.stringify(infoStub));
+    const grantRes = await Focus.Pwa.requestPersistence(grantStub);
+    ok("PWA persistence grant path returns persisted", grantRes.supported && grantRes.persisted && grantRes.granted && !grantRes.error, JSON.stringify(grantRes));
+    const denyRes = await Focus.Pwa.requestPersistence(denyStub);
+    ok("PWA persistence deny path stays best effort", denyRes.supported && !denyRes.persisted && !denyRes.granted && !denyRes.error, JSON.stringify(denyRes));
+    const errRes = await Focus.Pwa.requestPersistence(errorStub);
+    ok("PWA persistence error path reports a safe message", errRes.supported && !errRes.persisted && errRes.error === "blocked", JSON.stringify(errRes));
+    const alreadyRes = await Focus.Pwa.requestPersistence(alreadyStub);
+    ok("PWA persistence already-granted path skips persist()", alreadyRes.persisted && alreadyRes.granted && !alreadyRes.error, JSON.stringify(alreadyRes));
+    const unsupportedRes = await Focus.Pwa.requestPersistence({});
+    ok("PWA persistence unsupported path is feature-detected", unsupportedRes.supported === false && unsupportedRes.granted === false, JSON.stringify(unsupportedRes));
+    Focus.UI.state.settingsTab = "data";
+    Focus.UI.renderSettings();
+    ok("Data & Privacy shows storage protection controls when Storage Manager exists", !Focus.Pwa.storageSupported() || (!!document.getElementById("pwaStorageStatus") && !!document.getElementById("pwaPersistBtn")), document.getElementById("settingsBody").textContent.replace(/\s+/g, " ").slice(0, 180));
+    ok("Data & Privacy still shows stored data summary", document.getElementById("settingsBody").textContent.includes("Stored data"));
 
     ok("progress returns to BMI-missing state without height source", /weight and height for BMI/i.test(document.getElementById("progressCompCard").textContent));
 

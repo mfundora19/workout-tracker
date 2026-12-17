@@ -113,13 +113,54 @@
 
   /* ---------------- IndexedDB plumbing ---------------- */
 
+  /** Translate low-level storage DOMExceptions into messages a person can
+   *  act on. The original error stays attached as `cause`. Nothing is ever
+   *  cleared, reset or discarded to recover from a storage failure. */
+  function storageError(err) {
+    if (!err) return err;
+    const name = err.name || "";
+    const raw = err.message || String(err);
+    let msg = raw;
+    if (name === "QuotaExceededError" || /quota/i.test(raw)) {
+      msg = "Browser storage is full. Export a backup, free some browser space, then try again. Your saved data was not changed.";
+    } else if (name === "SecurityError") {
+      msg = "Browser storage is blocked. Allow site data for this page or leave private browsing, then reload. Your saved data was not changed.";
+    } else if (name === "InvalidStateError" || name === "UnknownError" || name === "AbortError") {
+      msg = "Browser storage is unavailable right now. Close other Focus tabs and try again. Your saved data was not changed.";
+    }
+    if (msg === raw) return err;
+    const out = new Error(msg);
+    out.name = name || "StorageError";
+    out.cause = err;
+    return out;
+  }
+
+  /** Start a transaction on the open database, with a useful error when the
+   *  storage API is missing, closed or blocked. */
+  function dbTransaction(stores, mode) {
+    if (!db) {
+      const err = new Error("Browser storage is not ready yet. Reload the page and try again.");
+      err.name = "InvalidStateError";
+      throw err;
+    }
+    try {
+      return db.transaction(stores, mode);
+    } catch (e) {
+      throw storageError(e);
+    }
+  }
+
   function openDB() {
     return new Promise((resolve, reject) => {
+      if (typeof indexedDB === "undefined") {
+        reject(new Error("Browser storage (IndexedDB) is not available in this browser. Focus cannot save data here."));
+        return;
+      }
       const openRequest = (version) => {
         let req;
         try {
           req = version == null ? indexedDB.open(DB_NAME) : indexedDB.open(DB_NAME, version);
-        } catch (e) { reject(e); return; }
+        } catch (e) { reject(storageError(e)); return; }
         req.onupgradeneeded = (e) => {
           const d = e.target.result;
           if (!d.objectStoreNames.contains("workouts")) {
@@ -166,7 +207,7 @@
             openRequest(null);
             return;
           }
-          reject(err);
+          reject(storageError(err));
         };
       };
       openRequest(DB_VERSION);
@@ -174,14 +215,14 @@
   }
 
   function tx(store, mode) {
-    return db.transaction(store, mode).objectStore(store);
+    return dbTransaction(store, mode).objectStore(store);
   }
 
   function getAll(store) {
     return new Promise((resolve, reject) => {
       const r = tx(store, "readonly").getAll();
       r.onsuccess = () => resolve(r.result || []);
-      r.onerror = () => reject(r.error);
+      r.onerror = () => reject(storageError(r.error));
     });
   }
 
@@ -189,7 +230,7 @@
     return new Promise((resolve, reject) => {
       const r = tx(store, "readwrite").put(value);
       r.onsuccess = () => resolve();
-      r.onerror = () => reject(r.error);
+      r.onerror = () => reject(storageError(r.error));
     });
   }
 
@@ -197,18 +238,19 @@
     return new Promise((resolve, reject) => {
       const r = tx(store, "readwrite").delete(id);
       r.onsuccess = () => resolve();
-      r.onerror = () => reject(r.error);
+      r.onerror = () => reject(storageError(r.error));
     });
   }
 
   function bulkPut(store, values) {
     if (!values.length) return Promise.resolve();
     return new Promise((resolve, reject) => {
-      const t = db.transaction(store, "readwrite");
+      const t = dbTransaction(store, "readwrite");
       const os = t.objectStore(store);
       values.forEach((v) => os.put(v));
       t.oncomplete = () => resolve();
-      t.onerror = () => reject(t.error);
+      t.onerror = () => reject(storageError(t.error));
+      t.onabort = () => reject(storageError(t.error || new Error("Storage transaction was aborted. Your saved data was not changed.")));
     });
   }
 
@@ -216,7 +258,7 @@
     return new Promise((resolve, reject) => {
       const r = tx(store, "readwrite").clear();
       r.onsuccess = () => resolve();
-      r.onerror = () => reject(r.error);
+      r.onerror = () => reject(storageError(r.error));
     });
   }
 
@@ -226,7 +268,7 @@
     return new Promise((resolve, reject) => {
       const r = tx("settings", "readonly").get("app");
       r.onsuccess = () => resolve(r.result ? r.result.value : {});
-      r.onerror = () => reject(r.error);
+      r.onerror = () => reject(storageError(r.error));
     });
   }
 
@@ -280,7 +322,7 @@
         }
         resolve(out);
       };
-      r.onerror = () => reject(r.error);
+      r.onerror = () => reject(storageError(r.error));
     });
   }
 
@@ -295,29 +337,31 @@
   function saveMwRecords(code, records) {
     if (!records.length) return Promise.resolve();
     return new Promise((resolve, reject) => {
-      const t = db.transaction("settings", "readwrite");
+      const t = dbTransaction("settings", "readwrite");
       const os = t.objectStore("settings");
       records.forEach((rec) => os.put({ k: mwKey(code, rec.id), value: rec }));
       t.oncomplete = () => resolve();
-      t.onerror = () => reject(t.error);
+      t.onerror = () => reject(storageError(t.error));
+      t.onabort = () => reject(storageError(t.error || new Error("Storage transaction was aborted. Your saved data was not changed.")));
     });
   }
 
   function deleteMwRecords(code, ids) {
     if (!ids.length) return Promise.resolve();
     return new Promise((resolve, reject) => {
-      const t = db.transaction("settings", "readwrite");
+      const t = dbTransaction("settings", "readwrite");
       const os = t.objectStore("settings");
       ids.forEach((id) => os.delete(mwKey(code, id)));
       t.oncomplete = () => resolve();
-      t.onerror = () => reject(t.error);
+      t.onerror = () => reject(storageError(t.error));
+      t.onabort = () => reject(storageError(t.error || new Error("Storage transaction was aborted. Your saved data was not changed.")));
     });
   }
 
   /** Remove every planning record (used by resetAll). */
   function deleteAllMwRecords() {
     return new Promise((resolve, reject) => {
-      const t = db.transaction("settings", "readwrite");
+      const t = dbTransaction("settings", "readwrite");
       const os = t.objectStore("settings");
       const r = os.getAllKeys();
       r.onsuccess = () => {
@@ -326,7 +370,8 @@
         });
       };
       t.oncomplete = () => resolve();
-      t.onerror = () => reject(t.error);
+      t.onerror = () => reject(storageError(t.error));
+      t.onabort = () => reject(storageError(t.error || new Error("Storage transaction was aborted. Your saved data was not changed.")));
     });
   }
 
@@ -668,10 +713,11 @@
       if (!verdict.ok) return verdict;
       const dayWorkouts = state.workouts.filter((w) => w.date === date);
       const notes = dayWorkouts.map((w) => w.notes).filter(Boolean).join(" · ").slice(0, 500);
-      const t = db.transaction(["workouts", "rests"], "readwrite");
+      const t = dbTransaction(["workouts", "rests"], "readwrite");
       await new Promise((resolve, reject) => {
         t.oncomplete = () => resolve();
-        t.onerror = () => reject(t.error);
+        t.onerror = () => reject(storageError(t.error));
+        t.onabort = () => reject(storageError(t.error || new Error("Storage transaction was aborted. Your saved data was not changed.")));
         const wo = t.objectStore("workouts");
         const ro = t.objectStore("rests");
         dayWorkouts.forEach((w) => wo.delete(w.id));
@@ -777,12 +823,13 @@
     async mwDeletePlan(id) {
       const overIds = state.mwOverrides.filter((o) => o.planId === id).map((o) => o.id);
       await new Promise((resolve, reject) => {
-        const t = db.transaction("settings", "readwrite");
+        const t = dbTransaction("settings", "readwrite");
         const os = t.objectStore("settings");
         os.delete(mwKey("pl", id));
         overIds.forEach((oid) => os.delete(mwKey("ov", oid)));
         t.oncomplete = () => resolve();
-        t.onerror = () => reject(t.error);
+        t.onerror = () => reject(storageError(t.error));
+        t.onabort = () => reject(storageError(t.error || new Error("Storage transaction was aborted. Your saved data was not changed.")));
       });
       state.mwPlans = state.mwPlans.filter((x) => x.id !== id);
       state.mwOverrides = state.mwOverrides.filter((o) => o.planId !== id);

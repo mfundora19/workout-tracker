@@ -142,7 +142,10 @@
     } catch (e) {
       clearTimeout(noticeTimer);
       hideBootNotice();
-      document.getElementById("pageSubtitle").textContent = "Storage unavailable: " + (e && e.message ? e.message : e);
+      const msg = "Storage unavailable: " + (e && e.message ? e.message : e);
+      document.getElementById("pageSubtitle").textContent = msg;
+      console.error("[Focus] Storage unavailable:", e);
+      try { Focus.UI.toast(msg, "error", 7000); } catch (e2) { /* message stays visible in the subtitle */ }
       return;
     }
     clearTimeout(noticeTimer);
@@ -175,6 +178,12 @@
     const v = location.hash.replace("#/", "");
     showView(VIEW_META[v] ? v : "dashboard"); // also triggers the backup banner check
     rescheduleWorkoutReminder();
+
+    // PWA: register the offline app shell on HTTPS / secure localhost only.
+    // Skipped silently on file:// and unsupported browsers; never blocks boot.
+    if (Focus.Pwa && typeof Focus.Pwa.init === "function") {
+      Focus.Pwa.init().catch((e) => console.warn("[Focus] PWA init failed:", e));
+    }
 
     // First-visit onboarding: once per profile, after the first render.
     // Never blocks boot; safe no-op when Driver.js is missing.
@@ -1057,6 +1066,20 @@
           Focus.Store.setSetting("animations", on);
           applyMotionPref();
           renderCurrent();
+          break;
+        }
+        case "pwa-protect-storage": {
+          const P = window.Focus && window.Focus.Pwa;
+          if (!P || typeof P.requestPersistence !== "function") {
+            Focus.UI.toast("Storage protection is not available in this browser", "warn");
+            break;
+          }
+          P.requestPersistence().then((res) => {
+            if (res && res.error) Focus.UI.toast("Storage protection failed: " + res.error, "warn", 5000);
+            else if (res && res.persisted) Focus.UI.toast("Browser storage protection enabled");
+            else Focus.UI.toast("The browser kept storage as best effort — export backups regularly", "warn", 5000);
+            renderCurrent();
+          }).catch((e) => Focus.UI.toast("Storage protection failed: " + (e && e.message ? e.message : e), "warn", 5000));
           break;
         }
         case "set-backup-reminder": {
