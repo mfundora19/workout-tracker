@@ -1396,7 +1396,7 @@
       "<label class=\"mw-entry-field mw-gr-measure\" data-gr-measure" + (mode ? "" : " hidden") + "><span class=\"mw-gr-label\" data-gr-measure-label>" + measureLabel + "</span>" +
       "<input class=\"input input-sm\" data-f=\"measure\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"" + measurePlaceholder + "\" value=\"" + (measure == null ? "" : measure) + "\"></label>" +
       "<div class=\"mw-entry-field mw-gr-weight\">" +
-      "<label class=\"mw-check mw-gr-weight-check\"><input type=\"checkbox\" data-f=\"weightOn\"" + (hasWeight ? " checked" : "") + "><span>Weight</span></label>" +
+      "<label class=\"mw-check mw-gr-weight-check\"><span>Weight</span><input type=\"checkbox\" data-f=\"weightOn\"" + (hasWeight ? " checked" : "") + "></label>" +
       "<div class=\"input-with-unit mw-gr-weight-box\" data-gr-weight-box" + (hasWeight ? "" : " hidden") + ">" +
       "<input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0.1\" step=\"any\" placeholder=\"e.g. 60\" value=\"" + (it.weight == null ? "" : it.weight) + "\">" +
       "<select class=\"select input-sm\" data-f=\"weightUnit\" aria-label=\"Weight unit\">" + weightUnitOpts(weightUnitDefault(it)) + "</select>" +
