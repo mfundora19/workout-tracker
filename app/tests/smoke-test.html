@@ -9,13 +9,14 @@
 <pre id="out">running…</pre>
 <script src="../lib/xlsx.full.min.js"></script>
 <script src="../js/seed-data.js"></script>
-<script src="../js/exercise-library.js?v=6"></script>
+<script src="../js/exercise-library.js?v=7"></script>
+<script src="../js/onboarding.js?v=3"></script>
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=3"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=1"></script>
   <script src="../js/myWorkouts/validation.js?v=4"></script>
   <script src="../js/myWorkouts/models.js?v=4"></script>
-  <script src="../js/store.js?v=33"></script>
+  <script src="../js/store.js?v=34"></script>
   <script src="../js/myWorkouts/service.js?v=5"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=19"></script>
@@ -41,7 +42,7 @@
 <script src="../js/ui/views/tools.js?v=3"></script>
 <script src="../js/ui/views/settings.js?v=8"></script>
 <script src="../js/ui/views/progress.js?v=6"></script>
-<script src="../js/ui/views/data.js?v=4"></script>
+<script src="../js/ui/views/data.js?v=9"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
   <script src="../js/ui/views/myworkouts.js?v=50"></script>
 <script src="../js/ui.js?v=45"></script>
@@ -113,8 +114,41 @@ function dump() {
     const libCindyItems = libCindyGroup ? libCindyGroup.items.map(function (it) { var ex = Focus.Store.mwGetExercise(it.exerciseId); return ex ? ex.name : "Missing"; }).join("|") : "";
     const libCindyReps = libCindyGroup ? libCindyGroup.items.map(function (it) { return it.reps; }).join("|") : "";
     ok("Cindy Challenge is a starter workout group with its exercises",
-      libGroups.length === 1 && !!libCindyGroup && libCindyItems === "Pull Up|Push Up|Squat" && libCindyReps === "5|10|15",
+      libGroups.length === 9 && !!libCindyGroup && libCindyItems === "Pull Up|Push Up|Squat" && libCindyReps === "5|10|15",
       JSON.stringify({ groups: libGroups.length, items: libCindyItems, reps: libCindyReps }));
+    const starterNamesList = ["Cindy Challenge", "Back - A", "Chest - A", "Triceps - A", "Biceps - 3/7 Method", "Abs - A", "Abs - B", "Abs - C", "Legs - A"];
+    ok("prebuilt starter seeds all 71 exercises, 9 workout groups and the default Workouts plan",
+      Focus.Store.mwExercises.length === 71 && Focus.Store.mwGroups.length === 9 && Focus.Store.mwPlans.length === 1 &&
+      starterNamesList.every(function (n) { return Focus.Store.mwGroups.some(function (g) { return g.name === n; }); }) &&
+      Focus.Store.settings.myWorkoutsStarterSeeded === true,
+      JSON.stringify({ ex: Focus.Store.mwExercises.length, gr: Focus.Store.mwGroups.length, pl: Focus.Store.mwPlans.length }));
+    const starterPlan = Focus.Store.mwGetPlan("mw-mxqpx8ak-esnve7r");
+    const starterDayNames = function (d) {
+      return d ? d.items.map(function (it) {
+        if (it.kind === "group") return it.instance ? it.instance.groupName : "";
+        const ex = Focus.Store.mwGetExercise(it.refId);
+        return ex ? ex.name : "";
+      }).join("|") : "";
+    };
+    const starterWeek = starterPlan ? starterPlan.days.map(starterDayNames).join(" / ") : "";
+    ok("prebuilt Workouts plan is the default and matches Monday-Sunday",
+      !!starterPlan && starterPlan.name === "Workouts" && Focus.Store.getMwDefaultPlanId() === "mw-mxqpx8ak-esnve7r" && starterPlan.days.length === 7 &&
+      starterWeek === "Back - A|Triceps - A|Abs - A|Treadmill Walk / Chest - A|Biceps - 3/7 Method|Abs - B|Stationary Bike / Legs - A|Abs - C|Treadmill Walk / Back - A|Triceps - A|Abs - A|Treadmill Walk / Chest - A|Biceps - 3/7 Method|Abs - B|Stationary Bike / Chest - A|Biceps - 3/7 Method|Abs - B|Stationary Bike / Outdoor Walk" &&
+      starterPlan.days[0].items[3].config.mode === "duration" && starterPlan.days[0].items[3].config.durationSec === 1800 &&
+      starterPlan.days[6].items[0].config.mode === "duration" && starterPlan.days[6].items[0].config.durationSec === 5400,
+      starterWeek);
+    const starterBack = Focus.Store.mwGroups.find(function (g) { return g.name === "Back - A"; });
+    const starterTriceps = Focus.Store.mwGroups.find(function (g) { return g.name === "Triceps - A"; });
+    ok("prebuilt groups carry their exact ids, configs and notes",
+      !!starterBack && starterBack.id === "mw-mxr1zdkg-b4v0ylh" && starterBack.items.length === 4 &&
+      starterBack.items[3].mode === "duration" && starterBack.items[3].durationSec === 15 && starterBack.items[3].weight === 33 && starterBack.items[3].weightUnit === "lb" && /3\/7/.test(starterBack.items[3].notes || "") &&
+      !!starterTriceps && starterTriceps.id === "mw-mxr27ejk-oogmu75" && starterTriceps.items.length === 3 &&
+      starterTriceps.items[0].mode === null && starterTriceps.items[0].sets === null,
+      JSON.stringify({ back: starterBack && starterBack.id, triceps: starterTriceps && starterTriceps.id }));
+    const starterAgain = await Focus.Store.seedMyWorkoutsStarter();
+    ok("starter package is seeded only once",
+      starterAgain.seeded === false && starterAgain.reason === "already-seeded" && Focus.Store.mwExercises.length === 71 && Focus.Store.mwGroups.length === 9 && Focus.Store.mwPlans.length === 1,
+      JSON.stringify(starterAgain));
     ok("Cindy Challenge group carries the circuit description",
       !!libCindyGroup && /5 pull-ups, 10 push-ups and 15 squats/i.test(libCindyGroup.description || "") && /==Repeat==/i.test(libCindyGroup.description || "") && /==20 minutes==/i.test(libCindyGroup.description || ""),
       JSON.stringify(libCindyGroup && libCindyGroup.description));
@@ -720,6 +754,21 @@ function dump() {
       MWM.formatDuration(120) === "2 min" && MWM.formatDuration(150) === "2.5 min" &&
       MWM.configSummary({ sets: 3, mode: "duration", durationSec: 120 }) === "3 sets · × 2 min");
     ok("bad weight rejected, missing unit defaults to kg", MWV.validateGroupEntry({ exerciseId: "e1", weight: -5 }).code === "INVALID_WEIGHT" && MWV.validateGroupEntry({ exerciseId: "e1", weight: 22.5 }).value.weightUnit === "kg");
+
+    // --- Delete all workout configuration: My Workouts only ---
+    await Focus.Store.deleteAllMwConfiguration();
+    ok("delete all workout configuration clears My Workouts and keeps training records",
+      Focus.Store.mwExercises.length === 0 && Focus.Store.mwGroups.length === 0 && Focus.Store.mwPlans.length === 0 && Focus.Store.mwOverrides.length === 0 && Focus.Store.getMwDefaultPlanId() === null && Focus.Store.settings.myWorkoutsStarterSeeded === true && Focus.Store.workouts.length === 92 && Focus.Store.measurements.length === 58,
+      "mw=" + [Focus.Store.mwExercises.length, Focus.Store.mwGroups.length, Focus.Store.mwPlans.length].join("/"));
+    const starterAfterWipe = await Focus.Store.seedMyWorkoutsStarter();
+    ok("starter content never returns after deletion",
+      starterAfterWipe.seeded === false && Focus.Store.mwExercises.length === 0 && Focus.Store.mwGroups.length === 0 && Focus.Store.mwPlans.length === 0,
+      JSON.stringify(starterAfterWipe));
+    const onboardingSteps = Focus.Onboarding && typeof Focus.Onboarding.getSteps === "function" ? Focus.Onboarding.getSteps() : [];
+    const onboardingMw = onboardingSteps.find(function (s) { return s.element === '.nav-item[data-view="myworkouts"]'; });
+    ok("onboarding My Workouts stop mentions going to Data to delete all workouts and start fresh",
+      !!onboardingMw && /Data/i.test(onboardingMw.text) && /delete all workouts/i.test(onboardingMw.text) && /like new/i.test(onboardingMw.text),
+      onboardingMw && onboardingMw.text);
 
     // --- My Workouts exercises: CRUD + case-insensitive duplicates ---
     const exPull = await MW.createExercise({ name: "Pull Ups", muscles: ["Back"], difficulty: 4 });
@@ -2692,6 +2741,36 @@ function dump() {
       mwOnlyKeys + " | " + Object.keys(mwOnly.myworkouts).sort().join(","));
     ok("My Workouts JSON export leaves out workouts, measurements, rests and settings",
       !("workouts" in mwOnly) && !("measurements" in mwOnly) && !("rests" in mwOnly) && !("settings" in mwOnly));
+    const dataAdvRows = [...document.querySelectorAll("#dataBody .advanced .adv-row")];
+    const dataAdvLabels = dataAdvRows.map((r) => ((r.querySelector("b") || {}).textContent || "").trim());
+    ok("Advanced offers Delete all workout configuration below Delete all local data",
+      dataAdvLabels.length === 3 && dataAdvLabels[1] === "Delete all local data" && dataAdvLabels[2] === "Delete all workout configuration" &&
+      !!dataAdvRows[1].querySelector("[data-action='reset-all']") && !!dataAdvRows[2].querySelector("[data-action='delete-mw-config']"),
+      dataAdvLabels.join(" | "));
+    let delAllChoice = null;
+    Focus.UI.showDeleteAllModal((opts) => { delAllChoice = opts; });
+    const delAllModal = document.getElementById("modal");
+    const delAllBtn = delAllModal.querySelector("#resetConfirmBtn");
+    const delAllText = delAllModal.querySelector("#resetConfirmText");
+    const delAllCb = delAllModal.querySelector("#resetDeleteMw");
+    ok("Delete all modal starts disabled with My Workouts checkbox unchecked",
+      !!delAllBtn && delAllBtn.disabled === true && !!delAllCb && delAllCb.checked === false && !!delAllText && delAllText.value === "",
+      delAllModal.textContent.replace(/\s+/g, " ").slice(0, 90));
+    delAllText.value = "Delete";
+    delAllText.dispatchEvent(new Event("input", { bubbles: true }));
+    ok("wrong confirmation word keeps Delete everything disabled", delAllBtn.disabled === true);
+    delAllText.value = "delete";
+    delAllText.dispatchEvent(new Event("input", { bubbles: true }));
+    ok("typing delete enables Delete everything", delAllBtn.disabled === false);
+    delAllBtn.click();
+    ok("Delete all default keeps My Workouts", delAllChoice && delAllChoice.deleteMyWorkouts === false && document.getElementById("modalBackdrop").hidden === true, JSON.stringify(delAllChoice));
+    Focus.UI.showDeleteAllModal((opts) => { delAllChoice = opts; });
+    const delAllModal2 = document.getElementById("modal");
+    delAllModal2.querySelector("#resetDeleteMw").checked = true;
+    delAllModal2.querySelector("#resetConfirmText").value = "delete";
+    delAllModal2.querySelector("#resetConfirmText").dispatchEvent(new Event("input", { bubbles: true }));
+    delAllModal2.querySelector("#resetConfirmBtn").click();
+    ok("Delete all with checkbox also deletes My Workouts", delAllChoice && delAllChoice.deleteMyWorkouts === true && document.getElementById("modalBackdrop").hidden === true, JSON.stringify(delAllChoice));
     await Focus.MyWorkouts.deletePlan(emwPl.plan.id);
     await Focus.MyWorkouts.deleteGroup(emwGr.group.id);
     await Focus.MyWorkouts.deleteExercise(emwEx.exercise.id);
@@ -3788,6 +3867,39 @@ function dump() {
     ok("Data & Privacy still shows stored data summary", document.getElementById("settingsBody").textContent.includes("Stored data"));
 
     ok("progress returns to BMI-missing state without height source", /weight and height for BMI/i.test(document.getElementById("progressCompCard").textContent));
+
+    // --- Delete-all modes: default keeps My Workouts; checkbox erases everything ---
+    const resetEx = await MW.createExercise({ name: "Reset Probe Exercise" });
+    const resetGr = await MW.createGroup({ name: "Reset Probe Group", items: [{ exerciseId: resetEx.exercise.id, sets: 2, mode: "reps", reps: 5 }] });
+    const resetPl = await MW.createPlan({ name: "Reset Probe Plan" });
+    await Focus.Store.addWorkout({ date: "2026-08-10", type: "Other", calories: 111 });
+    await Focus.Store.addMeasurement({ date: "2026-08-10", type: "Weight", value: 180, unit: "lb" });
+    await Focus.Store.addRest({ date: "2026-08-11", notes: "probe" });
+    await Focus.Store.setSettings({ weightUnit: "kg", height: 180, theme: "light", onboardingSeen: true, dayNotes: { "2026-08-10": "note" }, customTypes: ["Probe"], goals: { calPerDay: 500, durPerDay: null, workoutsPerWeek: null } });
+    await Focus.Store.setSetting("selectedYear", 2025);
+    await Focus.Store.setSetting("lastBackupAt", "2026-08-01");
+    await Focus.Store.resetAll();
+    ok("Delete all local data (default) clears training records and resets settings but keeps My Workouts",
+      Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0 && Focus.Store.rests.length === 0 &&
+      Focus.Store.mwExercises.length >= 1 && Focus.Store.mwGroups.length >= 1 && Focus.Store.mwPlans.length >= 1 && Focus.Store.getMwDefaultPlanId() === resetPl.plan.id &&
+      Focus.Store.settings.weightUnit === "lb" && Focus.Store.settings.height === null && Focus.Store.settings.theme === null && Focus.Store.settings.onboardingSeen !== true &&
+      Object.keys(Focus.Store.settings.dayNotes).length === 0 && Focus.Store.settings.customTypes.length === 0 && Focus.Store.settings.goals.calPerDay === null &&
+      Focus.Store.settings.selectedYear === null && Focus.Store.settings.lastBackupAt === null && Focus.Store.settings.myWorkoutsStarterSeeded === true,
+      JSON.stringify({ w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, r: Focus.Store.rests.length, mw: [Focus.Store.mwExercises.length, Focus.Store.mwGroups.length, Focus.Store.mwPlans.length], unit: Focus.Store.settings.weightUnit, def: Focus.Store.getMwDefaultPlanId() }));
+    await Focus.Store.init();
+    ok("Delete all local data (default) stays empty after reload while My Workouts remains",
+      Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0 && Focus.Store.rests.length === 0 &&
+      !!Focus.Store.mwGetPlan(resetPl.plan.id) && Focus.Store.mwExercises.length >= 1 && Focus.Store.mwGroups.length >= 1 && Focus.Store.mwPlans.length >= 1 && Focus.Store.settings.myWorkoutsStarterSeeded === true,
+      JSON.stringify({ w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, r: Focus.Store.rests.length, mw: [Focus.Store.mwExercises.length, Focus.Store.mwGroups.length, Focus.Store.mwPlans.length] }));
+    await Focus.Store.resetAll({ deleteMyWorkouts: true });
+    await Focus.Store.init();
+    const starterAfterFullWipe = await Focus.Store.seedMyWorkoutsStarter();
+    ok("Delete all with My Workouts checked leaves the whole app empty after reload and updates",
+      Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0 && Focus.Store.rests.length === 0 &&
+      Focus.Store.mwExercises.length === 0 && Focus.Store.mwGroups.length === 0 && Focus.Store.mwPlans.length === 0 && Focus.Store.mwOverrides.length === 0 &&
+      Focus.Store.getMwDefaultPlanId() === null && Focus.Store.settings.myWorkoutsStarterSeeded === true &&
+      starterAfterFullWipe.seeded === false && Focus.Store.mwExercises.length === 0 && Focus.Store.mwGroups.length === 0 && Focus.Store.mwPlans.length === 0,
+      JSON.stringify({ w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, r: Focus.Store.rests.length, mw: [Focus.Store.mwExercises.length, Focus.Store.mwGroups.length, Focus.Store.mwPlans.length], seed: starterAfterFullWipe }));
 
   } catch (e) {
     fail++;

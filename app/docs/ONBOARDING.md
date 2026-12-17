@@ -12,6 +12,8 @@
   so Skip and Close also prevent it from showing again.
 - **Replay:** Settings → Preferences → **Replay App Tour** starts the tour
   any time, as often as wanted, without touching data or prefs.
+- **My Workouts stop:** tells the user they can go to Data and delete all
+  workouts to leave it like new.
 
 ## 2. Architecture
 

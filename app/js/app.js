@@ -1411,13 +1411,30 @@
           restoreSeed();
           break;
         case "reset-all":
-          Focus.UI.confirmDialog({
-            title: "Delete ALL local data?",
-            message: "Every workout and measurement stored in this browser will be permanently deleted. Export a backup first if you're not sure.",
-            confirmLabel: "Delete everything",
-            onConfirm: () => Focus.Store.resetAll().then(() => {
-              Focus.UI.toast("All data deleted. The app is now empty.", "warn", 5000);
+          Focus.UI.showDeleteAllModal(({ deleteMyWorkouts }) => {
+            Focus.Store.resetAll({ deleteMyWorkouts }).then(() => {
+              if (Focus.UI.state) Focus.UI.state.mwPlanId = null;
               populateYearSelect(new Date().getFullYear());
+              if (typeof App.applyPreferences === "function") App.applyPreferences();
+              else renderCurrent();
+              Focus.UI.toast(deleteMyWorkouts
+                ? "All local data deleted. The app is now empty."
+                : "Training data and settings deleted. My Workouts was kept.", "warn", 5000);
+            }).catch((e) => {
+              Focus.UI.toast("Delete failed: " + (e && e.message ? e.message : e), "error", 5000);
+            });
+          });
+          break;
+        case "delete-mw-config":
+          Focus.UI.confirmDialog({
+            title: "Delete all workout configuration?",
+            message: "Every exercise, workout group and weekly plan in My Workouts will be permanently deleted in this browser. Logged workouts, measurements, rests and settings stay untouched. Prebuilt starter content will not return.",
+            confirmLabel: "Delete configuration",
+            onConfirm: () => Focus.Store.deleteAllMwConfiguration().then(() => {
+              if (Focus.UI.state) Focus.UI.state.mwPlanId = null;
+              Focus.UI.toast("My Workouts configuration deleted. My Workouts is now empty.", "warn", 5000);
+            }).catch((e) => {
+              Focus.UI.toast("Delete failed: " + (e && e.message ? e.message : e), "error", 5000);
             })
           });
           break;
