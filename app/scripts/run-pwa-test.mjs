@@ -296,6 +296,7 @@ try {
   /* 1. First visit, online */
   await navigate(BASE, "app boot online");
   check("first visit: app boots and renders Dashboard", await evalJS("!document.getElementById('view-dashboard').hidden && document.getElementById('dashGrid').textContent.length > 0"));
+  check("first visit: no backup reminder before any data exists", await evalJS("document.getElementById('backupBanner').innerHTML.trim() === '' && !document.querySelector('.backup-banner')"));
   const manifestInfo = await evalJS(`(async () => {
     const link = document.querySelector('link[rel="manifest"]');
     if (!link) return { ok: false };
@@ -356,6 +357,7 @@ try {
   server = null;
   await reload("offline reload");
   check("offline reload: app boots from cached shell", await evalJS("document.title.includes('Focus') && !document.getElementById('view-dashboard').hidden && !!navigator.serviceWorker.controller"));
+  check("backup reminder appears after reopening with saved data", await evalJS("!!document.querySelector('.backup-banner')"));
   check("offline reload: service worker serves cached assets without network", await evalJS(`(async () => { const r = await fetch('app/js/pdf/pdf-options.js?v=1'); return r.ok; })()`));
   const uncachedOffline = await evalJS(`(async () => { try { await fetch('README.md', { cache: 'no-store' }); return false; } catch (e) { return true; } })()`);
   check("offline: unknown resources are not served from cache", uncachedOffline === true);

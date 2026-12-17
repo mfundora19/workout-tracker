@@ -20,6 +20,7 @@
   const App = {
     currentView: "dashboard",
     _exportBusy: {},
+    _suppressBackupReminder: false,
 
     year() {
       return Number(Focus.Store.settings.selectedYear) || new Date().getFullYear();
@@ -39,11 +40,22 @@
 
     rescheduleWorkoutReminder,
 
+    /** Only logged training data makes a backup reminder useful; the
+     *  prebuilt My Workouts starter and settings never trigger it. */
+    hasBackupData() {
+      const st = Focus.Store;
+      return (st.workouts && st.workouts.length > 0) ||
+        (st.measurements && st.measurements.length > 0) ||
+        (st.rests && st.rests.length > 0);
+    },
+
     /** Backup reminder rule — delegates to the pure Stats helper. */
     shouldShowBackupReminder(iso) {
       const s = Focus.Store.settings;
       return S().backupReminderDue(iso, {
         enabled: s.backupReminder,
+        firstLaunch: App._suppressBackupReminder === true,
+        hasData: App.hasBackupData(),
         lastBackupAt: s.lastBackupAt,
         lastShownAt: s.lastBackupReminderAt,
         // backupReminderDays is the interval in the selected unit (days/weeks/years)
@@ -53,7 +65,9 @@
 
     maybeShowBackupReminder() {
       const today = S().todayISO();
-      if (!App.shouldShowBackupReminder(today)) return;
+      const due = App.shouldShowBackupReminder(today);
+      App._suppressBackupReminder = false; // first open only
+      if (!due) { Focus.UI.hideBackupBanner(); return; }
       Focus.Store.setSetting("lastBackupReminderAt", today);
       Focus.UI.showBackupBanner();
     },
@@ -150,6 +164,14 @@
     }
     clearTimeout(noticeTimer);
     hideBootNotice();
+
+    // Never show the backup reminder on the very first app launch. Existing
+    // installs (seedVersion > 0 from a previous boot) count as returning.
+    const returningUser = Focus.Store.settings.appOpenedBefore === true || (Focus.Store.settings.seedVersion || 0) > 0;
+    App._suppressBackupReminder = !returningUser;
+    if (Focus.Store.settings.appOpenedBefore !== true) {
+      try { await Focus.Store.setSetting("appOpenedBefore", true); } catch (e) { /* best effort */ }
+    }
 
     let seeded = null;
     try {
@@ -992,6 +1014,12 @@
         case "mw-day-notes":
           Focus.UI.mwOpenDayNotes(target.dataset.plan, Number(target.dataset.day));
           break;
+        case "mw-day-copy":
+          Focus.UI.mwOpenDayCopy(target.dataset.plan, Number(target.dataset.day));
+          break;
+        case "mw-day-clear":
+          Focus.UI.mwOpenDayClear(target.dataset.plan, Number(target.dataset.day));
+          break;
         case "mw-day-customize":
           Focus.UI.mwOpenInstanceEditor(target.dataset.plan, Number(target.dataset.day), target.dataset.item);
           break;
@@ -1365,6 +1393,22 @@
           }
           break;
         }
+        case "export-myworkouts": {
+          if (App._exportBusy.myworkouts) break;
+          App._exportBusy.myworkouts = true;
+          try {
+            const blob = new Blob([JSON.stringify(Focus.Store.exportMyWorkouts(), null, 2)], { type: "application/json" });
+            if (!blob || !blob.size) throw new Error("empty My Workouts export");
+            downloadBlob(blob, "focus-myworkouts-" + S().todayISO() + ".json");
+            Focus.UI.closeModal();
+            Focus.UI.toast("My Workouts JSON downloaded");
+          } catch (e) {
+            Focus.UI.toast("My Workouts export failed: " + (e && e.message ? e.message : e), "error", 5000);
+          } finally {
+            App._exportBusy.myworkouts = false;
+          }
+          break;
+        }
         case "export-csv": {
           Focus.UI.ensureDataWrappers().then(() => {
             const blob = Focus.Excel.exportCsv("workouts");
@@ -1389,13 +1433,31 @@
           restoreSeed();
           break;
         case "reset-all":
-          Focus.UI.confirmDialog({
-            title: "Delete ALL local data?",
-            message: "Every workout and measurement stored in this browser will be permanently deleted. Export a backup first if you're not sure.",
-            confirmLabel: "Delete everything",
-            onConfirm: () => Focus.Store.resetAll().then(() => {
-              Focus.UI.toast("All data deleted. The app is now empty.", "warn", 5000);
+          Focus.UI.showDeleteAllModal(({ deleteMyWorkouts }) => {
+            Focus.Store.resetAll({ deleteMyWorkouts }).then(() => {
+              if (Focus.UI.state) Focus.UI.state.mwPlanId = null;
+              Focus.UI.hideBackupBanner();
               populateYearSelect(new Date().getFullYear());
+              if (typeof App.applyPreferences === "function") App.applyPreferences();
+              else renderCurrent();
+              Focus.UI.toast(deleteMyWorkouts
+                ? "All local data deleted. The app is now empty."
+                : "Training data and settings deleted. My Workouts was kept.", "warn", 5000);
+            }).catch((e) => {
+              Focus.UI.toast("Delete failed: " + (e && e.message ? e.message : e), "error", 5000);
+            });
+          });
+          break;
+        case "delete-mw-config":
+          Focus.UI.confirmDialog({
+            title: "Delete all workout configuration?",
+            message: "Every exercise, workout group and weekly plan in My Workouts will be permanently deleted in this browser. Logged workouts, measurements, rests and settings stay untouched. Prebuilt starter content will not return.",
+            confirmLabel: "Delete configuration",
+            onConfirm: () => Focus.Store.deleteAllMwConfiguration().then(() => {
+              if (Focus.UI.state) Focus.UI.state.mwPlanId = null;
+              Focus.UI.toast("My Workouts configuration deleted. My Workouts is now empty.", "warn", 5000);
+            }).catch((e) => {
+              Focus.UI.toast("Delete failed: " + (e && e.message ? e.message : e), "error", 5000);
             })
           });
           break;

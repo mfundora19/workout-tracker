@@ -30,13 +30,16 @@ instructions and personal notes are optional.
   touches group- or plan-level sets/reps/duration/weight.
 - **Deleting** a referenced exercise is blocked with the list of places that
   use it; archiving keeps all references working.
-- **Starter library:** 66 curated exercises (`app/js/exercise-library.js`)
-  are seeded on boot (`Store.seedExerciseLibrary`). The file also ships the
-  **Cindy Challenge** starter workout group (`Store.seedWorkoutGroups` —
-  Pull Up 5 reps, Push Up 10 reps, Squat 15 reps; circuit description
-  included). Entries missing from the library are added by normalized name;
-  user edits are never overwritten and re-seeds add nothing. Covered by
-  smoke tests.
+- **Starter package:** a fresh install starts with a prebuilt My Workouts
+  setup from `app/js/exercise-library.js`: all **71 curated exercises** (incl.
+  outdoor walk, outdoor cycling, elliptical, rowing machine and full body
+  HIIT), **9 workout groups** (Cindy Challenge, Abs - A, Abs - B, Abs - C,
+  Back - A, Biceps - 3/7 Method, Chest - A, Legs - A, Triceps - A) and the
+  default weekly plan **Workouts**. `Store.seedMyWorkoutsStarter()` seeds it
+  once and sets `settings.myWorkoutsStarterSeeded`; existing names and user
+  edits are never overwritten. Entries are matched by normalized name and
+  stable ids. If the user deletes starter content, the marker stays set so it
+  never returns on reload or after app updates. Covered by smoke tests.
 
 ## 2. Workout Groups — reusable combinations
 
@@ -50,7 +53,7 @@ Multiple groups may target the same muscle; names are user-defined.
   It opens a note field for instructions specific to that exercise in the
   group; saved notes appear on the group card under the exercise.
 - **Sets** must be a positive integer when given; empty means `Not configured`.
-- **Duration** is stored in seconds and formatted for display (`45s`, `2 min`).
+- **Duration** is stored in seconds and formatted for display (`45s`, `2 min`). Durations over 90 seconds show in minutes, with one decimal when needed (`100` → `1.7 min`).
 - **Weight** is optional with a kg/lb unit (defaults to your Settings weight
   unit); empty means unset.
 - Reorder with the Up/Down arrow buttons only; drag-and-drop is disabled.
@@ -61,7 +64,13 @@ Multiple groups may target the same muscle; names are user-defined.
   exercise into Selected exercises; removing frees it back into Exercises to
   add. Duplicates inside one group are prevented; nothing is ever duplicated
   or auto-created.
-- Group difficulty is user-defined, never derived from exercises.
+- Group difficulty is user-defined, never derived from exercises. Existing
+  groups named `Abs - A`, `Abs - B`, `Abs - C`, `Back - A`,
+  `Biceps - 3/7 Method`, `Chest - A`, `Legs - A` and `Triceps - A` ship in the
+  starter package with descriptions, difficulty and target muscles. Legacy
+  installs with matching names receive a short default description and
+  difficulty on load only when those fields are empty; existing values, items
+  and ids are never overwritten.
 - **Favorites:** each group has a star toggle. `Show favorites` sits next to
   `Show archived` and filters the list to marked groups only.
 - Groups can target one or more muscles, or **Mixed** when they cover several
@@ -87,6 +96,12 @@ A plan is a reusable seven-day template (Monday–Sunday), not a calendar
 assignment. Days hold group references, standalone exercises, a planned-rest
 flag and notes; empty days are allowed.
 
+- **Prebuilt plan:** new installs ship with the default plan **Workouts**
+  (id `mw-mxqpx8ak-esnve7r`), Monday–Sunday: Mon/Thu Back - A + Triceps - A +
+  Abs - A + Treadmill Walk; Tue/Fri/Sat Chest - A + Biceps - 3/7 Method +
+  Abs - B + Stationary Bike; Wed Legs - A + Abs - C + Treadmill Walk; Sun
+  Outdoor Walk (90 min). Each group entry is copied into the plan with its
+  exact sets/reps/duration/weight/notes configuration.
 - **Default plan:** the first plan becomes default automatically; at most one
   default exists. Entering Daily Plans loads the default; switching plans in
   the UI never changes the saved default (`Set as main plan` in the gear menu
@@ -155,6 +170,17 @@ reorder/remove), so several
   result rows, and the exercises already in the copy into an accent-bordered
   `Selected` card with a live count. The `Workouts` card lists every remaining
   library exercise in A–Z order (no row cap), filtered by name or muscle.
+- Day cards offer the controls `+ Group`, `+ Exercise`, `Day copy`, `Rest` and
+  `Notes`; each control shows a short explanation on hover. `Day copy` opens
+  a dialog to pick any other day of the plan and copies its workout into the
+  current day (groups, exercises with their settings, planned rest and notes),
+  replacing the current contents. It uses the same permanent/this-week scope
+  checkbox and asks for confirmation when the target day already has entries;
+  copied entries get new item ids so the copy is independent from the source.
+  `Clear` sits at the right end of the same control row, with the same size
+  and padding, and empties the day quickly: it removes groups, exercises,
+  planned rest and notes. It uses the same scope checkbox and asks for
+  confirmation when the day has training, planned rest or notes.
 - **Planned Rest Day** is a label only: no REST record, no quota use, no
   statistics. It is exclusive with training entries — setting rest over
   entries (or adding training to a rest day) asks for confirmation first.
@@ -185,12 +211,24 @@ database schema stays at v3, so opening an existing database needs no
 upgrade and an older tab holding it open can never block startup. The
 default plan id lives in `settings.myWorkoutsDefaultPlanId`. Databases
 created by earlier preview builds (single `myworkouts` key or schema v4
-`mw_*` stores) are imported once into the per-record keys. `resetAll`
-clears them too (database records and in-memory copies).
+`mw_*` stores) are imported once into the per-record keys.
+- **Delete/reset:** `Store.deleteAllMwConfiguration()` clears every planning
+  record, override and the default plan pointer; logged workouts,
+  measurements, rests and settings stay. `Store.resetAll()` deletes logged
+  workouts, measurements and rests and resets user settings to defaults while
+  keeping My Workouts; pass `{ deleteMyWorkouts: true }` to clear planning data
+  too. Both keep `myWorkoutsStarterSeeded = true`, so deleted starter content
+  never returns and an empty app stays empty after reloads and app updates.
+  Data → Advanced exposes both actions. Delete all local data requires typing
+  `delete` and offers a checkbox (unchecked by default) to also delete My
+  Workouts.
 
 - **Backup:** planning data travels in the JSON backup under the
   `myworkouts` key and restores by id (add/update, never delete), verified by
-  a round-trip smoke test.
+  a round-trip smoke test. The My Workouts JSON export restores through the
+  same Data → Import "Restore JSON backup" control: the file is detected as
+  My Workouts JSON and opens a planning-only preview; only exercises, groups,
+  plans, overrides and the default plan pointer are restored.
 - **Integrity:** stable ids everywhere; renames never break references;
   plan saves run as whole-record writes; service results are
   `{ ok, code, message }` with codes like `EXERCISE_NAME_DUPLICATE`,

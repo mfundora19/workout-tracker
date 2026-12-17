@@ -132,12 +132,14 @@
       if (day.notes) body += "<p class=\"mw-day-notes\">" + richText(day.notes) + "</p>";
     }
     var ctrls = "<div class=\"mw-day-controls\">" +
-      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-add-group\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\">+ Group</button>" +
-      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-add-ex\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\">+ Exercise</button>" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-add-group\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"Add a workout group to this day\">+ Group</button>" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-add-ex\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"Add individual exercises to this day\">+ Exercise</button>" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-copy\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"Copy the workout from another day into this day\">Day copy</button>" +
       (day.rest
-        ? "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-rest\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" data-rest=\"0\">Clear rest</button>"
-        : "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-rest\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" data-rest=\"1\">Rest</button>") +
-      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-notes\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\">Notes</button>" +
+        ? "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-rest\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" data-rest=\"0\" title=\"Turn this day back into a training day\">Clear rest</button>"
+        : "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-rest\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" data-rest=\"1\" title=\"Mark this day as planned rest\">Rest</button>") +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-notes\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"Add or edit notes for this day\">Notes</button>" +
+      "<button type=\"button\" class=\"mini-btn danger mw-day-clear\" data-action=\"mw-day-clear\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"Clear everything from this day\">Clear</button>" +
       "</div>";
     return "<div class=\"card mw-row mw-day" + (isToday ? " is-today" : "") + (temp ? " has-temp" : "") + (day.rest ? " is-rest" : "") + (open ? " is-open" : "") + "\" data-mw-day=\"" + idx + "\" data-day-key=\"" + esc(key) + "\"" + (temp ? " title=\"Temporary tweaks for this week only.\"" : "") + ">" +
       head +
@@ -673,6 +675,44 @@
       onOpen: function () { wireScopeConfirm(); },
       onSubmit: function (f, ctl) {
         submitDayMutation(planId, dayIndex, { op: "set-rest", payload: { rest: toRest }, target: "day" }, ctl);
+      }
+    });
+  }
+
+  function openDayCopy(planId, dayIndex) {
+    var D = Focus.MyWorkoutsDates;
+    var dayNames = D ? D.DAY_NAMES : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    var srcOpts = [];
+    for (var i = 0; i < 7; i++) {
+      if (i === dayIndex) continue;
+      var eff = MW().effectiveDay(planId, i);
+      srcOpts.push("<option value=\"" + i + "\">" + esc(dayNames[i]) + " — " + esc(daySummaryText(eff.day)) + "</option>");
+    }
+    Focus.UI.openModal("\n      <h2>Day copy</h2>\n      <p class=\"modal-sub\">Copy the workout from another day into " + esc(scopeDayName(planId, dayIndex)) + ". This replaces what this day has now.</p>\n      <form id=\"mwDayCopyForm\" data-plan=\"" + esc(planId) + "\" data-day=\"" + dayIndex + "\">\n        <div class=\"field\"><label for=\"mwDayCopySource\">Copy workout from</label>\n          <select class=\"select\" id=\"mwDayCopySource\">" + srcOpts.join("") + "</select></div>\n        <p class=\"mw-hint\">Copies groups, exercises with their settings, planned rest and notes from the selected day.</p>\n        " +
+        scopeShellHTML("", "Copy day") + "\n      </form>", {
+      onOpen: function () { wireScopeConfirm(); },
+      onSubmit: function (f, ctl) {
+        var sel = f.querySelector("#mwDayCopySource");
+        var sourceIndex = sel ? Number(sel.value) : NaN;
+        if (!isFinite(sourceIndex) || sourceIndex < 0 || sourceIndex > 6 || sourceIndex === dayIndex) {
+          var err = f.querySelector("#mwScopeError");
+          if (err) { err.textContent = "Pick another day to copy from."; err.hidden = false; }
+          return;
+        }
+        var sourceDay = MW().effectiveDay(planId, sourceIndex).day;
+        var name = dayNames[sourceIndex] || "another day";
+        var snapshot = JSON.parse(JSON.stringify(sourceDay));
+        submitDayMutation(planId, dayIndex, { op: "copy-day", payload: { sourceDay: sourceIndex, day: snapshot }, target: "day" }, ctl, false, { toast: "Workout copied from " + name });
+      }
+    });
+  }
+
+  function openDayClear(planId, dayIndex) {
+    Focus.UI.openModal("\n      <h2>Clear day</h2>\n      <p class=\"modal-sub\">Remove all groups, exercises, planned rest and notes from " + esc(scopeDayName(planId, dayIndex)) + ". Library entries stay.</p>\n      <form id=\"mwDayClearForm\">" +
+        scopeShellHTML("", "Clear day") + "\n      </form>", {
+      onOpen: function () { wireScopeConfirm(); },
+      onSubmit: function (f, ctl) {
+        submitDayMutation(planId, dayIndex, { op: "clear-day", payload: {}, target: "day" }, ctl, false, { toast: "Day cleared" });
       }
     });
   }
@@ -1762,6 +1802,7 @@
     mwOpenPlanForm: openPlanForm, mwDeletePlan: deletePlanFlow, mwDuplicatePlan: duplicatePlanFlow,
     mwOpenDayAdd: openDayAdd, mwPickDayAdd: pickDayAdd, mwOpenDayEditEx: openDayEditExercise,
     mwOpenDayMove: openDayMove, mwOpenDayRemove: openDayRemove, mwOpenDayRest: openDayRest, mwOpenDayNotes: openDayNotes,
+    mwOpenDayCopy: openDayCopy, mwOpenDayClear: openDayClear,
     mwOpenInstanceEditor: openInstanceEditor, mwInstBlankRowHTML: blankInstanceRowHTML, mwInstMoveRow: moveInstRow,
     mwRefreshInstAddResults: refreshInstAddResults,
     mwDayExBlankRowHTML: blankDayExRowHTML, mwDayExMove: moveDayExRow, mwDayExRemove: removeDayExRow,
