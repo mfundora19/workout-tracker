@@ -313,11 +313,10 @@
 
       const rows = a.months.map((x) => {
         if (x.elapsedDays <= 0) {
-          return [x.label, "—", "—", "—", "—", "—", "—"];
+          return [x.label, "—", "—", "—", "—", "—"];
         }
         return [
           x.label,
-          { text: String(x.workouts), alignment: "right" },
           { text: String(x.activeDays), alignment: "right" },
           { text: x.consistencyPct == null ? "—" : Math.round(x.consistencyPct) + "%", alignment: "right" },
           { text: x.calories.total == null ? "—" : S.fmtNum(x.calories.total), alignment: "right" },
@@ -327,7 +326,6 @@
       });
       const footer = [
         "Total / overall",
-        { text: String(a.workouts), alignment: "right" },
         { text: String(a.activeDays), alignment: "right" },
         { text: a.activeRate == null ? "—" : Math.round(a.activeRate) + "%", alignment: "right" },
         { text: a.calories.total == null ? "—" : S.fmtNum(a.calories.total), alignment: "right" },
@@ -336,12 +334,12 @@
       ];
       nodes.push(L.dataTable({
         title: "Monthly performance",
-        subtitle: "Months are chronological. 0 workouts means recorded zero activity; — means outside the elapsed period or no valid recorded value.",
-        headers: ["Month", "Workouts", "Active days", "Consistency", "Calories", "Duration", "Avg duration"],
+        subtitle: "Months are chronological. 0 active days means recorded zero activity; — means outside the elapsed period or no valid recorded value.",
+        headers: ["Month", "Active days", "Consistency", "Calories", "Duration", "Avg duration"],
         rows,
         footer,
-        widths: [72, 62, 66, 70, 72, 78, 83],
-        align: ["left", "right", "right", "right", "right", "right", "right"],
+        widths: [80, 80, 86, 86, 86, 85],
+        align: ["left", "right", "right", "right", "right", "right"],
         unbreakable: true,
         after: 8
       }));
