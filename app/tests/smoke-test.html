@@ -43,7 +43,7 @@
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=4"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=47"></script>
+  <script src="../js/ui/views/myworkouts.js?v=48"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -1348,15 +1348,38 @@ function dump() {
         document.querySelector('#mwDayAddForm button[type="submit"]').textContent.trim() === "Add exercises";
     })());
     Focus.UI.mwPickDayAdd("exercise", mwE5a.exercise.id, "MW5 Row");
-    ok("picking an exercise adds a configurable row to Selected", (() => {
+    ok("picking an exercise adds a configurable row with the group editor layout", (() => {
       const rows = Array.from(document.querySelectorAll("#mwDayExEntries .mw-entry"));
-      return rows.length === 1 && rows[0].querySelector('[data-f="ex"]').value === mwE5a.exercise.id &&
-        !!rows[0].querySelector('[data-f="sets"]') && !!rows[0].querySelector('[data-f="mode"]') &&
-        !!rows[0].querySelector('[data-f="reps"]') && !!rows[0].querySelector('[data-f="durationSec"]') &&
-        !!rows[0].querySelector('[data-f="weight"]') && !!rows[0].querySelector('[data-f="weightUnit"]') &&
+      const r = rows[0];
+      const radios = r ? [...r.querySelectorAll('input[data-f="mode"]')] : [];
+      return rows.length === 1 && r.querySelector('[data-f="ex"]').value === mwE5a.exercise.id &&
+        !!r.querySelector(".mw-entry-grid.mw-gr-grid") &&
+        !!r.querySelector('[data-f="sets"]') &&
+        radios.length === 2 && radios[0].value === "reps" && radios[1].value === "duration" &&
+        radios.every((x) => !x.checked) &&
+        !!r.querySelector('[data-f="measure"]') && r.querySelector("[data-gr-measure]").hidden &&
+        !!r.querySelector('[data-f="weightOn"]') && r.querySelector('[data-gr-weight-box]').hidden &&
+        !!r.querySelector('[data-f="weight"]') && !!r.querySelector('[data-f="weightUnit"]') &&
+        r.querySelector(".mw-gr-weight-check span").textContent === "Weight" &&
         document.getElementById("mwDayAddSelCount").textContent === "1" &&
         document.getElementById("mwDayAddEmptyHint").hidden &&
         !document.getElementById("mwDayAddResults").textContent.includes("MW5 Row");
+    })());
+    ok("standalone row mode radios and weight toggle work like the group editor", (() => {
+      const r = document.querySelector("#mwDayExEntries .mw-entry");
+      const measure = r.querySelector("[data-gr-measure]");
+      const label = r.querySelector("[data-gr-measure-label]");
+      const wbox = r.querySelector("[data-gr-weight-box]");
+      const wtoggle = r.querySelector('[data-f="weightOn"]');
+      const mInput = r.querySelector('[data-f="measure"]');
+      r.querySelector('input[data-f="mode"][value="duration"]').click();
+      const dur = !measure.hidden && label.textContent === "Seconds" && mInput.placeholder === "e.g. 60";
+      r.querySelector('input[data-f="mode"][value="duration"]').click();
+      const cleared = measure.hidden && r.dataset.grMode === "";
+      wtoggle.click();
+      const shown = !wbox.hidden;
+      wtoggle.click();
+      return dur && cleared && shown && wbox.hidden && measure.hidden;
     })());
     Focus.UI.mwPickDayAdd("exercise", mwE5b.exercise.id, "MW5 Press");
     ok("standalone exercise picker supports selecting several exercises at once", (() => {
@@ -1381,13 +1404,11 @@ function dump() {
     Focus.UI.mwPickDayAdd("exercise", mwE5b.exercise.id, "MW5 Press");
     const mwDayExRows = () => Array.from(document.querySelectorAll("#mwDayExEntries .mw-entry"));
     mwDayExRows()[0].querySelector('[data-f="sets"]').value = "4";
-    mwDayExRows()[0].querySelector('[data-f="mode"]').value = "reps";
-    mwDayExRows()[0].querySelector('[data-f="mode"]').dispatchEvent(new Event("change", { bubbles: true }));
-    mwDayExRows()[0].querySelector('[data-f="reps"]').value = "10";
+    mwDayExRows()[0].querySelector('input[data-f="mode"][value="reps"]').click();
+    mwDayExRows()[0].querySelector('[data-f="measure"]').value = "10";
     mwDayExRows()[1].querySelector('[data-f="sets"]').value = "3";
-    mwDayExRows()[1].querySelector('[data-f="mode"]').value = "duration";
-    mwDayExRows()[1].querySelector('[data-f="mode"]').dispatchEvent(new Event("change", { bubbles: true }));
-    mwDayExRows()[1].querySelector('[data-f="durationSec"]').value = "45";
+    mwDayExRows()[1].querySelector('input[data-f="mode"][value="duration"]').click();
+    mwDayExRows()[1].querySelector('[data-f="measure"]').value = "45";
     document.getElementById("mwPermBox").checked = true;
     document.getElementById("mwDayAddForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await new Promise((r) => setTimeout(r, 350));
