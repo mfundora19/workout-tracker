@@ -12,18 +12,19 @@ Measurements CSV. Offline only — no network, no server.
 | Piece | File | Role |
 |---|---|---|
 | Data + backup | `app/js/store.js` | `exportBackup()`, `planImport()`, `importBackup()`, `planBackupSettings()` |
-| Calculations | `app/js/stats.js` | `yearlyStats`, `monthlyStats`, `typeBreakdown`, `compareYears`, insights, formatters. `Focus.ProgressEngine` for BMI/body-fat |
+| Calculations | `app/js/stats.js` | `yearlyStats`, `monthlyStats`, `typeBreakdown`, `compareYears`, `workoutReportAnalytics`, `compareYearsEquivalent`, `normalizeMeasurementRecords`, `measurementStats`, `bodyCompositionSnapshot`, insights, formatters. `Focus.ProgressEngine` for view BMI/body-fat |
 | Excel + CSV | `app/js/excel.js` | `exportExcel()`, `exportCsv(kind)`, `parseWorkbook()`. SheetJS bundled |
-| PDF | `app/js/pdf.js` | `Focus.Pdf.exportPdf({year, compareYear, debug})` → `{blob, filename}` only, never downloads |
-| UI | `app/js/ui/views/data.js` | Buttons + `showPdfModal()` + `showImportPreview()` |
-| Wiring + download | `app/js/app.js` | `data-action` handlers + `downloadBlob(blob, filename)` |
-| Libs | `app/lib/` | `xlsx.full.min.js`, `jspdf.umd.min.js`, `fonts/fonts.js` (`FocusFonts.dejavu_sans/_bold`) |
-| Tests | `app/tests/smoke-test.html` | Round-trip, filenames, layout telemetry |
+| PDF | `app/js/pdf.js` + `app/js/pdf/*` | `Focus.Pdf.exportPdf({year, compareYear, includeWorkoutLog, debug})` → `Promise<{blob, filename, debug?}>` only, never downloads. Modules: options, theme, loader, report-data, charts, layout, document |
+| UI | `app/js/ui/views/data.js` | Buttons + `showPdfModal()` (year, comparison, optional log) + `showImportPreview()` |
+| Wiring + download | `app/js/app.js` | `data-action` handlers + `downloadBlob(blob, filename)` + PDF busy/loading/error state |
+| Libs | `app/lib/`, `app/vendor/pdfmake/0.3.16/` | `xlsx.full.min.js`; local pdfmake 0.3.16 (`pdfmake.min.js`, `fonts_barlow.js`, Barlow TTFs + OFL, licenses). No jsPDF |
+| Tests | `app/tests/smoke-test.html` | Round-trip, filenames, PDF model/privacy/units/comparison/charts/lazy-loading/recovery scenarios |
 
 Flow (always): button (`data-action`) → validate params / modal (PDF only)
-→ snapshot data (`slice()` arrays) → generator returns Blob → validate
-`blob.size > 0` → `downloadBlob` → update timestamp only on success →
-toast → cleanup URL. Generators never call download themselves.
+→ snapshot data (`slice()` arrays) → generator returns Blob (PDF: await the
+lazy local pdfmake runtime) → validate `blob.size > 0` → `downloadBlob` →
+update timestamp only on success → toast → cleanup URL. Generators never
+call download themselves.
 
 `downloadBlob`: create object URL, temp `<a download>`, click, revoke +
 remove after 800ms. Works on `file://`. Never claim a save directory.
@@ -35,8 +36,8 @@ focus-workout-YYYY-MM-DD.json
 focus-export-YYYY-MM-DD.xlsx
 focus-workouts-YYYY-MM-DD.csv
 focus-measurements-YYYY-MM-DD.csv
-focus-report-YYYY.pdf
-focus-report-YYYY-vs-YYYY.pdf
+Focus-Annual-Report-YYYY.pdf
+Focus-Annual-Report-YYYY-vs-YYYY.pdf
 ```
 
 `YYYY-MM-DD` = `Stats.todayISO()`. PDF year = selected report year (number);
@@ -52,6 +53,9 @@ compare suffix only when compare year is valid (different, in
   never a success toast on failure, never raw stack to users.
 - Duplicate-click guard: `App._exportBusy` flag per action; disable the
   triggering button while busy; always release in `finally`.
+- PDF loading state is honest: confirm button disabled + `aria-busy` +
+  `Generating report…`; modal stays open on failure and the button is
+  restored for retry.
 
 ## 4. JSON Backup (full fidelity)
 
@@ -94,148 +98,229 @@ Blank rows never close a block.
 
 UTF-8 + BOM `\ufeff`, CRLF `\r\n`, header first row, ISO dates `YYYY-MM-DD`,
 raw numbers (no thousands separators), `""` for missing, quote fields
-containing `,"` `\r` `\n`, `""` escapes quotes. Same column order as Excel
+containing `,` `"` `\r` `\n`, `""` escapes quotes. Same column order as Excel
 human sheets. Header-only file on empty store is valid. Document any safety
 transform; never alter canonical data silently.
 
 ## 7. PDF Report — Design and Quality Standard
 
-### 7.1 Page + grid
+### 7.1 Engine + architecture
+
+- Engine: **pdfmake 0.3.16**, pinned and vendored at
+  `app/vendor/pdfmake/0.3.16/` (`pdfmake.min.js`, `fonts_barlow.js`, `fonts/`
+  Barlow TTFs + OFL, `LICENSE`, `ROBOTO-LICENSE.txt`, `VERSION.md`,
+  `README.md`). No CDN, npm, build step, remote font, or runtime download.
+- Fonts: bundled Barlow (Regular/SemiBold/Bold/Italic, SIL OFL 1.1) in
+  `fonts_barlow.js`, generated from local TTFs. The upstream Roboto bundle
+  (`vfs_fonts.js`, Apache 2.0) is kept unmodified but not loaded.
+- Runtime is lazy and cached: `Focus.PdfLoader.ensureRuntime()` loads the two
+  local vendor scripts only after the user confirms an export. Repeated
+  exports reuse the same runtime.
+- Modules: `pdf-options.js`, `pdf-theme.js`, `pdf-loader.js`,
+  `pdf-report-data.js`, `pdf-charts.js`, `pdf-layout.js`, `pdf-document.js`;
+  `app/js/pdf.js` orchestrates. See `app/js/pdf/README.md`.
+- `Focus.Pdf.exportPdf(options)` is async and returns
+  `{ blob, filename, debug? }`. It never downloads or mutates stored data.
+- Statistics live in `Focus.Stats`; report preparation lives in
+  `pdf-report-data.js`; document composition lives in `pdf-document.js` and
+  `pdf-layout.js`. Layout modules never query IndexedDB and never calculate
+  statistics.
+
+### 7.2 Page + grid
 
 ```js
-PAGE = { width:595.28, height:841.89, marginLeft:44, marginRight:44,
-  marginTop:42, marginBottom:42, footerHeight:56 }
-CW = 507.28. Unit pt. A4 portrait.
+PAGE = { width: 595.28, height: 841.89, margins: [46, 66, 46, 58],
+  contentWidth: 503.28 } // A4 portrait, points
 ```
 
-No content outside safe bounds. Always `measure → ensure → draw → track`.
-`ensure(h)` opens `"<title> — continued"` page when `y+h > H-footerHeight`.
-Footer exclusion reserved before drawing, never drawn over.
+Every page is filled with the active theme mode's `--color-background`. Cover
+uses a dark brand band in light mode and the dark elevated surface in dark
+mode; analytical pages use the standard header/footer. Header: `FOCUS` +
+`Annual Performance Report · YYYY` + `Local report` with a hairline rule.
+Footer: `Focus - generated locally on this device` + `Page X of Y`. No content
+enters the footer zone.
 
-### 7.2 Standard page
+### 7.3 Palette (derived from the active app theme)
 
-Running header: short title + year + section tag + 2.5pt accent rule.
-Body: section title + subtitle + charts/tables/insights + whitespace.
-Footer 7.5pt: `Focus - generated locally on this device | Page X`
-(`Page X of Y` only if jsPDF supports total reliably). Cover may differ but
-follows same grid. Body never enters footer zone.
+`pdf-theme.js` reads the live CSS tokens in `app/css/tokens.css` for the
+active color theme (`data-ctheme`: Ember, Focus Classic, Monokai, Pulse,
+Forest, Cyan) and light/dark mode (`data-theme`) at export time and maps them
+to print roles: `pageBg`, `paper`, `rowAlt`, `ink`, `inkSoft`, `muted`,
+`faint`, `accent`, `accent2`, `accentDark`, `accentSoft`, status colors
+(`positive`, `negative`, `warning`, `info`), `border`, `surface`, `surface2`,
+`tableHeaderBg`, `tableHeaderText`, `coverBg`, `coverText`, `coverMuted`,
+`coverAccent`, `coverAccent2`, `coverBorder`, chart roles (`colors`,
+`workouts`, `calories`, `duration`, `compareB`, `heat`) and tone colors.
 
-### 7.3 Palette (print-friendly, white paper)
+The PDF follows the active mode: every page is filled with the active
+`--color-background` (`pageBg`), cards use `--color-surface` (`paper`),
+alternating table rows use `--color-background-secondary` (`rowAlt`), and
+elevated surfaces use `--color-surface-elevated` (`surface2`). In light mode
+the cover and table headers use the theme's dark palette (`coverBg` = dark
+background, white header text); in dark mode they use the dark
+`--color-surface-elevated` with light text. Every export calls
+`Focus.PdfTheme.refresh()` before building, so changing the app theme or mode
+changes the next PDF. Fallback colors (Ember) are used only when CSS tokens
+are unavailable. Never duplicate theme hex values in layout, document or chart
+modules.
 
-```js
-REPORT_COLORS = { paper:"#FFFFFF", surface:"#F7F8FC", ink:"#202437",
-  secondary:"#596174", muted:"#838A9A", accent:"#6366F1",
-  accentSoft:"#EEF0FF", border:"#E3E6EF", grid:"#E9EBF2",
-  positive:"#15845D", negative:"#C94A4A", warning:"#B7791F",
-  info:"#087FA8" }
-```
+Tone colors are semantic: `positive`, `negative`, `warning`, `info`,
+`accent`, `accent2`, `neutral`. Do not automatically treat every increase as
+good or every decrease as bad; comparison deltas are neutral descriptive
+text, and measurement trends stay neutral.
 
-White/very light surfaces dominate. Accent sparingly. Never bind to app
-dark themes (Custom/Monokai/Ember/Pulse). Max one dark band (cover only, slim).
-Contrast over color alone (prints in grayscale).
+### 7.4 Typography (bundled Barlow)
 
-### 7.4 Typography (DejaVu Sans bundled, helvetica fallback)
-
-Cover title 28–32, cover subtitle 11–12, section 17–20, subsection 11–12,
-KPI value 17–21, KPI label 8–9, body 9.5–10, insight title 9.5–10, insight
-body 8.5–9, table header 8–8.5, table body 8–9, axis 7–8, footnote/footer
-7–7.5. Bold sparingly via `**`. No fake italics. Never shrink type to force
-fit — paginate instead. `pdfSafe()` keeps ASCII + `©®°·` + safe set
-`– — ‘ ’ “ ” • → ↑ ↓ ★ ✓ ✗ ⚠ ♥ ◆`; drops the rest and counts
-`fontFallbacks`; never emits hollow boxes or mojibake.
+Barlow Regular / SemiBold / Bold / Italic, bundled in `fonts_barlow.js` from
+local TTFs (`fonts/`, SIL OFL 1.1). `Barlow` is used for body text (Regular
+normal, SemiBold bold, Italic italics) and `BarlowDisplay` (Bold) for cover
+brand/year/title, section titles and KPI values. No remote fonts. Sizes:
+cover title 34, cover subtitle 13,
+section title 18, section number 10, subsection 11.5, body 9.5, note 7.8,
+KPI value 18 (15 in comparison cards), KPI label 7.5, KPI unit 8, table
+header 8, table body 8.5, chart title 10, chart subtitle 8, caption 8,
+footer/header 7.5. Bold via `**` rich-text markers. Never shrink type to
+force fit — paginate instead.
 
 ### 7.5 Spacing scale
 
-`4, 6, 8, 12, 16, 24, 32`. All major blocks align to `M / M+CW`.
-Headings use reusable constants, not ad-hoc numbers.
+`4, 6, 8, 12, 16, 24, 32`. Major blocks align to the page grid. Shared
+primitives in `pdf-layout.js` own spacing and padding.
 
 ### 7.6 Cover
 
-Brand small, `ANNUAL PROGRESS REPORT`, big year, app name, generated date,
-actual coverage `min–max` dates (not Jan–Dec when data starts later),
-compare year if valid. Middle: concise executive paragraphs (no wall).
-KPI row: 4 valid metrics only (Workouts, Calories, Duration, Longest streak
-or Avg/workout — never duplicate sessions vs days, never zero-fill).
-Bottom: top-3 `keyTakeaways`. Empty state: honest 2-page report; still show
-Body Progress when measurements exist (see 7.7).
+Brand small, big year, `Annual Performance Report`, short description,
+reporting period, generation date, data coverage, comparison status,
+headline stats (only valid meaningful values), and an honest empty-state
+note when no records exist. No invented name, demographics, achievements,
+or goals.
 
 ### 7.7 Sections + conditional rules
 
-Year boundaries: report year = calendar year; distinguish reporting window,
-actual coverage, generation date, compare year. Never pull future-year
-records into a past-year report.
+Sections are included only when meaningful data exists:
 
-- §1 Executive Summary (Volume, Consistency, Monthly, Body top + full list
-  in detail sections; no duplicate sentences).
-- §2 Performance Overview: 8 KPIs max + donut `type mentions` (top 6 + Other
-  folded once, never double Other; show `N mentions across M workouts`).
-- §3 Monthly charts: Workouts / Calories / Duration bars + captions from
-  `chartCaptions()`; no duplicate charts to pad length.
-- §4 Monthly table: Month|Workouts|Days|Calories|Duration|Avg + Total row;
-  highlights Busiest/Quietest/Biggest climb; `—` for missing, never 0-fill.
-- §5 YoY: only when compare valid; grouped bars + cumulative line (noFill);
-  `unchanged` when diff 0; no % when baseline 0-undefined; closing synthesis.
-- §6 Body Progress (independent of workouts): every type with ≥2 readings
-  (count, Initial/Latest/Change/±%/range, min/max, vector line with real
-  points dominant + faint trend; correct units per chart, never mixed axes);
-  1 reading → value + date + "not enough history"; composition snapshot
-  (BMI WHO, Navy BF ±3–4% + category, lean/fat mass, WHtR) dated from latest
-  profile + records, labeled estimate + non-diagnosis disclaimer.
-- §7 Consistency: heatmap (every workout day visible even with null
-  calories; level 0 ≠ empty; week start respected; leap years; Less/More
-  legend) + streaks + Active days / Avg per week / Longest streak.
-- §8 Key Takeaways: 3–7 distinct `{title, body, values}`, no filler, no
-  repeat of executive summary.
-- §9 Methodology & Data Notes: definitions (workout vs day vs mention,
-  averages, optional fields, measurement change, projections, BF estimate
-  limits).
+1. **Cover**
+2. **Contents** — automatic pdfmake ToC with page numbers + matching PDF
+   bookmarks (populated reports with ≥2 sections).
+3. **01 Executive Overview** — deterministic narrative + KPI cards
+   (workouts, active days, training time, recorded calories, averages,
+   frequency, longest streak).
+4. **02 Training Performance** — KPI cards, stat strip, longest session,
+   training-type donut, weekday distribution.
+5. **03 Monthly Performance** — chronological monthly charts (workouts,
+   duration when recorded, calories when recorded), monthly table (month,
+   active days, consistency, calories, duration, avg duration) with
+   repeated headers, highlights, current-year elapsed-period note.
+6. **04 Consistency & Activity Patterns** — active/inactive days, average
+   sessions/week, longest streak, annual heatmap, consistency definitions,
+   weekday distribution, monthly consistency.
+7. **05 Body Progress** — normalized measurement trends (first/latest/
+   change/percentage/min/max/count/unit), single-reading table when
+   applicable, excluded-reading disclosure, dated body-composition snapshot
+   (BMI, optional U.S. Navy body-fat estimate, lean/fat mass, waist-to-height)
+   with explicit estimate/non-diagnosis notes.
+8. **06 Year-over-Year Comparison** — only when a previous year with
+   workouts is selected; equivalent elapsed periods for an in-progress year,
+   side-by-side monthly bars, cumulative line, totals table, coverage notes,
+   neutral descriptive deltas.
+9. **07 Key Insights & Takeaways** — deterministic evidence cards with
+   title, explanation, period, and tone.
+10. **08 Detailed Workout Log** — optional (default off); chronological table
+    with date, workout type, duration, calories only. Personal notes are
+    never included.
+11. **09 Methodology & Data Quality** — reporting period, definitions,
+    measurement normalization, comparison rules, coverage/privacy notes,
+    non-medical disclaimer.
 
-Rules: workouts and measurements are independent — measurements-only year
-still yields §6+§8; workouts-only yields training sections; neither yields
-concise empty report. Never empty chart placeholders. Never fabricate,
-estimate-as-record, or confuse sessions/days/mentions/calories/duration.
+Rules:
+
+- **Empty period:** compact 2-page report — cover + **About This Report**
+  with period/coverage/privacy notes. No empty analytical pages.
+- **Measurements-only year:** omit workout sections; keep Body Progress,
+  insights, methodology.
+- **Workouts-only year:** omit Body Progress; keep training sections.
+- **Missing vs zero:** missing optional fields are never zero-filled; use
+  `—` and disclose coverage. Zero calories are valid recorded values.
+- **Units:** measurements are normalized to the latest valid reading's
+  display unit before differences, percentages, min/max, charts, or
+  comparisons. Incompatible/invalid readings are excluded and disclosed.
+- **Body composition:** never assume sex or demographics. Body-fat estimate
+  and classification appear only when sex is explicitly supplied and all
+  required readings exist.
+- **Incomplete years:** compare equivalent elapsed periods and show both
+  date ranges; do not compare a partial year against a full previous year.
+- **Privacy:** personal workout notes are never included in any section,
+  metadata, or the optional detailed log.
+- **No fabrication:** never invent historical data, achievements, or
+  medical conclusions.
 
 ### 7.8 Insight component
 
-Light neutral bg, thin tone bar left, bold title, concise body with `**`
-values, optional supporting label, 12pt padding. Tone colors from palette
-(positive/negative/warning/info). No saturated cards, no noisy icons.
+Theme-tinted neutral surface, thin tone bar left, bold title, concise body with
+`**` values, optional period footnote, compact padding. Tone colors from the
+central palette. No saturated cards or noisy icons.
 
 ### 7.9 Tables
 
-Dark restrained header + white text, zebra rows, hairline separators,
+Theme dark header + white text, zebra rows, hairline separators,
 consistent padding, numeric right-align, one date format (`Aug 7, 2026`
-body / `Aug 7` compact), bold Total row, clear titles. Dynamic row heights
-(wrap, never overlap); if continued: new page + repeated header + title
-context, never split a row, never cover footer. Widths sum validated ≤ CW.
+body / `Aug 7` compact), bold Total row, clear titles. Numeric widths in
+`dataTable` are final column widths; the layout subtracts cell padding
+automatically. Widths must sum to `PAGE.contentWidth` (503.28pt). Dynamic
+row heights wrap; headers repeat when a table spans pages; rows never split;
+tables never cover the footer.
 
 ### 7.10 Charts (vector only)
 
-Title + unit + readable axes + balanced plot + grid + legend outside plot +
-correct scaling + non-overlapping labels + caption gap. If it does not fit,
-new page. Bars proportional, small bars visible, values omitted when no
-room. Lines: real points dominant, gaps for missing (never connect across),
-trend faint/secondary, projections dashed + labeled estimate. Donut:
-proportional, center total readable, legend no collision. Heatmap per 7.7.
+Pure SVG in `pdf-charts.js`: grouped bar, line with gaps/negatives, donut,
+annual heatmap. Every chart has title, optional subtitle, readable axes,
+correct units, theme chart-role colors, legend when multi-series, caption, and
+whitespace. Escape text, guard missing/NaN values, return safe placeholders
+for empty data, and never crash document generation. Use line charts for
+time, bars for categorical comparisons, heatmaps for activity distribution,
+and donuts only for simple part-to-whole with few categories.
 
-### 7.11 Pagination
+The training-type donut uses `CHART.colors`, a categorical palette of up to 8
+distinct colors sampled from theme tokens (chart roles, accent roles, status
+colors and rest accent). `pdf-report-data.js` keeps the top 6 types plus an
+`Other` slice for the tail; `pdf-document.js` sorts slices largest-first and
+assigns palette colors. The donut draws a subtle track ring, small gaps
+between slices, up to 8 legend rows, and contrast-aware labels inside bars.
 
-`insightH` must equal `addInsight` drawing (same wrap/font/spacing).
-Keep-with-next for headings (section title + ≥60pt following content move
-together). Chart + caption atomic. Table title + header + ≥2 rows atomic.
-No lone heading at page bottom, no caption without chart, no title without
-body. Continuation pages repeat running header + section context.
+### 7.11 Pagination + navigation
+
+- A4 portrait, consistent margins, dynamic `Page X of Y`.
+- Section starts on a new page; no orphaned section/subsection headings.
+- Chart + caption atomic; table title/header/rows kept together where
+  appropriate; long tables repeat headers and continue cleanly.
+- No clipped/overlapping content, no unnecessary blank pages.
+- PDF bookmarks/outlines mirror sections and measurement trends; ToC page
+  numbers are generated by pdfmake after layout.
+- Representative pages must be visually inspected after layout changes.
 
 ### 7.12 Diagnostics (`debug:true`)
 
-Track every element `{page,x,y,width,height,name,type}` with real bounds.
-Detect: left/right/top overflow, footer overlap, bottom overflow, text
-outside container, chart/table outside allocation, negative sizes, sibling
-overlap (parent-child containment allowed, independent overlap not),
-missing required elements, empty chart regions. Return
-`{pages, pageSize, bounds, pageYUsed, elements, warnings, collisions,
-missing, fontFallbacks}`. Valid report: zero unexpected warnings. Tests
-fail on unexpected warnings — fix layout, never suppress.
+`exportPdf({ ..., debug: true })` returns:
+
+```js
+{
+  pages, bytes, pdfHeader, fonts, theme, hasOutline, hasToc,
+  filename, options, model, sections, empty, warnings
+}
+```
+
+`warnings` must be empty for valid reports (including the expected empty
+period). `model` summarizes year, comparison, data flags, log rows,
+measurement types/series, insight count, and section keys. Structural
+diagnostics do not replace visual inspection.
+
+### 7.13 Privacy + data integrity
+
+- Export reads a snapshot of `Focus.Store` arrays; it never mutates or
+  resets stored records or IndexedDB.
+- No external requests, uploads, or remote assets.
+- Personal notes are excluded from the report model and the optional log.
+- PDF metadata contains only report title/author/subject/keywords/creator.
 
 ## 8. Stress scenarios (must pass + visual check)
 
@@ -243,27 +328,31 @@ A full year; B measurements-only; C workouts-only; D empty; E sparse
 (1/2/irregular); F missing duration/calories; G leap year; H compare
 (valid/same-year/empty/zero-baseline/partial); I long bodies/names/values/
 accents; J high density multi-page; K large/extreme numbers. Each: generate
-+ diagnostics zero warnings + content check + page inspection.
++ diagnostics zero warnings + content check + page inspection. Automated
+coverage lives in `app/tests/smoke-test.html`; visual inspection is required
+for representative pages after layout changes.
 
 ## 9. Export workflow — required procedure
 
-1. Click `data-action` → validate params (PDF: year + compare via modal).
-2. Set busy guard + disable button.
+1. Click `data-action` → validate params (PDF: year + comparison + optional
+   log via modal).
+2. Set busy guard + disable button (PDF: `Generating report…` + `aria-busy`).
 3. Snapshot `workouts.slice()`, `measurements.slice()`, needed settings.
-4. Generate locally (no network).
+4. Generate locally (no network; PDF awaits lazy local pdfmake runtime).
 5. Validate `blob && blob.size > 0`.
 6. `downloadBlob(blob, filename)` (sanitized).
 7. Update timestamp only now.
-8. Success toast; `catch` → error toast, no success, no timestamp.
+8. Success toast; `catch` → error toast, no success, no timestamp; PDF modal
+   stays open and button is restored.
 9. Revoke URL, remove anchor, release busy, re-render if needed.
 10. Leave Store records unmutated.
 
 ## 10. Modification checklist (follow every time)
 
-1. Read this file.
+1. Read this file and `app/js/pdf/README.md`.
 2. Identify files (table §1) + tests affected.
 3. Inspect current `Stats`/`ProgressEngine` shapes (no new formulas in
-   `pdf.js`; no presentation math in `stats.js`).
+   `pdf-document.js`/`pdf-layout.js`; no presentation math in `stats.js`).
 4. Change one component/section at a time.
 5. No build step exists (classic `<script>` files, no bundler, no `package.json`)
    — reload `index.html` and confirm zero console errors.
@@ -271,12 +360,13 @@ accents; J high density multi-page; K large/extreme numbers. Each: generate
    dense cases).
 7. Run `debug:true` diagnostics → zero unexpected warnings.
 8. Open files visually (PDF every page, Excel in Sheets/Excel, CSV quoting).
-9. Test button → modal → download → timestamp → toast + double-click guard.
+9. Test button → modal → loading → download → timestamp → toast +
+   double-click guard + failure recovery.
 10. Test round-trip import (Excel `_AppData` exact, JSON non-destructive).
-11. Update this doc + README if contract changed (filenames, sheets,
-    columns, sections, calculations).
-12. Bump version via `python app/tools/bump-version.py`, commit in English,
-    never push without approval.
+11. Update this doc + README + `app/js/pdf/README.md` if contract changed
+    (filenames, sheets, columns, sections, calculations, options).
+12. Bump only edited `?v=` references, run `quick-check` + `smoke`, commit
+    in English, never push without approval.
 
 Synchronization rule: docs describe the shipped code. Stale layouts,
 filenames, or calculations in docs are defects — fix before handoff.

@@ -62,11 +62,19 @@ Every change saves automatically and nothing is ever sent anywhere.
 <details>
 <summary><b>PDF report — what’s inside</b></summary>
 
-Cover + plain-language summary, KPI cards with year-over-year deltas,
-monthly charts with written interpretations, a monthly performance table,
-year-over-year comparison, per-measurement trends, a full-year consistency
-heatmap with streaks, and closing takeaways — every statement backed by
-your data, nothing invented.
+A locally generated annual performance report built with the bundled
+pdfmake runtime. It follows your active app color theme and light/dark
+mode (including the theme background) and uses the bundled Barlow typeface:
+designed cover, contents with PDF bookmarks, executive
+overview, training performance, monthly charts and table, consistency
+heatmap and patterns, normalized body-progress trends and estimates,
+equivalent-period year-over-year comparison when available, evidence-based
+insights, an optional chronological workout log (personal notes are never
+included), and a methodology/data-quality section. Every statement is
+backed by your data; missing values are never treated as zero.
+
+See [`app/js/pdf/README.md`](app/js/pdf/README.md) for the architecture and
+maintenance guide.
 
 </details>
 
@@ -244,7 +252,8 @@ WorkoutTracker/
 │   │   ├── myWorkouts/     ← My Workouts domain (models, validation, service, dates)
 │   │   ├── onboarding.js   ← first-run tour
 │   │   ├── excel.js        ← .xlsx/.csv import & export (styled workbook)
-│   │   ├── pdf.js          ← local PDF annual report builder
+│   │   ├── pdf.js          ← PDF export orchestrator (pdfmake)
+│   │   ├── pdf/            ← report options, theme, loader, data model, charts, layout, document + README
 │   │   ├── progressEngine.js ← pure body-measurement analysis (view-dependent Trend + view-independent Projection, daily/temporal medians, sqrt-coverage weights, reliability tiers, gated projections with growing intervals)
 │   │   ├── seed-data.js    ← your historical data, embedded
 │   │   ├── stats.js        ← streaks, monthly/yearly, comparisons, insights
@@ -258,9 +267,8 @@ WorkoutTracker/
 │   │   │                      progress, analytics, data, myworkouts
 │   │   └── version.js      ← app version (auto-managed by app/tools/bump-version.py)
 │   ├── lib/                ← bundled locally, no CDN
-│   │   ├── jspdf.umd.min.js ← PDF library
-│   │   ├── xlsx.full.min.js ← SheetJS
-│   │   └── fonts/fonts.js   ← embedded Unicode font for the PDF report
+│   │   └── xlsx.full.min.js ← SheetJS
+│   ├── vendor/pdfmake/0.3.16/ ← pinned local pdfmake runtime + Barlow fonts + licenses
 │   ├── shortcut-icon.ico   ← app icon (browser tab favicon + desktop shortcut)
 │   ├── screenshots/        ← images used in this README
 │   └── tests/              ← optional automated checks
