@@ -63,7 +63,8 @@ Every change saves automatically and nothing is ever sent anywhere.
 <summary><b>PDF report — what’s inside</b></summary>
 
 A locally generated annual performance report built with the bundled
-pdfmake runtime: designed cover, contents with PDF bookmarks, executive
+pdfmake runtime. It follows your active app color theme and uses the
+bundled Barlow typeface: designed cover, contents with PDF bookmarks, executive
 overview, training performance, monthly charts and table, consistency
 heatmap and patterns, normalized body-progress trends and estimates,
 equivalent-period year-over-year comparison when available, evidence-based
@@ -266,7 +267,7 @@ WorkoutTracker/
 │   │   └── version.js      ← app version (auto-managed by app/tools/bump-version.py)
 │   ├── lib/                ← bundled locally, no CDN
 │   │   └── xlsx.full.min.js ← SheetJS
-│   ├── vendor/pdfmake/0.3.16/ ← pinned local pdfmake runtime + Roboto fonts + licenses
+│   ├── vendor/pdfmake/0.3.16/ ← pinned local pdfmake runtime + Barlow fonts + licenses
 │   ├── shortcut-icon.ico   ← app icon (browser tab favicon + desktop shortcut)
 │   ├── screenshots/        ← images used in this README
 │   └── tests/              ← optional automated checks

@@ -6,9 +6,10 @@ This folder contains the local, offline annual report generator for **Focus — 
 
 - **Engine:** pdfmake **0.3.16** (pinned, vendored locally).
 - **Vendor folder:** `app/vendor/pdfmake/0.3.16/`.
-- **Fonts:** bundled Roboto Regular / Medium / Italic / MediumItalic from pdfmake's `vfs_fonts.js`; Roboto is licensed under Apache 2.0 (`ROBOTO-LICENSE.txt`).
-- **Licenses:** pdfmake MIT (`LICENSE`), Roboto Apache 2.0 (`ROBOTO-LICENSE.txt`).
-- **Runtime files:** `pdfmake.min.js` and `vfs_fonts.js` only. No CDN, npm, build step, remote font, or runtime download.
+- **Fonts:** bundled Barlow Regular / SemiBold / Bold / Italic in `fonts_barlow.js` (generated from `fonts/*.ttf`); Barlow is licensed under the SIL Open Font License 1.1 (`fonts/OFL.txt`). The report uses `Barlow` for body text and `BarlowDisplay` (Bold) for cover/section titles and KPI values.
+- **Theme:** every export reads the active app color theme (`data-ctheme`) from the live CSS tokens in `app/css/tokens.css`. Interior pages use that theme's light palette; the cover and table headers use its dark palette. `Focus.PdfTheme.refresh()` runs before each document build.
+- **Licenses:** pdfmake MIT (`LICENSE`), Barlow SIL OFL 1.1 (`fonts/OFL.txt`). The upstream Roboto bundle (`vfs_fonts.js`, Apache 2.0) is kept unmodified but not loaded.
+- **Runtime files:** `pdfmake.min.js` and `fonts_barlow.js` only. No CDN, npm, build step, remote font, or runtime download.
 - **Loading:** lazy and cached. `index.html` does not load pdfmake; `Focus.PdfLoader.ensureRuntime()` loads the two local vendor scripts the first time the user confirms a PDF export.
 - **Public API:** `Focus.Pdf.exportPdf(options)` returns `Promise<{ blob, filename, debug? }>`. It never downloads, never mutates stored records, and never includes personal workout notes.
 
@@ -18,8 +19,8 @@ This folder contains the local, offline annual report generator for **Focus — 
 |---|---|
 | `app/js/pdf.js` | Export orchestrator. Validates options, awaits the local runtime, snapshots `Focus.Store` arrays, builds the report model and document definition, calls `pdfMake.createPdf(...).getBlob()`, and returns the blob + filename. |
 | `app/js/pdf/pdf-options.js` | Single definition of export options (`year`, `compareYear`, `includeWorkoutLog`, `debug`) and filenames (`Focus-Annual-Report-YYYY.pdf`, `Focus-Annual-Report-YYYY-vs-YYYY.pdf`). |
-| `app/js/pdf/pdf-loader.js` | Lazy, cached loader for `app/vendor/pdfmake/0.3.16/pdfmake.min.js` and `vfs_fonts.js`. Resolves paths from the module location so it works from `index.html` and nested test pages. Verifies the Roboto VFS is present before resolving. |
-| `app/js/pdf/pdf-theme.js` | Centralized print theme: colors, page grid, typography, spacing, chart palette, tone colors. |
+| `app/js/pdf/pdf-loader.js` | Lazy, cached loader for `app/vendor/pdfmake/0.3.16/pdfmake.min.js` and `fonts_barlow.js`. Resolves paths from the module location so it works from `index.html` and nested test pages. Verifies the Barlow VFS files and font families are present before resolving. |
+| `app/js/pdf/pdf-theme.js` | Print visual identity derived from the active app theme: resolves the live CSS tokens into a print-safe palette (light interior + dark cover), page grid, typography (Barlow/BarlowDisplay), spacing, chart roles and tone colors. |
 | `app/js/pdf/pdf-report-data.js` | Pure report model preparation. Calls `Focus.Stats` for analytics, normalizes measurements, builds insights, comparison, body-composition snapshot, optional workout log (safe fields only), and the section list. No pdfmake dependency and no IndexedDB access. |
 | `app/js/pdf/pdf-charts.js` | Pure SVG generators: grouped bar chart, line chart with gaps/negatives, donut chart, annual heatmap. Escapes text, guards missing/NaN values, and returns safe placeholders for empty data. |
 | `app/js/pdf/pdf-layout.js` | Reusable pdfmake primitives: rich text (`**bold**`), section headers, KPI grids/cards, stat strips, insight/callout cards, styled data tables, chart cards, bullet lists. |
@@ -73,10 +74,11 @@ An empty reporting period produces a compact 2-page report: cover + **About This
 ## pdfmake integration
 
 - **Version:** 0.3.16, release commit `48b49b60891c840227859f2a4d39c59955b802cf` from `https://github.com/bpampuch/pdfmake`.
-- **Vendor files:** `app/vendor/pdfmake/0.3.16/pdfmake.min.js`, `vfs_fonts.js`, `LICENSE`, `ROBOTO-LICENSE.txt`, `VERSION.md`, `README.md`.
+- **Vendor files:** `app/vendor/pdfmake/0.3.16/pdfmake.min.js`, `fonts_barlow.js`, `fonts/` (Barlow TTFs + OFL), `LICENSE`, `ROBOTO-LICENSE.txt`, `vfs_fonts.js` (upstream Roboto bundle, not loaded), `VERSION.md`, `README.md`.
 - **SHA-256:** recorded in `VERSION.md`; do not edit vendor files.
-- **Fonts:** pdfmake's bundled Roboto family. The report uses `Roboto` with Regular/Medium weights; bold text maps to Roboto Medium. No remote font URLs are used.
-- **Lazy loading:** `Focus.PdfLoader` injects two local scripts with `data-focus-pdf-lib` markers, caches the loading promise, and reuses the runtime for later exports. `isReady()` checks `createPdf` and the Roboto VFS (`window.vfs` in pdfmake 0.3.16).
+- **Fonts:** bundled Barlow family from `fonts_barlow.js`. `Barlow` maps Regular (normal), SemiBold (bold), Italic and SemiBold (bold italics); `BarlowDisplay` maps Bold for cover/section titles and KPI values. No remote font URLs are used.
+- **Theme:** `pdf-theme.js` reads the live CSS tokens for the active `data-ctheme` (Ember, Focus Classic, Monokai, Pulse, Forest, Cyan). Interior pages use the light variant (readable/print-friendly); the cover and table headers use the dark variant. Chart colors follow the app's semantic roles (`--chart-workouts`, `--chart-calories`, `--chart-duration`, `--chart-1..5`, `--chart-grid`); the comparison second series uses success green or the most distinct theme chart hue when they are too close. No colors are duplicated in layout/document/chart modules.
+- **Lazy loading:** `Focus.PdfLoader` injects two local scripts with `data-focus-pdf-lib` markers, caches the loading promise, and reuses the runtime for later exports. `isReady()` checks `createPdf`, the Barlow VFS files (`window.FocusPdfFonts`) and the registered `Barlow`/`BarlowDisplay` families.
 - **Offline:** all runtime assets are committed in the repository. No network request is needed after the app files are available.
 
 ## Testing
@@ -91,7 +93,8 @@ Run the repository checks from the project root:
 `app/tests/smoke-test.html` covers:
 
 - lazy loading and cached runtime scripts;
-- async export, filenames, PDF header, page count, ToC/bookmarks, Roboto fonts;
+- async export, filenames, PDF header, page count, ToC/bookmarks, Barlow fonts;
+- active app color theme resolution for all six themes, export following the active theme and returning to the previous one;
 - default log off, optional log on, chronological order, safe fields only;
 - personal notes excluded from the report model in every case;
 - missing vs zero optional fields, future-date cutoff, same-day active-day counting;
@@ -111,7 +114,8 @@ For visual verification, generate a PDF and inspect representative pages (cover,
 | Add a KPI card | `pdf-report-data.js` (model/KPI values) and the relevant `section*` function in `pdf-document.js` using `L.kpiGrid` / `L.statStrip`. |
 | Add a chart | `pdf-charts.js` (pure SVG generator), then call it from a section in `pdf-document.js` via `L.chartCard`. |
 | Add a table | `pdf-layout.js` (`dataTable`), then call it from a section in `pdf-document.js` with widths summing to `PAGE.contentWidth` (503.28pt). Numeric widths are final column widths; `dataTable` subtracts cell padding automatically. |
-| Change visual theme | `pdf-theme.js` only (colors, type sizes, spacing, chart palette, tone colors). |
+| Change visual theme | `pdf-theme.js` only (type sizes, spacing, tone mapping, print palette mapping). Colors come from the active app theme tokens in `app/css/tokens.css`; never duplicate hex values in layout/document/chart modules. |
+| Change fonts | Add licensed local TTFs under `app/vendor/pdfmake/0.3.16/fonts/`, regenerate `fonts_barlow.js`, update `VERSION.md` hashes, `pdf-theme.js` `TYPE` font names, and `pdf-loader.js` readiness checks. |
 | Add a statistical calculation | `app/js/stats.js` (pure, tested), then consume it in `pdf-report-data.js`. Never calculate statistics inside layout/document modules. |
 | Change export options | `pdf-options.js`, `data.js` modal, `app.js` handler, and smoke tests. |
 | Modify the optional workout log | `pdf-report-data.js` (safe field mapping; never add notes), `pdf-document.js` (`sectionLog`), and tests. |
@@ -134,7 +138,8 @@ For visual verification, generate a PDF and inspect representative pages (cover,
 
 ## Known limitations
 
-- The report uses the bundled Roboto family only; custom fonts are not supported without adding licensed local font files.
+- The report uses the bundled Barlow family only; custom fonts are not supported without adding licensed local font files.
+- Interior pages always use the active theme's light variant (even when the app is in dark mode) so the PDF stays readable and print-friendly; the cover and table headers use the dark variant.
 - Charts are SVG generated in `pdf-charts.js`; there is no interactive chart layer in the PDF.
 - Body-composition values are estimates from dated readings and are not medical conclusions; body-fat estimation requires an explicitly supplied sex and the required circumference readings.
 - PDF generation is CPU-bound in the browser; very large logs take longer, but the UI shows a loading state and blocks duplicate exports.

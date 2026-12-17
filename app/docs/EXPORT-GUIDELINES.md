@@ -17,7 +17,7 @@ Measurements CSV. Offline only — no network, no server.
 | PDF | `app/js/pdf.js` + `app/js/pdf/*` | `Focus.Pdf.exportPdf({year, compareYear, includeWorkoutLog, debug})` → `Promise<{blob, filename, debug?}>` only, never downloads. Modules: options, theme, loader, report-data, charts, layout, document |
 | UI | `app/js/ui/views/data.js` | Buttons + `showPdfModal()` (year, comparison, optional log) + `showImportPreview()` |
 | Wiring + download | `app/js/app.js` | `data-action` handlers + `downloadBlob(blob, filename)` + PDF busy/loading/error state |
-| Libs | `app/lib/`, `app/vendor/pdfmake/0.3.16/` | `xlsx.full.min.js`; local pdfmake 0.3.16 (`pdfmake.min.js`, `vfs_fonts.js`, licenses). No jsPDF |
+| Libs | `app/lib/`, `app/vendor/pdfmake/0.3.16/` | `xlsx.full.min.js`; local pdfmake 0.3.16 (`pdfmake.min.js`, `fonts_barlow.js`, Barlow TTFs + OFL, licenses). No jsPDF |
 | Tests | `app/tests/smoke-test.html` | Round-trip, filenames, PDF model/privacy/units/comparison/charts/lazy-loading/recovery scenarios |
 
 Flow (always): button (`data-action`) → validate params / modal (PDF only)
@@ -107,9 +107,12 @@ transform; never alter canonical data silently.
 ### 7.1 Engine + architecture
 
 - Engine: **pdfmake 0.3.16**, pinned and vendored at
-  `app/vendor/pdfmake/0.3.16/` (`pdfmake.min.js`, `vfs_fonts.js`, `LICENSE`,
-  `ROBOTO-LICENSE.txt`, `VERSION.md`, `README.md`). No CDN, npm, build step,
-  remote font, or runtime download.
+  `app/vendor/pdfmake/0.3.16/` (`pdfmake.min.js`, `fonts_barlow.js`, `fonts/`
+  Barlow TTFs + OFL, `LICENSE`, `ROBOTO-LICENSE.txt`, `VERSION.md`,
+  `README.md`). No CDN, npm, build step, remote font, or runtime download.
+- Fonts: bundled Barlow (Regular/SemiBold/Bold/Italic, SIL OFL 1.1) in
+  `fonts_barlow.js`, generated from local TTFs. The upstream Roboto bundle
+  (`vfs_fonts.js`, Apache 2.0) is kept unmodified but not loaded.
 - Runtime is lazy and cached: `Focus.PdfLoader.ensureRuntime()` loads the two
   local vendor scripts only after the user confirms an export. Repeated
   exports reuse the same runtime.
@@ -130,36 +133,43 @@ PAGE = { width: 595.28, height: 841.89, margins: [46, 66, 46, 58],
   contentWidth: 503.28 } // A4 portrait, points
 ```
 
-Cover uses a distinct dark brand band; analytical pages use the standard
+Cover uses the active theme's dark brand band; analytical pages use the standard
 header/footer. Header: `FOCUS` + `Annual Performance Report · YYYY` +
 `Local report` with a hairline rule. Footer: `Focus - generated locally on
 this device` + `Page X of Y`. No content enters the footer zone.
 
-### 7.3 Palette (centralized in `pdf-theme.js`)
+### 7.3 Palette (derived from the active app theme)
 
-```js
-COLORS = { paper:"#FFFFFF", ink:"#172033", inkSoft:"#334155",
-  muted:"#64748B", faint:"#94A3B8", accent:"#4F46E5",
-  accentDark:"#3730A3", accentSoft:"#EEF2FF", accent2:"#0D9488",
-  accent2Soft:"#CCFBF1", positive:"#15803D", positiveSoft:"#DCFCE7",
-  negative:"#B91C1C", negativeSoft:"#FEE2E2", warning:"#B45309",
-  warningSoft:"#FEF3C7", info:"#0369A1", infoSoft:"#E0F2FE",
-  neutral:"#64748B", neutralSoft:"#F1F5F9", border:"#E2E8F0",
-  borderStrong:"#CBD5E1", grid:"#E2E8F0", surface:"#F8FAFC",
-  surface2:"#F1F5F9", dark:"#0F172A", coverMuted:"#CBD5E1",
-  white:"#FFFFFF" }
-```
+`pdf-theme.js` reads the live CSS tokens in `app/css/tokens.css` for the
+active color theme (`data-ctheme`: Ember, Focus Classic, Monokai, Pulse,
+Forest, Cyan) at export time and maps them to print roles: `paper`, `ink`,
+`inkSoft`, `muted`, `faint`, `accent`, `accent2`, `accentDark`,
+`accentSoft`, status colors (`positive`, `negative`, `warning`, `info`),
+`border`, `surface`, `dark`, `coverText`, `coverMuted`, `coverAccent`,
+`coverAccent2`, `coverBorder`, chart roles (`workouts`, `calories`,
+`duration`, `compareB`, `heat`) and tone colors.
 
-White/very light surfaces dominate. Accent sparingly. Never bind to app
-dark themes. Tone colors are semantic: `positive`, `negative`, `warning`,
-`info`, `accent`, `accent2`, `neutral`. Do not automatically treat every
-increase as good or every decrease as bad; comparison deltas are neutral
-descriptive text, and measurement trends stay neutral.
+Interior pages use the theme's light palette (`paper` = theme surface,
+`surface` = theme background) so reports stay readable and print-friendly.
+The cover and table headers use the theme's dark palette (`dark` = theme dark
+background, `coverAccent` = theme dark primary). Every export calls
+`Focus.PdfTheme.refresh()` before building, so changing the app theme changes
+the next PDF. Fallback colors (Ember) are used only when CSS tokens are
+unavailable. Never duplicate theme hex values in layout, document or chart
+modules.
 
-### 7.4 Typography (bundled Roboto)
+Tone colors are semantic: `positive`, `negative`, `warning`, `info`,
+`accent`, `accent2`, `neutral`. Do not automatically treat every increase as
+good or every decrease as bad; comparison deltas are neutral descriptive
+text, and measurement trends stay neutral.
 
-Roboto Regular / Medium / Italic / MediumItalic from pdfmake's `vfs_fonts.js`
-(Apache 2.0). No remote fonts. Sizes: cover title 34, cover subtitle 13,
+### 7.4 Typography (bundled Barlow)
+
+Barlow Regular / SemiBold / Bold / Italic, bundled in `fonts_barlow.js` from
+local TTFs (`fonts/`, SIL OFL 1.1). `Barlow` is used for body text (Regular
+normal, SemiBold bold, Italic italics) and `BarlowDisplay` (Bold) for cover
+brand/year/title, section titles and KPI values. No remote fonts. Sizes:
+cover title 34, cover subtitle 13,
 section title 18, section number 10, subsection 11.5, body 9.5, note 7.8,
 KPI value 18 (15 in comparison cards), KPI label 7.5, KPI unit 8, table
 header 8, table body 8.5, chart title 10, chart subtitle 8, caption 8,
@@ -239,13 +249,13 @@ Rules:
 
 ### 7.8 Insight component
 
-Light neutral surface, thin tone bar left, bold title, concise body with
+Theme-tinted neutral surface, thin tone bar left, bold title, concise body with
 `**` values, optional period footnote, compact padding. Tone colors from the
 central palette. No saturated cards or noisy icons.
 
 ### 7.9 Tables
 
-Dark restrained header + white text, zebra rows, hairline separators,
+Theme dark header + white text, zebra rows, hairline separators,
 consistent padding, numeric right-align, one date format (`Aug 7, 2026`
 body / `Aug 7` compact), bold Total row, clear titles. Numeric widths in
 `dataTable` are final column widths; the layout subtracts cell padding
@@ -257,7 +267,7 @@ tables never cover the footer.
 
 Pure SVG in `pdf-charts.js`: grouped bar, line with gaps/negatives, donut,
 annual heatmap. Every chart has title, optional subtitle, readable axes,
-correct units, consistent colors, legend when multi-series, caption, and
+correct units, theme chart-role colors, legend when multi-series, caption, and
 whitespace. Escape text, guard missing/NaN values, return safe placeholders
 for empty data, and never crash document generation. Use line charts for
 time, bars for categorical comparisons, heatmaps for activity distribution,
@@ -280,7 +290,7 @@ and donuts only for simple part-to-whole with few categories.
 
 ```js
 {
-  pages, bytes, pdfHeader, fonts, hasOutline, hasToc,
+  pages, bytes, pdfHeader, fonts, theme, hasOutline, hasToc,
   filename, options, model, sections, empty, warnings
 }
 ```

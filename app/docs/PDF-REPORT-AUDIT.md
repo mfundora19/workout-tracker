@@ -109,8 +109,8 @@ Missing coverage before migration:
 - `Focus.Stats` — central calculations, including unit normalization,
   valid-field coverage, equivalent-period year comparison, and consistent
   measurement analytics. No pdfmake dependency.
-- `app/vendor/pdfmake/0.3.16/` — pinned local runtime, VFS Roboto fonts, and
-  licenses.
+- `app/vendor/pdfmake/0.3.16/` — pinned local runtime, bundled Barlow fonts
+  (`fonts_barlow.js` + `fonts/`), and licenses.
 
 Personal workout notes are never placed in the report model or document
 definition. The detailed workout log is optional and is not built when
