@@ -32,13 +32,17 @@
 
   /** Service Worker registration is only valid in a secure context over
    *  http(s). file:// and insecure hosts are intentionally excluded.
-   *  Optional arguments make the rule testable without a browser. */
-  function canRegister(loc, nav) {
+   *  isSecureContext lives on window (not location). Optional arguments make
+   *  the rule testable without a browser. */
+  function canRegister(loc, nav, secureContext) {
     const locationObj = loc || (typeof location !== "undefined" ? location : null);
     const navigatorObj = nav || (typeof navigator !== "undefined" ? navigator : null);
     if (!locationObj || !navigatorObj) return false;
     if (locationObj.protocol !== "https:" && locationObj.protocol !== "http:") return false;
-    if (locationObj.isSecureContext !== true) return false;
+    const secure = typeof secureContext === "boolean"
+      ? secureContext
+      : (typeof window !== "undefined" && window.isSecureContext === true);
+    if (!secure) return false;
     return !!(navigatorObj.serviceWorker && typeof navigatorObj.serviceWorker.register === "function");
   }
 
@@ -134,7 +138,7 @@
     if (typeof location === "undefined") return "Not available in this browser";
     if (location.protocol === "file:") return "Local file — works without internet";
     if (!canRegister()) {
-      if (location.protocol === "http:" && location.isSecureContext !== true) return "Open over HTTPS for offline use";
+      if (location.protocol === "http:" && (typeof window === "undefined" || window.isSecureContext !== true)) return "Open over HTTPS for offline use";
       return "Not available in this browser";
     }
     if (status.offlineReady || isControlled()) return "Ready — works without internet";
