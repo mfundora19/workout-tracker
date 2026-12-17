@@ -118,6 +118,37 @@
       <li>📦 Move data with the export/import tools in the <b>Data</b> view.</li>
     </ul>`;
 
+  /** Optional Storage Manager row (shown only when the browser supports it).
+   *  Requesting persistent storage is a user action; it never runs at boot. */
+  function storageProtectionRowHTML() {
+    const P = window.Focus && window.Focus.Pwa;
+    if (!P || typeof P.storageSupported !== "function" || !P.storageSupported()) return "";
+    return `<div class="setting-row">
+      <div class="setting-label"><b>Storage protection</b><span>Ask the browser to keep Focus data and offline files when device storage runs low. Browsers decide whether to allow it — keep exporting backups either way.</span></div>
+      <div class="pwa-storage-ctl">
+        <span class="stat-pill" id="pwaStorageStatus">Checking…</span>
+        <button type="button" class="btn btn-sm btn-ghost" id="pwaPersistBtn" data-action="pwa-protect-storage" hidden>Protect</button>
+      </div>
+    </div>`;
+  }
+
+  function refreshStorageProtectionUI() {
+    const statusEl = document.getElementById("pwaStorageStatus");
+    const btn = document.getElementById("pwaPersistBtn");
+    const P = window.Focus && window.Focus.Pwa;
+    if (!statusEl || !P || typeof P.storageInfo !== "function") return;
+    P.storageInfo().then((info) => {
+      if (!statusEl.isConnected) return;
+      if (!info || !info.supported) { statusEl.textContent = "Not available"; return; }
+      statusEl.textContent = info.persisted ? "Protected" : "Best effort";
+      if (btn) btn.hidden = !!info.persisted;
+      if (info.usage != null) {
+        const kb = Math.round(info.usage / 1024);
+        statusEl.title = "Site storage used (data + offline files): " + (kb < 1024 ? Math.max(1, kb) + " KB" : (info.usage / 1048576).toFixed(1) + " MB");
+      }
+    }).catch(() => { if (statusEl.isConnected) statusEl.textContent = "Unavailable"; });
+  }
+
   /** Keep a length input physically the same when its unit toggles
    *  (175 cm -> 68.9 in), instead of turning 175 cm into 175 inches. */
   function bindLengthUnitConversion(inputId, unitId, limKey) {
@@ -423,6 +454,7 @@
             <div class="setting-label"><b>Stored data</b><span>Workouts, measurements and settings in this browser.</span></div>
             <span class="stat-pill">${St().fmtNum(w + m)} records · ${dataSize} KB</span>
           </div>
+          ${storageProtectionRowHTML()}
           <div class="setting-row">
             <div class="setting-label"><b>Manage data</b><span>Backups, CSV/Excel/PDF export, import and deletion.</span></div>
             <button class="btn" data-action="goto" data-view="data">${ICONS.database} Open Data</button>
@@ -450,6 +482,7 @@
     if (privacyBtn) {
       privacyBtn.addEventListener("click", () => openInfoPop(privacyBtn, PRIVACY_HTML));
     }
+    refreshStorageProtectionUI();
     // Backup reminder interval — value in the selected unit (days/weeks/years),
     // clamped to the per-unit maximum and applied instantly.
     const daysInp = document.getElementById("setBackupDays");
