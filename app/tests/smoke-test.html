@@ -1234,7 +1234,10 @@ function dump() {
       document.querySelectorAll("#myWorkoutsBody .mw-day-name").length === 7 &&
       document.querySelectorAll("#myWorkoutsBody .mw-day-mark").length === 7 &&
       document.querySelector("#myWorkoutsBody .mw-day-name").textContent === "Monday" &&
-      document.querySelector("#myWorkoutsBody .mw-day-mark").textContent === "Mon");
+      document.querySelector("#myWorkoutsBody .mw-day-mark").textContent === String(Number(Focus.MyWorkoutsDates.dayDateISO(0).slice(8, 10))) &&
+      Array.from(document.querySelectorAll("#myWorkoutsBody .mw-day-mark")).map((el) => el.textContent).join(",") === [0, 1, 2, 3, 4, 5, 6].map((i) => String(Number(Focus.MyWorkoutsDates.dayDateISO(i).slice(8, 10)))).join(","));
+    const mwTodayMark5 = document.querySelector('#myWorkoutsBody .mw-day[data-mw-day="' + Focus.MyWorkoutsDates.todayDayIndex() + '"] .mw-day-mark');
+    ok("today day mark shows the local day-of-month number", !!mwTodayMark5 && mwTodayMark5.textContent === String(new Date().getDate()));
     const mwTodayIdx5 = Focus.MyWorkoutsDates.todayDayIndex();
     const mwTodayCard5 = document.querySelector('#myWorkoutsBody .mw-day[data-mw-day="' + mwTodayIdx5 + '"]');
     ok("today day card starts expanded", !!mwTodayCard5 && mwTodayCard5.classList.contains("is-open") && mwTodayCard5.querySelector(".mw-day-head").getAttribute("aria-expanded") === "true" && mwTodayCard5.querySelector(".mw-day-details").getAttribute("aria-hidden") === "false");
@@ -1267,6 +1270,19 @@ function dump() {
     ok("group picker rows start unhighlighted and clickable",
       document.querySelectorAll("#mwDayAddResults .mw-addrow").length === 3 &&
       Array.from(document.querySelectorAll("#mwDayAddResults .mw-addrow")).every((r) => r.textContent.includes("Select") && !r.disabled && !r.classList.contains("is-selected") && !r.classList.contains("is-added")));
+    const mwPickEye = document.querySelector('#mwDayAddResults .mw-addrow-wrap [data-action="mw-gr-view"]');
+    ok("group picker rows offer an eye preview with only exercise names", (() => {
+      if (!mwPickEye) return false;
+      const wrap = mwPickEye.closest(".mw-addrow-wrap");
+      const desc = wrap.querySelector(".mw-adddesc");
+      const hiddenBefore = desc.hidden;
+      Focus.UI.mwToggleGrPreview(mwPickEye);
+      const names = Array.from(desc.querySelectorAll("p")).map((p) => p.textContent);
+      const visible = !desc.hidden && mwPickEye.getAttribute("aria-expanded") === "true";
+      const onlyNames = names.join("|") === "MW5 Row|MW5 Press";
+      Focus.UI.mwToggleGrPreview(mwPickEye);
+      return hiddenBefore && visible && onlyNames && desc.hidden && mwPickEye.getAttribute("aria-expanded") === "false";
+    })());
     ok("plan save checkbox is checked by default", !!document.getElementById("mwPermBox") && document.getElementById("mwPermBox").checked === true);
     document.getElementById("mwPermBox").checked = false;
     Focus.UI.mwPickDayAdd("group", mwG5.group.id, "MW5 Group");

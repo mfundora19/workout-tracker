@@ -106,13 +106,15 @@
     var D = Focus.MyWorkoutsDates;
     var name = D ? D.DAY_NAMES[idx] : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][idx];
     var shortName = D ? D.DAY_SHORT[idx] : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][idx];
+    var dateISO = D && D.dayDateISO ? D.dayDateISO(idx) : null;
+    var markText = dateISO ? String(Number(dateISO.slice(8, 10))) : shortName;
     var key = plan.id + ":" + idx;
     var openMap = state.mwDayOpen || {};
     var open = Object.prototype.hasOwnProperty.call(openMap, key) ? openMap[key] === true : isToday;
     var detailsId = "mwDayDetails-" + idx;
     var temp = eff.overridesApplied > 0;
     var head = "<div class=\"mw-row-main mw-day-head\" data-action=\"mw-day-toggle\" data-day-key=\"" + esc(key) + "\" role=\"button\" tabindex=\"0\" aria-expanded=\"" + (open ? "true" : "false") + "\" aria-controls=\"" + detailsId + "\">" +
-      "<div class=\"mw-day-title\"><span class=\"mw-day-mark\" aria-hidden=\"true\">" + esc(shortName) + "</span>" +
+      "<div class=\"mw-day-title\"><span class=\"mw-day-mark\" aria-hidden=\"true\">" + esc(markText) + "</span>" +
       "<div class=\"mw-day-title-text\"><b class=\"mw-day-name\">" + esc(name) + "</b>" +
       "<p class=\"desc mw-day-summary\">" + esc(daySummaryText(day)) + (day.notes ? " <span class=\"mw-day-flag\" title=\"Has day notes\" aria-label=\"Has day notes\">📝</span>" : "") + "</p></div></div>" +
       "<div class=\"mw-row-actions mw-day-head-actions\">" +
@@ -423,10 +425,20 @@
         var isAdded = !!added[g.id];
         var selected = !isAdded && selectedIds.indexOf(g.id) !== -1;
         var active = isAdded || selected;
-        return '<button type="button" class="mw-addrow' + (isAdded ? " is-added" : "") + (active ? " is-selected" : "") + '"' +
+        var names = (g.items || []).slice().sort(function (a, b) { return a.order - b.order; }).map(function (it) {
+          var ex = MW().getExercise(it.exerciseId);
+          return ex ? ex.name : null;
+        }).filter(Boolean);
+        var preview = names.length
+          ? names.map(function (n) { return "<p>" + esc(n) + "</p>"; }).join("")
+          : "<p>No exercises in this group.</p>";
+        return '<div class="mw-addrow-wrap">' +
+          '<button type="button" class="mw-addrow' + (isAdded ? " is-added" : "") + (active ? " is-selected" : "") + '"' +
           ' data-action="mw-day-pick" data-kind="group" data-ref="' + esc(g.id) + '" data-name="' + esc(g.name) + '" data-added="' + (isAdded ? "1" : "0") + '" aria-pressed="' + (active ? "true" : "false") + '"' +
           (isAdded ? ' title="Click to remove this group from the day"' : (selected ? ' title="Click to deselect"' : '')) +
-          '><b>' + esc(g.name) + '</b><span>' + esc(groupMetaHTML(g)) + '</span><span class="mw-add">' + (isAdded ? "✓ Added" : selected ? "✓ Selected" : "Select") + "</span></button>";
+          '><b>' + esc(g.name) + '</b><span>' + esc(groupMetaHTML(g)) + '</span><span class="mw-add">' + (isAdded ? "✓ Added" : selected ? "✓ Selected" : "Select") + "</span></button>" +
+          '<button type="button" class="mini-btn" data-action="mw-gr-view" title="View exercises" aria-label="View exercises in ' + esc(g.name) + '" aria-expanded="false">' + icon("eye") + '</button>' +
+          '<div class="mw-adddesc" hidden>' + preview + '</div></div>';
       });
     box.innerHTML = rows.length ? rows.join("") : "<p class=\"mw-hint\">No matches.</p>";
   }

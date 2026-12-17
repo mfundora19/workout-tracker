@@ -103,8 +103,9 @@ flag and notes; empty days are allowed.
   current-week tweaks but never touches exercises, groups or other plans.
 - **Duplicate** copies structure with fresh ids (no shared mutable state,
   no copied overrides, never default).
-- All seven days always render as horizontal, expandable cards with the weekday
-  name and short mark on the left, a compact summary, and a chevron to open
+- All seven days always render as horizontal, expandable cards with the day's
+  date number for the current week (for example `16`) and the weekday name
+  (for example `Wednesday`) on the left, a compact summary, and a chevron to open
   the day's notes, items and controls. The current weekday gets a `Today`
   badge, an accent mark and a highlighted border, and starts expanded; the
   other days start collapsed.
@@ -136,7 +137,8 @@ reorder/remove), so several
   all selected groups together and closes the picker. Groups already in
   that day stay visible as highlighted `✓ Added` rows; clicking one removes it
   from that day and removes the highlight. The service rejects a duplicate
-  group in one day with `PLAN_GROUP_DUPLICATE`.
+  group in one day with `PLAN_GROUP_DUPLICATE`. Each group row has an eye
+  button that shows only the names of the exercises in that group.
 - Entries in a day move freely with the ↑/↓ arrows: the move applies
   immediately with no dialog and no confirmation. A day without
   current-week tweaks updates the plan template; a day with tweaks keeps the
