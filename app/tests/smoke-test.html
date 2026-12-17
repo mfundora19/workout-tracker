@@ -1234,7 +1234,10 @@ function dump() {
       document.querySelectorAll("#myWorkoutsBody .mw-day-name").length === 7 &&
       document.querySelectorAll("#myWorkoutsBody .mw-day-mark").length === 7 &&
       document.querySelector("#myWorkoutsBody .mw-day-name").textContent === "Monday" &&
-      document.querySelector("#myWorkoutsBody .mw-day-mark").textContent === "Mon");
+      document.querySelector("#myWorkoutsBody .mw-day-mark").textContent === String(Number(Focus.MyWorkoutsDates.dayDateISO(0).slice(8, 10))) &&
+      Array.from(document.querySelectorAll("#myWorkoutsBody .mw-day-mark")).map((el) => el.textContent).join(",") === [0, 1, 2, 3, 4, 5, 6].map((i) => String(Number(Focus.MyWorkoutsDates.dayDateISO(i).slice(8, 10)))).join(","));
+    const mwTodayMark5 = document.querySelector('#myWorkoutsBody .mw-day[data-mw-day="' + Focus.MyWorkoutsDates.todayDayIndex() + '"] .mw-day-mark');
+    ok("today day mark shows the local day-of-month number", !!mwTodayMark5 && mwTodayMark5.textContent === String(new Date().getDate()));
     const mwTodayIdx5 = Focus.MyWorkoutsDates.todayDayIndex();
     const mwTodayCard5 = document.querySelector('#myWorkoutsBody .mw-day[data-mw-day="' + mwTodayIdx5 + '"]');
     ok("today day card starts expanded", !!mwTodayCard5 && mwTodayCard5.classList.contains("is-open") && mwTodayCard5.querySelector(".mw-day-head").getAttribute("aria-expanded") === "true" && mwTodayCard5.querySelector(".mw-day-details").getAttribute("aria-hidden") === "false");

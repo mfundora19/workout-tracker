@@ -106,13 +106,15 @@
     var D = Focus.MyWorkoutsDates;
     var name = D ? D.DAY_NAMES[idx] : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][idx];
     var shortName = D ? D.DAY_SHORT[idx] : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][idx];
+    var dateISO = D && D.dayDateISO ? D.dayDateISO(idx) : null;
+    var markText = dateISO ? String(Number(dateISO.slice(8, 10))) : shortName;
     var key = plan.id + ":" + idx;
     var openMap = state.mwDayOpen || {};
     var open = Object.prototype.hasOwnProperty.call(openMap, key) ? openMap[key] === true : isToday;
     var detailsId = "mwDayDetails-" + idx;
     var temp = eff.overridesApplied > 0;
     var head = "<div class=\"mw-row-main mw-day-head\" data-action=\"mw-day-toggle\" data-day-key=\"" + esc(key) + "\" role=\"button\" tabindex=\"0\" aria-expanded=\"" + (open ? "true" : "false") + "\" aria-controls=\"" + detailsId + "\">" +
-      "<div class=\"mw-day-title\"><span class=\"mw-day-mark\" aria-hidden=\"true\">" + esc(shortName) + "</span>" +
+      "<div class=\"mw-day-title\"><span class=\"mw-day-mark\" aria-hidden=\"true\">" + esc(markText) + "</span>" +
       "<div class=\"mw-day-title-text\"><b class=\"mw-day-name\">" + esc(name) + "</b>" +
       "<p class=\"desc mw-day-summary\">" + esc(daySummaryText(day)) + (day.notes ? " <span class=\"mw-day-flag\" title=\"Has day notes\" aria-label=\"Has day notes\">📝</span>" : "") + "</p></div></div>" +
       "<div class=\"mw-row-actions mw-day-head-actions\">" +
