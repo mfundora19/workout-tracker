@@ -43,7 +43,7 @@
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=4"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=46"></script>
+  <script src="../js/ui/views/myworkouts.js?v=47"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -1001,6 +1001,14 @@ function dump() {
       mwGrWeightIn.value === "60" && mwGrWeightIn.min === "0.1" &&
       parseFloat(getComputedStyle(mwGrWeightIn).width) >= 90 && parseFloat(getComputedStyle(mwGrWeightIn).width) <= 170,
       mwGrWeightIn ? "w=" + getComputedStyle(mwGrWeightIn).width + " min=" + mwGrWeightIn.min : "missing");
+    ok("group weight checkbox sits at the right end of its label row, aligned with the unit picker",
+      (() => {
+        const lbl = mwGrWeightCheck ? mwGrWeightCheck.closest(".mw-gr-weight-check") : null;
+        const txt = lbl ? lbl.querySelector("span") : null;
+        if (!lbl || !txt || !mwGrUnit) return false;
+        const lr = lbl.getBoundingClientRect(), tr = txt.getBoundingClientRect(), cr = mwGrWeightCheck.getBoundingClientRect(), ur = mwGrUnit.getBoundingClientRect();
+        return tr.left <= lr.left + 2 && cr.left >= tr.right && cr.right >= lr.right - 2 && Math.abs(cr.right - ur.right) <= 2;
+      })());
     const mwGrSecondRow = document.querySelectorAll("#mwGrEntries .mw-entry")[1];
     const mwGrSecondRadios = [...mwGrSecondRow.querySelectorAll('input[data-f="mode"]')];
     const mwGrSecondMeasure = mwGrSecondRow.querySelector("[data-gr-measure]");
