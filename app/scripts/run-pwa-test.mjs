@@ -322,7 +322,7 @@ try {
       keys,
       count: entries.length,
       hasIndex: await has('./index.html'),
-      hasCss: await has('./app/css/pwa.css?v=1'),
+      hasCss: entries.some((req) => req.url.indexOf('/app/css/pwa.css?v=') !== -1),
       hasPdfmake: await has('./app/vendor/pdfmake/0.3.16/fonts_barlow.js'),
       hasXlsx: await has('./app/lib/xlsx.full.min.js'),
       hasDriver: await has('./app/vendor/driver.js/driver.js.iife.js'),

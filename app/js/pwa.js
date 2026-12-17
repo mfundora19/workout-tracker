@@ -133,6 +133,59 @@
     };
   }
 
+  /* ---------------- optional storage protection (Storage Manager) ----------------
+   * Feature-detected and only called from a user action in Settings, so it
+   * can never block startup or prompt on first visit. Browsers may deny it;
+   * IndexedDB and offline caches keep working either way. */
+  function storageSupported() {
+    try {
+      return typeof navigator !== "undefined" && !!navigator.storage && typeof navigator.storage.persist === "function";
+    } catch (e) { return false; }
+  }
+
+  function storageEstimateSupported() {
+    try {
+      return typeof navigator !== "undefined" && !!navigator.storage && typeof navigator.storage.estimate === "function";
+    } catch (e) { return false; }
+  }
+
+  async function storageInfo() {
+    const supported = storageSupported() || storageEstimateSupported();
+    if (!supported) return { supported: false, persisted: false, usage: null, quota: null };
+    let persisted = false;
+    try {
+      if (typeof navigator.storage.persisted === "function") persisted = !!(await navigator.storage.persisted());
+    } catch (e) { /* optional API */ }
+    let usage = null;
+    let quota = null;
+    try {
+      if (typeof navigator.storage.estimate === "function") {
+        const est = await navigator.storage.estimate();
+        if (est && typeof est.usage === "number") usage = est.usage;
+        if (est && typeof est.quota === "number") quota = est.quota;
+      }
+    } catch (e) { /* optional API */ }
+    return { supported: true, persisted, usage, quota };
+  }
+
+  async function requestPersistence() {
+    if (!storageSupported()) return { supported: false, persisted: false, granted: false };
+    try {
+      if (typeof navigator.storage.persisted === "function" && (await navigator.storage.persisted())) {
+        return { supported: true, persisted: true, granted: true };
+      }
+      const granted = await navigator.storage.persist();
+      return { supported: true, persisted: !!granted, granted: !!granted };
+    } catch (err) {
+      return {
+        supported: true,
+        persisted: false,
+        granted: false,
+        error: err && err.message ? err.message : String(err)
+      };
+    }
+  }
+
   /** Short honest label for Settings → About. */
   function offlineStatusText() {
     if (typeof location === "undefined") return "Not available in this browser";
@@ -198,6 +251,9 @@
     init,
     getStatus,
     applyUpdate,
-    offlineStatusText
+    offlineStatusText,
+    storageSupported,
+    storageInfo,
+    requestPersistence
   };
 })();

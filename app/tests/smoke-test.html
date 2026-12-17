@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=94">
+<link rel="stylesheet" href="../css/app.css?v=95">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -15,7 +15,7 @@
 <script src="../js/myWorkouts/dateUtils.js?v=1"></script>
   <script src="../js/myWorkouts/validation.js?v=4"></script>
   <script src="../js/myWorkouts/models.js?v=4"></script>
-  <script src="../js/store.js?v=32"></script>
+  <script src="../js/store.js?v=33"></script>
   <script src="../js/myWorkouts/service.js?v=5"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=19"></script>
@@ -39,13 +39,13 @@
 <script src="../js/ui/views/dashboard.js?v=9"></script>
 <script src="../js/ui/views/calendar.js?v=11"></script>
 <script src="../js/ui/views/tools.js?v=3"></script>
-<script src="../js/ui/views/settings.js?v=6"></script>
+<script src="../js/ui/views/settings.js?v=7"></script>
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=4"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
   <script src="../js/ui/views/myworkouts.js?v=50"></script>
 <script src="../js/ui.js?v=45"></script>
-<script src="../js/pwa.js?v=2"></script>
+<script src="../js/pwa.js?v=3"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
 const out = document.getElementById("out");
@@ -3573,6 +3573,12 @@ function dump() {
     Focus.UI.state.settingsTab = "about";
     Focus.UI.renderSettings();
     ok("About shows the PWA offline status", document.getElementById("settingsBody").textContent.includes("Offline") && document.getElementById("settingsBody").textContent.includes(Focus.Pwa.offlineStatusText()), document.getElementById("settingsBody").textContent.replace(/\s+/g, " ").slice(0, 160));
+    const storageProbe = await Focus.Pwa.storageInfo();
+    ok("PWA storage probe is feature-detected and safe", storageProbe && typeof storageProbe.supported === "boolean" && typeof storageProbe.persisted === "boolean", JSON.stringify(storageProbe));
+    Focus.UI.state.settingsTab = "data";
+    Focus.UI.renderSettings();
+    ok("Data & Privacy shows storage protection controls when Storage Manager exists", !Focus.Pwa.storageSupported() || (!!document.getElementById("pwaStorageStatus") && !!document.getElementById("pwaPersistBtn")), document.getElementById("settingsBody").textContent.replace(/\s+/g, " ").slice(0, 180));
+    ok("Data & Privacy still shows stored data summary", document.getElementById("settingsBody").textContent.includes("Stored data"));
 
     ok("progress returns to BMI-missing state without height source", /weight and height for BMI/i.test(document.getElementById("progressCompCard").textContent));
 
