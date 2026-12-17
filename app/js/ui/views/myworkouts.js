@@ -425,10 +425,20 @@
         var isAdded = !!added[g.id];
         var selected = !isAdded && selectedIds.indexOf(g.id) !== -1;
         var active = isAdded || selected;
-        return '<button type="button" class="mw-addrow' + (isAdded ? " is-added" : "") + (active ? " is-selected" : "") + '"' +
+        var names = (g.items || []).slice().sort(function (a, b) { return a.order - b.order; }).map(function (it) {
+          var ex = MW().getExercise(it.exerciseId);
+          return ex ? ex.name : null;
+        }).filter(Boolean);
+        var preview = names.length
+          ? names.map(function (n) { return "<p>" + esc(n) + "</p>"; }).join("")
+          : "<p>No exercises in this group.</p>";
+        return '<div class="mw-addrow-wrap">' +
+          '<button type="button" class="mw-addrow' + (isAdded ? " is-added" : "") + (active ? " is-selected" : "") + '"' +
           ' data-action="mw-day-pick" data-kind="group" data-ref="' + esc(g.id) + '" data-name="' + esc(g.name) + '" data-added="' + (isAdded ? "1" : "0") + '" aria-pressed="' + (active ? "true" : "false") + '"' +
           (isAdded ? ' title="Click to remove this group from the day"' : (selected ? ' title="Click to deselect"' : '')) +
-          '><b>' + esc(g.name) + '</b><span>' + esc(groupMetaHTML(g)) + '</span><span class="mw-add">' + (isAdded ? "✓ Added" : selected ? "✓ Selected" : "Select") + "</span></button>";
+          '><b>' + esc(g.name) + '</b><span>' + esc(groupMetaHTML(g)) + '</span><span class="mw-add">' + (isAdded ? "✓ Added" : selected ? "✓ Selected" : "Select") + "</span></button>" +
+          '<button type="button" class="mini-btn" data-action="mw-gr-view" title="View exercises" aria-label="View exercises in ' + esc(g.name) + '" aria-expanded="false">' + icon("eye") + '</button>' +
+          '<div class="mw-adddesc" hidden>' + preview + '</div></div>';
       });
     box.innerHTML = rows.length ? rows.join("") : "<p class=\"mw-hint\">No matches.</p>";
   }
