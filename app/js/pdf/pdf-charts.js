@@ -1,11 +1,35 @@
 /* =========================================================================
  * Focus.PdfCharts — pure SVG chart generators for pdfmake.
- * All charts escape text, guard missing/NaN values, and tolerate empty data.
+ * All charts escape text, guard missing/NaN values, tolerate empty data,
+ * and read their colors from the active Focus.PdfTheme palette.
  * ========================================================================= */
 (function () {
   "use strict";
 
-  const FONT = "Helvetica, Arial, sans-serif";
+  const FONT = "Barlow";
+
+  function pal() {
+    const T = window.Focus && window.Focus.PdfTheme;
+    const C = (T && T.COLORS) || {};
+    const CH = (T && T.CHART) || {};
+    return {
+      paper: C.paper || "#FFFFFF",
+      ink: C.ink || "#172033",
+      inkSoft: C.inkSoft || "#334155",
+      muted: C.muted || "#64748B",
+      faint: C.faint || "#94A3B8",
+      accent: C.accent || "#4F46E5",
+      border: C.border || "#E2E8F0",
+      borderStrong: C.borderStrong || "#CBD5E1",
+      surface: C.surface || "#F8FAFC",
+      surface2: C.surface2 || "#F1F5F9",
+      grid: C.grid || "#E2E8F0",
+      white: C.white || "#FFFFFF",
+      heat: Array.isArray(CH.heat) && CH.heat.length === 6
+        ? CH.heat
+        : ["#F1F5F9", "#E0E7FF", "#C7D2FE", "#A5B4FC", "#818CF8", "#4F46E5"]
+    };
+  }
 
   function esc(v) {
     return String(v == null ? "" : v)
@@ -79,22 +103,22 @@
     return { min: lo, max: hi, step, ticks };
   }
 
-  function legendSvg(series, x, y) {
+  function legendSvg(series, x, y, P) {
     let lx = x;
     const out = [];
     series.forEach((s) => {
       const label = esc(s.name || "");
       out.push(`<rect x="${r2(lx)}" y="${r2(y - 7)}" width="7" height="7" rx="1.5" fill="${esc(s.color)}"/>`);
-      out.push(`<text x="${r2(lx + 11)}" y="${r2(y)}" font-family="${FONT}" font-size="8" fill="#475569">${label}</text>`);
+      out.push(`<text x="${r2(lx + 11)}" y="${r2(y)}" font-family="${FONT}" font-size="8" fill="${esc(P.inkSoft)}">${label}</text>`);
       lx += 11 + Math.max(24, String(s.name || "").length * 4.7) + 12;
     });
     return out.join("");
   }
 
-  function placeholder(width, height, message) {
+  function placeholder(width, height, message, P) {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
-      `<rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="4" fill="#F8FAFC" stroke="#E2E8F0"/>` +
-      `<text x="${width / 2}" y="${height / 2}" text-anchor="middle" font-family="${FONT}" font-size="9" fill="#94A3B8">${esc(message || "No data")}</text>` +
+      `<rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="4" fill="${esc(P.surface)}" stroke="${esc(P.border)}"/>` +
+      `<text x="${width / 2}" y="${height / 2}" text-anchor="middle" font-family="${FONT}" font-size="9" fill="${esc(P.faint)}">${esc(message || "No data")}</text>` +
       `</svg>`;
   }
 
@@ -104,13 +128,14 @@
    */
   function barChart(cfg) {
     const c = cfg || {};
+    const P = pal();
     const width = Math.max(220, Number(c.width) || 480);
     const height = Math.max(110, Number(c.height) || 180);
     const labels = Array.isArray(c.labels) ? c.labels : [];
     const series = Array.isArray(c.series) ? c.series.filter((s) => s && Array.isArray(s.values)) : [];
-    if (!labels.length || !series.length) return placeholder(width, height, c.emptyText || "No data for this period");
+    if (!labels.length || !series.length) return placeholder(width, height, c.emptyText || "No data for this period", P);
     const allValues = series.flatMap((s) => s.values).map((v) => (v == null || !isFinite(Number(v)) ? null : Number(v)));
-    if (!allValues.some((v) => v != null)) return placeholder(width, height, c.emptyText || "No recorded values");
+    if (!allValues.some((v) => v != null)) return placeholder(width, height, c.emptyText || "No recorded values", P);
     const fmt = typeof c.valueFormatter === "function" ? c.valueFormatter : compact;
     const multi = series.length > 1;
     const left = 42, right = 10, top = multi ? 28 : 14, bottom = 24;
@@ -126,13 +151,13 @@
     const totalGroup = series.length * barW + Math.max(0, series.length - 1) * gap;
     const out = [];
     out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`);
-    out.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="#FFFFFF"/>`);
-    if (multi) out.push(legendSvg(series, left, 13));
+    out.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="${esc(P.paper)}"/>`);
+    if (multi) out.push(legendSvg(series, left, 13, P));
     // grid + y-axis labels
     dom.ticks.forEach((t) => {
       const yy = yOf(t);
-      out.push(`<line x1="${left}" y1="${r2(yy)}" x2="${width - right}" y2="${r2(yy)}" stroke="${t === 0 ? "#CBD5E1" : "#E2E8F0"}" stroke-width="0.7"/>`);
-      out.push(`<text x="${left - 6}" y="${r2(yy + 2.7)}" text-anchor="end" font-family="${FONT}" font-size="7.2" fill="#64748B">${esc(fmt(t))}</text>`);
+      out.push(`<line x1="${left}" y1="${r2(yy)}" x2="${width - right}" y2="${r2(yy)}" stroke="${esc(t === 0 ? P.borderStrong : P.grid)}" stroke-width="0.7"/>`);
+      out.push(`<text x="${left - 6}" y="${r2(yy + 2.7)}" text-anchor="end" font-family="${FONT}" font-size="7.2" fill="${esc(P.muted)}">${esc(fmt(t))}</text>`);
     });
     // bars
     series.forEach((s, si) => {
@@ -144,14 +169,14 @@
         const yv = yOf(v);
         const yTop = Math.min(yv, zeroY);
         const bh = Math.max(Math.abs(zeroY - yv), v === 0 ? 0 : 1.2);
-        if (bh > 0) out.push(`<rect x="${r2(bx)}" y="${r2(yTop)}" width="${r2(barW)}" height="${r2(bh)}" rx="1.6" fill="${esc(s.color || "#4F46E5")}"/>`);
+        if (bh > 0) out.push(`<rect x="${r2(bx)}" y="${r2(yTop)}" width="${r2(barW)}" height="${r2(bh)}" rx="1.6" fill="${esc(s.color || P.accent)}"/>`);
         if (!multi && c.showValues !== false && dom.max > 0) {
           const label = fmt(v);
           const small = barW < 10 || v <= 0;
           if (!small && label.length <= 5 && bh >= 13) {
-            out.push(`<text x="${r2(bx + barW / 2)}" y="${r2(yTop + 11)}" text-anchor="middle" font-family="${FONT}" font-size="6.6" font-weight="bold" fill="#FFFFFF">${esc(label)}</text>`);
+            out.push(`<text x="${r2(bx + barW / 2)}" y="${r2(yTop + 11)}" text-anchor="middle" font-family="${FONT}" font-size="6.6" font-weight="bold" fill="${esc(P.white)}">${esc(label)}</text>`);
           } else if (label.length <= 6) {
-            out.push(`<text x="${r2(bx + barW / 2)}" y="${r2(Math.max(top + 7, yTop - 3))}" text-anchor="middle" font-family="${FONT}" font-size="6.4" fill="#334155">${esc(label)}</text>`);
+            out.push(`<text x="${r2(bx + barW / 2)}" y="${r2(Math.max(top + 7, yTop - 3))}" text-anchor="middle" font-family="${FONT}" font-size="6.4" fill="${esc(P.inkSoft)}">${esc(label)}</text>`);
           }
         }
       });
@@ -160,7 +185,7 @@
     const every = n > 24 ? 4 : n > 12 ? 2 : 1;
     labels.forEach((lb, i) => {
       if (i % every !== 0 && i !== n - 1) return;
-      out.push(`<text x="${r2(left + i * groupW + groupW / 2)}" y="${height - 7}" text-anchor="middle" font-family="${FONT}" font-size="7.2" fill="#64748B">${esc(lb)}</text>`);
+      out.push(`<text x="${r2(left + i * groupW + groupW / 2)}" y="${height - 7}" text-anchor="middle" font-family="${FONT}" font-size="7.2" fill="${esc(P.muted)}">${esc(lb)}</text>`);
     });
     out.push("</svg>");
     return out.join("");
@@ -172,13 +197,14 @@
    */
   function lineChart(cfg) {
     const c = cfg || {};
+    const P = pal();
     const width = Math.max(220, Number(c.width) || 480);
     const height = Math.max(110, Number(c.height) || 180);
     const labels = Array.isArray(c.labels) ? c.labels : [];
     const series = Array.isArray(c.series) ? c.series.filter((s) => s && Array.isArray(s.values)) : [];
-    if (!labels.length || !series.length) return placeholder(width, height, c.emptyText || "No data for this period");
+    if (!labels.length || !series.length) return placeholder(width, height, c.emptyText || "No data for this period", P);
     const allValues = series.flatMap((s) => s.values).map((v) => (v == null || !isFinite(Number(v)) ? null : Number(v)));
-    if (!allValues.some((v) => v != null)) return placeholder(width, height, c.emptyText || "No recorded values");
+    if (!allValues.some((v) => v != null)) return placeholder(width, height, c.emptyText || "No recorded values", P);
     const fmt = typeof c.valueFormatter === "function" ? c.valueFormatter : compact;
     const multi = series.length > 1;
     const left = 42, right = 12, top = multi ? 28 : 14, bottom = 24;
@@ -190,16 +216,16 @@
     const yOf = (v) => top + plotH - ((Number(v) - dom.min) / (dom.max - dom.min || 1)) * plotH;
     const out = [];
     out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`);
-    out.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="#FFFFFF"/>`);
-    if (multi) out.push(legendSvg(series, left, 13));
+    out.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="${esc(P.paper)}"/>`);
+    if (multi) out.push(legendSvg(series, left, 13, P));
     dom.ticks.forEach((t) => {
       const yy = yOf(t);
-      out.push(`<line x1="${left}" y1="${r2(yy)}" x2="${width - right}" y2="${r2(yy)}" stroke="${Math.abs(t) < 1e-9 ? "#CBD5E1" : "#E2E8F0"}" stroke-width="0.7"/>`);
-      out.push(`<text x="${left - 6}" y="${r2(yy + 2.7)}" text-anchor="end" font-family="${FONT}" font-size="7.2" fill="#64748B">${esc(fmt(t))}</text>`);
+      out.push(`<line x1="${left}" y1="${r2(yy)}" x2="${width - right}" y2="${r2(yy)}" stroke="${esc(Math.abs(t) < 1e-9 ? P.borderStrong : P.grid)}" stroke-width="0.7"/>`);
+      out.push(`<text x="${left - 6}" y="${r2(yy + 2.7)}" text-anchor="end" font-family="${FONT}" font-size="7.2" fill="${esc(P.muted)}">${esc(fmt(t))}</text>`);
     });
     const pointEvery = n > 36 ? 6 : n > 24 ? 4 : n > 14 ? 2 : 1;
     series.forEach((s) => {
-      const color = s.color || "#4F46E5";
+      const color = s.color || P.accent;
       let segment = [];
       const flush = () => {
         if (segment.length > 1) {
@@ -218,14 +244,14 @@
         s.values.forEach((raw, i) => {
           if (raw == null || !isFinite(Number(raw))) return;
           if (i % pointEvery !== 0 && i !== n - 1) return;
-          out.push(`<circle cx="${r2(xOf(i))}" cy="${r2(yOf(Number(raw)))}" r="2.2" fill="#FFFFFF" stroke="${esc(color)}" stroke-width="1.6"/>`);
+          out.push(`<circle cx="${r2(xOf(i))}" cy="${r2(yOf(Number(raw)))}" r="2.2" fill="${esc(P.paper)}" stroke="${esc(color)}" stroke-width="1.6"/>`);
         });
       }
     });
     const every = n > 24 ? 4 : n > 12 ? 2 : 1;
     labels.forEach((lb, i) => {
       if (i % every !== 0 && i !== n - 1) return;
-      out.push(`<text x="${r2(xOf(i))}" y="${height - 7}" text-anchor="middle" font-family="${FONT}" font-size="7.2" fill="#64748B">${esc(lb)}</text>`);
+      out.push(`<text x="${r2(xOf(i))}" y="${height - 7}" text-anchor="middle" font-family="${FONT}" font-size="7.2" fill="${esc(P.muted)}">${esc(lb)}</text>`);
     });
     out.push("</svg>");
     return out.join("");
@@ -234,19 +260,20 @@
   /** Donut chart with center total and right-side legend. */
   function donutChart(cfg) {
     const c = cfg || {};
+    const P = pal();
     const width = Math.max(260, Number(c.width) || 480);
     const height = Math.max(120, Number(c.height) || 158);
     const slices = (Array.isArray(c.slices) ? c.slices : []).filter((s) => s && Number(s.value) > 0)
-      .map((s) => ({ label: String(s.label || ""), value: Number(s.value), color: s.color || "#4F46E5" }));
+      .map((s) => ({ label: String(s.label || ""), value: Number(s.value), color: s.color || P.accent }));
     const total = slices.reduce((sum, s) => sum + s.value, 0);
-    if (!slices.length || total <= 0) return placeholder(width, height, c.emptyText || "No training types recorded");
+    if (!slices.length || total <= 0) return placeholder(width, height, c.emptyText || "No training types recorded", P);
     const cx = Math.min(112, Math.round(height * 0.55) + 14);
     const cy = height / 2;
     const r = Math.max(28, Math.min(52, height * 0.34));
     const rIn = r * 0.62;
     const out = [];
     out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`);
-    out.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="#FFFFFF"/>`);
+    out.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="${esc(P.paper)}"/>`);
     let angle = -Math.PI / 2;
     slices.forEach((s) => {
       const frac = s.value / total;
@@ -269,16 +296,16 @@
       angle = a1;
     });
     const centerFmt = typeof c.centerFormatter === "function" ? c.centerFormatter(total) : String(total);
-    out.push(`<text x="${r2(cx)}" y="${r2(cy + 1)}" text-anchor="middle" font-family="${FONT}" font-size="15" font-weight="bold" fill="#172033">${esc(centerFmt)}</text>`);
-    out.push(`<text x="${r2(cx)}" y="${r2(cy + 13)}" text-anchor="middle" font-family="${FONT}" font-size="7" fill="#64748B">${esc(c.centerLabel || "total")}</text>`);
+    out.push(`<text x="${r2(cx)}" y="${r2(cy + 1)}" text-anchor="middle" font-family="${FONT}" font-size="15" font-weight="bold" fill="${esc(P.ink)}">${esc(centerFmt)}</text>`);
+    out.push(`<text x="${r2(cx)}" y="${r2(cy + 13)}" text-anchor="middle" font-family="${FONT}" font-size="7" fill="${esc(P.muted)}">${esc(c.centerLabel || "total")}</text>`);
     const lx = cx + r + 28;
     let ly = Math.max(22, cy - (Math.min(slices.length, 7) * 14) / 2 + 8);
     slices.slice(0, 7).forEach((s) => {
       const pct = Math.round((s.value / total) * 100);
       const label = s.label.length > 20 ? s.label.slice(0, 19) + "…" : s.label;
       out.push(`<rect x="${r2(lx)}" y="${r2(ly - 7)}" width="8" height="8" rx="1.8" fill="${esc(s.color)}"/>`);
-      out.push(`<text x="${r2(lx + 13)}" y="${r2(ly)}" font-family="${FONT}" font-size="8.2" fill="#334155">${esc(label)}</text>`);
-      out.push(`<text x="${r2(width - 12)}" y="${r2(ly)}" text-anchor="end" font-family="${FONT}" font-size="8" fill="#64748B">${s.value} · ${pct}%</text>`);
+      out.push(`<text x="${r2(lx + 13)}" y="${r2(ly)}" font-family="${FONT}" font-size="8.2" fill="${esc(P.inkSoft)}">${esc(label)}</text>`);
+      out.push(`<text x="${r2(width - 12)}" y="${r2(ly)}" text-anchor="end" font-family="${FONT}" font-size="8" fill="${esc(P.muted)}">${s.value} · ${pct}%</text>`);
       ly += 14;
     });
     out.push("</svg>");
@@ -291,19 +318,20 @@
    */
   function heatmap(cfg) {
     const c = cfg || {};
+    const P = pal();
     const width = Math.max(280, Number(c.width) || 480);
     const height = Math.max(120, Number(c.height) || 134);
     const grid = c.grid;
     const weeks = grid && Array.isArray(grid.weeks) ? grid.weeks : [];
-    if (!weeks.length) return placeholder(width, height, "No activity days recorded");
+    if (!weeks.length) return placeholder(width, height, "No activity days recorded", P);
     const left = 28, right = 8, top = 16, bottom = 24, gap = 1.6;
     const nW = weeks.length;
     const cell = Math.max(3.5, Math.min((width - left - right - gap * (nW - 1)) / nW, (height - top - bottom - gap * 6) / 7));
-    const heat = (window.Focus.PdfTheme && window.Focus.PdfTheme.CHART.heat) || ["#F1F5F9", "#E0E7FF", "#C7D2FE", "#A5B4FC", "#818CF8", "#4F46E5"];
+    const heat = P.heat;
     const labels = window.Focus.Stats.weekdayLabels(c.weekStartsOn);
     const out = [];
     out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`);
-    out.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="#FFFFFF"/>`);
+    out.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="${esc(P.paper)}"/>`);
     // month labels
     (grid.monthAtWeek || []).forEach((m, wi) => {
       if (!m) return;
@@ -311,10 +339,10 @@
       if (prev && prev.month === m.month) return;
       const x = left + wi * (cell + gap);
       if (wi > nW - 4) return;
-      out.push(`<text x="${r2(x)}" y="10" font-family="${FONT}" font-size="6.8" fill="#64748B">${esc(m.label)}</text>`);
+      out.push(`<text x="${r2(x)}" y="10" font-family="${FONT}" font-size="6.8" fill="${esc(P.muted)}">${esc(m.label)}</text>`);
     });
     labels.forEach((lb, di) => {
-      out.push(`<text x="${left - 5}" y="${r2(top + di * (cell + gap) + cell - 1.4)}" text-anchor="end" font-family="${FONT}" font-size="6.1" fill="#64748B">${esc(lb)}</text>`);
+      out.push(`<text x="${left - 5}" y="${r2(top + di * (cell + gap) + cell - 1.4)}" text-anchor="end" font-family="${FONT}" font-size="6.1" fill="${esc(P.muted)}">${esc(lb)}</text>`);
     });
     weeks.forEach((week, wi) => {
       (week || []).forEach((day, di) => {
@@ -323,21 +351,21 @@
         const y = top + di * (cell + gap);
         const active = Number(day.workouts) > 0;
         const fill = active ? heat[clamp(Math.max(1, Number(day.level) || 0), 1, 5)] : heat[0];
-        out.push(`<rect x="${r2(x)}" y="${r2(y)}" width="${r2(cell)}" height="${r2(cell)}" rx="1.4" fill="${fill}"/>`);
+        out.push(`<rect x="${r2(x)}" y="${r2(y)}" width="${r2(cell)}" height="${r2(cell)}" rx="1.4" fill="${esc(fill)}"/>`);
       });
     });
     const ly = height - 9;
-    out.push(`<text x="${left}" y="${ly + 2}" font-family="${FONT}" font-size="6.8" fill="#64748B">No activity</text>`);
+    out.push(`<text x="${left}" y="${ly + 2}" font-family="${FONT}" font-size="6.8" fill="${esc(P.muted)}">No activity</text>`);
     let lx = left + 46;
-    out.push(`<rect x="${lx}" y="${ly - 6}" width="7" height="7" rx="1.4" fill="${heat[0]}"/>`);
+    out.push(`<rect x="${lx}" y="${ly - 6}" width="7" height="7" rx="1.4" fill="${esc(heat[0])}"/>`);
     lx += 11;
-    out.push(`<text x="${lx}" y="${ly + 2}" font-family="${FONT}" font-size="6.8" fill="#64748B">Less</text>`);
+    out.push(`<text x="${lx}" y="${ly + 2}" font-family="${FONT}" font-size="6.8" fill="${esc(P.muted)}">Less</text>`);
     lx += 21;
     for (let level = 1; level <= 5; level++) {
-      out.push(`<rect x="${lx}" y="${ly - 6}" width="7" height="7" rx="1.4" fill="${heat[level]}"/>`);
+      out.push(`<rect x="${lx}" y="${ly - 6}" width="7" height="7" rx="1.4" fill="${esc(heat[level])}"/>`);
       lx += 10;
     }
-    out.push(`<text x="${lx + 1}" y="${ly + 2}" font-family="${FONT}" font-size="6.8" fill="#64748B">More</text>`);
+    out.push(`<text x="${lx + 1}" y="${ly + 2}" font-family="${FONT}" font-size="6.8" fill="${esc(P.muted)}">More</text>`);
     out.push("</svg>");
     return out.join("");
   }

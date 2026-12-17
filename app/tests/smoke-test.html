@@ -25,13 +25,13 @@
   <script src="../js/charts.js?v=27"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf/pdf-options.js?v=1"></script>
-<script src="../js/pdf/pdf-theme.js?v=1"></script>
-<script src="../js/pdf/pdf-loader.js?v=1"></script>
+<script src="../js/pdf/pdf-theme.js?v=2"></script>
+<script src="../js/pdf/pdf-loader.js?v=2"></script>
 <script src="../js/pdf/pdf-report-data.js?v=1"></script>
-<script src="../js/pdf/pdf-charts.js?v=1"></script>
-<script src="../js/pdf/pdf-layout.js?v=1"></script>
-<script src="../js/pdf/pdf-document.js?v=1"></script>
-<script src="../js/pdf.js?v=2"></script>
+<script src="../js/pdf/pdf-charts.js?v=2"></script>
+<script src="../js/pdf/pdf-layout.js?v=2"></script>
+<script src="../js/pdf/pdf-document.js?v=2"></script>
+<script src="../js/pdf.js?v=3"></script>
 <script src="../js/ui/core.js?v=8"></script>
 <script src="../js/ui/shared/components.js?v=2"></script>
 <script src="../js/ui/shared/dialogs.js?v=2"></script>
@@ -41,7 +41,7 @@
 <script src="../js/ui/views/tools.js?v=3"></script>
 <script src="../js/ui/views/settings.js?v=2"></script>
 <script src="../js/ui/views/progress.js?v=6"></script>
-<script src="../js/ui/views/data.js?v=2"></script>
+<script src="../js/ui/views/data.js?v=3"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
   <script src="../js/ui/views/myworkouts.js?v=45"></script>
 <script src="../js/ui.js?v=45"></script>
@@ -555,9 +555,9 @@ function dump() {
     ok("pdf filename for single year", pdf.filename === "Focus-Annual-Report-2026.pdf", pdf.filename);
     const pdfHead = new TextDecoder("latin1").decode(new Uint8Array(await pdf.blob.slice(0, 8).arrayBuffer()));
     ok("pdf blob starts with PDF header", /^%PDF-\d\.\d/.test(pdfHead), pdfHead);
-    ok("pdf structure has pages, ToC, bookmarks and Roboto",
+    ok("pdf structure has pages, ToC, bookmarks and Barlow",
       pdf.debug && pdf.debug.pages >= 8 && pdf.debug.hasOutline && pdf.debug.hasToc &&
-      pdf.debug.fonts.some((f) => /Roboto/.test(f)),
+      pdf.debug.fonts.some((f) => /Barlow/.test(f)),
       "pages=" + (pdf.debug && pdf.debug.pages) + " fonts=" + (pdf.debug && pdf.debug.fonts.join(",")));
     ok("pdf default export excludes the detailed workout log",
       pdf.debug && pdf.debug.options.includeWorkoutLog === false && pdf.debug.model.workoutLogRows === 0 &&
@@ -565,8 +565,8 @@ function dump() {
     ok("pdfmake is loaded lazily from local vendor files only",
       typeof window.pdfMake === "object" && Focus.PdfLoader.isReady() &&
       /\/app\/vendor\/pdfmake\/0\.3\.16\/pdfmake\.min\.js$/.test(Focus.PdfLoader.PDFMAKE_URL) &&
-      /\/app\/vendor\/pdfmake\/0\.3\.16\/vfs_fonts\.js$/.test(Focus.PdfLoader.VFS_URL),
-      Focus.PdfLoader.PDFMAKE_URL);
+      /\/app\/vendor\/pdfmake\/0\.3\.16\/fonts_barlow\.js$/.test(Focus.PdfLoader.FONTS_URL),
+      Focus.PdfLoader.PDFMAKE_URL + " + " + Focus.PdfLoader.FONTS_URL);
     ok("pdf runtime uses two cached local scripts",
       document.querySelectorAll("script[data-focus-pdf-lib]").length === 2 &&
       Array.from(document.querySelectorAll("script[data-focus-pdf-lib]")).every((s) => /\/app\/vendor\/pdfmake\/0\.3\.16\//.test(s.src)),
@@ -575,6 +575,36 @@ function dump() {
     ok("repeated pdf export works without reloading runtime",
       pdf2.blob && pdf2.blob.size > 1000 && document.querySelectorAll("script[data-focus-pdf-lib]").length === 2,
       "size=" + (pdf2.blob && pdf2.blob.size));
+    const prevCtheme = document.documentElement.getAttribute("data-ctheme");
+    const themeIds = ["ember", "focus-classic", "monokai", "pulse", "forest", "cyan"];
+    const themeAccents = {};
+    themeIds.forEach((id) => {
+      document.documentElement.setAttribute("data-ctheme", id);
+      const info = Focus.PdfTheme.refresh();
+      themeAccents[id] = Focus.PdfTheme.COLORS.accent;
+      ok("pdf theme resolves " + id,
+        info.id === id && info.source === "app-theme" &&
+        /^#[0-9A-F]{6}$/i.test(themeAccents[id]) &&
+        Focus.PdfTheme.COLORS.paper !== Focus.PdfTheme.COLORS.ink &&
+        Focus.PdfTheme.CHART.heat.length === 6,
+        id + " accent=" + themeAccents[id] + " paper=" + Focus.PdfTheme.COLORS.paper);
+    });
+    ok("pdf theme accents are distinct per app theme",
+      new Set(Object.values(themeAccents)).size === 6, JSON.stringify(themeAccents));
+    document.documentElement.setAttribute("data-ctheme", "cyan");
+    const pdfCyan = await Focus.Pdf.exportPdf({ year: 2026, debug: true });
+    ok("pdf export follows the active app color theme",
+      pdfCyan.debug && pdfCyan.debug.theme && pdfCyan.debug.theme.id === "cyan" &&
+      Focus.PdfTheme.COLORS.accent === "#0D718D" &&
+      Focus.PdfTheme.COLORS.dark === "#0B1D25" &&
+      Focus.PdfTheme.CHART.workouts === "#0D718D",
+      JSON.stringify({ theme: pdfCyan.debug && pdfCyan.debug.theme, accent: Focus.PdfTheme.COLORS.accent, dark: Focus.PdfTheme.COLORS.dark }));
+    if (prevCtheme == null) document.documentElement.removeAttribute("data-ctheme");
+    else document.documentElement.setAttribute("data-ctheme", prevCtheme);
+    const pdfRestored = await Focus.Pdf.exportPdf({ year: 2026, debug: true });
+    ok("pdf export returns to the previous app theme",
+      pdfRestored.debug && pdfRestored.debug.theme && pdfRestored.debug.theme.id === (prevCtheme || "ember"),
+      JSON.stringify(pdfRestored.debug && pdfRestored.debug.theme));
     await Focus.Store.addWorkout({ date: "2025-03-15", type: "Other", calories: 500 });
     const pdfC = await Focus.Pdf.exportPdf({ year: 2026, compareYear: 2025, debug: true });
     ok("pdf with comparison builds",

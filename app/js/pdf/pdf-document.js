@@ -9,6 +9,9 @@
   function build(report) {
     const Focus = window.Focus;
     const S = Focus.Stats;
+    // Resolve the app's current color theme before reading the palette so
+    // every export matches the theme in use at export time.
+    Focus.PdfTheme.refresh();
     const C = Focus.PdfTheme.COLORS;
     const TY = Focus.PdfTheme.TYPE;
     const SP = Focus.PdfTheme.SPACE;
@@ -30,9 +33,10 @@
           widths: ["*"],
           body: [[{
             stack: [
-              { text: "FOCUS  /  WORKOUT & FITNESS TRACKER", fontSize: 8.5, bold: true, color: C.accent2, characterSpacing: 1.4, margin: [0, 0, 0, 18] },
-              { text: String(year), fontSize: 54, bold: true, color: C.white, margin: [0, 0, 0, 2] },
-              { text: meta.title, fontSize: 23, bold: true, color: C.white, margin: [0, 0, 0, 8] },
+              { canvas: [{ type: "line", x1: 0, y1: 0, x2: 64, y2: 0, lineWidth: 2.4, lineColor: C.coverAccent }], margin: [0, 0, 0, 14] },
+              { text: "FOCUS  /  WORKOUT & FITNESS TRACKER", font: TY.displayFont, fontSize: 8.5, bold: true, color: C.coverAccent, characterSpacing: 1.4, margin: [0, 0, 0, 18] },
+              { text: String(year), font: TY.displayFont, fontSize: 54, bold: true, color: C.coverText, margin: [0, 0, 0, 2] },
+              { text: meta.title, font: TY.displayFont, fontSize: 23, bold: true, color: C.coverText, margin: [0, 0, 0, 8] },
               { text: meta.description, fontSize: 9.5, color: C.coverMuted, lineHeight: 1.35 }
             ],
             fillColor: C.dark,
@@ -205,7 +209,7 @@
           width: CW,
           height: 168,
           labels: t.weekdayDistribution.map((d) => d.short),
-          series: [{ name: "Sessions", values: t.weekdayDistribution.map((d) => d.workouts), color: CH.accent }],
+          series: [{ name: "Sessions", values: t.weekdayDistribution.map((d) => d.workouts), color: CH.workouts }],
           valueFormatter: (v) => String(Math.round(v)),
           showValues: true
         });
@@ -244,7 +248,7 @@
         subtitle: a.isCurrentYear ? "Elapsed months through " + fmtDate(meta.generatedISO) : "Full calendar year " + year,
         svg: G.barChart({
           width: CW, height: 172, labels,
-          series: [{ name: "Workouts", values: elapsedMonths.map((x) => x.workouts), color: CH.accent }],
+          series: [{ name: "Workouts", values: elapsedMonths.map((x) => x.workouts), color: CH.workouts }],
           valueFormatter: (v) => String(Math.round(v)), showValues: true
         }),
         caption: workoutCaption,
@@ -260,7 +264,7 @@
           subtitle: "Minutes from workouts with a valid duration · months with no recorded duration appear as gaps",
           svg: G.barChart({
             width: CW, height: 160, labels,
-            series: [{ name: "Minutes", values: elapsedMonths.map((x) => x.duration.total), color: CH.accent2 }],
+            series: [{ name: "Minutes", values: elapsedMonths.map((x) => x.duration.total), color: CH.duration }],
             valueFormatter: (v) => S.fmtDuration(v)
           }),
           caption: cap,
@@ -281,7 +285,7 @@
           subtitle: "kcal from workouts with a valid calorie value · months without valid values appear as gaps",
           svg: G.barChart({
             width: CW, height: 160, labels,
-            series: [{ name: "kcal", values: elapsedMonths.map((x) => x.calories.total), color: CH.positive }],
+            series: [{ name: "kcal", values: elapsedMonths.map((x) => x.calories.total), color: CH.calories }],
             valueFormatter: (v) => S.fmtNum(v)
           }),
           caption: cap,
@@ -381,7 +385,7 @@
             width: CW,
             height: 164,
             labels: a.weekdayDistribution.map((d) => d.short),
-            series: [{ name: "Sessions", values: a.weekdayDistribution.map((d) => d.workouts), color: CH.accent2 }],
+            series: [{ name: "Sessions", values: a.weekdayDistribution.map((d) => d.workouts), color: CH.workouts }],
             valueFormatter: (v) => String(Math.round(v)),
             showValues: true
           }),
@@ -567,8 +571,8 @@
           height: 176,
           labels,
           series: [
-            { name: String(cmp.yearA), values: cmp.months.map((m) => m.a.workouts), color: CH.accent },
-            { name: String(cmp.yearB), values: cmp.months.map((m) => m.b.workouts), color: CH.accent2 }
+            { name: String(cmp.yearA), values: cmp.months.map((m) => m.a.workouts), color: CH.workouts },
+            { name: String(cmp.yearB), values: cmp.months.map((m) => m.b.workouts), color: CH.compareB }
           ],
           valueFormatter: (v) => String(Math.round(v))
         }),
@@ -584,8 +588,8 @@
           height: 160,
           labels,
           series: [
-            { name: String(cmp.yearA), values: cmp.months.map((m) => m.cumA.workouts), color: CH.accent },
-            { name: String(cmp.yearB), values: cmp.months.map((m) => m.cumB.workouts), color: CH.accent2 }
+            { name: String(cmp.yearA), values: cmp.months.map((m) => m.cumA.workouts), color: CH.workouts },
+            { name: String(cmp.yearB), values: cmp.months.map((m) => m.cumB.workouts), color: CH.compareB }
           ],
           valueFormatter: (v) => S.fmtNum(v)
         }),
@@ -781,7 +785,7 @@
     if (includeToc) {
       content.push({
         stack: [
-          { text: "Contents", fontSize: 24, bold: true, color: C.ink, margin: [0, 8, 0, 4] },
+          { text: "Contents", font: TY.displayFont, fontSize: 24, bold: true, color: C.ink, margin: [0, 8, 0, 4] },
           { text: "Annual Performance Report · " + year, fontSize: 9.5, color: C.muted, margin: [0, 0, 0, 16] },
           {
             toc: {
@@ -845,7 +849,7 @@
           stack: [
             {
               columns: [
-                { text: "FOCUS", fontSize: 8, bold: true, color: C.accent, characterSpacing: 1.1 },
+                { text: "FOCUS", font: TY.displayFont, fontSize: 8, bold: true, color: C.accent, characterSpacing: 1.1 },
                 { text: "Annual Performance Report · " + year, fontSize: 7.5, color: C.muted, alignment: "center" },
                 { text: "Local report", fontSize: 7.5, color: C.faint, alignment: "right" }
               ]

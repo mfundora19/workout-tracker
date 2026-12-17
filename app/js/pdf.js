@@ -40,11 +40,15 @@
       const f = m[1].replace(/^\/+/, "");
       if (f && !seen.has(f)) { seen.add(f); fonts.push(f); }
     }
+    const theme = window.Focus.PdfTheme && window.Focus.PdfTheme.THEME
+      ? { id: window.Focus.PdfTheme.THEME.id, name: window.Focus.PdfTheme.THEME.name, source: window.Focus.PdfTheme.THEME.source }
+      : null;
     return {
       pages,
       bytes: blob.size,
       pdfHeader: text.slice(0, 8),
       fonts,
+      theme,
       hasOutline: /\/Outlines\b/.test(text),
       hasToc: !!(docDefinition.content && JSON.stringify(docDefinition.content).indexOf('"toc"') !== -1),
       filename,

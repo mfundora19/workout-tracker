@@ -16,23 +16,28 @@
     return "";
   })();
   const PDFMAKE_URL = BASE + "app/vendor/pdfmake/" + VERSION + "/pdfmake.min.js";
-  const VFS_URL = BASE + "app/vendor/pdfmake/" + VERSION + "/vfs_fonts.js";
+  const FONTS_URL = BASE + "app/vendor/pdfmake/" + VERSION + "/fonts_barlow.js";
   let loading = null;
 
   function vfsKeys() {
     const pm = window.pdfMake;
     if (!pm) return [];
-    // pdfmake 0.3.16's vfs_fonts.js declares `var vfs` and registers it with
-    // addVirtualFileSystem; newer/custom builds may expose it on pdfMake.
+    // fonts_barlow.js registers its files with addVirtualFileSystem and keeps
+    // a reference on window.FocusPdfFonts; pdfmake may also expose the VFS.
     const vfs = pm.vfs || pm.virtualfs || pm.virtualFileSystem ||
-      (window.vfs && typeof window.vfs === "object" ? window.vfs : null);
+      (window.vfs && typeof window.vfs === "object" ? window.vfs : null) ||
+      (window.FocusPdfFonts && typeof window.FocusPdfFonts === "object" ? window.FocusPdfFonts : null);
     return vfs && typeof vfs === "object" ? Object.keys(vfs) : [];
   }
 
   function fontsReady() {
     const pm = window.pdfMake;
     if (!pm || typeof pm.createPdf !== "function") return false;
-    return vfsKeys().some((k) => /Roboto-Regular\.ttf$/i.test(k));
+    const keys = vfsKeys();
+    const hasFiles = keys.some((k) => /Barlow-Regular\.ttf$/i.test(k)) &&
+      keys.some((k) => /Barlow-Bold\.ttf$/i.test(k));
+    const hasFonts = !!(pm.fonts && pm.fonts.Barlow && pm.fonts.BarlowDisplay);
+    return hasFiles && hasFonts;
   }
 
   function isReady() {
@@ -72,10 +77,10 @@
       if (!window.pdfMake || typeof window.pdfMake.createPdf !== "function") {
         throw new Error("pdfmake runtime did not initialize");
       }
-      await loadScript(VFS_URL, "pdfmake-vfs");
+      await loadScript(FONTS_URL, "pdfmake-fonts");
       if (!isReady()) {
         const keys = vfsKeys();
-        throw new Error("pdfmake fonts did not initialize" + (keys.length ? " (missing Roboto-Regular.ttf)" : " (empty font VFS)"));
+        throw new Error("pdfmake fonts did not initialize" + (keys.length ? " (missing Barlow fonts)" : " (empty font VFS)"));
       }
       return window.pdfMake;
     })().catch((e) => {
@@ -89,7 +94,7 @@
   window.Focus.PdfLoader = {
     VERSION,
     PDFMAKE_URL,
-    VFS_URL,
+    FONTS_URL,
     ensureRuntime,
     isReady
   };
