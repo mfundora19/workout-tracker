@@ -45,7 +45,7 @@
   <script src="../js/ui/views/analytics.js?v=4"></script>
   <script src="../js/ui/views/myworkouts.js?v=50"></script>
 <script src="../js/ui.js?v=45"></script>
-<script src="../js/pwa.js?v=1"></script>
+<script src="../js/pwa.js?v=2"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
 const out = document.getElementById("out");
@@ -3563,12 +3563,13 @@ function dump() {
     // --- PWA registration guardrails + About offline status ---
     ok("PWA module exposes registration API", !!(Focus.Pwa && typeof Focus.Pwa.init === "function" && typeof Focus.Pwa.canRegister === "function"));
     const swStub = { serviceWorker: { register() {} } };
-    ok("PWA registers on an HTTPS secure context", Focus.Pwa.canRegister({ protocol: "https:", isSecureContext: true }, swStub) === true);
-    ok("PWA registers on secure localhost HTTP", Focus.Pwa.canRegister({ protocol: "http:", isSecureContext: true }, swStub) === true);
-    ok("PWA skips file:// pages", Focus.Pwa.canRegister({ protocol: "file:", isSecureContext: true }, swStub) === false);
-    ok("PWA skips insecure HTTP", Focus.Pwa.canRegister({ protocol: "http:", isSecureContext: false }, swStub) === false);
-    ok("PWA skips browsers without serviceWorker", Focus.Pwa.canRegister({ protocol: "https:", isSecureContext: true }, {}) === false);
-    ok("PWA skips non-web protocols", Focus.Pwa.canRegister({ protocol: "chrome-extension:", isSecureContext: true }, swStub) === false);
+    ok("PWA registers on an HTTPS secure context", Focus.Pwa.canRegister({ protocol: "https:" }, swStub, true) === true);
+    ok("PWA registers on secure localhost HTTP", Focus.Pwa.canRegister({ protocol: "http:" }, swStub, true) === true);
+    ok("PWA skips file:// pages", Focus.Pwa.canRegister({ protocol: "file:" }, swStub, true) === false);
+    ok("PWA skips insecure HTTP", Focus.Pwa.canRegister({ protocol: "http:" }, swStub, false) === false);
+    ok("PWA skips browsers without serviceWorker", Focus.Pwa.canRegister({ protocol: "https:" }, {}, true) === false);
+    ok("PWA skips non-web protocols", Focus.Pwa.canRegister({ protocol: "chrome-extension:" }, swStub, true) === false);
+    ok("PWA reads the live secure-context flag correctly", typeof window.isSecureContext === "boolean" && Focus.Pwa.canRegister() === (window.isSecureContext === true), "secure=" + window.isSecureContext + " can=" + Focus.Pwa.canRegister());
     Focus.UI.state.settingsTab = "about";
     Focus.UI.renderSettings();
     ok("About shows the PWA offline status", document.getElementById("settingsBody").textContent.includes("Offline") && document.getElementById("settingsBody").textContent.includes(Focus.Pwa.offlineStatusText()), document.getElementById("settingsBody").textContent.replace(/\s+/g, " ").slice(0, 160));
