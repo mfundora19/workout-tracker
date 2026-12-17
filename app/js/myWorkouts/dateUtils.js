@@ -80,6 +80,15 @@
     return mondayIndexOf(todayISO());
   }
 
+  /** ISO date of a Monday-first day index (0 = Monday … 6 = Sunday)
+   *  in the week that contains `today` (local date, default today). */
+  function dayDateISO(dayIndex, today) {
+    const t = validISO(today) ? today : todayISO();
+    const idx = Number(dayIndex);
+    if (!(idx >= 0 && idx <= 6)) return null;
+    return addDays(t, idx - mondayIndexOf(t));
+  }
+
   var api = {
     parse: parse, toISO: toISO, todayISO: todayISO, addDays: addDays,
     validISO: validISO, daysInMonth: daysInMonth,
@@ -87,6 +96,7 @@
     weekStartOf: weekStartOf, weekIdOf: weekIdOf, currentWeekId: currentWeekId,
     weekRangeOf: weekRangeOf, isSameWeek: isSameWeek,
     mondayIndexOf: mondayIndexOf, todayDayIndex: todayDayIndex,
+    dayDateISO: dayDateISO,
     DAY_NAMES: DAY_NAMES, DAY_SHORT: DAY_SHORT
   };
 
