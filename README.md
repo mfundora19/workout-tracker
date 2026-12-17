@@ -12,7 +12,7 @@
 > body measurements and yearly progress — all on your own computer, with no
 > accounts, no cloud and no internet needed.
 
-**No installation. No accounts. No tracking.** Just open the file and train. 🔥
+**No installation. No accounts. No tracking.** Open the local file, or use the hosted HTTPS version and optionally install it as an app. 🔥
 
 ✨ [Features](#-features) · 🚀 [Getting started](#-getting-started) · 💾 [Data & Backups](#-data--backups) · 🔒 [Privacy](#-privacy) · 📖 [Guides](#how-workouts-work)
 
@@ -40,18 +40,44 @@
 
 ## 🚀 Getting started
 
+### Option 1 — Local copy (`file://`)
+
 1. Put the folder anywhere you like (laptop, desktop, USB stick).
 2. Double-click **`index.html`** — it opens in Chrome, Edge, Firefox or Safari.
 3. Start training. No server, no build step, no terminal, no install.
 
-> 💡 Keep the folder somewhere permanent: your data lives in the
-> browser alongside it. Before moving computers or clearing browser data,
-> export a backup (see below) and import it on the other side.
+The local copy skips Service Worker registration and works as before.
+
+### Option 2 — Hosted HTTPS web app (PWA)
+
+1. Serve this repository from any static HTTPS host (Cloudflare Pages
+   compatible, no build step, no backend) and open the HTTPS address in a
+   modern browser. The service worker and installable app need HTTPS;
+   `localhost` also works for development.
+2. The first visit downloads the app and caches its files. After that Focus
+   opens and works offline, including exports and reports, even after
+   closing the browser or losing the connection.
+3. Installing it as an app is optional (browser install menu/icon).
+4. When a newer version is published, a small **New version ready** notice
+   offers **Later** or **Reload**; updates never interrupt a session or touch
+   your data.
+
+> 💡 Your workouts, measurements and settings stay in your browser's IndexedDB
+> on this device. Each address/browser has separate storage: the local
+> `file://` copy, a hosted HTTPS domain and another browser/device do not
+> sync automatically. To move data, use **Data → Export JSON backup** and
+> **Import** on the other side.
+>
+> 📖 Technical details, cache rules and deployment checklist:
+> [`app/docs/PWA-OFFLINE.md`](app/docs/PWA-OFFLINE.md).
 
 ## 💾 Data & backups
 
-Everything lives in your browser's **IndexedDB** — a real local database.
-Every change saves automatically and nothing is ever sent anywhere.
+Everything lives in your browser's **IndexedDB** — a real local database on
+this device. Every change saves automatically and nothing is ever sent
+anywhere, online or offline. Keep the folder/address stable: browser storage
+is separate for `file://` vs HTTPS, different domains and different browser
+profiles, so export a backup before moving or clearing browser data.
 
 - 📦 **Backup:** Data → Export JSON backup. This restores *everything*.
 - 📥 **Restore:** Data → Import JSON backup. Imports only add or update — they never delete.
@@ -80,10 +106,12 @@ maintenance guide.
 
 ## 🔒 Privacy
 
-**Focus never sends data anywhere.** No analytics, no telemetry, no external
-requests — the entire app (including the Excel and PDF libraries and every
-chart) is bundled in this folder and runs from your own files. Disconnect the
-internet completely and everything keeps working.
+**Focus never sends data anywhere.** No accounts, analytics, telemetry or
+external requests — the entire app (including the Excel and PDF libraries and
+every chart) is bundled in this folder. The hosted version downloads these
+same static files from your host and caches them for offline use; personal
+records stay in your browser's IndexedDB and are never uploaded. Disconnect
+the internet completely after the first load and everything keeps working.
 
 ---
 
@@ -127,10 +155,12 @@ internet completely and everything keeps working.
 
 ## Privacy
 
-**Focus never sends data anywhere.** No analytics, no telemetry, no external
-requests — the entire app (including the Excel and PDF libraries and every
-chart) is bundled in this folder and runs from your own files. Disconnect the
-internet completely and everything keeps working.
+**Focus never sends data anywhere.** No accounts, analytics, telemetry or
+external requests — the entire app (including the Excel and PDF libraries and
+every chart) is bundled in this folder. The hosted version downloads these
+same static files from your host and caches them for offline use; personal
+records stay in your browser's IndexedDB and are never uploaded. Disconnect
+the internet completely after the first load and everything keeps working.
 
 ---
 
@@ -196,11 +226,14 @@ calories by overwriting a day cell in a yearly grid, so the import assumed:
 - [x] Dark / light / system mode plus six color themes (remembered between sessions); ambient glows, card highlights and chart draw-ins turn off with the toggle or reduced motion
 - [x] Close the browser, reopen `index.html` → data is still there
 - [x] Works with the network cable unplugged
+- [x] Hosted HTTPS PWA: first visit caches the shell, offline reload/navigation/records/exports work, update waits for Reload and keeps data (`app/scripts/run-pwa-test.mjs`)
+- [x] Local `file://` copy skips the Service Worker and still uses IndexedDB
 
 A repeatable automated smoke test lives at `app/tests/smoke-test.html` — open
 it in a browser and it prints pass/fail for dozens of checks against the core
-logic, including the exact Excel round-trip. Exports and imports live in the
-**`app/data/`** folder — see `app/data/README.md`.
+logic, including the exact Excel round-trip. The PWA/offline browser test is
+`app/scripts/run-pwa-test.mjs` (see `app/docs/PWA-OFFLINE.md`). Exports and
+imports live in the **`app/data/`** folder — see `app/data/README.md`.
 
 ### UI architecture
 
@@ -239,6 +272,8 @@ not per view.
 ```
 WorkoutTracker/
 ├── index.html  ← open this
+├── manifest.webmanifest   ← PWA manifest (relative paths, local icons)
+├── sw.js                  ← Service Worker: offline app shell cache + safe cleanup
 ├── README.md
 ├── LICENSE
 ├── app/                    ← everything else lives here
@@ -251,6 +286,7 @@ WorkoutTracker/
 │   │   ├── exercise-library.js ← starter exercises and Cindy Challenge group
 │   │   ├── myWorkouts/     ← My Workouts domain (models, validation, service, dates)
 │   │   ├── onboarding.js   ← first-run tour
+│   │   ├── pwa.js          ← Service Worker registration, update notice, storage helpers
 │   │   ├── excel.js        ← .xlsx/.csv import & export (styled workbook)
 │   │   ├── pdf.js          ← PDF export orchestrator (pdfmake)
 │   │   ├── pdf/            ← report options, theme, loader, data model, charts, layout, document + README
@@ -270,13 +306,16 @@ WorkoutTracker/
 │   │   └── xlsx.full.min.js ← SheetJS
 │   ├── vendor/pdfmake/0.3.16/ ← pinned local pdfmake runtime + Barlow fonts + licenses
 │   ├── shortcut-icon.ico   ← app icon (browser tab favicon + desktop shortcut)
+│   ├── icons/              ← local PWA icons (192, 512, maskable, apple-touch, SVG source)
 │   ├── screenshots/        ← images used in this README
 │   └── tests/              ← optional automated checks
 │       └── smoke-test.html
 │   ├── tools/              ← development tools
 │   │   └── bump-version.py ← auto-bumps the app version after changes
 │   ├── scripts/            ← development scripts
-│   │   └── run-smoke.mjs   ← headless smoke-test runner
+│   │   ├── run-smoke.mjs   ← headless smoke-test runner
+│   │   ├── run-pwa-test.mjs ← headless offline/update/file:// PWA check
+│   │   └── quick-check.mjs ← syntax, ?v refs, manifest + precache validation
 │   ├── data/               ← keep your Excel/JSON exports & imports here
 │   └── docs/               ← section guides & planning notes
 ```

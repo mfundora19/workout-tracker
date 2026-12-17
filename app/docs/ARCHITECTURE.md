@@ -6,13 +6,17 @@ no dependencies, offline-first. Private file rules live in `AGENTS.md`.
 ## Entry point and boot order
 
 1. `index.html` — shell, sidebar, sections (`section.view`, all but one `hidden`).
+   Head links: favicon, `manifest.webmanifest`, apple-touch icon, theme-color.
    Head snippet reads `localStorage["focus:prefs"]` and sets theme attrs pre-paint.
-   One CSS link: `app/css/app.css?v=N`. Then blocking classic scripts, then
-   `app.js` calls `boot()`.
+   One CSS link: `app/css/app.css?v=N`. Then blocking classic scripts (including
+   `app/js/pwa.js` before `app.js`), then `app.js` calls `boot()`.
 2. `app/js/app.js` → `boot()` (line ~136): `Focus.Store.init()` →
    `seedIfNeeded()` → `initTheme/initNav/initYearControl/initQuickAdd/
    initGlobalDelegation` → `showView(dashboard)` → reminder timer →
+   `Focus.Pwa.init()` (non-blocking SW registration; skipped on `file://`) →
    onboarding `setTimeout(600)`. Storage-blocked tabs get a notice, not a hang.
+   Offline/PWA architecture, cache rules and update lifecycle live in
+   `app/docs/PWA-OFFLINE.md`; `sw.js` at the repo root owns the app-shell cache.
 3. `Focus.Store.init()` (`store.js`): `openDB()` (v3, `focus-tracker`), then one
    parallel `Promise.all` of `getAll(workouts, measurements, rests)` +
    `loadSettings()` + `loadMwRecords()`. Then idempotent normalize/migrate
@@ -32,8 +36,9 @@ no dependencies, offline-first. Private file rules live in `AGENTS.md`.
 | `Charts` | `app/js/charts.js` (hand-rolled SVG, no lib) |
 | `MyWorkouts`, `MyWorkoutsModels`, `MyWorkoutsValidation`, `MyWorkoutsDates` | `app/js/myWorkouts/*`, `app/js/ui/views/myworkouts.js` |
 | `Excel`, `Pdf` (+ `PdfOptions`, `PdfTheme`, `PdfLoader`, `PdfReportData`, `PdfCharts`, `PdfLayout`, `PdfDocument`), `Onboarding` | `excel.js`, `pdf.js`, `pdf/*`, `onboarding.js` (Driver.js vendored) |
+| `Pwa` | `app/js/pwa.js` (SW registration, update notice, optional storage protection) + root `sw.js` (app-shell cache) |
 
-Heavy vendor libs (`app/lib/xlsx*`, `app/vendor/pdfmake/0.3.16/*`, `seed-data.js`) load lazily via `Focus.App.ensureLibs()` / `Focus.PdfLoader` — never add them to `index.html`. PDF modules are lazy-loaded by `data.js` when the Data view opens; pdfmake itself loads only on export confirmation.
+Heavy vendor libs (`app/lib/xlsx*`, `app/vendor/pdfmake/0.3.16/*`, `seed-data.js`) load lazily via `Focus.App.ensureLibs()` / `Focus.PdfLoader` — never add them to `index.html`. PDF modules are lazy-loaded by `data.js` when the Data view opens; pdfmake itself loads only on export confirmation. Every lazy URL used offline must stay in `sw.js` `PRECACHE` with its exact `?v=`; bump `CACHE_VERSION` when any cached file changes.
 
 ## Data: in-memory write-through cache
 
@@ -66,15 +71,20 @@ Heavy vendor libs (`app/lib/xlsx*`, `app/vendor/pdfmake/0.3.16/*`, `seed-data.js
 ## Cache-busting (`?v=`)
 
 `index.html` script tags and `app/css/app.css` `@import`s carry `?v=N`.
-When you edit a file, bump ONLY that file's `?v`. Bump all together only on
-a coordinated release. Run `quick-check.mjs` to catch stale refs.
+When you edit a file, bump ONLY that file's `?v`, update the matching
+`PRECACHE` entry in `sw.js`, and bump `sw.js` `CACHE_VERSION`. Run
+`quick-check.mjs` to catch stale refs and precache omissions.
 
 ## Checks
 
 - Fast pre-check (seconds, no browser): `"$FREEBUFF_BUN" app/scripts/quick-check.mjs`
-  Builds changed JS, verifies every `?v` ref resolves to a real file.
+  Builds changed JS, verifies every `?v` ref resolves to a real file, and
+  validates the manifest, icons and `sw.js` `PRECACHE` coverage.
 - Full suite (Windows + Chrome, ~1-2 min): `"$FREEBUFF_BUN" app/scripts/run-smoke.mjs`
-  Must be green (`810 PASS, 0 FAIL` scale) before each commit.
+  Must be green (`fail=0`) before each commit.
+- PWA browser check (Windows + Chrome): `"$FREEBUFF_BUN" app/scripts/run-pwa-test.mjs`
+  Tests first visit, offline operation, server outage, update lifecycle and
+  `file://` startup. See `app/docs/PWA-OFFLINE.md`.
 - Order: quick-check after every edit, smoke suite before each commit.
 
 ## Perf notes (measured scale: hundreds–low-thousands of records)
@@ -84,4 +94,4 @@ a coordinated release. Run `quick-check.mjs` to catch stale refs.
 - Renders are O(history) in-memory passes. Share one aggregate per render
   (e.g. one `dayAggregates` for calendar+dashboard) instead of recomputing
   per month/chart. No pagination/virtualization — unjustified at this scale.
-- No service workers, no Web Workers, no new deps without measured need.
+- One small Service Worker (`sw.js`, native Cache API) serves only the static app shell; no Web Workers, no new deps without measured need.
