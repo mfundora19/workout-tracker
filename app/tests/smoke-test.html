@@ -43,7 +43,7 @@
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=4"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=45"></script>
+  <script src="../js/ui/views/myworkouts.js?v=46"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -1402,11 +1402,20 @@ function dump() {
     ok("another permanent item added", mwAdd2.ok && MW.templateDay(mwP5.plan.id, 1).items.length === 3);
     const mwSecondId = MW.templateDay(mwP5.plan.id, 1).items[1].itemId;
     Focus.UI.mwOpenDayMove(mwP5.plan.id, 1, mwSecondId, -1, 1, "MW5 Press");
-    document.getElementById("mwDayMoveForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    ok("moving an entry opens no dialog and asks no confirmation",
+      document.getElementById("modalBackdrop").hidden === true && !document.getElementById("mwDayMoveForm"));
     await mwWait();
-    const mwEffDay1 = MW.effectiveDay(mwP5.plan.id, 1).day;
-    ok("unchecked move reorders the effective week only",
-      mwEffDay1.items[0].itemId === mwSecondId && MW.templateDay(mwP5.plan.id, 1).items[0].itemId === mwExItemId);
+    ok("a move on a plain day reorders the plan template right away",
+      MW.templateDay(mwP5.plan.id, 1).items[0].itemId === mwSecondId &&
+      MW.planDayOverrides(mwP5.plan.id, MW.weekIdNow(), 1).length === 0);
+    // a move on a day with current-week tweaks stays in the week
+    await MW.saveDayMutation(mwP5.plan.id, 1, { op: "set-notes", payload: { notes: "temp" }, target: "day" }, false);
+    Focus.UI.mwOpenDayMove(mwP5.plan.id, 1, mwSecondId, 1, 0, "MW5 Press");
+    await mwWait();
+    ok("a move on a day with tweaks reorders this week only and keeps the template",
+      MW.effectiveDay(mwP5.plan.id, 1).day.items[1].itemId === mwSecondId &&
+      MW.templateDay(mwP5.plan.id, 1).items[0].itemId === mwSecondId &&
+      MW.planDayOverrides(mwP5.plan.id, MW.weekIdNow(), 1).length === 2);
     // rest over training asks for confirmation, then applies temporarily
     Focus.UI.mwOpenDayRest(mwP5.plan.id, 0, true);
     document.getElementById("mwDayRestForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));

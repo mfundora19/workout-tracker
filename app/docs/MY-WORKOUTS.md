@@ -135,6 +135,11 @@ flag and notes; empty days are allowed.
   that day stay visible as highlighted `✓ Added` rows; clicking one removes it
   from that day and removes the highlight. The service rejects a duplicate
   group in one day with `PLAN_GROUP_DUPLICATE`.
+- Entries in a day move freely with the ↑/↓ arrows: the move applies
+  immediately with no dialog and no confirmation. A day without
+  current-week tweaks updates the plan template; a day with tweaks keeps the
+  move in the current week so those tweaks stay intact. Removing an entry
+  still opens a confirmation dialog with the scope checkbox.
 - Group copies can be customized per plan: replace/add/remove/reorder
   exercises and edit sets, reps/duration and weight — the reusable group and
   every other plan stay untouched. Row actions use icons (`↑`, `↓`, trash)
