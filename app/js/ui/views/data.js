@@ -22,7 +22,17 @@
    * injection pattern as Focus.App.ensureLibs; local files, fully offline.
    * Export buttons only exist in this view, so the load starts before the
    * user can click them. */
-  var DATA_WRAPPER_URLS = ["app/js/excel.js", "app/js/pdf.js"];
+  var DATA_WRAPPER_URLS = [
+    "app/js/excel.js",
+    "app/js/pdf/pdf-options.js?v=1",
+    "app/js/pdf/pdf-theme.js?v=1",
+    "app/js/pdf/pdf-loader.js?v=1",
+    "app/js/pdf/pdf-report-data.js?v=1",
+    "app/js/pdf/pdf-charts.js?v=1",
+    "app/js/pdf/pdf-layout.js?v=1",
+    "app/js/pdf/pdf-document.js?v=1",
+    "app/js/pdf.js?v=2"
+  ];
   var dataWrappersLoading = null;
   function dataWrappersReady() {
     return !!(window.Focus && window.Focus.Excel && window.Focus.Pdf);
@@ -190,7 +200,7 @@
     };
     openModal(`
       <h2>Export PDF report</h2>
-      <p class="modal-sub">A clean, printable annual report — generated locally on this device.</p>
+      <p class="modal-sub">A polished annual performance report — generated locally on this device.</p>
       <div class="pdf-opts">
         <label>Report year
           <select id="pdfYear" class="select">${years.map((y) => `<option value="${y}" ${y === cur ? "selected" : ""}>${y}</option>`).join("")}</select>
@@ -202,7 +212,11 @@
           </select>
         </label>
       </div>
-      <p class="modal-sub" style="color:var(--text-faint)">The comparison section only appears when that year has data.</p>
+      <label class="pdf-opt-check" for="pdfWorkoutLog">
+        <input type="checkbox" id="pdfWorkoutLog">
+        <span><b>Include detailed workout log</b><small>Chronological sessions with date, type, duration and calories. Personal notes are never included.</small></span>
+      </label>
+      <p class="modal-sub" style="color:var(--text-faint)">The comparison section only appears when a previous year has workout data and is compared over an equivalent elapsed period.</p>
       <div class="modal-actions">
         <button class="btn btn-ghost" data-close>Cancel</button>
         <button class="btn btn-primary" data-action="export-pdf-confirm">${ICONS.download} Export PDF</button>

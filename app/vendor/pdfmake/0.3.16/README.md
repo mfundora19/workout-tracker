@@ -11,4 +11,4 @@ startup. Do not replace them with CDN URLs or remote fonts.
 
 The wrapper that loads them lazily is `app/js/pdf/pdf-loader.js`. Report
 architecture and maintenance rules are documented in
-`app/js/pdf/README.md` and `app/docs/PDF-REPORT.md`.
+`app/js/pdf/README.md` and `app/docs/EXPORT-GUIDELINES.md` §7.
