@@ -277,7 +277,7 @@
 
   var OVERRIDE_OPS = [
     "add-item", "remove-item", "update-item", "move-item",
-    "set-rest", "set-notes",
+    "set-rest", "set-notes", "copy-day",
     "add-instance-item", "remove-instance-item", "update-instance-item",
     "move-instance-item", "replace-instance-item"
   ];
@@ -301,6 +301,12 @@
     if (input.op === "set-rest") {
       var v = input.payload && input.payload.rest;
       if (v !== true && v !== false) return fail("PLANNED_REST_CONFLICT", "A rest change must be true or false.", "rest");
+    }
+    if (input.op === "copy-day") {
+      var src = input.payload && input.payload.day;
+      if (!src || typeof src !== "object" || typeof src.rest !== "boolean" || !Array.isArray(src.items)) {
+        return fail("WEEKLY_OVERRIDE_INVALID", "Copy day needs a valid source day.", "day");
+      }
     }
     return pass(true);
   }

@@ -1221,11 +1221,16 @@ function dump() {
     const mwWait = () => new Promise((r) => setTimeout(r, 80));
     Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwPlanId = mwP5.plan.id;
     Focus.UI.renderMyWorkouts();
-    ok("every day offers group, exercise, rest and notes controls",
-      document.querySelectorAll('[data-action="mw-day-add-group"]').length === 7 &&
-      document.querySelectorAll('[data-action="mw-day-add-ex"]').length === 7 &&
-      document.querySelectorAll('[data-action="mw-day-rest"]').length === 7 &&
-      document.querySelectorAll('[data-action="mw-day-notes"]').length === 7);
+    ok("every day offers group, exercise, day copy, rest and notes controls with hover hints", (() => {
+      const acts = ["mw-day-add-group", "mw-day-add-ex", "mw-day-copy", "mw-day-rest", "mw-day-notes"];
+      const cards = Array.from(document.querySelectorAll("#myWorkoutsBody .mw-day"));
+      return acts.every((a) => document.querySelectorAll('[data-action="' + a + '"]').length === 7) &&
+        cards.length === 7 && cards.every((card) => {
+          const btns = Array.from(card.querySelectorAll(".mw-day-controls .mini-btn"));
+          return btns.map((b) => b.dataset.action).join(",") === acts.join(",") &&
+            btns.every((b) => (b.getAttribute("title") || "").trim().length > 0);
+        });
+    })());
     ok("daily plan days render as horizontal expandable cards with prominent weekdays",
       document.querySelectorAll("#myWorkoutsBody .mw-day").length === 7 &&
       document.querySelectorAll('#myWorkoutsBody .mw-day > .mw-day-head[data-action="mw-day-toggle"]').length === 7 &&
@@ -1504,6 +1509,62 @@ function dump() {
     await mwWait();
     ok("unchecked remove hides the item for this week only",
       MW.effectiveDay(mwP5.plan.id, 1).day.items.length === 2 && MW.templateDay(mwP5.plan.id, 1).items.length === 3);
+    // Day copy: copy another day's workout into a day
+    const mwP5c = await MW.createPlan({ name: "MW5 Copy" });
+    await MW.saveDayMutation(mwP5c.plan.id, 3, { op: "add-item", payload: { item: MW.buildGroupDayItem(mwG5b.group.id) }, target: "day" }, true);
+    await MW.saveDayMutation(mwP5c.plan.id, 3, { op: "add-item", payload: { item: MW.buildExerciseDayItem(mwE5b.exercise.id, { sets: 2, mode: "reps", reps: 6 }) }, target: "day" }, true);
+    await MW.saveDayMutation(mwP5c.plan.id, 3, { op: "set-notes", payload: { notes: "copy source notes" }, target: "day" }, true);
+    Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwPlanId = mwP5c.plan.id;
+    Focus.UI.renderMyWorkouts();
+    Focus.UI.mwOpenDayCopy(mwP5c.plan.id, 0);
+    ok("Day copy dialog lists the other six days only", (() => {
+      const sel = document.getElementById("mwDayCopySource");
+      const vals = sel ? Array.from(sel.options).map((o) => o.value) : [];
+      return !!document.getElementById("mwDayCopyForm") && vals.join(",") === "1,2,3,4,5,6" &&
+        sel.options[2].textContent.includes("Thursday") && sel.options[2].textContent.includes("2 blocks · 2 exercises") &&
+        document.querySelector('#mwDayCopyForm button[type="submit"]').textContent.trim() === "Copy day";
+    })());
+    document.getElementById("mwDayCopySource").value = "3";
+    document.getElementById("mwPermBox").checked = false;
+    document.getElementById("mwDayCopyForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await mwWait();
+    const mwCopyEff = MW.effectiveDay(mwP5c.plan.id, 0).day;
+    ok("unchecked Day copy copies groups, exercises, settings and notes for this week only",
+      mwCopyEff.items.length === 2 && mwCopyEff.items[0].kind === "group" && mwCopyEff.items[0].instance.groupId === mwG5b.group.id &&
+      mwCopyEff.items[1].kind === "exercise" && mwCopyEff.items[1].refId === mwE5b.exercise.id &&
+      mwCopyEff.items[1].config.sets === 2 && mwCopyEff.items[1].config.reps === 6 &&
+      mwCopyEff.notes === "copy source notes" && mwCopyEff.rest === false &&
+      MW.templateDay(mwP5c.plan.id, 0).items.length === 0 &&
+      MW.planDayOverrides(mwP5c.plan.id, MW.weekIdNow(), 0).length === 1 &&
+      document.getElementById("modalBackdrop").hidden);
+    Focus.UI.mwOpenDayCopy(mwP5c.plan.id, 1);
+    document.getElementById("mwDayCopySource").value = "3";
+    document.getElementById("mwPermBox").checked = true;
+    document.getElementById("mwDayCopyForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await mwWait();
+    const mwCopyTpl1 = MW.templateDay(mwP5c.plan.id, 1);
+    const mwCopyTpl3 = MW.templateDay(mwP5c.plan.id, 3);
+    ok("permanent Day copy saves into the plan template with fresh item ids",
+      mwCopyTpl1.items.length === 2 && mwCopyTpl3.items.length === 2 &&
+      mwCopyTpl1.items[0].itemId !== mwCopyTpl3.items[0].itemId && mwCopyTpl1.items[1].itemId !== mwCopyTpl3.items[1].itemId &&
+      mwCopyTpl1.items[0].instance.items[0].refId !== mwCopyTpl3.items[0].instance.items[0].refId &&
+      mwCopyTpl1.notes === "copy source notes" && mwCopyTpl3.notes === "copy source notes" &&
+      MW.planDayOverrides(mwP5c.plan.id, MW.weekIdNow(), 1).length === 0);
+    Focus.UI.mwOpenDayCopy(mwP5c.plan.id, 1);
+    document.getElementById("mwDayCopySource").value = "2";
+    document.getElementById("mwPermBox").checked = false;
+    document.getElementById("mwDayCopyForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await mwWait();
+    ok("copying over a day with entries asks for confirmation",
+      !document.getElementById("mwScopeConfirm").hidden && MW.templateDay(mwP5c.plan.id, 1).items.length === 2);
+    document.getElementById("mwScopeConfirmBtn").click();
+    await mwWait();
+    ok("confirmed Day copy replaces only that week",
+      MW.effectiveDay(mwP5c.plan.id, 1).day.items.length === 0 &&
+      MW.templateDay(mwP5c.plan.id, 1).items.length === 2);
+    for (const o of Focus.Store.mwOverrides.filter((x) => x.planId === mwP5c.plan.id)) await Focus.Store.mwDeleteOverride(o.id);
+    await MW.deletePlan(mwP5c.plan.id);
+    Focus.UI.state.mwPlanId = mwP5.plan.id;
     // group subcards inside days: only today's copies start expanded
     const mwP5b = await MW.createPlan({ name: "MW5 Layout" });
     const mwLayoutToday = Focus.MyWorkoutsDates.todayDayIndex();

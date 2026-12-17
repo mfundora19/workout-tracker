@@ -437,6 +437,13 @@
         day.notes = String(p.notes || "").slice(0, 1000);
         break;
       }
+      case "copy-day": {
+        var src = p.day || {};
+        day.rest = src.rest === true;
+        day.notes = String(src.notes || "").slice(0, 1000);
+        day.items = day.rest ? [] : JSON.parse(JSON.stringify(src.items || []));
+        break;
+      }
       case "add-item": {
         if (p.item && p.item.itemId && !findItem(day, p.item.itemId)) {
           day.items.push(JSON.parse(JSON.stringify(p.item)));
@@ -519,10 +526,26 @@
     return day;
   }
 
+  /** Fresh copy of a day snapshot with new item/entry ids so the copy is
+   *  independent from the source day. */
+  function copiedDaySnapshot(src) {
+    src = src || {};
+    var rest = src.rest === true;
+    var items = rest || !Array.isArray(src.items) ? [] : src.items.map(function (it) {
+      var copy = JSON.parse(JSON.stringify(it));
+      copy.itemId = M().uid();
+      if (copy.instance && Array.isArray(copy.instance.items)) {
+        copy.instance.items.forEach(function (e) { e.refId = M().uid(); });
+      }
+      return copy;
+    });
+    return { rest: rest, notes: String(src.notes || "").slice(0, 1000), items: items };
+  }
+
   /**
    * Save a day mutation either permanently (template) or as a current-week
    * override. `mut` describes the change; `permanent` is the checkbox state.
-   * Supported mut kinds: set-rest, set-notes, add-item, remove-item,
+   * Supported mut kinds: set-rest, set-notes, copy-day, add-item, remove-item,
    * update-item, move-item, add-instance-item, remove-instance-item,
    * update-instance-item, move-instance-item, replace-instance-item.
    */
@@ -548,6 +571,11 @@
         payload: Object.assign({}, mut.payload, {
           entry: Object.assign({}, mut.payload.entry, canonPlanConfig(mut.payload.entry))
         })
+      });
+    }
+    if (mut && mut.op === "copy-day" && mut.payload && mut.payload.day) {
+      mut = Object.assign({}, mut, {
+        payload: Object.assign({}, mut.payload, { day: copiedDaySnapshot(mut.payload.day) })
       });
     }
     var vr = V().validateOverride({ planId: planId, weekId: weekIdNow(), dayIndex: dayIndex, op: mut.op, payload: mut.payload || {} });
@@ -598,6 +626,30 @@
           }
         }
         // validateOverride already ran in saveDayMutation with identical inputs.
+        return pass({});
+      }
+      case "copy-day": {
+        if (!p.day || !Array.isArray(p.day.items)) {
+          return fail("WEEKLY_OVERRIDE_INVALID", "Pick a day to copy.", "day");
+        }
+        for (var ci = 0; ci < p.day.items.length; ci++) {
+          var cit = p.day.items[ci];
+          if (!cit || (cit.kind !== "group" && cit.kind !== "exercise")) {
+            return fail("PLAN_ITEM_REFERENCE_INVALID", "The copied day holds an invalid entry.");
+          }
+          if (cit.kind === "group" && !getGroup(cit.refId)) {
+            return fail("PLAN_ITEM_REFERENCE_INVALID", "A group in the copied day no longer exists.");
+          }
+          if (cit.kind === "exercise" && !getExercise(cit.refId)) {
+            return fail("PLAN_ITEM_REFERENCE_INVALID", "An exercise in the copied day no longer exists.");
+          }
+        }
+        if ((eff.items || []).length && !mut.confirmed) {
+          return fail("PLAN_DAY_COPY_CONFLICT",
+            "This day already holds planned training. Copying another day replaces those entries for " +
+            (permanent ? "this plan." : "this week."),
+            { needsConfirm: true });
+        }
         return pass({});
       }
       case "add-item": {

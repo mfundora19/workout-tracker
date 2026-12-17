@@ -155,6 +155,13 @@ reorder/remove), so several
   result rows, and the exercises already in the copy into an accent-bordered
   `Selected` card with a live count. The `Workouts` card lists every remaining
   library exercise in A–Z order (no row cap), filtered by name or muscle.
+- Day cards offer the controls `+ Group`, `+ Exercise`, `Day copy`, `Rest` and
+  `Notes`; each control shows a short explanation on hover. `Day copy` opens
+  a dialog to pick any other day of the plan and copies its workout into the
+  current day (groups, exercises with their settings, planned rest and notes),
+  replacing the current contents. It uses the same permanent/this-week scope
+  checkbox and asks for confirmation when the target day already has entries;
+  copied entries get new item ids so the copy is independent from the source.
 - **Planned Rest Day** is a label only: no REST record, no quota use, no
   statistics. It is exclusive with training entries — setting rest over
   entries (or adding training to a rest day) asks for confirmation first.
