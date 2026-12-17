@@ -113,7 +113,7 @@ the pre-paint theme snippet in `index.html`.
 
 | Request | Strategy |
 |---|---|
-| Navigation (`mode === "navigate"`, same origin) | Network-first. A successful `text/html` response is used for that load (so online users see the current shell). Network failure, non-HTML error page or captive portal falls back to the cached `./index.html`. No separate offline app exists. |
+| Navigation (`mode === "navigate"`, same origin) | Network-first. Only a successful same-origin `text/html` response is used for that load (so online users see the current shell). Network failure, non-2xx/non-HTML responses and redirects away from this origin (common captive portals/proxies) fall back to the cached `./index.html`. No separate offline app exists. |
 | Known same-origin precached assets | Cache-first from the current versioned cache (`cache.match` exact URL, including `?v=` query strings). Cache miss falls back to `fetch(request)` without storing arbitrary responses. |
 | Unknown same-origin requests, cross-origin requests, non-GET requests | Not intercepted by the Service Worker; normal browser behavior. |
 
@@ -209,7 +209,9 @@ Run from the project root (Git Bash on Windows):
 ```
 
 - `quick-check.mjs`: JS syntax, `?v=` refs, manifest fields/icons, every
-  `PRECACHE` file exists and every shell script/CSS ref is precached.
+  `PRECACHE` file exists, and every required shell, head-asset and
+  lazy-loader URL (Excel, seed, PDF modules/runtime, onboarding Driver.js)
+  is precached exactly.
 - `run-smoke.mjs`: existing logic/UI suite (must be `fail=0`), now including
   PWA registration guardrails, About offline status and Storage protection UI.
 - `run-pwa-test.mjs`: starts a static server on `127.0.0.1:8932` (a secure
@@ -228,8 +230,8 @@ Run from the project root (Git Bash on Windows):
      notice appears, IndexedDB is untouched, clicking Reload switches to the
      new shell, deletes only the old Focus cache and keeps all data;
      post-update offline reopen works.
-  6. `file://`: app boots, IndexedDB writes work and Service Worker
-     registration is skipped.
+  6. `file://`: app boots, IndexedDB writes work, a reload keeps the saved
+     record and Service Worker registration is skipped.
   It always removes its temporary profile. The script uses the same fixed
   Chrome path as `run-smoke.mjs` (`C:\Program Files\Google\Chrome\Application\chrome.exe`).
 

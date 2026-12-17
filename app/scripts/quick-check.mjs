@@ -89,12 +89,42 @@ function checkPwa() {
   const mustHave = [];
   for (const m of html.matchAll(/(?:src|href)="(app\/[^"]+?\.(?:js|css)\?v=\d+)"/g)) mustHave.push(m[1]);
   for (const m of css.matchAll(/@import\s+url\("([^"]+?\?v=\d+)"\)/g)) mustHave.push("app/css/" + m[1]);
-  let shellOk = 0;
-  for (const ref of mustHave) {
-    if (precacheSet.has("./" + ref)) shellOk++;
-    else bad("precache missing shell ref: " + ref);
+  // Head assets without ?v (favicon, apple-touch icon, manifest).
+  for (const m of html.matchAll(/href="((?:app\/[^"]+\.(?:ico|png)|manifest\.webmanifest))"/g)) mustHave.push(m[1]);
+  // Lazy-loaded scripts/vendor files must also match PRECACHE exactly.
+  const readText = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
+  const appJs = readText("app/js/app.js");
+  const libBlock = /const LIB_URLS = \{([\s\S]*?)\};/.exec(appJs);
+  if (libBlock) for (const m of libBlock[1].matchAll(/"(app\/[^"]+)"/g)) mustHave.push(m[1]);
+  else bad("app.js LIB_URLS not found");
+  const dataJs = readText("app/js/ui/views/data.js");
+  const dataBlock = /var DATA_WRAPPER_URLS = \[([\s\S]*?)\];/.exec(dataJs);
+  if (dataBlock) for (const m of dataBlock[1].matchAll(/"(app\/[^"]+)"/g)) mustHave.push(m[1]);
+  else bad("data.js DATA_WRAPPER_URLS not found");
+  const onboardingJs = readText("app/js/onboarding.js");
+  for (const m of onboardingJs.matchAll(/var DRIVER_(?:JS|CSS)_URL = "(app\/[^"]+)";/g)) mustHave.push(m[1]);
+  const pdfLoader = readText("app/js/pdf/pdf-loader.js");
+  const pdfVer = /const VERSION = "([^"]+)"/.exec(pdfLoader);
+  const pdfBase = /BASE \+ "(app\/vendor\/pdfmake\/)"/.exec(pdfLoader);
+  if (pdfVer && pdfBase && /"\/pdfmake\.min\.js"/.test(pdfLoader) && /"\/fonts_barlow\.js"/.test(pdfLoader)) {
+    mustHave.push(pdfBase[1] + pdfVer[1] + "/pdfmake.min.js");
+    mustHave.push(pdfBase[1] + pdfVer[1] + "/fonts_barlow.js");
+  } else {
+    bad("pdf-loader.js runtime URLs not found");
   }
-  ok(`pwa precache ${precacheOk}/${precache.length} files, shell refs ${shellOk}/${mustHave.length} covered`);
+  const seenRefs = new Set();
+  const required = [];
+  for (const ref of mustHave) {
+    if (seenRefs.has(ref)) continue;
+    seenRefs.add(ref);
+    required.push(ref);
+  }
+  let shellOk = 0;
+  for (const ref of required) {
+    if (precacheSet.has("./" + ref)) shellOk++;
+    else bad("precache missing required ref: " + ref);
+  }
+  ok(`pwa precache ${precacheOk}/${precache.length} files, required refs ${shellOk}/${required.length} covered`);
 }
 checkPwa();
 
