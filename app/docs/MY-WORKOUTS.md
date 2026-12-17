@@ -123,8 +123,10 @@ flag and notes; empty days are allowed.
 - The standalone exercise picker mirrors Customize group copy: a dashed
   `Workouts` card lists every remaining library exercise (A–Z, searchable),
   and an accent-bordered `Selected` card holds the chosen rows with a live
-  count. Clicking exercises adds configurable rows (sets, mode with reps or
-  seconds, weight + unit; arrows and trash to reorder/remove), so several
+  count. Clicking exercises adds configurable rows with the same layout as
+the group editor (Sets, Mode radios with one shared Reps/Seconds field,
+Weight checkbox with its field and unit; arrows and trash to
+reorder/remove), so several
   exercises can be selected and added to the day together. Both dialogs use
   larger section headings and extra spacing between cards.
 - The group picker supports selecting several groups at once without a
@@ -135,12 +137,18 @@ flag and notes; empty days are allowed.
   that day stay visible as highlighted `✓ Added` rows; clicking one removes it
   from that day and removes the highlight. The service rejects a duplicate
   group in one day with `PLAN_GROUP_DUPLICATE`.
+- Entries in a day move freely with the ↑/↓ arrows: the move applies
+  immediately with no dialog and no confirmation. A day without
+  current-week tweaks updates the plan template; a day with tweaks keeps the
+  move in the current week so those tweaks stay intact. Removing an entry
+  still opens a confirmation dialog with the scope checkbox.
 - Group copies can be customized per plan: replace/add/remove/reorder
   exercises and edit sets, reps/duration and weight — the reusable group and
   every other plan stay untouched. Row actions use icons (`↑`, `↓`, trash)
   instead of words. The exercise selector is alphabetically ordered and
-  supports keyboard letter jumps: typing a letter (or a short prefix) moves to
-  the first matching exercise. The Customize group copy dialog separates
+  supports keyboard letter jumps: typing a letter moves to the first exercise
+  whose name starts with that letter. Each key is a fresh jump — fast keys
+  never combine into a prefix, so F then A lands on the first A name. The Customize group copy dialog separates
   selectable exercises into a dashed `Workouts` card with the search field and
   result rows, and the exercises already in the copy into an accent-bordered
   `Selected` card with a live count. The `Workouts` card lists every remaining
@@ -152,7 +160,8 @@ flag and notes; empty days are allowed.
 ## 5. Temporary vs permanent changes
 
 Every day mutation carries a scope checkbox,
-`Save to the Weekly Plan permanently` (unchecked by default).
+`Save to the Weekly Plan permanently` (checked by default; uncheck it to
+apply the change only to the current week).
 
 - **Unchecked → current week only:** a granular override row is stored for
   (plan, local week, day). It survives reloads and navigation, is isolated

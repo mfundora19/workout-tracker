@@ -198,7 +198,7 @@
   var dayAddGroupSelection = [];
 
   function permBoxHTML() {
-    return "<label class=\"mw-check mw-perm\"><input type=\"checkbox\" id=\"mwPermBox\"> <span><b>Save to the Weekly Plan permanently</b><br><span class=\"mw-scope-hint\">Checked: this week and future uses. Unchecked: only this week.</span></span></label>";
+    return "<label class=\"mw-check mw-perm\"><input type=\"checkbox\" id=\"mwPermBox\" checked> <span><b>Save to the Weekly Plan permanently</b><br><span class=\"mw-scope-hint\">Checked: this week and future uses. Unchecked: only this week.</span></span></label>";
   }
 
   function scopeShellHTML(inner, confirmLabel) {
@@ -323,16 +323,28 @@
           search.addEventListener("input", function (e) { refreshDayExAddResults(e.target.value); });
           var dayEntries = document.getElementById("mwDayExEntries");
           if (dayEntries) {
+            // Mode radios: one active at a time; clicking the active one clears it.
+            dayEntries.addEventListener("click", function (e) {
+              var radio = e.target.closest ? e.target.closest('input[data-f="mode"]') : null;
+              if (!radio) return;
+              var row = radio.closest(".mw-entry");
+              if (!row) return;
+              var next = row.dataset.grMode === radio.value ? "" : radio.value;
+              syncGroupModeRow(row, next);
+            });
             dayEntries.addEventListener("change", function (e) {
               if (e.target.matches && e.target.matches('[data-f="ex"]')) {
                 refreshDayExAddResults(search ? search.value : "");
                 return;
               }
-              if (!e.target.matches || !e.target.matches('[data-f="mode"]')) return;
+              if (!e.target.matches) return;
               var row = e.target.closest(".mw-entry");
               if (!row) return;
-              row.querySelector('[data-for="reps"]').hidden = e.target.value !== "reps";
-              row.querySelector('[data-for="duration"]').hidden = e.target.value !== "duration";
+              if (e.target.matches('input[data-f="mode"]')) {
+                if (e.target.checked) syncGroupModeRow(row, e.target.value);
+              } else if (e.target.matches('input[data-f="weightOn"]')) {
+                syncGroupWeightRow(row, e.target.checked);
+              }
             });
           }
           var dayForm = document.getElementById("mwDayAddForm");
@@ -367,7 +379,7 @@
         if (!rows.length) { err.textContent = "Pick one or more exercises from the list first."; err.hidden = false; return; }
         var exMuts = [];
         for (var ri = 0; ri < rows.length; ri++) {
-          var cfg = readInstRow(rows[ri]);
+          var cfg = readDayExRow(rows[ri]);
           if (!cfg.exerciseId) { err.textContent = "Pick an exercise for every selected row."; err.hidden = false; return; }
           var eitem = MW().buildExerciseDayItem(cfg.exerciseId, cfg);
           if (!eitem) { err.textContent = "One of the selected exercises no longer exists."; err.hidden = false; return; }
@@ -447,11 +459,68 @@
     box.innerHTML = rows.length ? rows.join("") : "<p class=\"mw-hint\">" + (query ? "No matches — try another search." : "Every library exercise is already selected.") + "</p>";
   }
 
+  /* Standalone exercise row in the Daily Plans "Add standalone exercises"
+   * picker: same configuration layout as the group editor (Sets, Mode
+   * radios with one shared Reps/Seconds field, Weight checkbox with its
+   * field and unit), plus the exercise selector and picker row actions. */
+  function dayExRowHTML(e, lib) {
+    var mode = e.mode === "reps" || e.mode === "duration" ? e.mode : "";
+    var measure = mode === "reps" ? e.reps : (mode === "duration" ? e.durationSec : null);
+    var hasWeight = e.weight != null;
+    var radioName = "mwDayExMode-" + esc(e.refId || Focus.MyWorkoutsModels.uid());
+    var measureLabel = mode === "duration" ? "Seconds" : "Reps";
+    var measurePlaceholder = mode === "duration" ? "e.g. 60" : "e.g. 8";
+    var opts = (lib || []).map(function (x) {
+      return "<option value=\"" + esc(x.id) + "\"" + (x.id === e.exerciseId ? " selected" : "") + ">" + esc(x.name) + "</option>";
+    }).join("");
+    return "<div class=\"mw-entry\" data-ref=\"" + esc(e.refId || "") + "\" data-gr-mode=\"" + mode + "\">" +
+      "<div class=\"mw-entry-main\">" +
+      "<select class=\"select input-sm mw-exsel\" data-f=\"ex\" aria-label=\"Exercise\" title=\"Type a letter to jump to an exercise\">" + opts + "</select>" +
+      "<div class=\"mw-entry-grid mw-gr-grid\">" +
+      "<label class=\"mw-entry-field mw-gr-sets\"><span class=\"mw-gr-label\">Sets</span><input class=\"input input-sm\" data-f=\"sets\" type=\"number\" min=\"1\" max=\"100\" step=\"1\" placeholder=\"\u2014\" value=\"" + (e.sets == null ? "" : e.sets) + "\"></label>" +
+      "<div class=\"mw-entry-field mw-gr-mode\"><span class=\"mw-gr-label\">Mode</span>" +
+      "<div class=\"mw-radio-row\" role=\"radiogroup\" aria-label=\"Mode\">" +
+      "<label class=\"mw-radio\"><input type=\"radio\" name=\"" + radioName + "\" data-f=\"mode\" value=\"reps\"" + (mode === "reps" ? " checked" : "") + "><span>Reps</span></label>" +
+      "<label class=\"mw-radio\"><input type=\"radio\" name=\"" + radioName + "\" data-f=\"mode\" value=\"duration\"" + (mode === "duration" ? " checked" : "") + "><span>Duration</span></label>" +
+      "</div></div>" +
+      "<label class=\"mw-entry-field mw-gr-measure\" data-gr-measure" + (mode ? "" : " hidden") + "><span class=\"mw-gr-label\" data-gr-measure-label>" + measureLabel + "</span>" +
+      "<input class=\"input input-sm\" data-f=\"measure\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"" + measurePlaceholder + "\" value=\"" + (measure == null ? "" : measure) + "\"></label>" +
+      "<div class=\"mw-entry-field mw-gr-weight\">" +
+      "<label class=\"mw-check mw-gr-weight-check\"><span>Weight</span><input type=\"checkbox\" data-f=\"weightOn\"" + (hasWeight ? " checked" : "") + "></label>" +
+      "<div class=\"input-with-unit mw-gr-weight-box\" data-gr-weight-box" + (hasWeight ? "" : " hidden") + ">" +
+      "<input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0.1\" step=\"any\" placeholder=\"e.g. 60\" value=\"" + (e.weight == null ? "" : e.weight) + "\">" +
+      "<select class=\"select input-sm\" data-f=\"weightUnit\" aria-label=\"Weight unit\">" + weightUnitOpts(weightUnitDefault(e)) + "</select>" +
+      "</div></div>" +
+      "</div>" +
+      "<div class=\"mw-entry-foot\">" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-ex-move\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"-1\" title=\"Move up\" aria-label=\"Move up\">↑</button>" +
+      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-ex-move\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"1\" title=\"Move down\" aria-label=\"Move down\">↓</button>" +
+      "<button type=\"button\" class=\"mini-btn danger\" data-action=\"mw-day-ex-remove\" data-ref=\"" + esc(e.refId || "") + "\" title=\"Remove\" aria-label=\"Remove\">" + icon("trash") + "</button>" +
+      "</div></div></div>";
+  }
+
   function blankDayExRowHTML(exerciseId) {
-    return instanceRowHTML({
+    return dayExRowHTML({
       refId: Focus.MyWorkoutsModels.uid(), exerciseId: exerciseId,
       sets: null, mode: null, reps: null, durationSec: null, weight: null, weightUnit: null
-    }, instanceExerciseChoices(), { move: "mw-day-ex-move", remove: "mw-day-ex-remove" });
+    }, instanceExerciseChoices());
+  }
+
+  function readDayExRow(row) {
+    var val = function (k) { var input = row.querySelector('[data-f="' + k + '"]'); return input ? input.value : ""; };
+    var mode = row.dataset.grMode === "reps" || row.dataset.grMode === "duration" ? row.dataset.grMode : null;
+    var amount = val("measure");
+    var weightOn = row.querySelector('[data-f="weightOn"]');
+    var hasWeight = !!(weightOn && weightOn.checked);
+    return {
+      exerciseId: val("ex"),
+      sets: val("sets"),
+      mode: mode,
+      reps: mode === "reps" ? amount : "",
+      durationSec: mode === "duration" ? amount : "",
+      weight: hasWeight ? val("weight") : "",
+      weightUnit: hasWeight ? val("weightUnit") : ""
+    };
   }
 
   function moveDayExRow(ref, dir) {
@@ -554,14 +623,23 @@
     });
   }
 
-  function openDayMove(planId, dayIndex, itemId, dir, order, name) {
-    var toIndex = Math.max(0, Number(order) + Number(dir));
-    Focus.UI.openModal("\n      <h2>Move entry</h2>\n      <form id=\"mwDayMoveForm\">\n        <p class=\"modal-sub\">Move the entry in " + esc(scopeDayName(planId, dayIndex)) + "?</p>" +
-        scopeShellHTML("", "Move") + "\n      </form>", {
-      onOpen: function () { wireScopeConfirm(); },
-      onSubmit: function (f, ctl) {
-        submitDayMutation(planId, dayIndex, { op: "move-item", payload: { itemId: itemId, toIndex: toIndex }, target: "day" }, ctl);
-      }
+  /* Arrows in Daily Plans move an entry right away — no dialog and no
+   * confirmation. Days without current-week tweaks update the plan itself;
+   * days with tweaks keep the move in the current week so those tweaks
+   * stay intact. Removing an entry still opens the confirmation dialog. */
+  function openDayMove(planId, dayIndex, itemId, dir, order) {
+    var dayIdx = Number(dayIndex);
+    var cur = Number(order);
+    var toIndex = cur + Number(dir);
+    var count = 0;
+    try { count = ((MW().effectiveDay(planId, dayIdx).day || {}).items || []).length; } catch (e) { /* keep going */ }
+    if (!isFinite(toIndex) || toIndex < 0 || toIndex === cur || (count && toIndex >= count)) return;
+    var tweaks = 0;
+    try { tweaks = MW().planDayOverrides(planId, MW().weekIdNow(), dayIdx).length; } catch (e) { /* keep going */ }
+    var permanent = tweaks === 0;
+    MW().saveDayMutation(planId, dayIdx, { op: "move-item", payload: { itemId: itemId, toIndex: toIndex }, target: "day" }, permanent).then(function (res) {
+      if (!res || !res.ok) { Focus.UI.toast((res && res.message) || "Could not move this entry.", "warn"); return; }
+      Focus.UI.toast(permanent ? "Moved in the Weekly Plan" : "Moved for this week only");
     });
   }
 
@@ -682,28 +760,17 @@
     moveRowInBox("mwInstEntries", ref, dir);
   }
 
+  /* Single-letter jump for exercise selectors. Each key press goes to the
+   * first exercise whose name starts with that letter; keys never combine
+   * into a prefix, so pressing F then A still lands on the first A name. */
   function typeAheadExercise(sel, e) {
     if (!sel || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!e.key || e.key.length !== 1 || e.key === " ") return;
-    var now = Date.now();
-    var buf = (sel._mwKeyBuf && now - (sel._mwKeyTime || 0) <= 800) ? sel._mwKeyBuf : "";
-    buf += e.key.toLowerCase();
-    sel._mwKeyBuf = buf;
-    sel._mwKeyTime = now;
-    clearTimeout(sel._mwKeyTimer);
-    sel._mwKeyTimer = setTimeout(function () { sel._mwKeyBuf = ""; }, 900);
+    var letter = e.key.toLowerCase();
     var opts = Array.prototype.slice.call(sel.options || []);
-    function firstMatch(prefix) {
-      for (var i = 0; i < opts.length; i++) {
-        if (String(opts[i].textContent || "").toLowerCase().indexOf(prefix) === 0) return opts[i];
-      }
-      return null;
-    }
-    var match = firstMatch(buf);
-    if (!match && buf.length > 1) {
-      buf = e.key.toLowerCase();
-      sel._mwKeyBuf = buf;
-      match = firstMatch(buf);
+    var match = null;
+    for (var i = 0; i < opts.length; i++) {
+      if (String(opts[i].textContent || "").trim().toLowerCase().indexOf(letter) === 0) { match = opts[i]; break; }
     }
     if (!match) return;
     e.preventDefault();
@@ -1387,7 +1454,7 @@
       "<label class=\"mw-entry-field mw-gr-measure\" data-gr-measure" + (mode ? "" : " hidden") + "><span class=\"mw-gr-label\" data-gr-measure-label>" + measureLabel + "</span>" +
       "<input class=\"input input-sm\" data-f=\"measure\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"" + measurePlaceholder + "\" value=\"" + (measure == null ? "" : measure) + "\"></label>" +
       "<div class=\"mw-entry-field mw-gr-weight\">" +
-      "<label class=\"mw-check mw-gr-weight-check\"><input type=\"checkbox\" data-f=\"weightOn\"" + (hasWeight ? " checked" : "") + "><span>Weight</span></label>" +
+      "<label class=\"mw-check mw-gr-weight-check\"><span>Weight</span><input type=\"checkbox\" data-f=\"weightOn\"" + (hasWeight ? " checked" : "") + "></label>" +
       "<div class=\"input-with-unit mw-gr-weight-box\" data-gr-weight-box" + (hasWeight ? "" : " hidden") + ">" +
       "<input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0.1\" step=\"any\" placeholder=\"e.g. 60\" value=\"" + (it.weight == null ? "" : it.weight) + "\">" +
       "<select class=\"select input-sm\" data-f=\"weightUnit\" aria-label=\"Weight unit\">" + weightUnitOpts(weightUnitDefault(it)) + "</select>" +
