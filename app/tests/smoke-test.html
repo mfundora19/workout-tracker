@@ -43,7 +43,7 @@
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=4"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=48"></script>
+  <script src="../js/ui/views/myworkouts.js?v=49"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -1266,6 +1266,8 @@ function dump() {
     ok("group picker rows start unhighlighted and clickable",
       document.querySelectorAll("#mwDayAddResults .mw-addrow").length === 3 &&
       Array.from(document.querySelectorAll("#mwDayAddResults .mw-addrow")).every((r) => r.textContent.includes("Select") && !r.disabled && !r.classList.contains("is-selected") && !r.classList.contains("is-added")));
+    ok("plan save checkbox is checked by default", !!document.getElementById("mwPermBox") && document.getElementById("mwPermBox").checked === true);
+    document.getElementById("mwPermBox").checked = false;
     Focus.UI.mwPickDayAdd("group", mwG5.group.id, "MW5 Group");
     ok("selecting a group highlights its row and updates the label",
       (() => { const row = document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5.group.id + '"]'); return !!row && row.classList.contains("is-selected") && !row.classList.contains("is-added") && row.textContent.includes("✓ Selected") && row.getAttribute("aria-pressed") === "true" && !document.getElementById("mwDayAddPick"); })());
@@ -1293,6 +1295,7 @@ function dump() {
       document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5b.group.id + '"]').classList.contains("is-selected") &&
       document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5c.group.id + '"]').classList.contains("is-selected") &&
       !document.getElementById("mwDayAddPick"));
+    document.getElementById("mwPermBox").checked = false;
     Focus.UI.mwPickDayAdd("group", mwG5c.group.id, "MW5 Arm");
     ok("clicking a selected group again deselects it and removes the highlight",
       (() => { const row = document.querySelector('#mwDayAddResults .mw-addrow[data-ref="' + mwG5c.group.id + '"]'); return !!row && !row.classList.contains("is-selected") && !row.textContent.includes("✓ Selected") && row.getAttribute("aria-pressed") === "false" && row.textContent.includes("Select"); })() &&
@@ -1312,6 +1315,7 @@ function dump() {
       Array.from(document.querySelectorAll("#mwDayAddResults .mw-addrow")).every((r) => !r.disabled && r.classList.contains("is-added") && r.classList.contains("is-selected") && r.textContent.includes("✓ Added")) &&
       MW.effectiveDay(mwP5.plan.id, 0).day.items.every((it) => it.kind === "group"));
     // click a highlighted added group to remove it from the day
+    document.getElementById("mwPermBox").checked = false;
     Focus.UI.mwPickDayAdd("group", mwG5b.group.id, "MW5 Core");
     await new Promise((r) => setTimeout(r, 350));
     ok("clicking a highlighted group removes it from the day and clears the highlight",
@@ -1422,6 +1426,7 @@ function dump() {
     const mwExItemId = mwTplDay1.items[0].itemId;
     Focus.UI.mwOpenDayEditEx(mwP5.plan.id, 1, mwExItemId);
     document.getElementById("mwDayEditReps").value = "12";
+    document.getElementById("mwPermBox").checked = false;
     document.getElementById("mwDayEditForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await mwWait();
     ok("unchecked edit overrides config for this week only",
@@ -1447,6 +1452,7 @@ function dump() {
       MW.planDayOverrides(mwP5.plan.id, MW.weekIdNow(), 1).length === 2);
     // rest over training asks for confirmation, then applies temporarily
     Focus.UI.mwOpenDayRest(mwP5.plan.id, 0, true);
+    document.getElementById("mwPermBox").checked = false;
     document.getElementById("mwDayRestForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await mwWait();
     ok("rest over training entries asks first", !document.getElementById("mwScopeConfirm").hidden);
@@ -1476,6 +1482,7 @@ function dump() {
     ok("checked notes save into the template", MW.templateDay(mwP5.plan.id, 2).notes === "deload focus");
     // temporary remove of a template item
     Focus.UI.mwOpenDayRemove(mwP5.plan.id, 1, mwExItemId, "MW5 Row");
+    document.getElementById("mwPermBox").checked = false;
     document.getElementById("mwDayRemoveForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await mwWait();
     ok("unchecked remove hides the item for this week only",
@@ -1605,6 +1612,7 @@ function dump() {
     })());
     // temporary replace of the first entry
     mwInstRows()[0].querySelector('[data-f="ex"]').value = mwE6c.exercise.id;
+    document.getElementById("mwPermBox").checked = false;
     mwInstSubmit();
     await mwWait6();
     ok("unchecked replace swaps the exercise for this week only",
@@ -1614,6 +1622,7 @@ function dump() {
     // temporary config tweak on the second entry
     Focus.UI.mwOpenInstanceEditor(mwP6a.plan.id, 0, mwItemA);
     mwInstRows()[1].querySelector('[data-f="reps"]').value = "9";
+    document.getElementById("mwPermBox").checked = false;
     mwInstSubmit();
     await mwWait6();
     ok("unchecked config edit applies to the week, template kept",
@@ -1634,6 +1643,7 @@ function dump() {
     document.getElementById("mwInstEntries").insertAdjacentHTML("beforeend", Focus.UI.mwInstBlankRowHTML(mwE6d.exercise.id));
     mwInstRows().filter((r) => (r.querySelector('[data-f="ex"]') || {}).value === mwE6b.exercise.id)[0].remove();
     Focus.UI.mwRefreshInstAddResults();
+    document.getElementById("mwPermBox").checked = false;
     mwInstSubmit();
     await mwWait6();
     const mwAfterAdd = mwEffInst();
@@ -1644,6 +1654,7 @@ function dump() {
     Focus.UI.mwOpenInstanceEditor(mwP6a.plan.id, 0, mwItemA);
     const mwExtraRef = mwInstRows().filter((r) => (r.querySelector('[data-f="ex"]') || {}).value === mwE6d.exercise.id)[0].dataset.ref;
     Focus.UI.mwInstMoveRow(mwExtraRef, -1);
+    document.getElementById("mwPermBox").checked = false;
     mwInstSubmit();
     await mwWait6();
     ok("unchecked reorder moves the week copy only",

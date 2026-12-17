@@ -159,7 +159,8 @@ reorder/remove), so several
 ## 5. Temporary vs permanent changes
 
 Every day mutation carries a scope checkbox,
-`Save to the Weekly Plan permanently` (unchecked by default).
+`Save to the Weekly Plan permanently` (checked by default; uncheck it to
+apply the change only to the current week).
 
 - **Unchecked → current week only:** a granular override row is stored for
   (plan, local week, day). It survives reloads and navigation, is isolated
