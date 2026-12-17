@@ -264,6 +264,20 @@
 
   /* ---------------- settings ---------------- */
 
+  function defaultSettings() {
+    return {
+      theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null,
+      appOpenedBefore: false,
+      seedVersion: 0, weightUnit: "lb", sex: "male", height: null, heightUnit: "cm",
+      age: null, neck: null, neckUnit: "cm", ctheme: "ember", accent: "violet",
+      animations: true, backupReminder: true, backupReminderDays: 10,
+      workoutReminder: false, workoutReminderTime: "18:00", weekStartsOn: "monday",
+      customTypes: [], removedTypes: [], customTypeMeta: {}, dayNotes: {},
+      myWorkoutsDefaultPlanId: null, myWorkoutsStarterSeeded: false,
+      goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null }
+    };
+  }
+
   function loadSettings() {
     return new Promise((resolve, reject) => {
       const r = tx("settings", "readonly").get("app");
@@ -404,7 +418,7 @@
       state.workouts = w.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.measurements = m.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.rests = (rests || []).filter((r) => r && typeof r.date === "string").sort((a, b) => a.date < b.date ? -1 : 1);
-      const defaults = { theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null, seedVersion: 0, weightUnit: "lb", sex: "male", height: null, heightUnit: "cm", age: null, neck: null, neckUnit: "cm", ctheme: "ember", accent: "violet", animations: true, backupReminder: true, backupReminderDays: 10, workoutReminder: false, workoutReminderTime: "18:00", weekStartsOn: "monday", customTypes: [], removedTypes: [], customTypeMeta: {}, dayNotes: {}, myWorkoutsDefaultPlanId: null, goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } };
+      const defaults = defaultSettings();
       state.settings = Object.assign({}, defaults, s);
       // Color theme: retired Blaze/Custom ids migrate to Cyan. Installs with
       // no ctheme (or a stale value) fall back to Ember, the default theme.
@@ -444,9 +458,8 @@
       state.mwGroups = sanitizeMwGroups(mwG);
       state.mwPlans = sanitizeMwPlans(mwP);
       state.mwOverrides = sanitizeMwOverrides(mwO);
-      // ----- Built-in exercise library (idempotent, never overwrites) -----
-      try { await this.seedExerciseLibrary(); } catch (e) { /* best-effort */ }
-      try { await this.seedWorkoutGroups(); } catch (e) { /* best-effort */ }
+      // ----- My Workouts starter package (one-time; never returns after delete) -----
+      try { await this.seedMyWorkoutsStarter(); } catch (e) { /* best-effort */ }
       if (mwMigrated) {
         try {
           await saveMwRecords("ex", state.mwExercises);
@@ -892,6 +905,95 @@
       return out;
     },
     /**
+     * Seed the prebuilt starter package once: 71 exercises, 9 workout groups
+     * and the default weekly plan "Workouts". A persistent marker prevents
+     * re-seeding after deletes, resets or app updates. Existing records,
+     * names and edits are never overwritten.
+     */
+    async seedMyWorkoutsStarter() {
+      if (state.settings.myWorkoutsStarterSeeded === true) {
+        return { seeded: false, reason: "already-seeded", exercises: 0, groups: 0, plans: 0 };
+      }
+      var lib = window.FocusExerciseLibrary;
+      if (!lib || !Array.isArray(lib.exercises) || !lib.exercises.length) {
+        return { seeded: false, reason: "no-library", exercises: 0, groups: 0, plans: 0 };
+      }
+      var hadPlans = state.mwPlans.length > 0;
+      var exRes = await this.seedExerciseLibrary();
+      var grRes = await this.seedWorkoutGroups();
+      var addedPlans = 0;
+      var seedPlan = lib.defaultPlan;
+      if (!hadPlans && seedPlan && typeof seedPlan.name === "string" && seedPlan.name.trim()) {
+        var now = nowIso();
+        var days = [];
+        for (var di = 0; di < 7; di++) {
+          var daySeed = (Array.isArray(seedPlan.days) && seedPlan.days[di]) || {};
+          var items = [];
+          (Array.isArray(daySeed.items) ? daySeed.items : []).forEach(function (it) {
+            if (!it || typeof it !== "object") return;
+            if (it.kind === "group") {
+              var gNorm = mwNormName(it.groupName);
+              var grp = state.mwGroups.find(function (g) { return mwNormName(g.name) === gNorm; });
+              if (!grp) return;
+              var instItems = (grp.items || []).slice().sort(function (a, b) { return a.order - b.order; }).map(function (entry, ei) {
+                return {
+                  refId: uid(), exerciseId: entry.exerciseId, order: ei,
+                  sets: entry.sets, mode: entry.mode, reps: entry.reps,
+                  durationSec: entry.durationSec, weight: entry.weight,
+                  weightUnit: entry.weightUnit, notes: entry.notes || ""
+                };
+              });
+              items.push({
+                itemId: uid(), kind: "group", refId: grp.id, order: items.length, config: null,
+                instance: { groupId: grp.id, groupName: grp.name, items: instItems }
+              });
+            } else if (it.kind === "exercise") {
+              var exNorm = mwNormName(it.exerciseName);
+              var ex = state.mwExercises.find(function (e) { return e.norm === exNorm; });
+              if (!ex) return;
+              var cfg = it.config && typeof it.config === "object" ? it.config : {};
+              var mode = cfg.mode === "reps" || cfg.mode === "duration" ? cfg.mode : null;
+              var weight = cfg.weight == null || cfg.weight === "" || !isFinite(Number(cfg.weight)) ? null : Number(cfg.weight);
+              items.push({
+                itemId: uid(), kind: "exercise", refId: ex.id, order: items.length,
+                config: {
+                  sets: cfg.sets == null || cfg.sets === "" || !isFinite(Number(cfg.sets)) ? null : Number(cfg.sets),
+                  mode: mode,
+                  reps: mode === "reps" && cfg.reps != null && isFinite(Number(cfg.reps)) ? Number(cfg.reps) : null,
+                  durationSec: mode === "duration" && cfg.durationSec != null && isFinite(Number(cfg.durationSec)) ? Number(cfg.durationSec) : null,
+                  weight: weight,
+                  weightUnit: weight == null ? null : (cfg.weightUnit === "lb" ? "lb" : "kg"),
+                  notes: String(cfg.notes || "").slice(0, 1000)
+                },
+                instance: null
+              });
+            }
+          });
+          days.push(sanitizeMwDay({ rest: daySeed.rest === true, notes: daySeed.notes || "", items: items }));
+        }
+        var planRec = sanitizeMwPlan({
+          id: typeof seedPlan.id === "string" && seedPlan.id ? seedPlan.id : uid(),
+          name: seedPlan.name, description: seedPlan.description || "",
+          difficulty: seedPlan.difficulty, days: days, createdAt: now, updatedAt: now
+        });
+        if (planRec && state.mwPlans.some(function (p) { return p.id === planRec.id || mwNormName(p.name) === mwNormName(planRec.name); })) {
+          planRec = null;
+        }
+        if (planRec) {
+          state.mwPlans.push(planRec);
+          try { await saveMwRecords("pl", [planRec]); } catch (e) { /* keep in memory */ }
+          addedPlans = 1;
+          if (!state.settings.myWorkoutsDefaultPlanId || !state.mwPlans.some(function (p) { return p.id === state.settings.myWorkoutsDefaultPlanId; })) {
+            state.settings.myWorkoutsDefaultPlanId = planRec.id;
+          }
+        }
+      }
+      state.settings.myWorkoutsStarterSeeded = true;
+      await saveSettings();
+      if (exRes.added || grRes.added || addedPlans) this.notify();
+      return { seeded: true, exercises: exRes.added || 0, groups: grRes.added || 0, plans: addedPlans };
+    },
+    /**
      * Add the curated starter exercises missing from the library, matched by
      * normalized name so re-seeds and user renames never create duplicates.
      * User edits are never overwritten. Returns { added }.
@@ -969,10 +1071,35 @@
           migrated = 1;
         }
       }
+      // Fill a short description and difficulty for known personal groups only
+      // where those fields are missing. Existing values, items and ids are
+      // never overwritten.
+      var knownGroupDetails = {
+        "abs - a": { description: "Core session with hollow holds and side bends for the abs and obliques.", difficulty: 2 },
+        "abs - b": { description: "Core session with ab wheel rollouts and Russian twists for the abs and obliques.", difficulty: 3 },
+        "abs - c": { description: "Bodyweight core session with V-ups, hanging leg raises and side planks.", difficulty: 3 },
+        "back - a": { description: "Back day with pull-ups, deadlifts, barbell rows and shrugs.", difficulty: 4 },
+        "biceps - 3/7 method": { description: "Biceps curls using the 3/7 method: start at 3 reps and add one each round up to 7.", difficulty: 4 },
+        "chest - a": { description: "Chest day with bench press, chest fly and parallel dips.", difficulty: 3 },
+        "legs - a": { description: "Leg interval session (HIIT) that alternates hard work and rest.", difficulty: 4 },
+        "triceps - a": { description: "Triceps session with French press, kickbacks and overhead press.", difficulty: 3 }
+      };
+      var detailed = [];
+      state.mwGroups.forEach(function (g) {
+        var def = knownGroupDetails[mwNormName(g.name)];
+        if (!def) return;
+        var changed = false;
+        if (!String(g.description || "").trim()) { g.description = def.description; changed = true; }
+        if (g.difficulty == null) { g.difficulty = def.difficulty; changed = true; }
+        if (changed) { g.updatedAt = nowIso(); detailed.push(g); }
+      });
+      if (detailed.length) {
+        try { await saveMwRecords("gr", detailed); } catch (e) { /* keep in memory */ }
+      }
       var libList = window.FocusExerciseLibrary && window.FocusExerciseLibrary.groups;
       if (!Array.isArray(libList) || !libList.length) {
-        if (migrated) this.notify();
-        return { added: 0, removedLegacy: removedLegacy, migrated: migrated };
+        if (migrated || detailed.length) this.notify();
+        return { added: 0, removedLegacy: removedLegacy, migrated: migrated, detailed: detailed.length };
       }
       var taken = {};
       var takenIds = {};
@@ -1014,8 +1141,8 @@
       if (added.length) {
         try { await saveMwRecords("gr", added); } catch (e) { /* keep in memory */ }
       }
-      if (added.length || migrated) this.notify();
-      return { added: added.length, removedLegacy: removedLegacy, migrated: migrated };
+      if (added.length || migrated || detailed.length) this.notify();
+      return { added: added.length, removedLegacy: removedLegacy, migrated: migrated, detailed: detailed.length };
     },
     /* ----- seed ----- */
     /** Auto-seed disabled: fresh installs start empty.
@@ -1199,6 +1326,65 @@
       };
     },
 
+    /** My Workouts-only export: exercises, groups, plans and overrides.
+     *  Never includes workouts, measurements, rests or settings. */
+    exportMyWorkouts() {
+      return {
+        app: "focus",
+        kind: "myworkouts",
+        version: 1,
+        exportedAt: nowIso(),
+        myworkouts: {
+          defaultPlanId: state.settings.myWorkoutsDefaultPlanId || null,
+          exercises: state.mwExercises.map((r) => Object.assign({}, r)),
+          groups: state.mwGroups.map((r) => Object.assign({}, r)),
+          plans: state.mwPlans.map((r) => Object.assign({}, r, { days: (r.days || []).map((d) => Object.assign({}, d, { items: (d.items || []).map((it) => Object.assign({}, it)) })) })),
+          overrides: state.mwOverrides.map((r) => Object.assign({}, r, { payload: Object.assign({}, r.payload) }))
+        }
+      };
+    },
+
+    /** Classify a parsed JSON file: "backup" for a full Focus JSON backup,
+     *  "myworkouts" for a My Workouts JSON export, or null when invalid. */
+    detectJsonKind(obj) {
+      if (!obj || typeof obj !== "object" || (obj.app !== "focus" && obj.app !== "pulse")) return null;
+      const mw = obj.myworkouts;
+      const validMw = !!mw && typeof mw === "object" &&
+        Array.isArray(mw.exercises) && Array.isArray(mw.groups) &&
+        Array.isArray(mw.plans) && Array.isArray(mw.overrides);
+      if (obj.kind === "myworkouts" && validMw) return "myworkouts";
+      if (Array.isArray(obj.workouts) && Array.isArray(obj.measurements)) return "backup";
+      return null;
+    },
+
+    /** Import a My Workouts-only JSON export: merges exercises, groups, plans
+     *  and overrides by ID, never deletes, and restores the exported default
+     *  plan pointer when that plan exists after the merge. Training records,
+     *  rests and settings stay untouched. */
+    async importMyWorkouts(obj) {
+      if (this.detectJsonKind(obj) !== "myworkouts") {
+        throw new Error("This file is not a valid My Workouts backup.");
+      }
+      const mw = obj.myworkouts;
+      const mwRes = await this.mwRestoreBackup(mw);
+      const dp = typeof mw.defaultPlanId === "string" && mw.defaultPlanId ? mw.defaultPlanId : null;
+      let defaultPlanRestored = false;
+      if (dp && state.mwPlans.some((p) => p.id === dp) && state.settings.myWorkoutsDefaultPlanId !== dp) {
+        state.settings.myWorkoutsDefaultPlanId = dp;
+        await saveSettings();
+        defaultPlanRestored = true;
+      }
+      if (mwRes.added || mwRes.updated || defaultPlanRestored) this.notify();
+      return {
+        kind: "myworkouts",
+        added: mwRes.added,
+        updated: mwRes.updated,
+        defaultPlanRestored,
+        mwRestored: mwRes,
+        settingsRestored: []
+      };
+    },
+
     /** Which exported settings a JSON restore would change, without touching
      *  anything. Local bookkeeping (selected year, reminder/import timestamps,
      *  seed marker) is never part of a backup restore. */
@@ -1209,8 +1395,10 @@
     },
 
     /** Import a JSON backup blob (object). Never destroys data: records are
-     *  added/updated and the exported preferences are restored. */
+     *  added/updated and the exported preferences are restored. A My Workouts
+     *  JSON file is detected and routed to importMyWorkouts(). */
     async importBackup(obj) {
+      if (this.detectJsonKind(obj) === "myworkouts") return this.importMyWorkouts(obj);
       if (!obj || (obj.app !== "focus" && obj.app !== "pulse") || !Array.isArray(obj.workouts) || !Array.isArray(obj.measurements)) {
         throw new Error("This file is not a valid Focus backup.");
       }
@@ -1247,24 +1435,62 @@
     },
 
     /* ----- reset ----- */
-    async resetAll() {
-      await Promise.all([clearStore("workouts"), clearStore("measurements"), clearStore("rests")]);
-      // Legacy preview stores (schema v4 databases) are cleared best-effort.
+    /** Delete every My Workouts record (exercises, groups, plans, overrides)
+     *  and the default plan pointer. Training records and settings stay.
+     *  Marks the starter package as done so it never returns. */
+    async deleteAllMwConfiguration() {
       for (const legacy of ["mw_exercises", "mw_groups", "mw_plans", "mw_overrides"]) {
         try { await clearStore(legacy); } catch (e) { /* store not present */ }
       }
       await deleteAllMwRecords();
-      state.workouts = [];
-      state.measurements = [];
-      state.rests = [];
-      // Planning records were wiped from the database above: drop the
-      // in-memory copies too so memory never serves deleted records.
       state.mwExercises = [];
       state.mwGroups = [];
       state.mwPlans = [];
       state.mwOverrides = [];
-      state.settings.dayNotes = {};
       state.settings.myWorkoutsDefaultPlanId = null;
+      state.settings.myWorkoutsStarterSeeded = true;
+      await saveSettings();
+      this.notify();
+      return { deleted: true };
+    },
+    /** Delete training records and user settings. By default My Workouts
+     *  configuration is kept; pass { deleteMyWorkouts: true } to erase it
+     *  too. The starter marker stays set either way, so prebuilt content
+     *  never comes back on reload or after an app update. */
+    async resetAll(opts) {
+      const deleteMyWorkouts = !!(opts && opts.deleteMyWorkouts === true);
+      await Promise.all([clearStore("workouts"), clearStore("measurements"), clearStore("rests")]);
+      if (deleteMyWorkouts) {
+        // Legacy preview stores (schema v4 databases) are cleared best-effort.
+        for (const legacy of ["mw_exercises", "mw_groups", "mw_plans", "mw_overrides"]) {
+          try { await clearStore(legacy); } catch (e) { /* store not present */ }
+        }
+        await deleteAllMwRecords();
+        // Planning records were wiped from the database above: drop the
+        // in-memory copies too so memory never serves deleted records.
+        state.mwExercises = [];
+        state.mwGroups = [];
+        state.mwPlans = [];
+        state.mwOverrides = [];
+      }
+      state.workouts = [];
+      state.measurements = [];
+      state.rests = [];
+      const keepDefaultPlanId = !deleteMyWorkouts && state.settings.myWorkoutsDefaultPlanId && state.mwPlans.some((p) => p.id === state.settings.myWorkoutsDefaultPlanId)
+        ? state.settings.myWorkoutsDefaultPlanId : null;
+      const keepSeedVersion = state.settings.seedVersion || 0;
+      const today = toISODate(new Date());
+      const R = window.Focus && window.Focus.Recovery;
+      const recovery = R && typeof R.defaultRecovery === "function"
+        ? R.defaultRecovery(today, "monday")
+        : { enabled: true, activationDate: today, allowedPerWeek: 3, history: [], version: 1 };
+      state.settings = Object.assign(defaultSettings(), {
+        seedVersion: keepSeedVersion,
+        myWorkoutsDefaultPlanId: keepDefaultPlanId,
+        myWorkoutsStarterSeeded: true,
+        recovery,
+        recoveryDefaultsV3: true
+      });
       await saveSettings();
       this.notify();
     }

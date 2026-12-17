@@ -75,7 +75,7 @@
       {
         element: '.nav-item[data-view="myworkouts"]',
         title: "My Workouts",
-        text: "Plan reusable weeks with daily plans, workout groups and exercises."
+        text: "Plan reusable weeks with daily plans, workout groups and exercises. You can go to Data and delete all workouts to leave it like new."
       },
       {
         element: '.nav-item[data-view="tools"]',
@@ -231,6 +231,7 @@
     startTour: startTour,
     maybeAutoStart: maybeAutoStart,
     isSeen: isSeen,
+    getSteps: function () { return buildSteps(); },
     SEEN_KEY: SEEN_KEY
   };
 })(window.Focus = window.Focus || {});

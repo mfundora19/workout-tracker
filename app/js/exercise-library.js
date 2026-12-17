@@ -1,12 +1,13 @@
 /* =========================================================================
  * Focus — Built-in exercise library
  * -------------------------------------------------------------------------
- * Curated starter exercises for My Workouts. Seeded idempotently on boot:
- * entries missing from the library (matched by normalized name) are added
- * once; user edits are never overwritten. Works fully offline.
+ * Curated starter package for My Workouts: 71 exercises, 9 workout groups
+ * and the default weekly plan "Workouts". Seeded once for a fresh install;
+ * if the user deletes it, it never returns on reload or app updates.
+ * User edits are never overwritten. Works fully offline.
  * ========================================================================= */
 window.FocusExerciseLibrary = {
-  version: 4,
+  version: 5,
   exercises: [
     {
       id: "lib-pull-up",
@@ -79,6 +80,56 @@ window.FocusExerciseLibrary = {
       notes: ""
     },
     {
+      id: "lib-outdoor-walk",
+      name: "Outdoor Walk",
+      description: "Brisk walk outside for easy cardio and leg endurance.",
+      muscles: ["Cardio", "Legs"],
+      difficulty: 1,
+      equipment: "Walking shoes",
+      instructions: "Walk at a brisk pace for 20-60 minutes. Swing the arms and keep a tall posture. Cool down with an easy walk.",
+      notes: "Low-impact option that also works as active recovery."
+    },
+    {
+      id: "lib-outdoor-cycling",
+      name: "Outdoor Cycling",
+      description: "Bike ride outside for cardio and leg endurance.",
+      muscles: ["Cardio", "Legs", "Glutes"],
+      difficulty: 2,
+      equipment: "Bicycle, helmet",
+      instructions: "Ride at a steady pace for 30-60 minutes. Keep a smooth cadence and drink water on longer rides.",
+      notes: "Use a lower gear on climbs to save energy."
+    },
+    {
+      id: "lib-elliptical",
+      name: "Elliptical",
+      description: "Low-impact machine stride for cardio and legs.",
+      muscles: ["Cardio", "Legs", "Glutes"],
+      difficulty: 2,
+      equipment: "Elliptical machine",
+      instructions: "Step on and hold the handles. Move the legs and arms in a smooth stride for 20-40 minutes. Add resistance for a harder session.",
+      notes: "Joint-friendly alternative to running."
+    },
+    {
+      id: "lib-rowing-machine",
+      name: "Rowing Machine",
+      description: "Full-body cardio on a rowing machine for legs, back and arms.",
+      muscles: ["Cardio", "Legs", "Back", "Shoulders"],
+      difficulty: 3,
+      equipment: "Rowing machine",
+      instructions: "Push with the legs first, then lean back and pull the handle to the chest. Reverse the order to return: arms, body, legs. Row 15-30 minutes at a steady stroke rate.",
+      notes: "Drive with the legs; the arms finish the stroke. Keep the back straight."
+    },
+    {
+      id: "lib-full-body-hiit",
+      name: "Full Body HIIT",
+      description: "High-intensity interval circuit that works the whole body.",
+      muscles: ["Cardio", "Chest", "Legs", "Core"],
+      difficulty: 4,
+      equipment: "",
+      instructions: "Pick 4-6 full-body moves (for example burpees, squats, push-ups and mountain climbers). Work hard for 30-40 seconds, rest 15-20 seconds, and repeat 4-6 rounds.",
+      notes: "Scale the moves and rest longer when form starts to break."
+    },
+    {
       id: "lib-bicep-curl",
       name: "Bicep Curl",
       description: "Classic curl for the front of the upper arm.",
@@ -111,12 +162,12 @@ window.FocusExerciseLibrary = {
     {
       id: "lib-barbell-curl",
       name: "Barbell Curl",
-      description: "Two-arm curl with a straight or EZ bar for heavier biceps work.",
-      muscles: ["Biceps", "Forearms"],
+      description: "Two-arm curl with a barbell for heavier biceps work.",
+      muscles: ["Biceps"],
       difficulty: 3,
-      equipment: "Barbell (straight or EZ bar)",
+      equipment: "Barbell",
       instructions: "Grip shoulder width. Curl without swinging. Lower fully.",
-      notes: "Use a straight bar or an EZ bar for a more comfortable wrist angle."
+      notes: ""
     },
     {
       id: "lib-parallel-dip",
@@ -161,12 +212,12 @@ window.FocusExerciseLibrary = {
     {
       id: "lib-hollow-hold",
       name: "Hollow Hold",
-      description: "Static hold lying face up with feet lifted off the floor, bracing the whole core.",
+      description: "Static hold lying face up with feet lifted off the floor.",
       muscles: ["Abs", "Core"],
       difficulty: 3,
       equipment: "",
-      instructions: "Lie face up, lift feet and shoulders slightly off the floor. Press the lower back into the floor. Hold with arms by the sides, across the chest, or behind the head. Breathe steady.",
-      notes: "Keep the lower back down; bend the knees or raise the legs higher to make it easier."
+      instructions: "Lie face up, lift feet and shoulders slightly. Hold the lower back pressed down. Breathe steady.",
+      notes: ""
     },
     {
       id: "lib-knee-tuck",
@@ -301,12 +352,12 @@ window.FocusExerciseLibrary = {
     {
       id: "lib-plank-hold",
       name: "Plank Hold",
-      description: "Forearm plank, the classic static hold for the full core.",
-      muscles: ["Abs", "Core"],
+      description: "Static hold for the full core.",
+      muscles: ["Core", "Abs"],
       difficulty: 2,
       equipment: "",
       instructions: "Forearms down, body straight. Squeeze glutes and abs. Hold 20-60 seconds.",
-      notes: "Also called Plank. Keep hips level and breathe steadily."
+      notes: ""
     },
     {
       id: "lib-alternating-dumbbell-curl",
@@ -677,10 +728,150 @@ window.FocusExerciseLibrary = {
       muscles: ["Mixed"],
       difficulty: 4,
       items: [
-        { exerciseName: "Pull Up", sets: null, mode: "reps", reps: 5 },
-        { exerciseName: "Push Up", sets: null, mode: "reps", reps: 10 },
-        { exerciseName: "Squat", sets: null, mode: "reps", reps: 15 }
+        { exerciseName: "Pull Up", sets: null, mode: "reps", reps: 5, durationSec: null, weight: null, weightUnit: null, notes: "" },
+        { exerciseName: "Push Up", sets: null, mode: "reps", reps: 10, durationSec: null, weight: null, weightUnit: null, notes: "" },
+        { exerciseName: "Squat", sets: null, mode: "reps", reps: 15, durationSec: null, weight: null, weightUnit: null, notes: "" }
+      ]
+    },
+    {
+      id: "mw-mxr1zdkg-b4v0ylh",
+      name: "Back - A",
+      description: "Back day with pull-ups, deadlifts, barbell rows and shrugs.",
+      muscles: ["Back"],
+      difficulty: 4,
+      items: [
+        { exerciseName: "Pull Up", sets: 3, mode: "reps", reps: 8, durationSec: null, weight: null, weightUnit: null, notes: "" },
+        { exerciseName: "Deadlift", sets: 3, mode: "reps", reps: 8, durationSec: null, weight: 70, weightUnit: "lb", notes: "" },
+        { exerciseName: "Barbell Row", sets: 3, mode: "reps", reps: 8, durationSec: null, weight: 70, weightUnit: "lb", notes: "" },
+        { exerciseName: "Shrug", sets: 5, mode: "duration", reps: null, durationSec: 15, weight: 33, weightUnit: "lb", notes: "==3/7== method: Start with 3 reps and **increment** each round until 7. 2:30min of resting (2 laps)" }
+      ]
+    },
+    {
+      id: "mw-mxr22hke-xbbkuxu",
+      name: "Chest - A",
+      description: "Chest day with bench press, chest fly and parallel dips.",
+      muscles: ["Chest"],
+      difficulty: 3,
+      items: [
+        { exerciseName: "Bench Press", sets: 3, mode: "reps", reps: 12, durationSec: null, weight: 100, weightUnit: "lb", notes: "" },
+        { exerciseName: "Chest Fly", sets: 3, mode: "reps", reps: 7, durationSec: null, weight: 30, weightUnit: "lb", notes: "" },
+        { exerciseName: "Parallel Dip", sets: 2, mode: "reps", reps: 5, durationSec: null, weight: null, weightUnit: null, notes: "" }
+      ]
+    },
+    {
+      id: "mw-mxr27ejk-oogmu75",
+      name: "Triceps - A",
+      description: "Triceps session with French press, kickbacks and overhead press.",
+      muscles: ["Triceps"],
+      difficulty: 3,
+      items: [
+        { exerciseName: "French Press", sets: null, mode: null, reps: null, durationSec: null, weight: null, weightUnit: null, notes: "" },
+        { exerciseName: "Tricep Kickback", sets: 3, mode: "reps", reps: 10, durationSec: null, weight: 20, weightUnit: "lb", notes: "" },
+        { exerciseName: "Overhead Press", sets: 3, mode: "reps", reps: 8, durationSec: null, weight: 19, weightUnit: "lb", notes: "" }
+      ]
+    },
+    {
+      id: "mw-mxr2mmxc-i13hjw2",
+      name: "Biceps - 3/7 Method",
+      description: "Biceps curls using the 3/7 method: start at 3 reps and add one each round up to 7.",
+      muscles: ["Biceps"],
+      difficulty: 4,
+      items: [
+        { exerciseName: "Alternating Dumbbell Curl", sets: 4, mode: "duration", reps: null, durationSec: 15, weight: 33, weightUnit: "lb", notes: "3/7 method" },
+        { exerciseName: "Hammer Curl", sets: 4, mode: "duration", reps: null, durationSec: 15, weight: 33, weightUnit: "lb", notes: "" },
+        { exerciseName: "Concentration Curl", sets: 4, mode: "duration", reps: null, durationSec: 20, weight: 20, weightUnit: "lb", notes: "" }
+      ]
+    },
+    {
+      id: "mw-mxr2qjal-um7hto7",
+      name: "Abs - A",
+      description: "Core session with hollow holds and side bends for the abs and obliques.",
+      muscles: ["Abs"],
+      difficulty: 2,
+      items: [
+        { exerciseName: "Hollow Hold", sets: 3, mode: "duration", reps: null, durationSec: 60, weight: null, weightUnit: null, notes: "" },
+        { exerciseName: "Side Bend", sets: 3, mode: "reps", reps: 12, durationSec: null, weight: 33, weightUnit: "lb", notes: "" }
+      ]
+    },
+    {
+      id: "mw-mxr2rv9d-okz7q3f",
+      name: "Abs - B",
+      description: "Core session with ab wheel rollouts and Russian twists for the abs and obliques.",
+      muscles: ["Abs"],
+      difficulty: 3,
+      items: [
+        { exerciseName: "Ab Wheel Rollout", sets: 3, mode: "reps", reps: 8, durationSec: null, weight: null, weightUnit: null, notes: "" },
+        { exerciseName: "Russian Twist", sets: 3, mode: "reps", reps: 12, durationSec: null, weight: 20, weightUnit: "lb", notes: "" }
+      ]
+    },
+    {
+      id: "mw-mxr3hl3d-nspd0a1",
+      name: "Abs - C",
+      description: "Bodyweight core session with V-ups, hanging leg raises and side planks.",
+      muscles: ["Abs"],
+      difficulty: 3,
+      items: [
+        { exerciseName: "V-Up", sets: 3, mode: null, reps: null, durationSec: null, weight: null, weightUnit: null, notes: "" },
+        { exerciseName: "Hanging Leg Raise", sets: 3, mode: null, reps: null, durationSec: null, weight: null, weightUnit: null, notes: "" },
+        { exerciseName: "Side Plank", sets: 3, mode: null, reps: null, durationSec: null, weight: null, weightUnit: null, notes: "" }
+      ]
+    },
+    {
+      id: "mw-mxr3k29z-3cqw503",
+      name: "Legs - A",
+      description: "Leg interval session (HIIT) that alternates hard work and rest.",
+      muscles: ["Legs"],
+      difficulty: 4,
+      items: [
+        { exerciseName: "Leg HIIT", sets: null, mode: "duration", reps: null, durationSec: 1800, weight: null, weightUnit: null, notes: "" }
       ]
     }
-  ]
+  ],
+  /* Prebuilt weekly plan (Monday -> Sunday) shipped once for new installs. */
+  defaultPlan: {
+    id: "mw-mxqpx8ak-esnve7r",
+    name: "Workouts",
+    description: "",
+    difficulty: null,
+    days: [
+      { rest: false, notes: "", items: [
+        { kind: "group", groupName: "Back - A" },
+        { kind: "group", groupName: "Triceps - A" },
+        { kind: "group", groupName: "Abs - A" },
+        { kind: "exercise", exerciseName: "Treadmill Walk", config: { sets: null, mode: "duration", durationSec: 1800 } }
+      ] },
+      { rest: false, notes: "", items: [
+        { kind: "group", groupName: "Chest - A" },
+        { kind: "group", groupName: "Biceps - 3/7 Method" },
+        { kind: "group", groupName: "Abs - B" },
+        { kind: "exercise", exerciseName: "Stationary Bike", config: { sets: null, mode: "duration", durationSec: 1800 } }
+      ] },
+      { rest: false, notes: "", items: [
+        { kind: "group", groupName: "Legs - A" },
+        { kind: "group", groupName: "Abs - C" },
+        { kind: "exercise", exerciseName: "Treadmill Walk", config: { sets: null, mode: "duration", durationSec: 1800 } }
+      ] },
+      { rest: false, notes: "", items: [
+        { kind: "group", groupName: "Back - A" },
+        { kind: "group", groupName: "Triceps - A" },
+        { kind: "group", groupName: "Abs - A" },
+        { kind: "exercise", exerciseName: "Treadmill Walk", config: { sets: null, mode: "duration", durationSec: 1800 } }
+      ] },
+      { rest: false, notes: "", items: [
+        { kind: "group", groupName: "Chest - A" },
+        { kind: "group", groupName: "Biceps - 3/7 Method" },
+        { kind: "group", groupName: "Abs - B" },
+        { kind: "exercise", exerciseName: "Stationary Bike", config: { sets: null, mode: "duration", durationSec: 1800 } }
+      ] },
+      { rest: false, notes: "", items: [
+        { kind: "group", groupName: "Chest - A" },
+        { kind: "group", groupName: "Biceps - 3/7 Method" },
+        { kind: "group", groupName: "Abs - B" },
+        { kind: "exercise", exerciseName: "Stationary Bike", config: { sets: null, mode: "duration", durationSec: 1800 } }
+      ] },
+      { rest: false, notes: "", items: [
+        { kind: "exercise", exerciseName: "Outdoor Walk", config: { sets: null, mode: "duration", durationSec: 5400 } }
+      ] }
+    ]
+  }
 };

@@ -1363,13 +1363,17 @@
    *  normalized to the day-based interval backupReminderDue expects. */
   const REMINDER_UNIT_DAYS = { days: 1, weeks: 7, years: 365 };
 
-  /** Backup-reminder rule: due when enabled, not already shown today, and no
+  /** Backup-reminder rule: due when enabled, not on the first app launch,
+   *  at least one record exists to back up, not already shown today, and no
    *  backup exists or the last one is ≥ opts.days (default 10) days old — i.e.
    *  "remind me every N days after the last JSON backup". Pure so it's easy to
-   *  test; opts: { enabled, lastBackupAt (ISO date/datetime), lastShownAt, days }. */
+   *  test; opts: { enabled, lastBackupAt (ISO date/datetime), lastShownAt, days,
+   *  hasData (false = nothing to back up), firstLaunch (true = first open) }. */
   function backupReminderDue(iso, opts) {
     const o = opts || {};
     if (o.enabled === false) return false;
+    if (o.firstLaunch === true) return false;
+    if (o.hasData === false) return false;
     if (o.lastShownAt === iso) return false; // already shown today
     const interval = Number.isFinite(Number(o.days)) && Number(o.days) > 0 ? Number(o.days) : 10;
     if (o.lastBackupAt) {
