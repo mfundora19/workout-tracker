@@ -198,7 +198,7 @@
   var dayAddGroupSelection = [];
 
   function permBoxHTML() {
-    return "<label class=\"mw-check mw-perm\"><input type=\"checkbox\" id=\"mwPermBox\"> <span><b>Save to the Weekly Plan permanently</b><br><span class=\"mw-scope-hint\">Checked: this week and future uses. Unchecked: only this week.</span></span></label>";
+    return "<label class=\"mw-check mw-perm\"><input type=\"checkbox\" id=\"mwPermBox\" checked> <span><b>Save to the Weekly Plan permanently</b><br><span class=\"mw-scope-hint\">Checked: this week and future uses. Unchecked: only this week.</span></span></label>";
   }
 
   function scopeShellHTML(inner, confirmLabel) {
