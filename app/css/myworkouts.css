@@ -280,7 +280,7 @@ html[data-theme="dark"][data-ctheme="focus-classic"] .mw-checkgrid .mw-check:has
 .mw-gr-grid .mw-radio input:checked { background: var(--accent); border-color: var(--accent); }
 .mw-gr-grid .mw-radio input:checked::before { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-contrast); transform: translate(-50%, -50%); }
 .mw-gr-grid .mw-radio:has(input:checked) { color: var(--text); }
-.mw-gr-grid .mw-gr-weight-check { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; min-height: 19px; margin: 0; font-size: 11.5px; font-weight: 600; line-height: 1.2; color: var(--text-dim); cursor: pointer; }
+.mw-gr-grid .mw-gr-weight-check { display: flex; flex-direction: row; align-items: center; justify-content: flex-end; gap: 8px; width: 100%; min-height: 19px; margin: 0; font-size: 11.5px; font-weight: 600; line-height: 1.2; color: var(--text-dim); cursor: pointer; }
 .mw-gr-grid .mw-gr-weight-check:hover, .mw-gr-grid .mw-gr-weight-check:has(input:checked) { color: var(--text); }
 .mw-gr-weight-box { margin-top: 0; }
 /* Narrow screens: two fields per row. The right column is much wider so
