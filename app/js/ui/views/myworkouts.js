@@ -760,28 +760,17 @@
     moveRowInBox("mwInstEntries", ref, dir);
   }
 
+  /* Single-letter jump for exercise selectors. Each key press goes to the
+   * first exercise whose name starts with that letter; keys never combine
+   * into a prefix, so pressing F then A still lands on the first A name. */
   function typeAheadExercise(sel, e) {
     if (!sel || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!e.key || e.key.length !== 1 || e.key === " ") return;
-    var now = Date.now();
-    var buf = (sel._mwKeyBuf && now - (sel._mwKeyTime || 0) <= 800) ? sel._mwKeyBuf : "";
-    buf += e.key.toLowerCase();
-    sel._mwKeyBuf = buf;
-    sel._mwKeyTime = now;
-    clearTimeout(sel._mwKeyTimer);
-    sel._mwKeyTimer = setTimeout(function () { sel._mwKeyBuf = ""; }, 900);
+    var letter = e.key.toLowerCase();
     var opts = Array.prototype.slice.call(sel.options || []);
-    function firstMatch(prefix) {
-      for (var i = 0; i < opts.length; i++) {
-        if (String(opts[i].textContent || "").toLowerCase().indexOf(prefix) === 0) return opts[i];
-      }
-      return null;
-    }
-    var match = firstMatch(buf);
-    if (!match && buf.length > 1) {
-      buf = e.key.toLowerCase();
-      sel._mwKeyBuf = buf;
-      match = firstMatch(buf);
+    var match = null;
+    for (var i = 0; i < opts.length; i++) {
+      if (String(opts[i].textContent || "").trim().toLowerCase().indexOf(letter) === 0) { match = opts[i]; break; }
     }
     if (!match) return;
     e.preventDefault();
