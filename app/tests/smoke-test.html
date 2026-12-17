@@ -1226,8 +1226,8 @@ function dump() {
     const mwWait = () => new Promise((r) => setTimeout(r, 80));
     Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwPlanId = mwP5.plan.id;
     Focus.UI.renderMyWorkouts();
-    ok("every day offers group, exercise, day copy, rest and notes controls with hover hints", (() => {
-      const acts = ["mw-day-add-group", "mw-day-add-ex", "mw-day-copy", "mw-day-rest", "mw-day-notes"];
+    ok("every day offers group, exercise, day copy, rest, notes and clear controls with hover hints", (() => {
+      const acts = ["mw-day-add-group", "mw-day-add-ex", "mw-day-copy", "mw-day-rest", "mw-day-notes", "mw-day-clear"];
       const cards = Array.from(document.querySelectorAll("#myWorkoutsBody .mw-day"));
       return acts.every((a) => document.querySelectorAll('[data-action="' + a + '"]').length === 7) &&
         cards.length === 7 && cards.every((card) => {
@@ -1567,6 +1567,66 @@ function dump() {
     ok("confirmed Day copy replaces only that week",
       MW.effectiveDay(mwP5c.plan.id, 1).day.items.length === 0 &&
       MW.templateDay(mwP5c.plan.id, 1).items.length === 2);
+    // Clear day: empty a day quickly
+    ok("the Clear button sits last in each day control row with a hover hint", (() => {
+      const cards = Array.from(document.querySelectorAll("#myWorkoutsBody .mw-day"));
+      return cards.length === 7 && cards.every((card) => {
+        const btns = Array.from(card.querySelectorAll(".mw-day-controls .mini-btn"));
+        const last = btns[btns.length - 1];
+        return last && last.dataset.action === "mw-day-clear" && last.textContent.trim() === "Clear" &&
+          last.classList.contains("danger") && (last.getAttribute("title") || "").trim().length > 0;
+      });
+    })());
+    Focus.UI.mwOpenDayClear(mwP5c.plan.id, 3);
+    ok("Clear day dialog offers the scope checkbox and a Clear day button",
+      !!document.getElementById("mwDayClearForm") && !!document.getElementById("mwPermBox") &&
+      document.querySelector('#mwDayClearForm button[type="submit"]').textContent.trim() === "Clear day");
+    document.getElementById("mwPermBox").checked = true;
+    document.getElementById("mwDayClearForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await mwWait();
+    ok("clearing a day with entries asks for confirmation first",
+      !document.getElementById("mwScopeConfirm").hidden && MW.templateDay(mwP5c.plan.id, 3).items.length === 2);
+    document.getElementById("mwScopeConfirmBtn").click();
+    await mwWait();
+    const mwClearTpl3 = MW.templateDay(mwP5c.plan.id, 3);
+    ok("confirmed permanent Clear empties the plan template day",
+      mwClearTpl3.items.length === 0 && mwClearTpl3.notes === "" && mwClearTpl3.rest === false &&
+      MW.effectiveDay(mwP5c.plan.id, 3).day.items.length === 0 &&
+      MW.planDayOverrides(mwP5c.plan.id, MW.weekIdNow(), 3).length === 0 &&
+      document.getElementById("modalBackdrop").hidden);
+    await MW.saveDayMutation(mwP5c.plan.id, 2, { op: "add-item", payload: { item: MW.buildExerciseDayItem(mwE5b.exercise.id, { sets: 3, mode: "reps", reps: 8 }) }, target: "day" }, true);
+    Focus.UI.mwOpenDayClear(mwP5c.plan.id, 2);
+    document.getElementById("mwPermBox").checked = false;
+    document.getElementById("mwDayClearForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await mwWait();
+    ok("unchecked Clear asks first on a day with entries",
+      !document.getElementById("mwScopeConfirm").hidden && MW.templateDay(mwP5c.plan.id, 2).items.length === 1);
+    document.getElementById("mwScopeConfirmBtn").click();
+    await mwWait();
+    ok("confirmed temporary Clear empties only this week and keeps the template",
+      MW.effectiveDay(mwP5c.plan.id, 2).day.items.length === 0 &&
+      MW.templateDay(mwP5c.plan.id, 2).items.length === 1);
+    await MW.saveDayMutation(mwP5c.plan.id, 5, { op: "set-rest", payload: { rest: true }, target: "day" }, true);
+    await MW.saveDayMutation(mwP5c.plan.id, 5, { op: "set-notes", payload: { notes: "rest note" }, target: "day" }, true);
+    Focus.UI.mwOpenDayClear(mwP5c.plan.id, 5);
+    document.getElementById("mwPermBox").checked = true;
+    document.getElementById("mwDayClearForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await mwWait();
+    ok("clearing a planned rest day with notes asks for confirmation",
+      !document.getElementById("mwScopeConfirm").hidden);
+    document.getElementById("mwScopeConfirmBtn").click();
+    await mwWait();
+    const mwClearTpl5 = MW.templateDay(mwP5c.plan.id, 5);
+    ok("confirmed permanent Clear removes rest and notes from the day",
+      mwClearTpl5.rest === false && mwClearTpl5.notes === "" && mwClearTpl5.items.length === 0 &&
+      MW.effectiveDay(mwP5c.plan.id, 5).day.rest === false);
+    Focus.UI.mwOpenDayClear(mwP5c.plan.id, 6);
+    document.getElementById("mwPermBox").checked = false;
+    document.getElementById("mwDayClearForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await mwWait();
+    ok("clearing an empty day saves without confirmation",
+      document.getElementById("mwDayClearForm") === null && document.getElementById("modalBackdrop").hidden &&
+      MW.effectiveDay(mwP5c.plan.id, 6).day.items.length === 0);
     for (const o of Focus.Store.mwOverrides.filter((x) => x.planId === mwP5c.plan.id)) await Focus.Store.mwDeleteOverride(o.id);
     await MW.deletePlan(mwP5c.plan.id);
     Focus.UI.state.mwPlanId = mwP5.plan.id;

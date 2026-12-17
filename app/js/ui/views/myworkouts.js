@@ -139,6 +139,7 @@
         ? "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-rest\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" data-rest=\"0\" title=\"Turn this day back into a training day\">Clear rest</button>"
         : "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-rest\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" data-rest=\"1\" title=\"Mark this day as planned rest\">Rest</button>") +
       "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-notes\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"Add or edit notes for this day\">Notes</button>" +
+      "<button type=\"button\" class=\"mini-btn danger mw-day-clear\" data-action=\"mw-day-clear\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"Clear everything from this day\">Clear</button>" +
       "</div>";
     return "<div class=\"card mw-row mw-day" + (isToday ? " is-today" : "") + (temp ? " has-temp" : "") + (day.rest ? " is-rest" : "") + (open ? " is-open" : "") + "\" data-mw-day=\"" + idx + "\" data-day-key=\"" + esc(key) + "\"" + (temp ? " title=\"Temporary tweaks for this week only.\"" : "") + ">" +
       head +
@@ -702,6 +703,16 @@
         var name = dayNames[sourceIndex] || "another day";
         var snapshot = JSON.parse(JSON.stringify(sourceDay));
         submitDayMutation(planId, dayIndex, { op: "copy-day", payload: { sourceDay: sourceIndex, day: snapshot }, target: "day" }, ctl, false, { toast: "Workout copied from " + name });
+      }
+    });
+  }
+
+  function openDayClear(planId, dayIndex) {
+    Focus.UI.openModal("\n      <h2>Clear day</h2>\n      <p class=\"modal-sub\">Remove all groups, exercises, planned rest and notes from " + esc(scopeDayName(planId, dayIndex)) + ". Library entries stay.</p>\n      <form id=\"mwDayClearForm\">" +
+        scopeShellHTML("", "Clear day") + "\n      </form>", {
+      onOpen: function () { wireScopeConfirm(); },
+      onSubmit: function (f, ctl) {
+        submitDayMutation(planId, dayIndex, { op: "clear-day", payload: {}, target: "day" }, ctl, false, { toast: "Day cleared" });
       }
     });
   }
@@ -1791,7 +1802,7 @@
     mwOpenPlanForm: openPlanForm, mwDeletePlan: deletePlanFlow, mwDuplicatePlan: duplicatePlanFlow,
     mwOpenDayAdd: openDayAdd, mwPickDayAdd: pickDayAdd, mwOpenDayEditEx: openDayEditExercise,
     mwOpenDayMove: openDayMove, mwOpenDayRemove: openDayRemove, mwOpenDayRest: openDayRest, mwOpenDayNotes: openDayNotes,
-    mwOpenDayCopy: openDayCopy,
+    mwOpenDayCopy: openDayCopy, mwOpenDayClear: openDayClear,
     mwOpenInstanceEditor: openInstanceEditor, mwInstBlankRowHTML: blankInstanceRowHTML, mwInstMoveRow: moveInstRow,
     mwRefreshInstAddResults: refreshInstAddResults,
     mwDayExBlankRowHTML: blankDayExRowHTML, mwDayExMove: moveDayExRow, mwDayExRemove: removeDayExRow,

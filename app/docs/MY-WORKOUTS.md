@@ -162,6 +162,10 @@ reorder/remove), so several
   replacing the current contents. It uses the same permanent/this-week scope
   checkbox and asks for confirmation when the target day already has entries;
   copied entries get new item ids so the copy is independent from the source.
+  `Clear` sits at the right end of the same control row, with the same size
+  and padding, and empties the day quickly: it removes groups, exercises,
+  planned rest and notes. It uses the same scope checkbox and asks for
+  confirmation when the day has training, planned rest or notes.
 - **Planned Rest Day** is a label only: no REST record, no quota use, no
   statistics. It is exclusive with training entries — setting rest over
   entries (or adding training to a rest day) asks for confirmation first.

@@ -437,6 +437,12 @@
         day.notes = String(p.notes || "").slice(0, 1000);
         break;
       }
+      case "clear-day": {
+        day.rest = false;
+        day.notes = "";
+        day.items = [];
+        break;
+      }
       case "copy-day": {
         var src = p.day || {};
         day.rest = src.rest === true;
@@ -545,7 +551,7 @@
   /**
    * Save a day mutation either permanently (template) or as a current-week
    * override. `mut` describes the change; `permanent` is the checkbox state.
-   * Supported mut kinds: set-rest, set-notes, copy-day, add-item, remove-item,
+   * Supported mut kinds: set-rest, set-notes, copy-day, clear-day, add-item, remove-item,
    * update-item, move-item, add-instance-item, remove-instance-item,
    * update-instance-item, move-instance-item, replace-instance-item.
    */
@@ -649,6 +655,17 @@
             "This day already holds planned training. Copying another day replaces those entries for " +
             (permanent ? "this plan." : "this week."),
             { needsConfirm: true });
+        }
+        return pass({});
+      }
+      case "clear-day": {
+        if ((eff.items || []).length || eff.rest === true || String(eff.notes || "").trim()) {
+          if (!mut.confirmed) {
+            return fail("PLAN_DAY_CLEAR_CONFLICT",
+              "This day has planned training, planned rest or notes. Clearing removes them for " +
+              (permanent ? "this plan." : "this week."),
+              { needsConfirm: true });
+          }
         }
         return pass({});
       }
