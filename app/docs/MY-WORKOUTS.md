@@ -123,8 +123,10 @@ flag and notes; empty days are allowed.
 - The standalone exercise picker mirrors Customize group copy: a dashed
   `Workouts` card lists every remaining library exercise (A–Z, searchable),
   and an accent-bordered `Selected` card holds the chosen rows with a live
-  count. Clicking exercises adds configurable rows (sets, mode with reps or
-  seconds, weight + unit; arrows and trash to reorder/remove), so several
+  count. Clicking exercises adds configurable rows with the same layout as
+the group editor (Sets, Mode radios with one shared Reps/Seconds field,
+Weight checkbox with its field and unit; arrows and trash to
+reorder/remove), so several
   exercises can be selected and added to the day together. Both dialogs use
   larger section headings and extra spacing between cards.
 - The group picker supports selecting several groups at once without a
