@@ -277,7 +277,7 @@
 
   var OVERRIDE_OPS = [
     "add-item", "remove-item", "update-item", "move-item",
-    "set-rest", "set-notes", "copy-day",
+    "set-rest", "set-notes", "copy-day", "clear-day",
     "add-instance-item", "remove-instance-item", "update-instance-item",
     "move-instance-item", "replace-instance-item"
   ];
