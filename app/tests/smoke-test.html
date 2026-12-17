@@ -16,7 +16,7 @@
 <script src="../js/myWorkouts/dateUtils.js?v=1"></script>
   <script src="../js/myWorkouts/validation.js?v=4"></script>
   <script src="../js/myWorkouts/models.js?v=4"></script>
-  <script src="../js/store.js?v=35"></script>
+  <script src="../js/store.js?v=36"></script>
   <script src="../js/myWorkouts/service.js?v=5"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=20"></script>
@@ -42,7 +42,7 @@
 <script src="../js/ui/views/tools.js?v=3"></script>
 <script src="../js/ui/views/settings.js?v=8"></script>
 <script src="../js/ui/views/progress.js?v=6"></script>
-<script src="../js/ui/views/data.js?v=9"></script>
+<script src="../js/ui/views/data.js?v=10"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
   <script src="../js/ui/views/myworkouts.js?v=50"></script>
 <script src="../js/ui.js?v=45"></script>
@@ -2745,6 +2745,44 @@ function dump() {
       mwOnlyKeys + " | " + Object.keys(mwOnly.myworkouts).sort().join(","));
     ok("My Workouts JSON export leaves out workouts, measurements, rests and settings",
       !("workouts" in mwOnly) && !("measurements" in mwOnly) && !("rests" in mwOnly) && !("settings" in mwOnly));
+    // --- Restore JSON backup auto-detects full backup vs My Workouts JSON ---
+    const fullKind = Focus.Store.detectJsonKind(Focus.Store.exportBackup());
+    const mwKind = Focus.Store.detectJsonKind(mwOnly);
+    ok("JSON detection separates full backup, My Workouts JSON and invalid files",
+      fullKind === "backup" && mwKind === "myworkouts" &&
+      Focus.Store.detectJsonKind(null) === null &&
+      Focus.Store.detectJsonKind({}) === null &&
+      Focus.Store.detectJsonKind({ app: "focus", kind: "myworkouts" }) === null &&
+      Focus.Store.detectJsonKind({ app: "focus", workouts: [], measurements: [] }) === "backup",
+      fullKind + "/" + mwKind);
+    const mwTrainBefore = { w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, r: Focus.Store.rests.length, unit: Focus.Store.settings.weightUnit };
+    await Focus.MyWorkouts.deletePlan(emwPl.plan.id);
+    await Focus.MyWorkouts.deleteGroup(emwGr.group.id);
+    await Focus.MyWorkouts.deleteExercise(emwEx.exercise.id);
+    Focus.UI.showMyWorkoutsImportPreview(JSON.parse(JSON.stringify(mwOnly)));
+    const mwPrevModal = document.getElementById("modal");
+    ok("Restore JSON shows the My Workouts preview for a My Workouts file",
+      mwPrevModal.textContent.includes("Restore My Workouts") && mwPrevModal.textContent.includes("Focus My Workouts JSON") &&
+      mwPrevModal.textContent.includes("Exercises") && mwPrevModal.textContent.includes("Weekly plans") &&
+      !!mwPrevModal.querySelector("#confirmMwImport"),
+      mwPrevModal.textContent.replace(/\s+/g, " ").slice(0, 180));
+    mwPrevModal.querySelector("#confirmMwImport").click();
+    let mwUiDone = false;
+    for (let i = 0; i < 40 && !mwUiDone; i++) {
+      await new Promise((r) => setTimeout(r, 25));
+      mwUiDone = !!Focus.MyWorkouts.getPlan(emwPl.plan.id) && !!Focus.MyWorkouts.getGroup(emwGr.group.id) && !!Focus.MyWorkouts.getExercise(emwEx.exercise.id);
+    }
+    ok("confirming the My Workouts preview restores planning data and default plan only",
+      mwUiDone && Focus.Store.getMwDefaultPlanId() === emwPl.plan.id &&
+      Focus.Store.workouts.length === mwTrainBefore.w && Focus.Store.measurements.length === mwTrainBefore.m &&
+      Focus.Store.rests.length === mwTrainBefore.r && Focus.Store.settings.weightUnit === mwTrainBefore.unit &&
+      !!Focus.Store.settings.lastImportAt,
+      JSON.stringify({ done: mwUiDone, def: Focus.Store.getMwDefaultPlanId(), w: Focus.Store.workouts.length, unit: Focus.Store.settings.weightUnit }));
+    const mwViaBackup = await Focus.Store.importBackup(JSON.parse(JSON.stringify(mwOnly)));
+    ok("importBackup routes My Workouts JSON to importMyWorkouts without duplicates",
+      mwViaBackup.kind === "myworkouts" && mwViaBackup.added === 0 && mwViaBackup.updated === 0 &&
+      Focus.Store.workouts.length === mwTrainBefore.w,
+      JSON.stringify({ kind: mwViaBackup.kind, added: mwViaBackup.added, updated: mwViaBackup.updated }));
     const dataAdvRows = [...document.querySelectorAll("#dataBody .advanced .adv-row")];
     const dataAdvLabels = dataAdvRows.map((r) => ((r.querySelector("b") || {}).textContent || "").trim());
     ok("Advanced offers Delete all workout configuration below Delete all local data",

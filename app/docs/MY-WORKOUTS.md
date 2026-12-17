@@ -225,7 +225,10 @@ created by earlier preview builds (single `myworkouts` key or schema v4
 
 - **Backup:** planning data travels in the JSON backup under the
   `myworkouts` key and restores by id (add/update, never delete), verified by
-  a round-trip smoke test.
+  a round-trip smoke test. The My Workouts JSON export restores through the
+  same Data → Import "Restore JSON backup" control: the file is detected as
+  My Workouts JSON and opens a planning-only preview; only exercises, groups,
+  plans, overrides and the default plan pointer are restored.
 - **Integrity:** stable ids everywhere; renames never break references;
   plan saves run as whole-record writes; service results are
   `{ ok, code, message }` with codes like `EXERCISE_NAME_DUPLICATE`,
