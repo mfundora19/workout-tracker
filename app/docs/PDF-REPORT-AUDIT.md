@@ -1,5 +1,9 @@
 # Focus PDF Report — Audit and Migration Record
 
+> Historical audit of the pre-migration jsPDF exporter. The current
+> implementation is documented in `app/js/pdf/README.md` and
+> `app/docs/EXPORT-GUIDELINES.md` §7.
+
 This document records the actual state of the PDF exporter before the pdfmake
 migration and the decisions taken during the redesign. It is a durable
 reference for future maintenance.
