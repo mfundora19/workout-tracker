@@ -7,7 +7,7 @@ This folder contains the local, offline annual report generator for **Focus — 
 - **Engine:** pdfmake **0.3.16** (pinned, vendored locally).
 - **Vendor folder:** `app/vendor/pdfmake/0.3.16/`.
 - **Fonts:** bundled Barlow Regular / SemiBold / Bold / Italic in `fonts_barlow.js` (generated from `fonts/*.ttf`); Barlow is licensed under the SIL Open Font License 1.1 (`fonts/OFL.txt`). The report uses `Barlow` for body text and `BarlowDisplay` (Bold) for cover/section titles and KPI values.
-- **Theme:** every export reads the active app color theme (`data-ctheme`) from the live CSS tokens in `app/css/tokens.css`. Interior pages use that theme's light palette; the cover and table headers use its dark palette. `Focus.PdfTheme.refresh()` runs before each document build.
+- **Theme:** every export reads the active app color theme (`data-ctheme`) and light/dark mode (`data-theme`) from the live CSS tokens in `app/css/tokens.css`. Every page uses the active `--color-background`; cards, tables and charts follow the same palette. In light mode the cover and table headers use the theme's dark palette; in dark mode they use the dark elevated surface with light text. `Focus.PdfTheme.refresh()` runs before each document build.
 - **Licenses:** pdfmake MIT (`LICENSE`), Barlow SIL OFL 1.1 (`fonts/OFL.txt`). The upstream Roboto bundle (`vfs_fonts.js`, Apache 2.0) is kept unmodified but not loaded.
 - **Runtime files:** `pdfmake.min.js` and `fonts_barlow.js` only. No CDN, npm, build step, remote font, or runtime download.
 - **Loading:** lazy and cached. `index.html` does not load pdfmake; `Focus.PdfLoader.ensureRuntime()` loads the two local vendor scripts the first time the user confirms a PDF export.
@@ -20,7 +20,7 @@ This folder contains the local, offline annual report generator for **Focus — 
 | `app/js/pdf.js` | Export orchestrator. Validates options, awaits the local runtime, snapshots `Focus.Store` arrays, builds the report model and document definition, calls `pdfMake.createPdf(...).getBlob()`, and returns the blob + filename. |
 | `app/js/pdf/pdf-options.js` | Single definition of export options (`year`, `compareYear`, `includeWorkoutLog`, `debug`) and filenames (`Focus-Annual-Report-YYYY.pdf`, `Focus-Annual-Report-YYYY-vs-YYYY.pdf`). |
 | `app/js/pdf/pdf-loader.js` | Lazy, cached loader for `app/vendor/pdfmake/0.3.16/pdfmake.min.js` and `fonts_barlow.js`. Resolves paths from the module location so it works from `index.html` and nested test pages. Verifies the Barlow VFS files and font families are present before resolving. |
-| `app/js/pdf/pdf-theme.js` | Print visual identity derived from the active app theme: resolves the live CSS tokens into a print-safe palette (light interior + dark cover), page grid, typography (Barlow/BarlowDisplay), spacing, chart roles and tone colors. |
+| `app/js/pdf/pdf-theme.js` | Print visual identity derived from the active app theme and mode: resolves the live CSS tokens into a print-safe palette (active page background, surfaces, cover/table-header colors, categorical chart palette), page grid, typography (Barlow/BarlowDisplay), spacing, chart roles and tone colors. |
 | `app/js/pdf/pdf-report-data.js` | Pure report model preparation. Calls `Focus.Stats` for analytics, normalizes measurements, builds insights, comparison, body-composition snapshot, optional workout log (safe fields only), and the section list. No pdfmake dependency and no IndexedDB access. |
 | `app/js/pdf/pdf-charts.js` | Pure SVG generators: grouped bar chart, line chart with gaps/negatives, donut chart, annual heatmap. Escapes text, guards missing/NaN values, and returns safe placeholders for empty data. |
 | `app/js/pdf/pdf-layout.js` | Reusable pdfmake primitives: rich text (`**bold**`), section headers, KPI grids/cards, stat strips, insight/callout cards, styled data tables, chart cards, bullet lists. |
@@ -77,7 +77,7 @@ An empty reporting period produces a compact 2-page report: cover + **About This
 - **Vendor files:** `app/vendor/pdfmake/0.3.16/pdfmake.min.js`, `fonts_barlow.js`, `fonts/` (Barlow TTFs + OFL), `LICENSE`, `ROBOTO-LICENSE.txt`, `vfs_fonts.js` (upstream Roboto bundle, not loaded), `VERSION.md`, `README.md`.
 - **SHA-256:** recorded in `VERSION.md`; do not edit vendor files.
 - **Fonts:** bundled Barlow family from `fonts_barlow.js`. `Barlow` maps Regular (normal), SemiBold (bold), Italic and SemiBold (bold italics); `BarlowDisplay` maps Bold for cover/section titles and KPI values. No remote font URLs are used.
-- **Theme:** `pdf-theme.js` reads the live CSS tokens for the active `data-ctheme` (Ember, Focus Classic, Monokai, Pulse, Forest, Cyan). Interior pages use the light variant (readable/print-friendly); the cover and table headers use the dark variant. Chart colors follow the app's semantic roles (`--chart-workouts`, `--chart-calories`, `--chart-duration`, `--chart-1..5`, `--chart-grid`); the comparison second series uses success green or the most distinct theme chart hue when they are too close. No colors are duplicated in layout/document/chart modules.
+- **Theme:** `pdf-theme.js` reads the live CSS tokens for the active `data-ctheme` (Ember, Focus Classic, Monokai, Pulse, Forest, Cyan) and `data-theme` mode (light/dark). Every page uses the active `--color-background`; cards use `--color-surface`, alternating rows use `--color-background-secondary`, and elevated surfaces use `--color-surface-elevated`. In light mode the cover and table headers use the theme's dark palette; in dark mode they use the dark elevated surface with light text. Chart colors follow the app's semantic roles (`--chart-workouts`, `--chart-calories`, `--chart-duration`, `--chart-1..5`, `--chart-grid`); the comparison second series uses success green or the most distinct theme chart hue when they are too close. The training-type donut builds `CHART.colors`, a categorical palette of up to 8 distinct colors sampled from theme tokens (chart roles, accent roles, status colors and rest accent), so slices vary while staying related to the theme. No colors are duplicated in layout/document/chart modules.
 - **Lazy loading:** `Focus.PdfLoader` injects two local scripts with `data-focus-pdf-lib` markers, caches the loading promise, and reuses the runtime for later exports. `isReady()` checks `createPdf`, the Barlow VFS files (`window.FocusPdfFonts`) and the registered `Barlow`/`BarlowDisplay` families.
 - **Offline:** all runtime assets are committed in the repository. No network request is needed after the app files are available.
 
@@ -94,7 +94,7 @@ Run the repository checks from the project root:
 
 - lazy loading and cached runtime scripts;
 - async export, filenames, PDF header, page count, ToC/bookmarks, Barlow fonts;
-- active app color theme resolution for all six themes, export following the active theme and returning to the previous one;
+- active app color theme and light/dark mode resolution for all six themes, page background matching the app's active background, varied categorical donut palette, export following the active theme and returning to the previous one;
 - default log off, optional log on, chronological order, safe fields only;
 - personal notes excluded from the report model in every case;
 - missing vs zero optional fields, future-date cutoff, same-day active-day counting;
@@ -104,7 +104,7 @@ Run the repository checks from the project root:
 - empty, single-workout, no-measurements, mixed-unit/notes, and failure/recovery scenarios;
 - SVG chart edge cases (empty, one point, gaps, negatives, long/escaped labels, large values, multi-series, donut, heatmap).
 
-For visual verification, generate a PDF and inspect representative pages (cover, overview, monthly charts/table, consistency, body progress, comparison, insights, log, methodology, final page) with a PDF viewer or PyMuPDF. The current implementation was visually inspected for the full seed report, detailed log, empty report, and a synthetic mixed-unit/comparison dataset.
+For visual verification, generate a PDF and inspect representative pages (cover, overview, monthly charts/table, consistency, body progress, comparison, insights, log, methodology, final page) with a PDF viewer or PyMuPDF. The current implementation was visually inspected in light and dark modes for the full seed report, detailed log, empty report, a synthetic mixed-unit/comparison dataset, and a multi-type donut dataset.
 
 ## How to modify the report
 
@@ -139,7 +139,7 @@ For visual verification, generate a PDF and inspect representative pages (cover,
 ## Known limitations
 
 - The report uses the bundled Barlow family only; custom fonts are not supported without adding licensed local font files.
-- Interior pages always use the active theme's light variant (even when the app is in dark mode) so the PDF stays readable and print-friendly; the cover and table headers use the dark variant.
+- The report mirrors the app's light/dark mode at export time. A dark-mode report uses the dark theme background on every page, so it uses more ink when printed than a light-mode report.
 - Charts are SVG generated in `pdf-charts.js`; there is no interactive chart layer in the PDF.
 - Body-composition values are estimates from dated readings and are not medical conclusions; body-fat estimation requires an explicitly supplied sex and the required circumference readings.
 - PDF generation is CPU-bound in the browser; very large logs take longer, but the UI shows a loading state and blocks duplicate exports.
