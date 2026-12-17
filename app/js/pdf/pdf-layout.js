@@ -41,8 +41,8 @@
       stack: clean([
         {
           text: [
-            { text: sec.number + "  ", bold: true, fontSize: ty.sectionNumber, color: c.accent },
-            { text: sec.title, bold: true, fontSize: ty.sectionTitle, color: c.ink }
+            { text: sec.number + "  ", bold: true, font: ty.displayFont, fontSize: ty.sectionNumber, color: c.accent },
+            { text: sec.title, bold: true, font: ty.displayFont, fontSize: ty.sectionTitle, color: c.ink }
           ],
           tocItem: o.toc !== false ? "reportToc" : false,
           outline: true,
@@ -121,7 +121,7 @@
     const c = C();
     const tone = o.toneColor || T().toneColor(item.tone);
     const valueLine = [
-      { text: String(item.value == null ? "—" : item.value), bold: true, fontSize: o.valueSize || TY().kpiValue, color: c.ink },
+      { text: String(item.value == null ? "—" : item.value), bold: true, font: TY().displayFont, fontSize: o.valueSize || TY().kpiValue, color: c.ink },
     ];
     if (item.unit) valueLine.push({ text: " " + item.unit, fontSize: TY().kpiUnit, color: c.muted });
     const content = clean([
@@ -191,7 +191,7 @@
           widths: ["*"],
           body: [[{
             stack: clean([
-              { text: String(it.value == null ? "—" : it.value), bold: true, fontSize: o.valueSize || 11.5, color: c.ink },
+              { text: String(it.value == null ? "—" : it.value), bold: true, font: TY().displayFont, fontSize: o.valueSize || 11.5, color: c.ink },
               { text: String(it.label || ""), fontSize: 7.2, color: c.muted, margin: [0, 3, 0, 0] }
             ]),
             fillColor: c.surface,
