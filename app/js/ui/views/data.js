@@ -123,7 +123,7 @@
           <div class="import-drop" id="dropJson" tabindex="0" role="button" aria-label="Import JSON backup">
             ${ICONS.database}
             <b>Restore JSON backup</b>
-            <span>A .json backup file saved from this app</span>
+            <span>A full JSON backup or a My Workouts JSON file</span>
           </div>
           <div class="import-drop" id="dropExcel" tabindex="0" role="button" aria-label="Import Excel file">
             ${ICONS.upload}
@@ -179,7 +179,12 @@
       reader.onload = () => {
         try {
           const obj = JSON.parse(reader.result);
-          if (!obj || (obj.app !== "focus" && obj.app !== "pulse") || !Array.isArray(obj.workouts) || !Array.isArray(obj.measurements)) {
+          const kind = Focus.Store.detectJsonKind(obj);
+          if (kind === "myworkouts") {
+            showMyWorkoutsImportPreview(obj);
+            return;
+          }
+          if (kind !== "backup") {
             toast("This file is not a valid Focus backup.", "error", 5000);
             return;
           }
@@ -285,6 +290,56 @@
    * Rows are run through Focus.Store.planImport so the preview matches
    * exactly what the import will do (added / updated / skipped / invalid).
    */
+  /** Preview + confirm a My Workouts-only JSON file detected by the Restore
+   *  JSON backup control. Restoring merges by ID and never touches training
+   *  records, measurements, rests or preferences. */
+  function showMyWorkoutsImportPreview(backupData) {
+    const N = Store();
+    const mw = backupData.myworkouts;
+    const exN = mw.exercises.length, grN = mw.groups.length, plN = mw.plans.length, ovN = mw.overrides.length;
+    if (!exN && !grN && !plN && !ovN) {
+      toast("Nothing to import — this My Workouts file is empty.", "warn");
+      return;
+    }
+    const dpId = typeof mw.defaultPlanId === "string" && mw.defaultPlanId ? mw.defaultPlanId : null;
+    const dpPlan = dpId ? mw.plans.find((p) => p && p.id === dpId) : null;
+    const dpLabel = dpPlan && typeof dpPlan.name === "string" && dpPlan.name.trim() ? dpPlan.name.trim() : dpId;
+    openModal(`
+      <h2>Restore My Workouts</h2>
+      <p class="modal-sub">Detected: Focus My Workouts JSON — restores exercises, workout groups, weekly plans and plan overrides. Training records, measurements, rests and settings stay untouched.</p>
+      <p class="modal-sub" style="color:var(--text-faint);margin-top:2px">Nothing is changed until you confirm.</p>
+      <div class="imp-kind">
+        <div class="ik"><span>Exercises</span><b class="add">${exN}</b></div>
+        <div class="ik"><span>Workout groups</span><b class="add">${grN}</b></div>
+        <div class="ik"><span>Weekly plans</span><b class="add">${plN}</b></div>
+        <div class="ik"><span>Plan overrides</span><b class="add">${ovN}</b></div>
+      </div>
+      ${dpId && dpPlan ? `<p class="modal-sub" style="margin:0 0 12px">Default plan: <b>${esc(dpLabel)}</b></p>` : ""}
+      <p class="modal-sub" style="margin:0 0 14px">Matching items are updated by ID. Existing items are never deleted.</p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" data-close>Cancel</button>
+        <button class="btn btn-primary" id="confirmMwImport">Restore My Workouts</button>
+      </div>`, {
+      onOpen: (m) => {
+        m.querySelector("#confirmMwImport").addEventListener("click", async () => {
+          closeModal();
+          try {
+            const res = await N.importMyWorkouts(backupData);
+            await N.setSetting("lastImportAt", new Date().toISOString());
+            Focus.UI.renderData();
+            const bits = [];
+            if (res.added) bits.push(res.added + " added");
+            if (res.updated) bits.push(res.updated + " updated");
+            if (res.defaultPlanRestored) bits.push("default plan restored");
+            toast("My Workouts restored — " + (bits.join(", ") || "nothing to do") + ". Training data was not changed.", "success", 5500);
+          } catch (e) {
+            toast("Import failed: " + e.message, "error", 5000);
+          }
+        });
+      }
+    });
+  }
+
   function showImportPreview(workoutRows, measurementRows, errors = [], extra = {}) {
     const N = Focus.Store;
     const plan = N.planImport(workoutRows, measurementRows);
@@ -378,6 +433,6 @@
   /* ---------------- public ---------------- */
 
   Object.assign(Focus.UI, {
-    renderData, showImportPreview, showPdfModal, showDeleteAllModal, wireDrop, ensureDataWrappers
+    renderData, showImportPreview, showMyWorkoutsImportPreview, showPdfModal, showDeleteAllModal, wireDrop, ensureDataWrappers
   });
 })(window.Focus);

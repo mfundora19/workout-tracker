@@ -80,7 +80,7 @@ is separate for `file://` vs HTTPS, different domains and different browser
 profiles, so export a backup before moving or clearing browser data.
 
 - 📦 **Backup:** Data → Export JSON backup. This restores *everything*.
-- 📥 **Restore:** Data → Import JSON backup. Imports only add or update — they never delete.
+- 📥 **Restore:** Data → Import JSON backup. Accepts a full JSON backup or a My Workouts JSON file and restores the matching data. Imports only add or update — they never delete.
 - 📊 **Excel** export opens cleanly in Google Sheets, and re-imports exactly.
 - 📄 **PDF annual report** with charts, comparisons and key takeaways, built locally.
 - ⏰ A friendly **backup reminder** nudges you when your last backup goes stale.

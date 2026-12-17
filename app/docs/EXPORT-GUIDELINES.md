@@ -11,11 +11,11 @@ Workouts CSV, Measurements CSV. Offline only — no network, no server.
 
 | Piece | File | Role |
 |---|---|---|
-| Data + backup | `app/js/store.js` | `exportBackup()`, `exportMyWorkouts()`, `planImport()`, `importBackup()`, `planBackupSettings()` |
+| Data + backup | `app/js/store.js` | `exportBackup()`, `exportMyWorkouts()`, `detectJsonKind()`, `importBackup()`, `importMyWorkouts()`, `planImport()`, `planBackupSettings()` |
 | Calculations | `app/js/stats.js` | `yearlyStats`, `monthlyStats`, `typeBreakdown`, `compareYears`, `workoutReportAnalytics`, `compareYearsEquivalent`, `normalizeMeasurementRecords`, `measurementStats`, `bodyCompositionSnapshot`, insights, formatters. `Focus.ProgressEngine` for view BMI/body-fat |
 | Excel + CSV | `app/js/excel.js` | `exportExcel()`, `exportCsv(kind)`, `parseWorkbook()`. SheetJS bundled |
 | PDF | `app/js/pdf.js` + `app/js/pdf/*` | `Focus.Pdf.exportPdf({year, compareYear, includeWorkoutLog, debug})` → `Promise<{blob, filename, debug?}>` only, never downloads. Modules: options, theme, loader, report-data, charts, layout, document |
-| UI | `app/js/ui/views/data.js` | Buttons + `showPdfModal()` (year, comparison, optional log) + `showImportPreview()` |
+| UI | `app/js/ui/views/data.js` | Buttons + `showPdfModal()` (year, comparison, optional log) + `showImportPreview()` + `showMyWorkoutsImportPreview()` |
 | Wiring + download | `app/js/app.js` | `data-action` handlers + `downloadBlob(blob, filename)` + PDF busy/loading/error state |
 | Libs | `app/lib/`, `app/vendor/pdfmake/0.3.16/` | `xlsx.full.min.js`; local pdfmake 0.3.16 (`pdfmake.min.js`, `fonts_barlow.js`, Barlow TTFs + OFL, licenses). No jsPDF |
 | Tests | `app/tests/smoke-test.html` | Round-trip, filenames, PDF model/privacy/units/comparison/charts/lazy-loading/recovery scenarios |
@@ -67,7 +67,11 @@ workouts[copies], measurements[copies]}`. Pretty-print `JSON.stringify(...,2)`.
 Never round, stringify, drop IDs/units/notes/timestamps, or zero-fill missing.
 Import accepts `app "focus"|"pulse"`, dedups (ID → identical content →
 partial key), never deletes. `selectedYear`, reminder/import timestamps,
-`seedVersion` stay local on restore.
+`seedVersion` stay local on restore. The single Data → Import "Restore JSON
+backup" control detects the file first via `detectJsonKind()`: a full
+backup opens the records/settings preview, while a My Workouts JSON opens the
+My Workouts preview and calls `importMyWorkouts()`. `importBackup()` also
+routes a My Workouts JSON to `importMyWorkouts()` for direct callers.
 
 ## 4.1 My Workouts JSON (My Workouts only)
 
@@ -80,6 +84,10 @@ measurements, rests, settings or reminder timestamps. Pretty-print
 `"My Workouts JSON downloaded"`. Empty My Workouts still exports a valid
 file with empty arrays. In the Data view it is the first button of the
 Simple data files row, aligned with Workouts CSV and Measurements CSV.
+Restoring a My Workouts JSON through "Restore JSON backup" merges exercises,
+groups, plans and overrides by ID (never deletes), restores `defaultPlanId`
+when that plan exists after the merge, and leaves workouts, measurements,
+rests and settings untouched.
 
 ## 5. Excel Workbook
 

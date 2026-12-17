@@ -1344,6 +1344,47 @@
       };
     },
 
+    /** Classify a parsed JSON file: "backup" for a full Focus JSON backup,
+     *  "myworkouts" for a My Workouts JSON export, or null when invalid. */
+    detectJsonKind(obj) {
+      if (!obj || typeof obj !== "object" || (obj.app !== "focus" && obj.app !== "pulse")) return null;
+      const mw = obj.myworkouts;
+      const validMw = !!mw && typeof mw === "object" &&
+        Array.isArray(mw.exercises) && Array.isArray(mw.groups) &&
+        Array.isArray(mw.plans) && Array.isArray(mw.overrides);
+      if (obj.kind === "myworkouts" && validMw) return "myworkouts";
+      if (Array.isArray(obj.workouts) && Array.isArray(obj.measurements)) return "backup";
+      return null;
+    },
+
+    /** Import a My Workouts-only JSON export: merges exercises, groups, plans
+     *  and overrides by ID, never deletes, and restores the exported default
+     *  plan pointer when that plan exists after the merge. Training records,
+     *  rests and settings stay untouched. */
+    async importMyWorkouts(obj) {
+      if (this.detectJsonKind(obj) !== "myworkouts") {
+        throw new Error("This file is not a valid My Workouts backup.");
+      }
+      const mw = obj.myworkouts;
+      const mwRes = await this.mwRestoreBackup(mw);
+      const dp = typeof mw.defaultPlanId === "string" && mw.defaultPlanId ? mw.defaultPlanId : null;
+      let defaultPlanRestored = false;
+      if (dp && state.mwPlans.some((p) => p.id === dp) && state.settings.myWorkoutsDefaultPlanId !== dp) {
+        state.settings.myWorkoutsDefaultPlanId = dp;
+        await saveSettings();
+        defaultPlanRestored = true;
+      }
+      if (mwRes.added || mwRes.updated || defaultPlanRestored) this.notify();
+      return {
+        kind: "myworkouts",
+        added: mwRes.added,
+        updated: mwRes.updated,
+        defaultPlanRestored,
+        mwRestored: mwRes,
+        settingsRestored: []
+      };
+    },
+
     /** Which exported settings a JSON restore would change, without touching
      *  anything. Local bookkeeping (selected year, reminder/import timestamps,
      *  seed marker) is never part of a backup restore. */
@@ -1354,8 +1395,10 @@
     },
 
     /** Import a JSON backup blob (object). Never destroys data: records are
-     *  added/updated and the exported preferences are restored. */
+     *  added/updated and the exported preferences are restored. A My Workouts
+     *  JSON file is detected and routed to importMyWorkouts(). */
     async importBackup(obj) {
+      if (this.detectJsonKind(obj) === "myworkouts") return this.importMyWorkouts(obj);
       if (!obj || (obj.app !== "focus" && obj.app !== "pulse") || !Array.isArray(obj.workouts) || !Array.isArray(obj.measurements)) {
         throw new Error("This file is not a valid Focus backup.");
       }
