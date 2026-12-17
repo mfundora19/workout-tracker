@@ -63,6 +63,17 @@
 .pdf-opt-check small { font-size: 11.5px; line-height: 1.35; color: var(--text-faint); }
 .pdf-opt-check:hover, .pdf-opt-check:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 
+/* Delete-all confirmation modal */
+.danger-check { display: flex; align-items: flex-start; gap: 10px; margin: 2px 0 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); cursor: pointer; }
+.danger-check:hover, .danger-check:has(input:checked) { border-color: var(--danger); background: var(--danger-soft); }
+.danger-check input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--danger); cursor: pointer; }
+.danger-check span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.danger-check b { font-size: 12.5px; font-weight: 700; color: var(--text); }
+.danger-check small { font-size: 11.5px; line-height: 1.35; color: var(--text-faint); }
+.danger-confirm-field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 4px; font-size: 12.5px; font-weight: 600; color: var(--text-dim); }
+.danger-confirm-field b { color: var(--danger); }
+.danger-confirm-field .input { margin-top: 0; }
+
 /* Import preview: per-kind breakdown */
 .imp-kind { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 14px; }
 .imp-kind .ik { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; }

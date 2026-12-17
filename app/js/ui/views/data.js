@@ -147,8 +147,12 @@
           <button class="btn btn-sm btn-ghost" data-action="restore-seed">Restore</button>
         </div>
         <div class="adv-row danger">
-          <div><b>Delete all local data</b><p class="desc">Permanently erases everything stored in this browser. Export a backup first.</p></div>
+          <div><b>Delete all local data</b><p class="desc">Erases logged workouts, measurements, rests and settings. My Workouts stays unless you also choose to delete it. Export a backup first.</p></div>
           <button class="btn btn-sm btn-danger" data-action="reset-all">${ICONS.trash} Delete all</button>
+        </div>
+        <div class="adv-row danger">
+          <div><b>Delete all workout configuration</b><p class="desc">Permanently erases every exercise, workout group and weekly plan in My Workouts. Logged workouts, measurements and settings stay untouched.</p></div>
+          <button class="btn btn-sm btn-danger" data-action="delete-mw-config">${ICONS.trash} Delete configuration</button>
         </div>
       </div>`;
 
@@ -224,6 +228,42 @@
       </div>`, {
       onOpen: (m) => {
         m.querySelector("#pdfYear").addEventListener("change", (e) => rebuildCompare(m, Number(e.target.value)));
+      }
+    });
+  }
+
+  /** Delete-all confirmation: the user must type "delete" and can also
+   *  opt in to deleting My Workouts configuration (kept by default). */
+  function showDeleteAllModal(onConfirm) {
+    openModal(`
+      <h2>Delete all local data?</h2>
+      <p class="modal-sub">This permanently deletes logged workouts, measurements, rest days and your settings. My Workouts (exercises, groups and plans) is kept unless you check the box below. Export a backup first if you are not sure.</p>
+      <label class="danger-check" for="resetDeleteMw">
+        <input type="checkbox" id="resetDeleteMw">
+        <span><b>Also delete My Workouts</b><small>Deletes every exercise, workout group and weekly plan too. Leave this unchecked to keep My Workouts.</small></span>
+      </label>
+      <label class="danger-confirm-field" for="resetConfirmText">Type <b>delete</b> to confirm
+        <input type="text" id="resetConfirmText" class="input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="delete">
+      </label>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" data-close>Cancel</button>
+        <button class="btn btn-danger" id="resetConfirmBtn" disabled>Delete everything</button>
+      </div>`, {
+      onOpen: (m) => {
+        const cb = m.querySelector("#resetDeleteMw");
+        const text = m.querySelector("#resetConfirmText");
+        const btn = m.querySelector("#resetConfirmBtn");
+        if (!cb || !text || !btn) return;
+        const sync = () => { btn.disabled = text.value !== "delete"; };
+        text.addEventListener("input", sync);
+        btn.addEventListener("click", () => {
+          if (text.value !== "delete") return;
+          const deleteMyWorkouts = !!cb.checked;
+          closeModal();
+          if (typeof onConfirm === "function") onConfirm({ deleteMyWorkouts });
+        });
+        sync();
+        setTimeout(() => { try { text.focus(); } catch (e) { /* ignore */ } }, 40);
       }
     });
   }
@@ -338,6 +378,6 @@
   /* ---------------- public ---------------- */
 
   Object.assign(Focus.UI, {
-    renderData, showImportPreview, showPdfModal, wireDrop, ensureDataWrappers
+    renderData, showImportPreview, showPdfModal, showDeleteAllModal, wireDrop, ensureDataWrappers
   });
 })(window.Focus);

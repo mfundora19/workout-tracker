@@ -127,11 +127,12 @@ the internet completely after the first load and everything keeps working.
 
 ## How My Workouts work
 
-- **Exercise library** — 71 curated exercises are seeded on first boot (missing entries are added by name, user edits are never overwritten). The list is grouped in alphabetical sections by primary muscle, with `Uncategorized` last. Search, A–Z / Z–A sort (inside each section), muscle filter and archived filter are on top; `Show favorites` filters to starred exercises.
+- **Starter package** — a fresh install ships with a prebuilt My Workouts setup: 71 curated exercises, 9 workout groups (Cindy Challenge, Abs - A, Abs - B, Abs - C, Back - A, Biceps - 3/7 Method, Chest - A, Legs - A and Triceps - A) and the default weekly plan **Workouts** (Monday–Sunday with groups and timed cardio). It is seeded once for new installs; if you delete it, it never returns on reload or after app updates. User edits are never overwritten. The exercise list is grouped in alphabetical sections by primary muscle, with `Uncategorized` last. Search, A–Z / Z–A sort (inside each section), muscle filter and archived filter are on top; `Show favorites` filters to starred exercises.
 - **Expandable cards** — exercise and workout-group cards stay compact (name, muscles, difficulty, equipment, usage count) and expand on click, Enter or Space to show description, instructions, personal notes, video link, notes, set/rep/duration/weight settings and usage inline. Sets, reps or duration and weight are highlighted in the theme accent color. Animations respect Settings → Animations and reduced motion.
-- **Workout groups** — reusable combinations of exercises ordered with ↑/↓ buttons (drag-and-drop is not used). Each entry can store sets, a mode (reps or duration, mutually exclusive), weight with a kg/lb unit and an optional note (📝 button in the editor). The group editor splits **Exercises to add** from **Selected exercises** with a count badge; removing moves an exercise back to the available list. Groups are grouped by primary target muscle (or **Mixed**), can be starred and filtered with `Show favorites`. Duplicates inside a group are blocked, and deleting a group used by a plan is blocked. A starter **Cindy Challenge** group is seeded (5 Pull Up, 10 Push Up, 15 Squat).
+- **Workout groups** — reusable combinations of exercises ordered with ↑/↓ buttons (drag-and-drop is not used). Each entry can store sets, a mode (reps or duration, mutually exclusive), weight with a kg/lb unit and an optional note (📝 button in the editor). The group editor splits **Exercises to add** from **Selected exercises** with a count badge; removing moves an exercise back to the available list. Groups are grouped by primary target muscle (or **Mixed**), can be starred and filtered with `Show favorites`. Duplicates inside a group are blocked, and deleting a group used by a plan is blocked. The starter package includes nine prebuilt groups, including **Cindy Challenge** (5 Pull Up, 10 Push Up, 15 Squat).
 - **Weekly plans** — the first plan becomes the default automatically and only `Set as main plan` in the gear menu changes it; Daily Plans itself shows no `Default` label or star. All seven days render as horizontal, expandable cards: today is highlighted and starts expanded, other days start collapsed. Group copies inside a day are expandable subcards; days with temporary current-week tweaks keep a hover tooltip instead of a `This week` label. Add groups with a multi-select picker (groups already in the day show `✓ Added` and toggle off on click) or add standalone exercises with the two-card `Workouts` / `Selected` picker. Customize group copy in the same two-card layout with icon row actions (↑, ↓, trash) and letter-jump search. Day entries move freely with the ↑/↓ arrows (no dialog); removing an entry still asks for confirmation. Planned rest days stay exclusive with training entries, and a duplicate group in one day is rejected (`PLAN_GROUP_DUPLICATE`).
 - **Plan menu** — the current plan name sits in a compact pill at the top right. Tapping it opens an app-styled list of plans with a check on the current one; the gear beside it opens New plan, Edit plan, Duplicate plan, Set as main plan (when needed) and Delete plan. Escape and outside clicks close both menus.
+- **Delete or start fresh** — Data → Advanced has **Delete all local data** (keeps My Workouts by default; tick *Also delete My Workouts* to erase exercises, groups and plans too; type `delete` to confirm) and **Delete all workout configuration** (erases only My Workouts). Once deleted, prebuilt starter content never returns.
 - **Rich notes** — the same markers work in exercise description, instructions and personal notes, group and plan descriptions, day notes and the calendar day note. A small formatting help icon lists the three markers. Saved notes are rendered with bold, italic and accent highlight in cards, the calendar day panel, the measurement table and group/plan details.
 - Full behavior and constraints live in [`app/docs/MY-WORKOUTS.md`](app/docs/MY-WORKOUTS.md).
 
@@ -254,7 +255,7 @@ is explicit in `index.html` (and mirrored in
   settings, progress, analytics, data, myworkouts.
 - `myWorkouts/` — My Workouts domain layer (`dateUtils.js`, `validation.js`,
   `models.js`, `service.js`, `index.js`); `exercise-library.js` holds the
-  starter exercises and group; `recoveryEngine.js` holds recovery math;
+  starter exercises, groups and default Workouts plan; `recoveryEngine.js` holds recovery math;
   `onboarding.js` holds the tour.
 
 Rule: new view-specific code belongs in that view's module; reusable UI goes
@@ -283,7 +284,7 @@ WorkoutTracker/
 │   ├── js/                 ← application source
 │   │   ├── app.js          ← bootstrap & wiring
 │   │   ├── charts.js       ← SVG charts (zero dependencies)
-│   │   ├── exercise-library.js ← starter exercises and Cindy Challenge group
+│   │   ├── exercise-library.js ← starter exercises, groups and Workouts plan
 │   │   ├── myWorkouts/     ← My Workouts domain (models, validation, service, dates)
 │   │   ├── onboarding.js   ← first-run tour
 │   │   ├── pwa.js          ← Service Worker registration, update notice, storage helpers

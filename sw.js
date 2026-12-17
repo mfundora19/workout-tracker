@@ -22,7 +22,7 @@
 "use strict";
 
 const CACHE_PREFIX = "focus-app-";
-const CACHE_VERSION = "v10";
+const CACHE_VERSION = "v11";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 // Application shell precache list — keep in sync with index.html and lazy
@@ -46,7 +46,7 @@ const PRECACHE = [
   "./app/css/lists.css?v=34",
   "./app/css/overlays.css?v=35",
   "./app/css/analytics.css?v=34",
-  "./app/css/data.css?v=35",
+  "./app/css/data.css?v=36",
   "./app/css/tools.css?v=37",
   "./app/css/progress.css?v=34",
   "./app/css/settings.css?v=37",
@@ -58,14 +58,14 @@ const PRECACHE = [
   "./app/css/onboarding.css?v=1",
   "./app/css/pwa.css?v=2",
 
-  "./app/js/onboarding.js?v=2",
+  "./app/js/onboarding.js?v=3",
   "./app/js/version.js?v=2",
-  "./app/js/exercise-library.js?v=6",
+  "./app/js/exercise-library.js?v=7",
   "./app/js/myWorkouts/dateUtils.js?v=1",
   "./app/js/myWorkouts/validation.js?v=4",
   "./app/js/myWorkouts/models.js?v=4",
   "./app/js/recoveryEngine.js?v=4",
-  "./app/js/store.js?v=33",
+  "./app/js/store.js?v=34",
   "./app/js/myWorkouts/service.js?v=5",
   "./app/js/myWorkouts/index.js?v=1",
   "./app/js/stats.js?v=19",
@@ -82,12 +82,12 @@ const PRECACHE = [
   "./app/js/ui/views/tools.js?v=5",
   "./app/js/ui/views/settings.js?v=8",
   "./app/js/ui/views/progress.js?v=6",
-  "./app/js/ui/views/data.js?v=8",
+  "./app/js/ui/views/data.js?v=9",
   "./app/js/ui/views/analytics.js?v=5",
   "./app/js/ui/views/myworkouts.js?v=51",
   "./app/js/ui.js?v=45",
   "./app/js/pwa.js?v=4",
-  "./app/js/app.js?v=56",
+  "./app/js/app.js?v=57",
 
   // Lazy-loaded local libraries and modules (optional features offline).
   "./app/lib/xlsx.full.min.js",

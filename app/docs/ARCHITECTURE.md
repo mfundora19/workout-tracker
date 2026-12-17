@@ -19,8 +19,12 @@ no dependencies, offline-first. Private file rules live in `AGENTS.md`.
    `app/docs/PWA-OFFLINE.md`; `sw.js` at the repo root owns the app-shell cache.
 3. `Focus.Store.init()` (`store.js`): `openDB()` (v3, `focus-tracker`), then one
    parallel `Promise.all` of `getAll(workouts, measurements, rests)` +
-   `loadSettings()` + `loadMwRecords()`. Then idempotent normalize/migrate
-   (writes only when something actually changed). No loading screen exists;
+   `loadSettings()` + `loadMwRecords()`. Then the one-time My Workouts starter
+   package (71 exercises, 9 groups, default Workouts plan), guarded by
+   `settings.myWorkoutsStarterSeeded`, plus idempotent normalize/migrate
+   (writes only when something actually changed). `deleteAllMwConfiguration()`
+   and `resetAll({ deleteMyWorkouts })` keep that marker set so deleted
+   starter content never returns. No loading screen exists;
    the shell shows once the first render runs.
 
 ## Namespace map (`window.Focus.*`)
