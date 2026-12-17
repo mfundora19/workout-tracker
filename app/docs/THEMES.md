@@ -110,6 +110,22 @@ Analytics `Active / Rest / Missed` keeps
 `#f97316` / `#0ea5e9` / `#94a3b8` so the meaning never flips with
 the theme.
 
+## PDF report theme
+
+The annual PDF report follows the active color theme. `app/js/pdf/pdf-theme.js`
+reads the live tokens above at export time:
+
+- interior pages use the theme's light palette (`--color-surface`,
+  `--color-background`, `--color-text-*`, `--color-primary`,
+  `--color-secondary-accent`, status colors, `--chart-*`, `--chart-grid`);
+- the cover and table headers use the theme's dark palette
+  (`--color-background`, `--color-text-primary`, `--color-primary`,
+  `--color-secondary-accent`).
+
+Reports always use a light interior (even when the app is in dark mode) so
+they stay readable and print-friendly. Changing the app theme changes the
+next export; there is no PDF-specific color registry to update.
+
 ## Add a new chart metric
 
 1. Add the CSS variable (e.g. `--chart-<role>`) to **every** theme
