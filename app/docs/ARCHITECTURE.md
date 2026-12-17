@@ -31,10 +31,9 @@ no dependencies, offline-first. Private file rules live in `AGENTS.md`.
 | `ProgressEngine`, `TDEEEngine` | `progressEngine.js`, `tdeeEngine.js` |
 | `Charts` | `app/js/charts.js` (hand-rolled SVG, no lib) |
 | `MyWorkouts`, `MyWorkoutsModels`, `MyWorkoutsValidation`, `MyWorkoutsDates` | `app/js/myWorkouts/*`, `app/js/ui/views/myworkouts.js` |
-| `Excel`, `Pdf`, `Onboarding` | `excel.js`, `pdf.js`, `onboarding.js` (Driver.js vendored) |
+| `Excel`, `Pdf` (+ `PdfOptions`, `PdfTheme`, `PdfLoader`, `PdfReportData`, `PdfCharts`, `PdfLayout`, `PdfDocument`), `Onboarding` | `excel.js`, `pdf.js`, `pdf/*`, `onboarding.js` (Driver.js vendored) |
 
-Heavy vendor libs (`app/lib/xlsx*`, `jspdf*`, `seed-data.js`) load lazily via
-`Focus.App.ensureLibs()` — never add them to `index.html`.
+Heavy vendor libs (`app/lib/xlsx*`, `app/vendor/pdfmake/0.3.16/*`, `seed-data.js`) load lazily via `Focus.App.ensureLibs()` / `Focus.PdfLoader` — never add them to `index.html`. PDF modules are lazy-loaded by `data.js` when the Data view opens; pdfmake itself loads only on export confirmation.
 
 ## Data: in-memory write-through cache
 
