@@ -969,10 +969,35 @@
           migrated = 1;
         }
       }
+      // Fill a short description and difficulty for known personal groups only
+      // where those fields are missing. Existing values, items and ids are
+      // never overwritten.
+      var knownGroupDetails = {
+        "abs - a": { description: "Core session with hollow holds and side bends for the abs and obliques.", difficulty: 2 },
+        "abs - b": { description: "Core session with ab wheel rollouts and Russian twists for the abs and obliques.", difficulty: 3 },
+        "abs - c": { description: "Bodyweight core session with V-ups, hanging leg raises and side planks.", difficulty: 3 },
+        "back - a": { description: "Back day with pull-ups, deadlifts, barbell rows and shrugs.", difficulty: 4 },
+        "biceps - 3/7 method": { description: "Biceps curls using the 3/7 method: start at 3 reps and add one each round up to 7.", difficulty: 4 },
+        "chest - a": { description: "Chest day with bench press, chest fly and parallel dips.", difficulty: 3 },
+        "legs - a": { description: "Leg interval session (HIIT) that alternates hard work and rest.", difficulty: 4 },
+        "triceps - a": { description: "Triceps session with French press, kickbacks and overhead press.", difficulty: 3 }
+      };
+      var detailed = [];
+      state.mwGroups.forEach(function (g) {
+        var def = knownGroupDetails[mwNormName(g.name)];
+        if (!def) return;
+        var changed = false;
+        if (!String(g.description || "").trim()) { g.description = def.description; changed = true; }
+        if (g.difficulty == null) { g.difficulty = def.difficulty; changed = true; }
+        if (changed) { g.updatedAt = nowIso(); detailed.push(g); }
+      });
+      if (detailed.length) {
+        try { await saveMwRecords("gr", detailed); } catch (e) { /* keep in memory */ }
+      }
       var libList = window.FocusExerciseLibrary && window.FocusExerciseLibrary.groups;
       if (!Array.isArray(libList) || !libList.length) {
-        if (migrated) this.notify();
-        return { added: 0, removedLegacy: removedLegacy, migrated: migrated };
+        if (migrated || detailed.length) this.notify();
+        return { added: 0, removedLegacy: removedLegacy, migrated: migrated, detailed: detailed.length };
       }
       var taken = {};
       var takenIds = {};
@@ -1014,8 +1039,8 @@
       if (added.length) {
         try { await saveMwRecords("gr", added); } catch (e) { /* keep in memory */ }
       }
-      if (added.length || migrated) this.notify();
-      return { added: added.length, removedLegacy: removedLegacy, migrated: migrated };
+      if (added.length || migrated || detailed.length) this.notify();
+      return { added: added.length, removedLegacy: removedLegacy, migrated: migrated, detailed: detailed.length };
     },
     /* ----- seed ----- */
     /** Auto-seed disabled: fresh installs start empty.

@@ -92,7 +92,11 @@ function dump() {
 
     // --- built-in exercise starter library (seeded once on boot) ---
     const libDefs = (window.FocusExerciseLibrary && window.FocusExerciseLibrary.exercises) || [];
-    ok("starter library ships 66 curated exercises", libDefs.length === 66, "got " + libDefs.length);
+    ok("starter library ships 71 curated exercises", libDefs.length === 71, "got " + libDefs.length);
+    const libNewCardio = ["Outdoor Walk", "Outdoor Cycling", "Elliptical", "Rowing Machine", "Full Body HIIT"];
+    ok("starter library adds outdoor walk, outdoor cycling, elliptical, rowing machine and full body HIIT",
+      libNewCardio.every(function (n) { return libDefs.some(function (d) { return d.name === n; }); }),
+      JSON.stringify(libNewCardio.filter(function (n) { return !libDefs.some(function (d) { return d.name === n; }); })));
     const libNorm = function (n) { return Focus.MyWorkoutsValidation.normalizeExerciseName(n); };
     ok("starter library names are unique", new Set(libDefs.map(function (d) { return libNorm(d.name); })).size === libDefs.length);
     const libMissing = libDefs.filter(function (d) {
@@ -124,6 +128,33 @@ function dump() {
     libCindyGroup.muscles = ["Cardio", "Back", "Chest", "Legs", "Shoulders", "Core"];
     const libGrMigrate = await Focus.Store.seedWorkoutGroups();
     ok("old Cindy muscles migrate to Mixed", libGrMigrate.migrated === 1 && libCindyGroup.muscles.length === 1 && libCindyGroup.muscles[0] === "Mixed", JSON.stringify({ migrated: libGrMigrate.migrated, muscles: libCindyGroup.muscles }));
+    // Group metadata fill: description and difficulty only where missing
+    const libGrA = await Focus.MyWorkouts.createGroup({ name: "Abs - A", items: [
+      { exerciseId: libBench.id, sets: 3, mode: "reps", reps: 12 }
+    ] });
+    const libGrOwn = await Focus.MyWorkouts.createGroup({ name: "Chest - A", description: "My own words", difficulty: 5, items: [
+      { exerciseId: libBench.id, sets: 2, mode: "reps", reps: 10 }
+    ] });
+    const libGrOther = await Focus.MyWorkouts.createGroup({ name: "Custom Group", items: [
+      { exerciseId: libBench.id, sets: 2, mode: "reps", reps: 10 }
+    ] });
+    const libGrDetails = await Focus.Store.seedWorkoutGroups();
+    const libGrAFilled = Focus.Store.mwGroups.find(function (g) { return g.id === libGrA.group.id; });
+    const libGrOwnKept = Focus.Store.mwGroups.find(function (g) { return g.id === libGrOwn.group.id; });
+    const libGrOtherKept = Focus.Store.mwGroups.find(function (g) { return g.id === libGrOther.group.id; });
+    ok("known workout groups get a description and difficulty when missing",
+      libGrDetails.detailed === 1 && !!libGrAFilled &&
+      /hollow holds and side bends/i.test(libGrAFilled.description) && libGrAFilled.difficulty === 2 &&
+      libGrAFilled.items.length === 1 && libGrAFilled.items[0].reps === 12, JSON.stringify(libGrDetails));
+    ok("existing group description and difficulty are never overwritten",
+      !!libGrOwnKept && libGrOwnKept.description === "My own words" && libGrOwnKept.difficulty === 5);
+    ok("unknown workout groups stay untouched",
+      !!libGrOtherKept && libGrOtherKept.description === "" && libGrOtherKept.difficulty == null);
+    const libGrDetailsAgain = await Focus.Store.seedWorkoutGroups();
+    ok("group metadata fill is idempotent", libGrDetailsAgain.detailed === 0, JSON.stringify(libGrDetailsAgain));
+    await Focus.MyWorkouts.deleteGroup(libGrA.group.id);
+    await Focus.MyWorkouts.deleteGroup(libGrOwn.group.id);
+    await Focus.MyWorkouts.deleteGroup(libGrOther.group.id);
     const libBenchOrigNotes = libBench.notes;
     await Focus.MyWorkouts.updateExercise(libBench.id, { notes: "user note keeps" });
     const libReseed2 = await Focus.Store.seedExerciseLibrary();
