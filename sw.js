@@ -22,12 +22,12 @@
 "use strict";
 
 const CACHE_PREFIX = "focus-app-";
-const CACHE_VERSION = "v3";
+const CACHE_VERSION = "v4";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 // Application shell precache list — keep in sync with index.html and lazy
-// loaders. Paths are relative to the worker scope, so the app also works
-// from a subdirectory deployment.
+// loaders. Paths are relative to the worker scope (origin-root hosting was
+// tested; subdirectory hosting has not been verified yet).
 const PRECACHE = [
   "./index.html",
   "./manifest.webmanifest",
@@ -80,13 +80,13 @@ const PRECACHE = [
   "./app/js/ui/views/dashboard.js?v=12",
   "./app/js/ui/views/calendar.js?v=14",
   "./app/js/ui/views/tools.js?v=5",
-  "./app/js/ui/views/settings.js?v=7",
+  "./app/js/ui/views/settings.js?v=8",
   "./app/js/ui/views/progress.js?v=6",
   "./app/js/ui/views/data.js?v=8",
   "./app/js/ui/views/analytics.js?v=5",
   "./app/js/ui/views/myworkouts.js?v=51",
   "./app/js/ui.js?v=45",
-  "./app/js/pwa.js?v=3",
+  "./app/js/pwa.js?v=4",
   "./app/js/app.js?v=56",
 
   // Lazy-loaded local libraries and modules (optional features offline).
@@ -111,16 +111,15 @@ const SCOPE_URL = self.registration.scope;
 const SHELL_URL = new URL("./index.html", SCOPE_URL).href;
 const PRECACHE_URLS = new Set(PRECACHE.map((path) => new URL(path, SCOPE_URL).href));
 
+// Updates intentionally wait after install until the page asks to activate
+// them. First installations activate immediately (no previous worker exists).
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
       cache.addAll(
         PRECACHE.map((path) => new Request(new URL(path, SCOPE_URL).href, { cache: "reload" }))
       )
-    ).then(() => {
-      // Updates intentionally wait here until the page asks to activate them.
-      // First installations activate immediately (no previous worker exists).
-    })
+    )
   );
 });
 
@@ -168,14 +167,19 @@ self.addEventListener("fetch", (event) => {
 });
 
 /** Network-first navigation with the cached Focus shell as offline fallback.
- *  Only a successful HTML response replaces the shell for this load; error
- *  pages, captive portals and offline failures fall back to the cache. */
+ *  Only a successful same-origin HTML response is used for this load; HTTP
+ *  errors, non-HTML replies, redirects away from this origin (common captive
+ *  portals/proxies) and offline failures fall back to the cache. */
 async function networkFirstShell(request) {
   const cache = await caches.open(CACHE_NAME);
   try {
     const response = await fetch(request);
     const type = response.headers.get("content-type") || "";
-    if (response.ok && type.indexOf("text/html") !== -1) return response;
+    let sameOrigin = true;
+    try {
+      sameOrigin = !response.url || new URL(response.url).origin === self.location.origin;
+    } catch (e) { sameOrigin = false; }
+    if (response.ok && sameOrigin && type.indexOf("text/html") !== -1) return response;
     const cached = await cache.match(SHELL_URL);
     return cached || response;
   } catch (e) {

@@ -113,7 +113,7 @@
     <b>Privacy</b>
     <ul class="info-list">
       <li>🔒 No account, no login, no tracking.</li>
-      <li>🚫 No internet connection is ever used.</li>
+      <li>🚫 No workout or personal data is sent over the internet.</li>
       <li>💾 Everything is stored in this browser only.</li>
       <li>📦 Move data with the export/import tools in the <b>Data</b> view.</li>
     </ul>`;

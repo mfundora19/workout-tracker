@@ -561,6 +561,14 @@ try {
   })()`);
   check("file://: app boots with IndexedDB working", fileState.protocol === "file:" && fileState.ready && fileState.hasFileRecord && fileState.title.includes("Focus"), JSON.stringify(fileState));
   check("file://: service worker registration is skipped", fileState.supported === false && fileState.registered === false && fileState.canReg === false && fileState.controller === false && (fileState.registrations === 0 || fileState.registrations === "unavailable"), JSON.stringify(fileState));
+  await reload("file:// app boot reload");
+  const fileReload = await evalJS(`({
+    ready: Focus.Store.ready,
+    hasFileRecord: !!Focus.Store.workouts.find(x => x.notes === 'file local'),
+    supported: Focus.Pwa.getStatus().supported,
+    controller: !!navigator.serviceWorker.controller
+  })`);
+  check("file://: saved workout persists after reload with storage skipped", fileReload.ready && fileReload.hasFileRecord && fileReload.supported === false && fileReload.controller === false, JSON.stringify(fileReload));
 
   /* Console/runtime errors */
   const realErrors = pageErrors.filter((e) => !/favicon/i.test(e));

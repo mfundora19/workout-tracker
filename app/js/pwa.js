@@ -113,12 +113,14 @@
 
   function watchForUpdates(reg) {
     if (!reg) return;
-    if (reg.waiting && hadController) showUpdateBanner();
+    // A waiting worker always means an active/previous worker exists, even on
+    // a hard reload where navigator.serviceWorker.controller is briefly null.
+    if (reg.waiting) showUpdateBanner();
     reg.addEventListener("updatefound", () => {
       const installing = reg.installing;
       if (!installing) return;
       installing.addEventListener("statechange", () => {
-        if (installing.state === "installed" && hadController) showUpdateBanner();
+        if (installing.state === "installed" && (hadController || reg.active)) showUpdateBanner();
       });
     });
   }
@@ -137,30 +139,36 @@
    * Feature-detected and only called from a user action in Settings, so it
    * can never block startup or prompt on first visit. Browsers may deny it;
    * IndexedDB and offline caches keep working either way. */
-  function storageSupported() {
+  function storageApi(storage) {
     try {
-      return typeof navigator !== "undefined" && !!navigator.storage && typeof navigator.storage.persist === "function";
-    } catch (e) { return false; }
+      if (storage) return storage;
+      return typeof navigator !== "undefined" && navigator.storage ? navigator.storage : null;
+    } catch (e) { return null; }
   }
 
-  function storageEstimateSupported() {
-    try {
-      return typeof navigator !== "undefined" && !!navigator.storage && typeof navigator.storage.estimate === "function";
-    } catch (e) { return false; }
+  function storageSupported(storage) {
+    const api = storageApi(storage);
+    return !!(api && typeof api.persist === "function");
   }
 
-  async function storageInfo() {
-    const supported = storageSupported() || storageEstimateSupported();
+  function storageEstimateSupported(storage) {
+    const api = storageApi(storage);
+    return !!(api && typeof api.estimate === "function");
+  }
+
+  async function storageInfo(storage) {
+    const api = storageApi(storage);
+    const supported = storageSupported(api) || storageEstimateSupported(api);
     if (!supported) return { supported: false, persisted: false, usage: null, quota: null };
     let persisted = false;
     try {
-      if (typeof navigator.storage.persisted === "function") persisted = !!(await navigator.storage.persisted());
+      if (typeof api.persisted === "function") persisted = !!(await api.persisted());
     } catch (e) { /* optional API */ }
     let usage = null;
     let quota = null;
     try {
-      if (typeof navigator.storage.estimate === "function") {
-        const est = await navigator.storage.estimate();
+      if (typeof api.estimate === "function") {
+        const est = await api.estimate();
         if (est && typeof est.usage === "number") usage = est.usage;
         if (est && typeof est.quota === "number") quota = est.quota;
       }
@@ -168,13 +176,14 @@
     return { supported: true, persisted, usage, quota };
   }
 
-  async function requestPersistence() {
-    if (!storageSupported()) return { supported: false, persisted: false, granted: false };
+  async function requestPersistence(storage) {
+    const api = storageApi(storage);
+    if (!storageSupported(api)) return { supported: false, persisted: false, granted: false };
     try {
-      if (typeof navigator.storage.persisted === "function" && (await navigator.storage.persisted())) {
+      if (typeof api.persisted === "function" && (await api.persisted())) {
         return { supported: true, persisted: true, granted: true };
       }
-      const granted = await navigator.storage.persist();
+      const granted = await api.persist();
       return { supported: true, persisted: !!granted, granted: !!granted };
     } catch (err) {
       return {
