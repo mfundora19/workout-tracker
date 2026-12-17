@@ -4,14 +4,14 @@ This document is the single source of truth for all export behavior.
 Read it before changing any export button, modal, generator, filename,
 styling, or test. Keep it in sync with the implementation.
 
-Scope: JSON Backup, Excel Workbook, PDF Annual Report, Workouts CSV,
-Measurements CSV. Offline only — no network, no server.
+Scope: JSON Backup, My Workouts JSON, Excel Workbook, PDF Annual Report,
+Workouts CSV, Measurements CSV. Offline only — no network, no server.
 
 ## 1. Architecture
 
 | Piece | File | Role |
 |---|---|---|
-| Data + backup | `app/js/store.js` | `exportBackup()`, `planImport()`, `importBackup()`, `planBackupSettings()` |
+| Data + backup | `app/js/store.js` | `exportBackup()`, `exportMyWorkouts()`, `planImport()`, `importBackup()`, `planBackupSettings()` |
 | Calculations | `app/js/stats.js` | `yearlyStats`, `monthlyStats`, `typeBreakdown`, `compareYears`, `workoutReportAnalytics`, `compareYearsEquivalent`, `normalizeMeasurementRecords`, `measurementStats`, `bodyCompositionSnapshot`, insights, formatters. `Focus.ProgressEngine` for view BMI/body-fat |
 | Excel + CSV | `app/js/excel.js` | `exportExcel()`, `exportCsv(kind)`, `parseWorkbook()`. SheetJS bundled |
 | PDF | `app/js/pdf.js` + `app/js/pdf/*` | `Focus.Pdf.exportPdf({year, compareYear, includeWorkoutLog, debug})` → `Promise<{blob, filename, debug?}>` only, never downloads. Modules: options, theme, loader, report-data, charts, layout, document |
@@ -33,6 +33,7 @@ remove after 800ms. Works on `file://`. Never claim a save directory.
 
 ```text
 focus-workout-YYYY-MM-DD.json
+focus-myworkouts-YYYY-MM-DD.json
 focus-export-YYYY-MM-DD.xlsx
 focus-workouts-YYYY-MM-DD.csv
 focus-measurements-YYYY-MM-DD.csv
@@ -49,6 +50,7 @@ compare suffix only when compare year is valid (different, in
 - JSON → `lastBackupAt`; Excel → `lastExcelExportAt`; PDF → `lastPdfExportAt`.
   Set only after Blob validated + download initiated.
 - CSV updates no timestamp (simple file, no reminder logic).
+- My Workouts JSON updates no timestamp (it is not a full backup).
 - Success toast only on success; error toast `"<Export> failed: <msg>"`,
   never a success toast on failure, never raw stack to users.
 - Duplicate-click guard: `App._exportBusy` flag per action; disable the
@@ -66,6 +68,18 @@ Never round, stringify, drop IDs/units/notes/timestamps, or zero-fill missing.
 Import accepts `app "focus"|"pulse"`, dedups (ID → identical content →
 partial key), never deletes. `selectedYear`, reminder/import timestamps,
 `seedVersion` stay local on restore.
+
+## 4.1 My Workouts JSON (My Workouts only)
+
+`exportMyWorkouts()` returns
+`{app:"focus", kind:"myworkouts", version:1, exportedAt,
+myworkouts:{defaultPlanId, exercises[copies], groups[copies], plans[copies
+with day items], overrides[copies]}}`. It never includes workouts,
+measurements, rests, settings or reminder timestamps. Pretty-print
+`JSON.stringify(...,2)`, filename `focus-myworkouts-YYYY-MM-DD.json`, toast
+`"My Workouts JSON downloaded"`. Empty My Workouts still exports a valid
+file with empty arrays. In the Data view it is the first button of the
+Simple data files row, aligned with Workouts CSV and Measurements CSV.
 
 ## 5. Excel Workbook
 

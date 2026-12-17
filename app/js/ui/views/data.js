@@ -110,7 +110,8 @@
           <button class="btn" data-action="export-pdf">${ICONS.download} PDF Report</button>
         </div>
         <div class="export-sub">
-          <span>Simple data files</span>
+          <button class="btn btn-sm btn-ghost" data-action="export-myworkouts">My Workouts JSON</button>
+          <span class="export-sub-label">Simple data files</span>
           <button class="btn btn-sm btn-ghost" data-action="export-csv">Workouts CSV</button>
           <button class="btn btn-sm btn-ghost" data-action="export-csv-meas">Measurements CSV</button>
         </div>

@@ -2677,6 +2677,24 @@ function dump() {
     const dataYour = document.querySelector("#dataBody .data-card");
     ok("Data Your Data separates workout and resting days", !!dataYour && dataYour.textContent.includes("Workout days") && dataYour.textContent.includes("Resting days") && !dataYour.textContent.includes("Workouts"));
     ok("Data backup status retains total record count", document.querySelector("#dataBody .data-status").textContent.includes("Records stored"));
+    const expSub = document.querySelector("#dataBody .export-sub");
+    const expSubBtns = expSub ? [...expSub.querySelectorAll("button")] : [];
+    ok("Data Export shows My Workouts JSON first, aligned with the simple data files row",
+      !!expSub && expSubBtns.length === 3 && expSubBtns[0].dataset.action === "export-myworkouts" && expSubBtns[0].textContent.trim() === "My Workouts JSON" && expSubBtns[1].dataset.action === "export-csv" && expSubBtns[2].dataset.action === "export-csv-meas" && expSub.querySelector(".export-sub-label").textContent.trim() === "Simple data files",
+      expSubBtns.map((b) => b.dataset.action).join(","));
+    const emwEx = await Focus.MyWorkouts.createExercise({ name: "Export Only Exercise", muscles: ["Back"] });
+    const emwGr = await Focus.MyWorkouts.createGroup({ name: "Export Only Group", items: [{ exerciseId: emwEx.exercise.id, sets: 3, mode: "reps", reps: 5 }] });
+    const emwPl = await Focus.MyWorkouts.createPlan({ name: "Export Only Plan" });
+    const mwOnly = Focus.Store.exportMyWorkouts();
+    const mwOnlyKeys = Object.keys(mwOnly).sort().join(",");
+    ok("My Workouts JSON export contains only My Workouts data",
+      mwOnly.app === "focus" && mwOnly.kind === "myworkouts" && mwOnly.version === 1 && mwOnlyKeys === "app,exportedAt,kind,myworkouts,version" && Object.keys(mwOnly.myworkouts).sort().join(",") === "defaultPlanId,exercises,groups,overrides,plans" && mwOnly.myworkouts.exercises.some((e) => e.id === emwEx.exercise.id) && mwOnly.myworkouts.groups.some((g) => g.id === emwGr.group.id) && mwOnly.myworkouts.plans.some((p) => p.id === emwPl.plan.id) && mwOnly.myworkouts.defaultPlanId === emwPl.plan.id,
+      mwOnlyKeys + " | " + Object.keys(mwOnly.myworkouts).sort().join(","));
+    ok("My Workouts JSON export leaves out workouts, measurements, rests and settings",
+      !("workouts" in mwOnly) && !("measurements" in mwOnly) && !("rests" in mwOnly) && !("settings" in mwOnly));
+    await Focus.MyWorkouts.deletePlan(emwPl.plan.id);
+    await Focus.MyWorkouts.deleteGroup(emwGr.group.id);
+    await Focus.MyWorkouts.deleteExercise(emwEx.exercise.id);
     const bestDayPill = bestDayTileEl && bestDayTileEl.v.querySelector(".delta");
     ok("best day tile shows only the date; kcal data rides on the pill tooltip", bestDayTileEl && bestDayTileEl.v.textContent.replace(/\s+/g, " ").trim() === "Aug 4 ▼ -5.9%" && bestDayPill && bestDayPill.getAttribute("data-prev-label") === "This month:" && bestDayPill.getAttribute("data-prev").includes("Aug 4") && bestDayPill.getAttribute("data-prev").includes("1,045") && bestDayPill.getAttribute("data-prev").includes("Jul 27"), bestDayTileEl && bestDayTileEl.v.textContent.replace(/\s+/g, " ") + " | " + (bestDayPill ? bestDayPill.getAttribute("data-prev") : ""));
 

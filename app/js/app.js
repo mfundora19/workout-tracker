@@ -1371,6 +1371,22 @@
           }
           break;
         }
+        case "export-myworkouts": {
+          if (App._exportBusy.myworkouts) break;
+          App._exportBusy.myworkouts = true;
+          try {
+            const blob = new Blob([JSON.stringify(Focus.Store.exportMyWorkouts(), null, 2)], { type: "application/json" });
+            if (!blob || !blob.size) throw new Error("empty My Workouts export");
+            downloadBlob(blob, "focus-myworkouts-" + S().todayISO() + ".json");
+            Focus.UI.closeModal();
+            Focus.UI.toast("My Workouts JSON downloaded");
+          } catch (e) {
+            Focus.UI.toast("My Workouts export failed: " + (e && e.message ? e.message : e), "error", 5000);
+          } finally {
+            App._exportBusy.myworkouts = false;
+          }
+          break;
+        }
         case "export-csv": {
           Focus.UI.ensureDataWrappers().then(() => {
             const blob = Focus.Excel.exportCsv("workouts");
