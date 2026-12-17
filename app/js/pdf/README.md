@@ -52,7 +52,7 @@ Sections are included only when meaningful data exists:
 2. **Contents** — automatic pdfmake table of contents with page numbers and matching PDF bookmarks (populated reports with at least two sections).
 3. **01 Executive Overview** — deterministic narrative paragraphs and KPI cards (workouts, active days, training time, recorded calories, averages, frequency, longest streak).
 4. **02 Training Performance** — KPI cards, stat strip, longest session, training-type donut, weekday distribution.
-5. **03 Monthly Performance** — chronological monthly charts (workouts, duration when recorded, calories when recorded), monthly table with repeated headers, highlights, and current-year elapsed-period note.
+5. **03 Monthly Performance** — chronological monthly charts (workouts, duration when recorded, calories when recorded), monthly table (month, active days, consistency, calories, duration, avg duration) with repeated headers, highlights, and current-year elapsed-period note.
 6. **04 Consistency & Activity Patterns** — active/inactive days, average sessions per week, longest streak, annual heatmap, consistency definitions, weekday distribution, monthly consistency.
 7. **05 Body Progress** — normalized measurement trends (first/latest/change/percentage/min/max/count/unit), single-reading table when applicable, excluded-reading disclosure, and a dated body-composition snapshot (BMI, optional U.S. Navy body-fat estimate, lean/fat mass, waist-to-height) with explicit estimate/non-diagnosis notes.
 8. **06 Year-over-Year Comparison** — only when a previous year with workouts is selected; equivalent elapsed periods for an in-progress year, side-by-side monthly bars, cumulative line, totals table, coverage notes, and neutral descriptive deltas.

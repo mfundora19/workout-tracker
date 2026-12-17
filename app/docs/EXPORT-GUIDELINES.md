@@ -208,7 +208,8 @@ Sections are included only when meaningful data exists:
 4. **02 Training Performance** — KPI cards, stat strip, longest session,
    training-type donut, weekday distribution.
 5. **03 Monthly Performance** — chronological monthly charts (workouts,
-   duration when recorded, calories when recorded), monthly table with
+   duration when recorded, calories when recorded), monthly table (month,
+   active days, consistency, calories, duration, avg duration) with
    repeated headers, highlights, current-year elapsed-period note.
 6. **04 Consistency & Activity Patterns** — active/inactive days, average
    sessions/week, longest streak, annual heatmap, consistency definitions,
