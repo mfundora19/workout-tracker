@@ -43,7 +43,7 @@
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=4"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
-  <script src="../js/ui/views/myworkouts.js?v=49"></script>
+  <script src="../js/ui/views/myworkouts.js?v=50"></script>
 <script src="../js/ui.js?v=45"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
@@ -1609,6 +1609,24 @@ function dump() {
       const ev = new KeyboardEvent("keydown", { key: letter, bubbles: true, cancelable: true });
       const allowed = sel.dispatchEvent(ev);
       return sel.value === first.value && ev.defaultPrevented && allowed === false;
+    })());
+    ok("quick letters jump by single letter (F then A lands on the first A, not an FA prefix)", (() => {
+      const sel = mwInstRows()[0].querySelector('[data-f="ex"]');
+      if (!sel) return false;
+      const prev = sel.value;
+      const oA = document.createElement("option"); oA.value = "__ta_a"; oA.textContent = "Aa Temp";
+      const oFa = document.createElement("option"); oFa.value = "__ta_fa"; oFa.textContent = "Fa Temp";
+      sel.insertBefore(oFa, sel.firstChild);
+      sel.insertBefore(oA, sel.firstChild);
+      sel.value = oFa.value;
+      sel.dispatchEvent(new KeyboardEvent("keydown", { key: "f", bubbles: true, cancelable: true }));
+      const landedF = sel.value === oFa.value;
+      const ev = new KeyboardEvent("keydown", { key: "a", bubbles: true, cancelable: true });
+      const allowed = sel.dispatchEvent(ev);
+      const okRes = landedF && sel.value === oA.value && ev.defaultPrevented && allowed === false;
+      oA.remove(); oFa.remove();
+      sel.value = prev;
+      return okRes;
     })());
     // temporary replace of the first entry
     mwInstRows()[0].querySelector('[data-f="ex"]').value = mwE6c.exercise.id;

@@ -146,8 +146,9 @@ reorder/remove), so several
   exercises and edit sets, reps/duration and weight — the reusable group and
   every other plan stay untouched. Row actions use icons (`↑`, `↓`, trash)
   instead of words. The exercise selector is alphabetically ordered and
-  supports keyboard letter jumps: typing a letter (or a short prefix) moves to
-  the first matching exercise. The Customize group copy dialog separates
+  supports keyboard letter jumps: typing a letter moves to the first exercise
+  whose name starts with that letter. Each key is a fresh jump — fast keys
+  never combine into a prefix, so F then A lands on the first A name. The Customize group copy dialog separates
   selectable exercises into a dashed `Workouts` card with the search field and
   result rows, and the exercises already in the copy into an accent-bordered
   `Selected` card with a live count. The `Workouts` card lists every remaining
