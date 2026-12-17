@@ -305,6 +305,10 @@ try {
   })()`);
   check("manifest link loads with application/manifest+json", manifestInfo.ok && manifestInfo.ct.includes("application/manifest+json"), JSON.stringify(manifestInfo));
   check("manifest describes Focus with 3 icons", manifestInfo.name.includes("Focus") && manifestInfo.icons === 3 && manifestInfo.display === "standalone" && manifestInfo.scope === "./" && manifestInfo.startUrl === "./", JSON.stringify(manifestInfo));
+  const parsedManifest = await cdp.send("Page.getAppManifest");
+  check("Chrome parses the manifest without errors", parsedManifest.url.endsWith("/manifest.webmanifest") && (!parsedManifest.errors || parsedManifest.errors.length === 0), JSON.stringify(parsedManifest.errors || []));
+  const installability = await cdp.send("Page.getInstallabilityErrors");
+  check("Chrome reports no PWA installability errors", !installability.installabilityErrors || installability.installabilityErrors.length === 0, JSON.stringify(installability.installabilityErrors || []));
   await waitFor("Focus.Pwa && Focus.Pwa.getStatus().offlineReady === true", "service worker active and controlling");
   const pwaStatus = await evalJS("Focus.Pwa.getStatus()");
   check("service worker registered and controlling the page", pwaStatus.supported && pwaStatus.registered && pwaStatus.offlineReady && !pwaStatus.error, JSON.stringify(pwaStatus));
@@ -470,7 +474,7 @@ try {
   /* 5. Update lifecycle: v2 worker waits, notice appears, reload applies */
   serverState.updated = true;
   const preUpdate = await evalJS(`({ workouts: Focus.Store.workouts.length, measurements: Focus.Store.measurements.length, wid: ${JSON.stringify(online.wid)} })`);
-  await evalJS("navigator.serviceWorker.getRegistration().then(r => r.update()).then(() => true)");
+  await evalJS("window.dispatchEvent(new Event('online')), true");
   await waitFor("!!document.getElementById('pwaUpdateBanner')", "update notice", 20000);
   const waitingState = await evalJS(`(async () => {
     const reg = await navigator.serviceWorker.getRegistration();
