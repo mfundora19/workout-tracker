@@ -992,6 +992,9 @@
         case "mw-day-notes":
           Focus.UI.mwOpenDayNotes(target.dataset.plan, Number(target.dataset.day));
           break;
+        case "mw-day-copy":
+          Focus.UI.mwOpenDayCopy(target.dataset.plan, Number(target.dataset.day));
+          break;
         case "mw-day-customize":
           Focus.UI.mwOpenInstanceEditor(target.dataset.plan, Number(target.dataset.day), target.dataset.item);
           break;
