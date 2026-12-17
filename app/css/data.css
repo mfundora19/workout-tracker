@@ -27,6 +27,8 @@
 .export-btns .btn { min-width: 150px; justify-content: center; }
 .export-sub { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .export-sub > span { font-size: 11px; color: var(--text-faint); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; margin-right: 2px; }
+.export-sub > span.export-sub-label { margin-left: auto; }
+@media (max-width: 700px) { .export-sub > span.export-sub-label { margin-left: 0; } }
 .import-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .card.safety { border-color: var(--success-soft); background: linear-gradient(180deg, var(--success-soft), transparent 130%); }
 .card.advanced { opacity: .96; }

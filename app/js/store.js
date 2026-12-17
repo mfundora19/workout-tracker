@@ -1224,6 +1224,24 @@
       };
     },
 
+    /** My Workouts-only export: exercises, groups, plans and overrides.
+     *  Never includes workouts, measurements, rests or settings. */
+    exportMyWorkouts() {
+      return {
+        app: "focus",
+        kind: "myworkouts",
+        version: 1,
+        exportedAt: nowIso(),
+        myworkouts: {
+          defaultPlanId: state.settings.myWorkoutsDefaultPlanId || null,
+          exercises: state.mwExercises.map((r) => Object.assign({}, r)),
+          groups: state.mwGroups.map((r) => Object.assign({}, r)),
+          plans: state.mwPlans.map((r) => Object.assign({}, r, { days: (r.days || []).map((d) => Object.assign({}, d, { items: (d.items || []).map((it) => Object.assign({}, it)) })) })),
+          overrides: state.mwOverrides.map((r) => Object.assign({}, r, { payload: Object.assign({}, r.payload) }))
+        }
+      };
+    },
+
     /** Which exported settings a JSON restore would change, without touching
      *  anything. Local bookkeeping (selected year, reminder/import timestamps,
      *  seed marker) is never part of a backup restore. */
