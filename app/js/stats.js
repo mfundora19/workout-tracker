@@ -590,8 +590,18 @@
       isFinite(Number(r.value)) && Number(r.value) > 0);
     if (!valid.length) return { targetUnit: "", records: [], excluded: (list || []).length };
     valid.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.id || "") < String(b.id || "") ? -1 : 1);
-    const latestUnit = valid[valid.length - 1].unit || "";
-    const targetUnit = requestedUnit != null ? preferredMeasurementUnit(requestedUnit) : preferredMeasurementUnit(latestUnit);
+    // Pick the latest reading with a recognized physical unit (or the latest
+    // reading overall when every unit is custom). An unrecognized unit on a
+    // later record must be excluded, never allowed to become the unit that
+    // invalidates all earlier compatible readings.
+    let targetUnit;
+    if (requestedUnit != null) {
+      targetUnit = preferredMeasurementUnit(requestedUnit);
+    } else {
+      const known = valid.filter((r) => measurementUnitKind(r.unit));
+      const pick = known.length ? known[known.length - 1] : valid[valid.length - 1];
+      targetUnit = preferredMeasurementUnit(pick.unit || "");
+    }
     const kind = measurementUnitKind(targetUnit);
     const records = [];
     let excluded = 0;

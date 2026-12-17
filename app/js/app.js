@@ -74,13 +74,13 @@
 
   /* ---------------- on-demand vendor libs ---------------- */
 
-  /* Heavy scripts (SheetJS, jsPDF+fonts, seed data) are NOT render-blocking
+  /* Heavy scripts (SheetJS, pdfmake, seed data) are NOT render-blocking
    * anymore: they load lazily the first time an export/import/restore needs
    * them, so boot paints with the right theme right away. Files are local,
-   * so the one-time load is fast and works fully offline. */
+   * so the one-time load is fast and works fully offline. The PDF runtime is
+   * loaded by Focus.PdfLoader only after the user confirms an export. */
   const LIB_URLS = {
     xlsx: ["app/lib/xlsx.full.min.js"],
-    pdf: ["app/lib/jspdf.umd.min.js", "app/lib/fonts/fonts.js"],
     seed: ["app/js/seed-data.js"]
   };
   const libState = {};
@@ -98,7 +98,6 @@
   async function ensureLibs(names) {
     for (const n of names) {
       if (n === "xlsx" && window.XLSX) continue;
-      if (n === "pdf" && window.jspdf && window.jspdf.jsPDF) continue;
       if (n === "seed" && window.FocusSeed) continue;
       for (const src of LIB_URLS[n]) await loadScript(src);
     }
@@ -1280,21 +1279,49 @@
           Focus.UI.showPdfModal();
           break;
         case "export-pdf-confirm": {
-          const year = Number(document.getElementById("pdfYear").value);
-          const cmp = document.getElementById("pdfCompare").value ? Number(document.getElementById("pdfCompare").value) : null;
-          Focus.UI.closeModal();
+          const yearEl = document.getElementById("pdfYear");
+          const cmpEl = document.getElementById("pdfCompare");
+          const logEl = document.getElementById("pdfWorkoutLog");
+          if (!yearEl) break;
+          const year = Number(yearEl.value);
+          const cmp = cmpEl && cmpEl.value ? Number(cmpEl.value) : null;
+          const includeWorkoutLog = !!(logEl && logEl.checked);
           if (App._exportBusy.pdf) break;
           App._exportBusy.pdf = true;
-          Focus.UI.ensureDataWrappers().then(() => ensureLibs(["pdf"])).then(() => {
-            const { blob, filename } = Focus.Pdf.exportPdf({ year, compareYear: cmp });
-            downloadBlob(blob, filename);
-            Focus.App.setSetting("lastPdfExportAt", new Date().toISOString()).then(() => Focus.UI.renderData());
-            Focus.UI.toast("PDF report downloaded — " + filename, "success", 4500);
-          }).catch((e) => {
-            Focus.UI.toast("PDF export failed: " + (e && e.message ? e.message : e), "error", 5000);
-          }).finally(() => {
-            App._exportBusy.pdf = false;
-          });
+          const confirmBtn = target;
+          const originalHtml = confirmBtn ? confirmBtn.innerHTML : "";
+          if (confirmBtn) {
+            confirmBtn.disabled = true;
+            confirmBtn.setAttribute("aria-busy", "true");
+            confirmBtn.innerHTML = "Generating report…";
+          }
+          Focus.UI.ensureDataWrappers()
+            .then(() => Focus.Pdf.exportPdf({ year, compareYear: cmp, includeWorkoutLog }))
+            .then(({ blob, filename }) => {
+              if (!blob || !blob.size) throw new Error("empty report");
+              downloadBlob(blob, filename);
+              Focus.UI.closeModal();
+              Focus.UI.toast("PDF report downloaded — " + filename, "success", 4500);
+              Focus.App.setSetting("lastPdfExportAt", new Date().toISOString())
+                .then(() => Focus.UI.renderData())
+                .catch(() => {});
+            })
+            .catch((e) => {
+              if (confirmBtn && document.body.contains(confirmBtn)) {
+                confirmBtn.disabled = false;
+                confirmBtn.removeAttribute("aria-busy");
+                confirmBtn.innerHTML = originalHtml;
+              }
+              Focus.UI.toast("PDF export failed: " + (e && e.message ? e.message : e), "error", 5000);
+            })
+            .finally(() => {
+              App._exportBusy.pdf = false;
+              if (confirmBtn && document.body.contains(confirmBtn)) {
+                confirmBtn.disabled = false;
+                confirmBtn.removeAttribute("aria-busy");
+                if (confirmBtn.innerHTML === "Generating report…") confirmBtn.innerHTML = originalHtml;
+              }
+            });
           break;
         }
         case "export-backup": {

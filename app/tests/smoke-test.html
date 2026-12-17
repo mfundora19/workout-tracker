@@ -8,8 +8,6 @@
 <body style="font-family:monospace;font-size:12px">
 <pre id="out">running…</pre>
 <script src="../lib/xlsx.full.min.js"></script>
-<script src="../lib/jspdf.umd.min.js"></script>
-<script src="../lib/fonts/fonts.js"></script>
 <script src="../js/seed-data.js"></script>
 <script src="../js/exercise-library.js?v=6"></script>
 <script src="../js/version.js"></script>
@@ -20,13 +18,20 @@
   <script src="../js/store.js?v=32"></script>
   <script src="../js/myWorkouts/service.js?v=5"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
-<script src="../js/stats.js?v=18"></script>
+<script src="../js/stats.js?v=19"></script>
 <script src="../js/insightsEngine.js?v=3"></script>
 <script src="../js/progressEngine.js?v=8"></script>
 <script src="../js/tdeeEngine.js?v=1"></script>
   <script src="../js/charts.js?v=27"></script>
 <script src="../js/excel.js"></script>
-<script src="../js/pdf.js"></script>
+<script src="../js/pdf/pdf-options.js?v=1"></script>
+<script src="../js/pdf/pdf-theme.js?v=1"></script>
+<script src="../js/pdf/pdf-loader.js?v=1"></script>
+<script src="../js/pdf/pdf-report-data.js?v=1"></script>
+<script src="../js/pdf/pdf-charts.js?v=1"></script>
+<script src="../js/pdf/pdf-layout.js?v=1"></script>
+<script src="../js/pdf/pdf-document.js?v=1"></script>
+<script src="../js/pdf.js?v=2"></script>
 <script src="../js/ui/core.js?v=8"></script>
 <script src="../js/ui/shared/components.js?v=2"></script>
 <script src="../js/ui/shared/dialogs.js?v=2"></script>
@@ -539,20 +544,46 @@ function dump() {
     const csvM = await Focus.Excel.exportCsv("measurements").text();
     ok("measurements CSV header", csvM.includes("Measurement") && csvM.includes("Value"));
 
-    // PDF report builds locally (bundled jsPDF), with and without comparison
-    if (window.jspdf && window.jspdf.jsPDF) {
-      const pdf = Focus.Pdf.exportPdf({ year: 2026 });
-      ok("pdf report builds locally", pdf.blob && pdf.blob.size > 1000, "size=" + (pdf.blob && pdf.blob.size));
-      ok("pdf filename for single year", pdf.filename === "focus-report-2026.pdf", pdf.filename);
-      await Focus.Store.addWorkout({ date: "2025-03-15", type: "Other", calories: 500 });
-      const pdfC = Focus.Pdf.exportPdf({ year: 2026, compareYear: 2025 });
-      ok("pdf with comparison builds", pdfC.blob && pdfC.blob.size > 1000, "size=" + (pdfC.blob && pdfC.blob.size));
-      ok("pdf filename includes comparison year", pdfC.filename === "focus-report-2026-vs-2025.pdf", pdfC.filename);
-      const w25 = Focus.Store.workouts.find((x) => x.date === "2025-03-15");
-      if (w25) await Focus.Store.deleteWorkout(w25.id);
-    } else {
-      ok("jsPDF bundled locally", false, "jspdf missing");
-    }
+    // PDF report builds locally with the bundled pdfmake runtime, loaded
+    // lazily on the first export from local vendor files.
+    ok("pdfmake runtime is not loaded before first export",
+      typeof window.pdfMake === "undefined" && !Focus.PdfLoader.isReady() &&
+      document.querySelectorAll("script[data-focus-pdf-lib]").length === 0,
+      "pdfMake=" + typeof window.pdfMake + " scripts=" + document.querySelectorAll("script[data-focus-pdf-lib]").length);
+    const pdf = await Focus.Pdf.exportPdf({ year: 2026, debug: true });
+    ok("pdf report builds locally", pdf.blob && pdf.blob.size > 1000, "size=" + (pdf.blob && pdf.blob.size));
+    ok("pdf filename for single year", pdf.filename === "Focus-Annual-Report-2026.pdf", pdf.filename);
+    const pdfHead = new TextDecoder("latin1").decode(new Uint8Array(await pdf.blob.slice(0, 8).arrayBuffer()));
+    ok("pdf blob starts with PDF header", /^%PDF-\d\.\d/.test(pdfHead), pdfHead);
+    ok("pdf structure has pages, ToC, bookmarks and Roboto",
+      pdf.debug && pdf.debug.pages >= 8 && pdf.debug.hasOutline && pdf.debug.hasToc &&
+      pdf.debug.fonts.some((f) => /Roboto/.test(f)),
+      "pages=" + (pdf.debug && pdf.debug.pages) + " fonts=" + (pdf.debug && pdf.debug.fonts.join(",")));
+    ok("pdf default export excludes the detailed workout log",
+      pdf.debug && pdf.debug.options.includeWorkoutLog === false && pdf.debug.model.workoutLogRows === 0 &&
+      pdf.debug.sections.every((s) => s.key !== "log"));
+    ok("pdfmake is loaded lazily from local vendor files only",
+      typeof window.pdfMake === "object" && Focus.PdfLoader.isReady() &&
+      /\/app\/vendor\/pdfmake\/0\.3\.16\/pdfmake\.min\.js$/.test(Focus.PdfLoader.PDFMAKE_URL) &&
+      /\/app\/vendor\/pdfmake\/0\.3\.16\/vfs_fonts\.js$/.test(Focus.PdfLoader.VFS_URL),
+      Focus.PdfLoader.PDFMAKE_URL);
+    ok("pdf runtime uses two cached local scripts",
+      document.querySelectorAll("script[data-focus-pdf-lib]").length === 2 &&
+      Array.from(document.querySelectorAll("script[data-focus-pdf-lib]")).every((s) => /\/app\/vendor\/pdfmake\/0\.3\.16\//.test(s.src)),
+      Array.from(document.querySelectorAll("script[data-focus-pdf-lib]")).map((s) => s.src).join(","));
+    const pdf2 = await Focus.Pdf.exportPdf({ year: 2026 });
+    ok("repeated pdf export works without reloading runtime",
+      pdf2.blob && pdf2.blob.size > 1000 && document.querySelectorAll("script[data-focus-pdf-lib]").length === 2,
+      "size=" + (pdf2.blob && pdf2.blob.size));
+    await Focus.Store.addWorkout({ date: "2025-03-15", type: "Other", calories: 500 });
+    const pdfC = await Focus.Pdf.exportPdf({ year: 2026, compareYear: 2025, debug: true });
+    ok("pdf with comparison builds",
+      pdfC.blob && pdfC.blob.size > 1000 && pdfC.debug.sections.some((s) => s.key === "comparison") &&
+      pdfC.debug.warnings.length === 0,
+      "size=" + (pdfC.blob && pdfC.blob.size) + " sections=" + (pdfC.debug && pdfC.debug.sections.map((s) => s.key).join(",")));
+    ok("pdf filename includes comparison year", pdfC.filename === "Focus-Annual-Report-2026-vs-2025.pdf", pdfC.filename);
+    const w25 = Focus.Store.workouts.find((x) => x.date === "2025-03-15");
+    if (w25) await Focus.Store.deleteWorkout(w25.id);
 
     // corrupt file -> friendly error or zero importable rows, never a crash
     let threw = false;
@@ -1593,37 +1624,230 @@ function dump() {
     ok("comparison insight title has value not sign-mangled", cin[0] && cin[0].title.startsWith("92 workouts (") && !cin[0].title.startsWith("+"), cin[0] && cin[0].title);
     ok("comparison insight explains change", cin[0] && stripMark(cin[0].body).includes("went from 48 in 2025 to 92 in 2026"), cin[0] && cin[0].body);
 
-    // --- PDF report scenarios (layout telemetry, pristine seed) ---
-    if (window.jspdf && window.jspdf.jsPDF) {
-      const full = Focus.Pdf.exportPdf({ year: 2026, debug: true });
-      ok("pdf full year: >=5 pages, no layout warnings", full.debug && full.debug.pages >= 5 && full.debug.warnings.length === 0,
+    // --- PDF report scenarios: model accuracy, privacy, layout and recovery ---
+    if (window.Focus.Pdf && window.Focus.PdfReportData && window.pdfMake) {
+      const opts1 = Focus.PdfOptions.normalize({ year: 2026, compareYear: 2026, includeWorkoutLog: "true" });
+      ok("pdf options normalize year, same-year compare and log flag",
+        opts1.year === 2026 && opts1.compareYear === null && opts1.includeWorkoutLog === true && opts1.debug === false,
+        JSON.stringify(opts1));
+      ok("pdf filenames are year and comparison aware",
+        Focus.PdfOptions.filename({ year: 2025, compareYear: 2024 }) === "Focus-Annual-Report-2025-vs-2024.pdf" &&
+        Focus.PdfOptions.filename({ year: 2026 }) === "Focus-Annual-Report-2026.pdf");
+
+      // Deterministic synthetic data: zero calories are valid, missing fields
+      // are not zero, future dates are excluded, and notes must never surface.
+      const synW = [
+        { id: "a1", date: "2025-01-10", type: "Run", duration: 30, calories: 300 },
+        { id: "a2", date: "2025-09-10", type: "Walk", duration: 100, calories: 1000 },
+        { id: "b1", date: "2026-01-05", type: "Strength", duration: 40, calories: 0, notes: "SECRET_NOTE_ALPHA" },
+        { id: "b2", date: "2026-01-05", type: "Run", calories: 500, notes: "SECRET_NOTE_BETA" },
+        { id: "b3", date: "2026-02-03", type: "Cardio", duration: 60, calories: 700, notes: "SECRET_NOTE_GAMMA" },
+        { id: "b4", date: "2026-12-31", type: "Future", duration: 100, calories: 9999, notes: "SECRET_NOTE_FUTURE" }
+      ];
+      const synA = S.workoutReportAnalytics(synW, 2026, { todayISO: "2026-08-12" });
+      ok("report analytics distinguish zero calories from missing duration",
+        synA.workouts === 3 && synA.duration.recorded === 2 && synA.duration.missing === 1 && synA.duration.total === 100 &&
+        synA.duration.avg === 50 && synA.calories.recorded === 3 && synA.calories.missing === 0 && synA.calories.total === 1200 &&
+        synA.calories.avg === 400,
+        JSON.stringify({ w: synA.workouts, d: synA.duration, c: synA.calories }));
+      ok("report analytics exclude dates after today and count same-day sessions once",
+        synA.activeDays === 2 && synA.monthsWithActivity === 2 && synA.longestStreak === 1 && synA.months[8].elapsedDays === 0 &&
+        synA.months[8].consistencyPct === null && synA.months[3].workouts === 0 && synA.months[3].consistencyPct === 0,
+        JSON.stringify({ days: synA.activeDays, sep: synA.months[8], apr: synA.months[3] }));
+      ok("report analytics keep monthly recorded totals independent",
+        synA.months[0].workouts === 2 && synA.months[0].calories.total === 500 && synA.months[0].calories.recorded === 2 &&
+        synA.months[0].duration.recorded === 1 && synA.months[0].duration.total === 40,
+        JSON.stringify(synA.months[0]));
+
+      const synM = [
+        { id: "m1", date: "2026-01-10", type: "Weight", value: 70, unit: "kg" },
+        { id: "m2", date: "2026-02-10", type: "Weight", value: 154, unit: "lb" },
+        { id: "m3", date: "2026-03-10", type: "Weight", value: 70, unit: "furlong" },
+        { id: "m4", date: "2026-04-10", type: "Weight", value: 0, unit: "kg" },
+        { id: "m5", date: "2026-01-15", type: "Waist", value: 80, unit: "cm" },
+        { id: "m6", date: "2026-02-15", type: "Waist", value: 31.5, unit: "in" }
+      ];
+      const synStats = S.measurementStats(synM);
+      const wStat = synStats.find((s) => s.type === "Weight");
+      const waistStat = synStats.find((s) => s.type === "Waist");
+      ok("mixed mass units normalize to latest unit before comparison",
+        wStat && wStat.unit === "lb" && wStat.count === 2 && wStat.excluded === 2 &&
+        Math.abs(wStat.first.value - 70 / 0.45359237) < 0.01 && Math.abs(wStat.latest.value - 154) < 0.001,
+        JSON.stringify(wStat && { unit: wStat.unit, count: wStat.count, ex: wStat.excluded, first: wStat.first.value }));
+      ok("mixed length units normalize to latest unit before comparison",
+        waistStat && waistStat.unit === "in" && waistStat.count === 2 &&
+        Math.abs(waistStat.first.value - 80 / 2.54) < 0.01 && Math.abs(waistStat.latest.value - 31.5) < 0.001,
+        JSON.stringify(waistStat && { unit: waistStat.unit, first: waistStat.first.value, latest: waistStat.latest.value }));
+
+      const synReportLogged = Focus.PdfReportData.build({
+        workouts: synW, measurements: synM, settings: {}, year: 2026,
+        includeWorkoutLog: true, todayISO: "2026-08-12", debug: true
+      });
+      const synReportNoLog = Focus.PdfReportData.build({
+        workouts: synW, measurements: synM, settings: {}, year: 2026,
+        includeWorkoutLog: false, todayISO: "2026-08-12"
+      });
+      const logKeys = synReportLogged.workoutLog && synReportLogged.workoutLog.map((r) => Object.keys(r).sort().join(","));
+      ok("workout log is chronological and limited to four safe fields",
+        synReportLogged.workoutLog && synReportLogged.workoutLog.length === 3 &&
+        synReportLogged.workoutLog.map((r) => r.date).join(",") === "2026-01-05,2026-01-05,2026-02-03" &&
+        logKeys.every((k) => k === "calories,date,duration,types"),
+        JSON.stringify({ keys: logKeys, dates: synReportLogged.workoutLog && synReportLogged.workoutLog.map((r) => r.date) }));
+      const logStrength = synReportLogged.workoutLog && synReportLogged.workoutLog.find((r) => r.types === "Strength");
+      const logRun = synReportLogged.workoutLog && synReportLogged.workoutLog.find((r) => r.types === "Run");
+      ok("workout log maps missing fields to null and keeps zero calories",
+        logStrength && logStrength.calories === 0 && logStrength.duration === 40 &&
+        logRun && logRun.duration === null && logRun.calories === 500,
+        JSON.stringify({ strength: logStrength, run: logRun }));
+      ok("personal notes never enter the report model, even with log enabled",
+        JSON.stringify(synReportLogged).indexOf("SECRET_NOTE") === -1 &&
+        JSON.stringify(synReportNoLog).indexOf("SECRET_NOTE") === -1 && synReportLogged.metadata.includeWorkoutLog === true);
+      ok("detailed log is omitted from model and sections when disabled",
+        synReportNoLog.workoutLog === null && synReportNoLog.metadata.includeWorkoutLog === false &&
+        synReportNoLog.sections.every((s) => s.key !== "log") && synReportLogged.sections.some((s) => s.key === "log"));
+      ok("mixed-unit report exposes normalized body types and excluded count",
+        synReportLogged.body.series.length === 2 && synReportLogged.body.excludedReadings === 2 &&
+        synReportLogged.body.series.find((s) => s.type === "Weight").unit === "lb");
+
+      const compBase = [
+        { id: "c1", date: "2026-01-10", type: "Weight", value: 70, unit: "kg" },
+        { id: "c2", date: "2026-01-11", type: "Height", value: 175, unit: "cm" },
+        { id: "c3", date: "2026-01-12", type: "Neck", value: 38, unit: "cm" },
+        { id: "c4", date: "2026-01-13", type: "Waist", value: 80, unit: "cm" }
+      ];
+      const compNoSex = S.bodyCompositionSnapshot(compBase, {}, 2026);
+      const compMale = S.bodyCompositionSnapshot(compBase, { sex: "male" }, 2026);
+      ok("body composition never assumes a sex or demographic default",
+        compNoSex.bmi != null && compNoSex.bmiCategory === "Normal weight" && compNoSex.bodyFat === null &&
+        compNoSex.bodyFatCategory === null && compNoSex.sexProvided === false && compNoSex.missing.some((m) => /sex/.test(m)),
+        JSON.stringify({ bmi: compNoSex.bmi, bf: compNoSex.bodyFat, missing: compNoSex.missing }));
+      ok("body composition estimates only with explicit sex and required readings",
+        compMale.sexProvided === true && compMale.bodyFat > 0 && !!compMale.bodyFatCategory && compMale.leanMassKg > 0 && compMale.fatMassKg > 0,
+        JSON.stringify({ bf: compMale.bodyFat, cat: compMale.bodyFatCategory, lean: compMale.leanMassKg }));
+
+      const cmpEq = S.compareYearsEquivalent(synW, 2026, 2025, "2026-08-12");
+      ok("equivalent-period comparison stops both years at the same date",
+        cmpEq.rangeA.end === "2026-08-12" && cmpEq.rangeB.end === "2025-08-12" && cmpEq.months.length === 8 &&
+        cmpEq.totals.workouts.a === 3 && cmpEq.totals.workouts.b === 1 && cmpEq.partialA === true && cmpEq.partialB === true,
+        JSON.stringify({ ra: cmpEq.rangeA, rb: cmpEq.rangeB, wa: cmpEq.totals.workouts.a, wb: cmpEq.totals.workouts.b }));
+      const synCmpModel = Focus.PdfReportData.build({
+        workouts: synW, measurements: [], settings: {}, year: 2026, compareYear: 2025, todayISO: "2026-08-12"
+      });
+      ok("year-over-year section uses equivalent elapsed ranges",
+        synCmpModel.comparison && synCmpModel.comparison.rangeB.end === "2025-08-12" &&
+        synCmpModel.comparison.equivalentPeriod === true && synCmpModel.sections.some((s) => s.key === "comparison"),
+        JSON.stringify(synCmpModel.comparison && { ra: synCmpModel.comparison.rangeA, rb: synCmpModel.comparison.rangeB }));
+      const synNoPrev = Focus.PdfReportData.build({
+        workouts: synW.filter((w) => w.date.startsWith("2026")), measurements: [], settings: {}, year: 2026,
+        compareYear: 2025, todayISO: "2026-08-12"
+      });
+      ok("comparison is unavailable when the previous year has no workouts",
+        synNoPrev.comparison === null && synNoPrev.sections.every((s) => s.key !== "comparison"));
+      const emptyModel = Focus.PdfReportData.build({ workouts: [], measurements: [], settings: {}, year: 2026, todayISO: "2026-08-12" });
+      ok("empty report model omits analytical sections and keeps methodology",
+        emptyModel.metadata.hasData === false && emptyModel.sections.length === 1 && emptyModel.sections[0].key === "methodology",
+        JSON.stringify(emptyModel.sections));
+
+      const full = await Focus.Pdf.exportPdf({ year: 2026, debug: true });
+      ok("pdf full year: builds with navigation and no layout warnings",
+        full.debug && full.debug.pages >= 8 && full.debug.hasOutline && full.debug.hasToc && full.debug.warnings.length === 0,
         "pages=" + (full.debug && full.debug.pages) + " warn=" + (full.debug && full.debug.warnings.length));
+      const logPdf = await Focus.Pdf.exportPdf({ year: 2026, includeWorkoutLog: true, debug: true });
+      ok("pdf detailed log adds pages and all sessions, no warnings",
+        logPdf.debug && logPdf.debug.model.includeWorkoutLog === true && logPdf.debug.model.workoutLogRows === 92 &&
+        logPdf.debug.pages > full.debug.pages && logPdf.debug.sections.some((s) => s.key === "log") &&
+        logPdf.debug.warnings.length === 0,
+        "pages=" + (logPdf.debug && logPdf.debug.pages) + " rows=" + (logPdf.debug && logPdf.debug.model.workoutLogRows));
+
       const wArr = Focus.Store.workouts;
-      const savedW = wArr.slice();
-      wArr.splice(0);
-      // A truly empty year has no measurements either — the seed's 2026
-      // Weight records alone would (correctly) trigger the measurements path.
-      const mArrE = Focus.Store.measurements;
-      const savedME = mArrE.slice();
-      mArrE.splice(0);
-      const empty = Focus.Pdf.exportPdf({ year: 2026, debug: true });
-      ok("pdf empty year: compact 2 pages, no warnings", empty.debug && empty.debug.pages === 2 && empty.debug.warnings.length === 0,
-        "pages=" + (empty.debug && empty.debug.pages) + " warn=" + (empty.debug && empty.debug.warnings.length));
-      wArr.push(...savedW);
-      mArrE.push(...savedME);
       const mArr = Focus.Store.measurements;
+      const savedW = wArr.slice();
       const savedM = mArr.slice();
-      mArr.splice(0);
-      const noM = Focus.Pdf.exportPdf({ year: 2026, debug: true });
-      ok("pdf no measurements: builds cleanly", noM.debug && noM.debug.warnings.length === 0 && noM.debug.pages >= 5,
-        "pages=" + (noM.debug && noM.debug.pages) + " warn=" + (noM.debug && noM.debug.warnings.length));
-      mArr.push(...savedM);
-      wArr.splice(1); // keep exactly one workout
-      const one = Focus.Pdf.exportPdf({ year: 2026, debug: true });
-      ok("pdf single workout: builds, no warnings", one.debug && one.debug.warnings.length === 0 && one.debug.pages >= 2,
-        "pages=" + (one.debug && one.debug.pages) + " warn=" + (one.debug && one.debug.warnings.length));
-      wArr.push(...savedW.slice(1));
-      ok("workouts restored after pdf scenarios", Focus.Store.workouts.length === 92, "n=" + Focus.Store.workouts.length);
+      let origCreate = null;
+      try {
+        wArr.splice(0); mArr.splice(0);
+        const empty = await Focus.Pdf.exportPdf({ year: 2026, debug: true });
+        ok("pdf empty year: compact 2 pages, marked empty, no warnings",
+          empty.debug && empty.debug.pages === 2 && empty.debug.empty === true && empty.debug.warnings.length === 0,
+          "pages=" + (empty.debug && empty.debug.pages) + " warn=" + (empty.debug && empty.debug.warnings.length));
+        wArr.push(...savedW); mArr.push(...savedM);
+
+        mArr.splice(0);
+        const noM = await Focus.Pdf.exportPdf({ year: 2026, debug: true });
+        ok("pdf no measurements: builds cleanly",
+          noM.debug && noM.debug.warnings.length === 0 && noM.debug.pages >= 5 &&
+          noM.debug.sections.every((s) => s.key !== "body"),
+          "pages=" + (noM.debug && noM.debug.pages) + " warn=" + (noM.debug && noM.debug.warnings.length));
+        mArr.push(...savedM);
+
+        wArr.splice(1); mArr.splice(0);
+        const one = await Focus.Pdf.exportPdf({ year: 2026, debug: true });
+        ok("pdf single workout with no measurements: builds cleanly",
+          one.debug && one.debug.warnings.length === 0 && one.debug.pages >= 2 && one.debug.model.workoutLogRows === 0,
+          "pages=" + (one.debug && one.debug.pages) + " warn=" + (one.debug && one.debug.warnings.length));
+        wArr.splice(0); mArr.splice(0);
+        wArr.push(...savedW); mArr.push(...savedM);
+
+        // Mixed units, missing values, zero calories and private notes.
+        wArr.splice(0); mArr.splice(0);
+        wArr.push(...synW); mArr.push(...synM);
+        const quality = await Focus.Pdf.exportPdf({ year: 2026, includeWorkoutLog: true, debug: true });
+        ok("pdf mixed units and notes dataset renders without warnings",
+          quality.debug && quality.debug.warnings.length === 0 && quality.debug.pages >= 2 &&
+          quality.debug.model.measurementTypes === 2 && quality.debug.model.workoutLogRows === 3 &&
+          quality.debug.model.compareYear === null,
+          JSON.stringify(quality.debug && quality.debug.model));
+        wArr.splice(0); mArr.splice(0);
+        wArr.push(...savedW); mArr.push(...savedM);
+
+        // Simulated renderer failure must reject and leave the runtime usable.
+        origCreate = window.pdfMake.createPdf;
+        let failedMsg = "";
+        window.pdfMake.createPdf = function () { throw new Error("simulated render failure"); };
+        try { await Focus.Pdf.exportPdf({ year: 2026 }); } catch (e) { failedMsg = e && e.message ? e.message : String(e); }
+        window.pdfMake.createPdf = origCreate;
+        const recovered = await Focus.Pdf.exportPdf({ year: 2026, debug: true });
+        ok("pdf export failure rejects cleanly and a later export recovers",
+          /simulated render failure/.test(failedMsg) && recovered.blob && recovered.blob.size > 1000 &&
+          recovered.debug && recovered.debug.warnings.length === 0,
+          "err=" + failedMsg + " size=" + (recovered.blob && recovered.blob.size));
+      } finally {
+        wArr.splice(0); mArr.splice(0);
+        wArr.push(...savedW); mArr.push(...savedM);
+        if (typeof origCreate === "function") window.pdfMake.createPdf = origCreate;
+      }
+      ok("workouts and measurements restored after pdf scenarios",
+        Focus.Store.workouts.length === 92 && Focus.Store.measurements.length === 58,
+        "n=" + Focus.Store.workouts.length + "/" + Focus.Store.measurements.length);
+      const mode = S.monthlyStats(Focus.Store.workouts, 2026).slice();
+      ok("post-pdf statistics remain intact", mode.length === 12 && mode[3].workouts === 24, "apr=" + (mode[3] && mode[3].workouts));
+    } else {
+      ok("pdfmake runtime available for report scenarios", false, "pdfMake or pdf modules missing");
+    }
+
+    // --- PDF vector chart edge cases (pure SVG, no runtime needed) ---
+    if (window.Focus.PdfCharts) {
+      const G = Focus.PdfCharts;
+      const svgEmpty = G.barChart({ width: 300, height: 120, labels: [], series: [] });
+      ok("pdf charts: empty bar chart returns a safe placeholder", svgEmpty.startsWith("<svg") && /No data/.test(svgEmpty));
+      const svgOne = G.lineChart({ width: 300, height: 120, labels: ["Jan"], series: [{ name: "W", values: [42] }] });
+      ok("pdf charts: one-point line chart renders", svgOne.includes("<circle") && svgOne.includes("Jan"));
+      const svgNeg = G.barChart({ width: 300, height: 120, labels: ["A", "B"], series: [{ name: "Delta", values: [-10, 20] }] });
+      ok("pdf charts: negative bar values render", svgNeg.includes("<rect") && svgNeg.includes("-10"));
+      const svgGap = G.lineChart({ width: 300, height: 120, labels: ["A", "B", "C"], series: [{ name: "W", values: [1, null, 3] }] });
+      ok("pdf charts: missing line values break the line without crashing",
+        svgGap.startsWith("<svg") && (svgGap.match(/<circle/g) || []).length === 2 && !svgGap.includes("NaN"));
+      const svgLong = G.barChart({ width: 300, height: 120, labels: ["<Long & Label>"], series: [{ name: "<S>", values: [1000000] }] });
+      ok("pdf charts: labels are escaped and large values compacted",
+        svgLong.includes("&lt;Long &amp; Label&gt;") && !svgLong.includes("<Long") && svgLong.includes("1.0M"));
+      const svgMulti = G.barChart({ width: 300, height: 120, labels: ["Jan", "Feb"], series: [{ name: "2026", values: [1, 2] }, { name: "2025", values: [2, 1] }] });
+      ok("pdf charts: multi-series legend renders both years", svgMulti.includes("2026") && svgMulti.includes("2025") && (svgMulti.match(/<rect/g) || []).length >= 4);
+      const svgDonut = G.donutChart({ width: 300, height: 140, slices: [{ label: "<Run>", value: 3 }, { label: "Walk", value: 1 }] });
+      ok("pdf charts: donut escapes labels and computes shares", svgDonut.includes("&lt;Run&gt;") && svgDonut.includes("75%"));
+      const svgHeat = G.heatmap({ width: 300, height: 120, grid: { weeks: [[{ date: "2026-01-01", level: 0, workouts: 0 }, { date: "2026-01-02", level: 2, workouts: 1 }]], monthAtWeek: [{ month: 1, label: "Jan" }] } });
+      ok("pdf charts: heatmap renders active and inactive cells", svgHeat.startsWith("<svg") && (svgHeat.match(/<rect/g) || []).length >= 3);
+    } else {
+      ok("pdf chart module loaded", false, "PdfCharts missing");
     }
 
     // --- backup round-trip ---
