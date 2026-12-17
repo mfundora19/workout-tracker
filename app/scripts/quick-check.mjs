@@ -16,8 +16,8 @@ const ok = (msg) => console.log("PASS " + msg);
 /* ---------- 1. JS syntax-build ---------- */
 let targets = process.argv.slice(2).filter((a) => a.endsWith(".js"));
 if (!targets.length) {
-  const out = await $`git -C ${ROOT} ls-files app/js app/tests`.text();
-  targets = out.split(/\r?\n/).map((s) => s.trim()).filter((s) => s.endsWith(".js"));
+  const out = await $`git -C ${ROOT} ls-files --cached --others --exclude-standard app/js app/tests sw.js`.text();
+  targets = out.split(/\r?\n/).map((s) => s.trim()).filter((s) => s.endsWith(".js") && fs.existsSync(path.join(ROOT, s)));
 }
 let built = 0;
 for (const rel of targets) {
@@ -47,6 +47,56 @@ for (const rel of refs) {
   else bad("stale ?v ref (file missing): " + rel);
 }
 ok(`refs ${refsOk}/${refs.length} resolve`);
+
+/* ---------- 3. PWA manifest + precache list ---------- */
+function checkPwa() {
+  const manifestFile = path.join(ROOT, "manifest.webmanifest");
+  const swFile = path.join(ROOT, "sw.js");
+  if (!fs.existsSync(manifestFile)) { bad("missing manifest.webmanifest"); return; }
+  if (!fs.existsSync(swFile)) { bad("missing sw.js"); return; }
+  let manifest = null;
+  try { manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8")); }
+  catch (e) { bad("manifest.webmanifest is not valid JSON: " + e.message); return; }
+  for (const key of ["name", "short_name", "description", "start_url", "scope", "display", "background_color", "theme_color"]) {
+    if (typeof manifest[key] !== "string" || !manifest[key].trim()) bad("manifest missing " + key);
+  }
+  const icons = Array.isArray(manifest.icons) ? manifest.icons : [];
+  const hasAny192 = icons.some((i) => i && i.sizes === "192x192" && String(i.purpose || "any").includes("any"));
+  const hasAny512 = icons.some((i) => i && i.sizes === "512x512" && String(i.purpose || "any").includes("any"));
+  const hasMaskable = icons.some((i) => i && String(i.purpose || "").includes("maskable"));
+  if (!hasAny192 || !hasAny512 || !hasMaskable) bad("manifest needs 192/512 any icons and a maskable icon");
+  for (const icon of icons) {
+    if (!icon || typeof icon.src !== "string") { bad("manifest icon missing src"); continue; }
+    if (/^[a-z]+:/i.test(icon.src) || icon.src.startsWith("//")) bad("manifest icon must be local: " + icon.src);
+    else if (!fs.existsSync(path.join(ROOT, icon.src))) bad("manifest icon missing on disk: " + icon.src);
+  }
+  ok(`pwa manifest ${icons.length} icons`);
+
+  const sw = fs.readFileSync(swFile, "utf8");
+  if (!/const CACHE_VERSION = "[^"]+"/.test(sw)) bad("sw.js missing CACHE_VERSION");
+  const arr = /const PRECACHE = \[([\s\S]*?)\];/.exec(sw);
+  if (!arr) { bad("sw.js missing PRECACHE list"); return; }
+  const precache = [];
+  for (const m of arr[1].matchAll(/"([^"]+)"/g)) precache.push(m[1]);
+  const precacheSet = new Set(precache);
+  let precacheOk = 0;
+  for (const entry of precache) {
+    if (/^[a-z]+:/i.test(entry) || entry.startsWith("//")) { bad("precache entry must be relative: " + entry); continue; }
+    const rel = entry.replace(/^\.\//, "").split("?")[0];
+    if (fs.existsSync(path.join(ROOT, rel))) precacheOk++;
+    else bad("precache file missing: " + entry);
+  }
+  const mustHave = [];
+  for (const m of html.matchAll(/(?:src|href)="(app\/[^"]+?\.(?:js|css)\?v=\d+)"/g)) mustHave.push(m[1]);
+  for (const m of css.matchAll(/@import\s+url\("([^"]+?\?v=\d+)"\)/g)) mustHave.push("app/css/" + m[1]);
+  let shellOk = 0;
+  for (const ref of mustHave) {
+    if (precacheSet.has("./" + ref)) shellOk++;
+    else bad("precache missing shell ref: " + ref);
+  }
+  ok(`pwa precache ${precacheOk}/${precache.length} files, shell refs ${shellOk}/${mustHave.length} covered`);
+}
+checkPwa();
 
 console.log(fail === 0 ? "QUICK-CHECK PASS" : `QUICK-CHECK FAIL (${fail})`);
 process.exit(fail === 0 ? 0 : 1);

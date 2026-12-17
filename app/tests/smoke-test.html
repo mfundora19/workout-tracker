@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=88">
+<link rel="stylesheet" href="../css/app.css?v=94">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -39,12 +39,13 @@
 <script src="../js/ui/views/dashboard.js?v=9"></script>
 <script src="../js/ui/views/calendar.js?v=11"></script>
 <script src="../js/ui/views/tools.js?v=3"></script>
-<script src="../js/ui/views/settings.js?v=2"></script>
+<script src="../js/ui/views/settings.js?v=6"></script>
 <script src="../js/ui/views/progress.js?v=6"></script>
 <script src="../js/ui/views/data.js?v=4"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
   <script src="../js/ui/views/myworkouts.js?v=50"></script>
 <script src="../js/ui.js?v=45"></script>
+<script src="../js/pwa.js?v=1"></script>
 <script>
 // NOTE: app.js is intentionally excluded (it boots the UI); core logic is tested here.
 const out = document.getElementById("out");
@@ -3558,6 +3559,19 @@ function dump() {
     await Focus.Store.deleteRest("2026-08-05");
     Focus.Store.settings.recovery.activationDate = origActivation;
     Focus.UI.renderDashboard();
+
+    // --- PWA registration guardrails + About offline status ---
+    ok("PWA module exposes registration API", !!(Focus.Pwa && typeof Focus.Pwa.init === "function" && typeof Focus.Pwa.canRegister === "function"));
+    const swStub = { serviceWorker: { register() {} } };
+    ok("PWA registers on an HTTPS secure context", Focus.Pwa.canRegister({ protocol: "https:", isSecureContext: true }, swStub) === true);
+    ok("PWA registers on secure localhost HTTP", Focus.Pwa.canRegister({ protocol: "http:", isSecureContext: true }, swStub) === true);
+    ok("PWA skips file:// pages", Focus.Pwa.canRegister({ protocol: "file:", isSecureContext: true }, swStub) === false);
+    ok("PWA skips insecure HTTP", Focus.Pwa.canRegister({ protocol: "http:", isSecureContext: false }, swStub) === false);
+    ok("PWA skips browsers without serviceWorker", Focus.Pwa.canRegister({ protocol: "https:", isSecureContext: true }, {}) === false);
+    ok("PWA skips non-web protocols", Focus.Pwa.canRegister({ protocol: "chrome-extension:", isSecureContext: true }, swStub) === false);
+    Focus.UI.state.settingsTab = "about";
+    Focus.UI.renderSettings();
+    ok("About shows the PWA offline status", document.getElementById("settingsBody").textContent.includes("Offline") && document.getElementById("settingsBody").textContent.includes(Focus.Pwa.offlineStatusText()), document.getElementById("settingsBody").textContent.replace(/\s+/g, " ").slice(0, 160));
 
     ok("progress returns to BMI-missing state without height source", /weight and height for BMI/i.test(document.getElementById("progressCompCard").textContent));
 

@@ -176,6 +176,12 @@
     showView(VIEW_META[v] ? v : "dashboard"); // also triggers the backup banner check
     rescheduleWorkoutReminder();
 
+    // PWA: register the offline app shell on HTTPS / secure localhost only.
+    // Skipped silently on file:// and unsupported browsers; never blocks boot.
+    if (Focus.Pwa && typeof Focus.Pwa.init === "function") {
+      Focus.Pwa.init().catch((e) => console.warn("[Focus] PWA init failed:", e));
+    }
+
     // First-visit onboarding: once per profile, after the first render.
     // Never blocks boot; safe no-op when Driver.js is missing.
     setTimeout(() => {
