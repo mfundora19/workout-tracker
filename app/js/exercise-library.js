@@ -79,6 +79,56 @@ window.FocusExerciseLibrary = {
       notes: ""
     },
     {
+      id: "lib-outdoor-walk",
+      name: "Outdoor Walk",
+      description: "Brisk walk outside for easy cardio and leg endurance.",
+      muscles: ["Cardio", "Legs"],
+      difficulty: 1,
+      equipment: "Walking shoes",
+      instructions: "Walk at a brisk pace for 20-60 minutes. Swing the arms and keep a tall posture. Cool down with an easy walk.",
+      notes: "Low-impact option that also works as active recovery."
+    },
+    {
+      id: "lib-outdoor-cycling",
+      name: "Outdoor Cycling",
+      description: "Bike ride outside for cardio and leg endurance.",
+      muscles: ["Cardio", "Legs", "Glutes"],
+      difficulty: 2,
+      equipment: "Bicycle, helmet",
+      instructions: "Ride at a steady pace for 30-60 minutes. Keep a smooth cadence and drink water on longer rides.",
+      notes: "Use a lower gear on climbs to save energy."
+    },
+    {
+      id: "lib-elliptical",
+      name: "Elliptical",
+      description: "Low-impact machine stride for cardio and legs.",
+      muscles: ["Cardio", "Legs", "Glutes"],
+      difficulty: 2,
+      equipment: "Elliptical machine",
+      instructions: "Step on and hold the handles. Move the legs and arms in a smooth stride for 20-40 minutes. Add resistance for a harder session.",
+      notes: "Joint-friendly alternative to running."
+    },
+    {
+      id: "lib-rowing-machine",
+      name: "Rowing Machine",
+      description: "Full-body cardio on a rowing machine for legs, back and arms.",
+      muscles: ["Cardio", "Legs", "Back", "Shoulders"],
+      difficulty: 3,
+      equipment: "Rowing machine",
+      instructions: "Push with the legs first, then lean back and pull the handle to the chest. Reverse the order to return: arms, body, legs. Row 15-30 minutes at a steady stroke rate.",
+      notes: "Drive with the legs; the arms finish the stroke. Keep the back straight."
+    },
+    {
+      id: "lib-full-body-hiit",
+      name: "Full Body HIIT",
+      description: "High-intensity interval circuit that works the whole body.",
+      muscles: ["Cardio", "Chest", "Legs", "Core"],
+      difficulty: 4,
+      equipment: "",
+      instructions: "Pick 4-6 full-body moves (for example burpees, squats, push-ups and mountain climbers). Work hard for 30-40 seconds, rest 15-20 seconds, and repeat 4-6 rounds.",
+      notes: "Scale the moves and rest longer when form starts to break."
+    },
+    {
       id: "lib-bicep-curl",
       name: "Bicep Curl",
       description: "Classic curl for the front of the upper arm.",

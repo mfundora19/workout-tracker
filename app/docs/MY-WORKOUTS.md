@@ -30,8 +30,10 @@ instructions and personal notes are optional.
   touches group- or plan-level sets/reps/duration/weight.
 - **Deleting** a referenced exercise is blocked with the list of places that
   use it; archiving keeps all references working.
-- **Starter library:** 66 curated exercises (`app/js/exercise-library.js`)
-  are seeded on boot (`Store.seedExerciseLibrary`). The file also ships the
+- **Starter library:** 71 curated exercises (`app/js/exercise-library.js`)
+  are seeded on boot (`Store.seedExerciseLibrary`). It includes outdoor walk,
+  outdoor cycling, elliptical, rowing machine and full body HIIT in addition
+  to the indoor cardio and strength entries. The file also ships the
   **Cindy Challenge** starter workout group (`Store.seedWorkoutGroups` —
   Pull Up 5 reps, Push Up 10 reps, Squat 15 reps; circuit description
   included). Entries missing from the library are added by normalized name;
@@ -61,7 +63,11 @@ Multiple groups may target the same muscle; names are user-defined.
   exercise into Selected exercises; removing frees it back into Exercises to
   add. Duplicates inside one group are prevented; nothing is ever duplicated
   or auto-created.
-- Group difficulty is user-defined, never derived from exercises.
+- Group difficulty is user-defined, never derived from exercises. Existing
+  groups named `Abs - A`, `Abs - B`, `Abs - C`, `Back - A`,
+  `Biceps - 3/7 Method`, `Chest - A`, `Legs - A` and `Triceps - A` receive a
+  short default description and difficulty on load only when those fields are
+  empty; existing values, items and ids are never overwritten.
 - **Favorites:** each group has a star toggle. `Show favorites` sits next to
   `Show archived` and filters the list to marked groups only.
 - Groups can target one or more muscles, or **Mixed** when they cover several
