@@ -133,29 +133,35 @@ PAGE = { width: 595.28, height: 841.89, margins: [46, 66, 46, 58],
   contentWidth: 503.28 } // A4 portrait, points
 ```
 
-Cover uses the active theme's dark brand band; analytical pages use the standard
-header/footer. Header: `FOCUS` + `Annual Performance Report · YYYY` +
-`Local report` with a hairline rule. Footer: `Focus - generated locally on
-this device` + `Page X of Y`. No content enters the footer zone.
+Every page is filled with the active theme mode's `--color-background`. Cover
+uses a dark brand band in light mode and the dark elevated surface in dark
+mode; analytical pages use the standard header/footer. Header: `FOCUS` +
+`Annual Performance Report · YYYY` + `Local report` with a hairline rule.
+Footer: `Focus - generated locally on this device` + `Page X of Y`. No content
+enters the footer zone.
 
 ### 7.3 Palette (derived from the active app theme)
 
 `pdf-theme.js` reads the live CSS tokens in `app/css/tokens.css` for the
 active color theme (`data-ctheme`: Ember, Focus Classic, Monokai, Pulse,
-Forest, Cyan) at export time and maps them to print roles: `paper`, `ink`,
-`inkSoft`, `muted`, `faint`, `accent`, `accent2`, `accentDark`,
-`accentSoft`, status colors (`positive`, `negative`, `warning`, `info`),
-`border`, `surface`, `dark`, `coverText`, `coverMuted`, `coverAccent`,
-`coverAccent2`, `coverBorder`, chart roles (`workouts`, `calories`,
-`duration`, `compareB`, `heat`) and tone colors.
+Forest, Cyan) and light/dark mode (`data-theme`) at export time and maps them
+to print roles: `pageBg`, `paper`, `rowAlt`, `ink`, `inkSoft`, `muted`,
+`faint`, `accent`, `accent2`, `accentDark`, `accentSoft`, status colors
+(`positive`, `negative`, `warning`, `info`), `border`, `surface`, `surface2`,
+`tableHeaderBg`, `tableHeaderText`, `coverBg`, `coverText`, `coverMuted`,
+`coverAccent`, `coverAccent2`, `coverBorder`, chart roles (`colors`,
+`workouts`, `calories`, `duration`, `compareB`, `heat`) and tone colors.
 
-Interior pages use the theme's light palette (`paper` = theme surface,
-`surface` = theme background) so reports stay readable and print-friendly.
-The cover and table headers use the theme's dark palette (`dark` = theme dark
-background, `coverAccent` = theme dark primary). Every export calls
-`Focus.PdfTheme.refresh()` before building, so changing the app theme changes
-the next PDF. Fallback colors (Ember) are used only when CSS tokens are
-unavailable. Never duplicate theme hex values in layout, document or chart
+The PDF follows the active mode: every page is filled with the active
+`--color-background` (`pageBg`), cards use `--color-surface` (`paper`),
+alternating table rows use `--color-background-secondary` (`rowAlt`), and
+elevated surfaces use `--color-surface-elevated` (`surface2`). In light mode
+the cover and table headers use the theme's dark palette (`coverBg` = dark
+background, white header text); in dark mode they use the dark
+`--color-surface-elevated` with light text. Every export calls
+`Focus.PdfTheme.refresh()` before building, so changing the app theme or mode
+changes the next PDF. Fallback colors (Ember) are used only when CSS tokens
+are unavailable. Never duplicate theme hex values in layout, document or chart
 modules.
 
 Tone colors are semantic: `positive`, `negative`, `warning`, `info`,
@@ -272,6 +278,13 @@ whitespace. Escape text, guard missing/NaN values, return safe placeholders
 for empty data, and never crash document generation. Use line charts for
 time, bars for categorical comparisons, heatmaps for activity distribution,
 and donuts only for simple part-to-whole with few categories.
+
+The training-type donut uses `CHART.colors`, a categorical palette of up to 8
+distinct colors sampled from theme tokens (chart roles, accent roles, status
+colors and rest accent). `pdf-report-data.js` keeps the top 6 types plus an
+`Other` slice for the tail; `pdf-document.js` sorts slices largest-first and
+assigns palette colors. The donut draws a subtle track ring, small gaps
+between slices, up to 8 legend rows, and contrast-aware labels inside bars.
 
 ### 7.11 Pagination + navigation
 

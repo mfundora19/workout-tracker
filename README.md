@@ -63,8 +63,9 @@ Every change saves automatically and nothing is ever sent anywhere.
 <summary><b>PDF report — what’s inside</b></summary>
 
 A locally generated annual performance report built with the bundled
-pdfmake runtime. It follows your active app color theme and uses the
-bundled Barlow typeface: designed cover, contents with PDF bookmarks, executive
+pdfmake runtime. It follows your active app color theme and light/dark
+mode (including the theme background) and uses the bundled Barlow typeface:
+designed cover, contents with PDF bookmarks, executive
 overview, training performance, monthly charts and table, consistency
 heatmap and patterns, normalized body-progress trends and estimates,
 equivalent-period year-over-year comparison when available, evidence-based

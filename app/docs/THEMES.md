@@ -112,19 +112,24 @@ the theme.
 
 ## PDF report theme
 
-The annual PDF report follows the active color theme. `app/js/pdf/pdf-theme.js`
-reads the live tokens above at export time:
+The annual PDF report follows the active color theme and light/dark mode.
+`app/js/pdf/pdf-theme.js` reads the live tokens above at export time
+(`data-ctheme` and `data-theme`):
 
-- interior pages use the theme's light palette (`--color-surface`,
-  `--color-background`, `--color-text-*`, `--color-primary`,
-  `--color-secondary-accent`, status colors, `--chart-*`, `--chart-grid`);
-- the cover and table headers use the theme's dark palette
-  (`--color-background`, `--color-text-primary`, `--color-primary`,
-  `--color-secondary-accent`).
+- every page uses the active `--color-background` as its page background;
+- cards, tables, text and charts use the active mode's `--color-surface`,
+  `--color-background-secondary`, `--color-surface-elevated`,
+  `--color-text-*`, `--color-primary`, `--color-secondary-accent`, status
+  colors, `--chart-*`, `--chart-grid` and `--color-rest-accent`;
+- in light mode, the cover and table headers use the theme's dark palette; in
+  dark mode, they use the dark `--color-surface-elevated` with light text;
+- the training-type donut builds a categorical palette of up to 8 distinct
+  colors by farthest-point sampling from theme tokens (chart roles,
+  primary/secondary/tertiary/quaternary accents, status colors and rest
+  accent), so slices stay related to the theme without near-duplicate hues.
 
-Reports always use a light interior (even when the app is in dark mode) so
-they stay readable and print-friendly. Changing the app theme changes the
-next export; there is no PDF-specific color registry to update.
+Changing the app theme or light/dark mode changes the next export; there is
+no PDF-specific color registry to update.
 
 ## Add a new chart metric
 
