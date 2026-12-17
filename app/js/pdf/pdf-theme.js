@@ -2,10 +2,12 @@
  * Focus.PdfTheme — print visual identity derived from the active app theme.
  *
  * The palette is read from the live CSS tokens in app/css/tokens.css for the
- * current color theme (data-ctheme). Interior pages use that theme's light
- * palette so the report stays readable and print-friendly; the cover and
- * table headers use its dark palette for contrast. Call refresh() before
- * building a document so every export matches the theme in use at that time.
+ * current color theme (data-ctheme) and the current light/dark mode
+ * (data-theme). Every page uses the theme's background color; cards, text,
+ * tables and charts follow the same active palette. The cover uses a dark
+ * brand panel in light mode and an elevated surface panel in dark mode.
+ * Call refresh() before building a document so every export matches the
+ * theme in use at that time.
  * ========================================================================= */
 (function () {
   "use strict";
@@ -66,31 +68,29 @@
     section: 18
   };
 
-  /* Fallback palette (Ember) used only when CSS tokens are unavailable,
+  /* Fallback palettes (Ember) used only when CSS tokens are unavailable,
    * for example in a non-DOM context. The live tokens are the source of truth. */
-  const FALLBACK = {
-    paper: "#FFFFFF",
-    ink: "#2C1E10",
-    inkSoft: "#6E5A44",
-    muted: "#705F4E",
-    faint: "#A08B6F",
-    accent: "#94591A",
-    accent2: "#A05A2E",
-    positive: "#047252",
-    negative: "#B91C1C",
-    warning: "#A94E08",
-    info: "#0369A1",
+  const FALLBACK_LIGHT = {
+    background: "#FAF3E9",
+    backgroundSecondary: "#F1E4D0",
+    surface: "#FFFFFF",
+    surfaceElevated: "#EDDCC2",
     border: "#E4D2B4",
     borderStrong: "#D3B98F",
-    grid: "#E4D2B4",
-    surface: "#FAF3E9",
-    surface2: "#F1E4D0",
-    dark: "#171411",
-    coverText: "#F4EBDD",
-    coverMuted: "#BAA991",
-    coverAccent: "#E6A04B",
-    coverAccent2: "#C8753D",
-    coverBorder: "#493A2D",
+    textPrimary: "#2C1E10",
+    textSecondary: "#6E5A44",
+    textMuted: "#705F4E",
+    primary: "#94591A",
+    primarySoft: "rgba(230, 164, 75, .18)",
+    secondary: "#A05A2E",
+    tertiary: "#B45309",
+    quaternary: "#A05A2E",
+    success: "#047252",
+    danger: "#B91C1C",
+    warn: "#A94E08",
+    info: "#0369A1",
+    disabledText: "#A08B6F",
+    chartGrid: "#E4D2B4",
     chart1: "#B06A1F",
     chart2: "#A05A2E",
     chart3: "#047857",
@@ -98,13 +98,46 @@
     chart5: "#B45309",
     chartWorkouts: "#94591A",
     chartCalories: "#047857",
-    chartDuration: "#0369A1"
+    chartDuration: "#0369A1",
+    restAccent: "#497AA4"
+  };
+
+  const FALLBACK_DARK = {
+    background: "#171411",
+    backgroundSecondary: "#211C18",
+    surface: "#29231D",
+    surfaceElevated: "#342A21",
+    border: "#493A2D",
+    borderStrong: "#5E4A36",
+    textPrimary: "#F4EBDD",
+    textSecondary: "#BAA991",
+    textMuted: "#9E9182",
+    primary: "#E6A04B",
+    primarySoft: "#4A3422",
+    secondary: "#C8753D",
+    tertiary: "#FBBF24",
+    quaternary: "#C8753D",
+    success: "#34D399",
+    danger: "#F87171",
+    warn: "#FBBF24",
+    info: "#7CB7D9",
+    disabledText: "#6E6259",
+    chartGrid: "#33291F",
+    chart1: "#E6A04B",
+    chart2: "#C8753D",
+    chart3: "#34D399",
+    chart4: "#7CB7D9",
+    chart5: "#F2B565",
+    chartWorkouts: "#E6A04B",
+    chartCalories: "#34D399",
+    chartDuration: "#7CB7D9",
+    restAccent: "#78A9D6"
   };
 
   const COLORS = {};
   const CHART = {};
   const TONE_COLORS = {};
-  const THEME = { id: "ember", name: "Ember", source: "fallback" };
+  const THEME = { id: "ember", name: "Ember", mode: "light", source: "fallback" };
 
   /* ---------------- color helpers ---------------- */
 
@@ -175,6 +208,42 @@
     return Math.sqrt(dr * dr + dg * dg + db * db);
   }
 
+  /**
+   * Build a varied categorical palette from theme tokens. Starts with the
+   * theme's workout hue, then repeatedly picks the candidate farthest from
+   * all colors already chosen. This keeps every slice related to the theme
+   * while avoiding near-duplicate neighboring colors.
+   */
+  function buildCategorical(base, candidates, extras) {
+    const pool = [];
+    [base].concat(candidates || []).forEach((c) => {
+      if (!c) return;
+      if (pool.some((p) => distance(p, c) < 14)) return;
+      pool.push(c);
+    });
+    const picked = [base];
+    const remaining = pool.filter((c) => distance(c, base) > 14);
+    while (picked.length < 8 && remaining.length) {
+      let bestIdx = -1;
+      let bestScore = -1;
+      for (let i = 0; i < remaining.length; i++) {
+        let minDist = Infinity;
+        for (let j = 0; j < picked.length; j++) {
+          const d = distance(remaining[i], picked[j]);
+          if (d < minDist) minDist = d;
+        }
+        if (minDist > bestScore) { bestScore = minDist; bestIdx = i; }
+      }
+      if (bestScore < 22) break;
+      picked.push(remaining[bestIdx]);
+      remaining.splice(bestIdx, 1);
+    }
+    (extras || []).forEach((c) => {
+      if (picked.length < 5 && c && !picked.some((p) => distance(p, c) < 8)) picked.push(c);
+    });
+    return picked;
+  }
+
   /* ---------------- live theme tokens ---------------- */
 
   function currentThemeId() {
@@ -191,6 +260,14 @@
     return "ember";
   }
 
+  function currentMode() {
+    try {
+      return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+    } catch (e) {
+      return "light";
+    }
+  }
+
   function readTokens(themeId, mode) {
     const root = document.documentElement;
     const prevCtheme = root.getAttribute("data-ctheme");
@@ -204,6 +281,7 @@
         background: pick("--color-background"),
         backgroundSecondary: pick("--color-background-secondary"),
         surface: pick("--color-surface"),
+        surfaceElevated: pick("--color-surface-elevated"),
         border: pick("--color-border"),
         borderStrong: pick("--border-strong"),
         textPrimary: pick("--color-text-primary"),
@@ -212,6 +290,8 @@
         primary: pick("--color-primary"),
         primarySoft: pick("--color-primary-soft"),
         secondary: pick("--color-secondary-accent"),
+        tertiary: pick("--color-tertiary"),
+        quaternary: pick("--color-quaternary"),
         success: pick("--success"),
         danger: pick("--danger"),
         warn: pick("--warn"),
@@ -225,7 +305,8 @@
         chart5: pick("--chart-5"),
         chartWorkouts: pick("--chart-workouts"),
         chartCalories: pick("--chart-calories"),
-        chartDuration: pick("--chart-duration")
+        chartDuration: pick("--chart-duration"),
+        restAccent: pick("--color-rest-accent")
       };
     } finally {
       if (prevCtheme == null) root.removeAttribute("data-ctheme");
@@ -237,55 +318,64 @@
 
   function refresh() {
     const id = currentThemeId();
-    let light = null;
+    const mode = currentMode();
+    let current = null;
     let dark = null;
     try {
       if (typeof document !== "undefined" && document.documentElement && typeof window.getComputedStyle === "function") {
-        light = readTokens(id, "light");
-        dark = readTokens(id, "dark");
+        current = readTokens(id, mode);
+        dark = mode === "dark" ? current : readTokens(id, "dark");
       }
     } catch (e) {
-      light = null;
+      current = null;
       dark = null;
     }
+
+    const fb = mode === "dark" ? FALLBACK_DARK : FALLBACK_LIGHT;
+    const fbDark = FALLBACK_DARK;
+    const hasTheme = !!(current && parseColor(current.primary) && parseColor(current.background) && parseColor(current.textPrimary));
 
     const pick = (tokens, key, fallback) => {
       const parsed = tokens ? parseColor(tokens[key]) : null;
       return parsed || parseColor(fallback);
     };
 
-    const paper = pick(light, "surface", FALLBACK.paper);
-    const ink = pick(light, "textPrimary", FALLBACK.ink);
-    const inkSoft = pick(light, "textSecondary", FALLBACK.inkSoft);
-    const muted = pick(light, "textMuted", FALLBACK.muted);
-    const faint = pick(light, "disabledText", FALLBACK.faint);
-    const accent = pick(light, "primary", FALLBACK.accent);
-    const accent2 = pick(light, "secondary", FALLBACK.accent2);
-    const positive = pick(light, "success", FALLBACK.positive);
-    const negative = pick(light, "danger", FALLBACK.negative);
-    const warning = pick(light, "warn", FALLBACK.warning);
-    const info = pick(light, "info", FALLBACK.info);
-    const border = pick(light, "border", FALLBACK.border);
-    const borderStrong = pick(light, "borderStrong", FALLBACK.borderStrong);
-    const grid = pick(light, "chartGrid", FALLBACK.grid);
-    const surface = pick(light, "background", FALLBACK.surface);
-    const surface2 = pick(light, "backgroundSecondary", FALLBACK.surface2);
+    const pageBg = pick(current, "background", fb.background);
+    const backgroundSecondary = pick(current, "backgroundSecondary", fb.backgroundSecondary);
+    const surface = pick(current, "surface", fb.surface);
+    const surfaceElevated = pick(current, "surfaceElevated", fb.surfaceElevated);
+    const ink = pick(current, "textPrimary", fb.textPrimary);
+    const inkSoft = pick(current, "textSecondary", fb.textSecondary);
+    const muted = pick(current, "textMuted", fb.textMuted);
+    const faintBase = pick(current, "disabledText", fb.disabledText);
+    const faint = mode === "dark" ? mix(faintBase, ink, 0.55) : faintBase;
+    const accent = pick(current, "primary", fb.primary);
+    const accent2 = pick(current, "secondary", fb.secondary);
+    const tertiary = pick(current, "tertiary", fb.tertiary);
+    const quaternary = pick(current, "quaternary", fb.quaternary);
+    const positive = pick(current, "success", fb.success);
+    const negative = pick(current, "danger", fb.danger);
+    const warning = pick(current, "warn", fb.warn);
+    const info = pick(current, "info", fb.info);
+    const border = pick(current, "border", fb.border);
+    const borderStrong = pick(current, "borderStrong", fb.borderStrong);
+    const grid = pick(current, "chartGrid", fb.chartGrid);
+    const chart1 = pick(current, "chart1", fb.chart1);
+    const chart2 = pick(current, "chart2", fb.chart2);
+    const chart3 = pick(current, "chart3", fb.chart3);
+    const chart4 = pick(current, "chart4", fb.chart4);
+    const chart5 = pick(current, "chart5", fb.chart5);
+    const chartWorkouts = pick(current, "chartWorkouts", fb.chartWorkouts);
+    const chartCalories = pick(current, "chartCalories", fb.chartCalories);
+    const chartDuration = pick(current, "chartDuration", fb.chartDuration);
+    const restAccent = pick(current, "restAccent", fb.restAccent);
 
-    const darkBg = pick(dark, "background", FALLBACK.dark);
-    const darkText = pick(dark, "textPrimary", FALLBACK.coverText);
-    const darkMuted = pick(dark, "textSecondary", FALLBACK.coverMuted);
-    const darkAccent = pick(dark, "primary", FALLBACK.coverAccent);
-    const darkAccent2 = pick(dark, "secondary", FALLBACK.coverAccent2);
-    const darkBorder = pick(dark, "border", FALLBACK.coverBorder);
+    const primarySoftRaw = current ? parseColor(current.primarySoft) : null;
+    let accentSoft;
+    if (primarySoftRaw && primarySoftRaw.a < 0.999) accentSoft = over(primarySoftRaw, surface);
+    else if (primarySoftRaw) accentSoft = primarySoftRaw;
+    else accentSoft = over(withAlpha(accent, 0.14), surface);
 
-    const chart1 = pick(light, "chart1", FALLBACK.chart1);
-    const chart2 = pick(light, "chart2", FALLBACK.chart2);
-    const chart3 = pick(light, "chart3", FALLBACK.chart3);
-    const chart4 = pick(light, "chart4", FALLBACK.chart4);
-    const chart5 = pick(light, "chart5", FALLBACK.chart5);
-    const chartWorkouts = pick(light, "chartWorkouts", FALLBACK.chartWorkouts);
-    const chartCalories = pick(light, "chartCalories", FALLBACK.chartCalories);
-    const chartDuration = pick(light, "chartDuration", FALLBACK.chartDuration);
     // Comparison series B matches the app (success green) unless it is too
     // close to series A in this theme; then use the most distinct chart hue.
     let compareB = positive;
@@ -294,13 +384,38 @@
       compareB = chartList.reduce((best, c) => (distance(c, chartWorkouts) > distance(best, chartWorkouts) ? c : best), chart2);
     }
 
-    const primarySoftRaw = light ? parseColor(light.primarySoft) : null;
-    const accentSoft = primarySoftRaw
-      ? over(primarySoftRaw, paper)
-      : over(withAlpha(accent, 0.14), paper);
+    const categorical = buildCategorical(
+      chartWorkouts,
+      [chart1, chart2, chart3, chart4, chart5, accent, accent2, tertiary, quaternary, positive, info, warning, negative, restAccent],
+      [chart1, chart2, chart3, chart4, chart5, accent2, info, positive]
+    );
+
+    // Cover and table headers use dark-palette contrast. In dark mode the
+    // page is already dark, so use the elevated surface instead of the page.
+    const darkBg = pick(dark, "background", fbDark.background);
+    const darkSurfaceElevated = pick(dark, "surfaceElevated", fbDark.surfaceElevated);
+    const darkText = pick(dark, "textPrimary", fbDark.textPrimary);
+    const darkMuted = pick(dark, "textSecondary", fbDark.textSecondary);
+    const darkAccent = pick(dark, "primary", fbDark.primary);
+    const darkAccent2 = pick(dark, "secondary", fbDark.secondary);
+    const darkBorder = pick(dark, "border", fbDark.border);
+
+    const coverBg = mode === "dark" ? darkSurfaceElevated : darkBg;
+    const tableHeaderBg = mode === "dark" ? darkSurfaceElevated : darkBg;
+    const tableHeaderText = mode === "dark" ? darkText : { r: 255, g: 255, b: 255, a: 1 };
+
+    const heat = [
+      backgroundSecondary,
+      over(withAlpha(accent, 0.18), pageBg),
+      over(withAlpha(accent, 0.38), pageBg),
+      over(withAlpha(accent, 0.62), pageBg),
+      over(withAlpha(accent, 0.82), pageBg),
+      accent
+    ];
 
     Object.assign(COLORS, {
-      paper: toHex(paper),
+      pageBg: toHex(pageBg),
+      paper: toHex(surface),
       ink: toHex(ink),
       inkSoft: toHex(inkSoft),
       muted: toHex(muted),
@@ -309,60 +424,52 @@
       accentDark: toHex(mix(accent, { r: 0, g: 0, b: 0, a: 1 }, 0.78)),
       accentSoft: toHex(accentSoft),
       accent2: toHex(accent2),
-      accent2Soft: toHex(over(withAlpha(accent2, 0.12), paper)),
+      accent2Soft: toHex(over(withAlpha(accent2, 0.12), surface)),
       positive: toHex(positive),
-      positiveSoft: toHex(over(withAlpha(positive, 0.12), paper)),
+      positiveSoft: toHex(over(withAlpha(positive, 0.12), surface)),
       negative: toHex(negative),
-      negativeSoft: toHex(over(withAlpha(negative, 0.12), paper)),
+      negativeSoft: toHex(over(withAlpha(negative, 0.12), surface)),
       warning: toHex(warning),
-      warningSoft: toHex(over(withAlpha(warning, 0.12), paper)),
+      warningSoft: toHex(over(withAlpha(warning, 0.12), surface)),
       info: toHex(info),
-      infoSoft: toHex(over(withAlpha(info, 0.12), paper)),
+      infoSoft: toHex(over(withAlpha(info, 0.12), surface)),
       neutral: toHex(muted),
-      neutralSoft: toHex(surface2),
+      neutralSoft: toHex(surfaceElevated),
       border: toHex(border),
       borderStrong: toHex(borderStrong),
       grid: toHex(grid),
       surface: toHex(surface),
-      surface2: toHex(surface2),
+      surface2: toHex(surfaceElevated),
+      rowAlt: toHex(backgroundSecondary),
       dark: toHex(darkBg),
+      coverBg: toHex(coverBg),
       coverText: toHex(darkText),
       coverMuted: toHex(darkMuted),
       coverAccent: toHex(darkAccent),
       coverAccent2: toHex(darkAccent2),
       coverBorder: toHex(darkBorder),
+      tableHeaderBg: toHex(tableHeaderBg),
+      tableHeaderText: toHex(tableHeaderText),
       white: "#FFFFFF"
     });
 
     Object.assign(CHART, {
-      colors: [
-        toHex(chart1),
-        toHex(chart2),
-        toHex(chart3),
-        toHex(chart4),
-        toHex(chart5),
-        toHex(accent),
-        toHex(muted)
-      ],
+      colors: categorical.map(toHex),
       grid: toHex(grid),
       axis: toHex(muted),
       ink: toHex(ink),
       muted: toHex(muted),
       surface: toHex(surface),
+      pageBg: toHex(pageBg),
+      track: toHex(surfaceElevated),
+      onBright: toHex(coverBg),
       accent: toHex(accent),
       accent2: toHex(accent2),
       workouts: toHex(chartWorkouts),
       calories: toHex(chartCalories),
       duration: toHex(chartDuration),
       compareB: toHex(compareB),
-      heat: [
-        toHex(surface2),
-        toHex(over(withAlpha(accent, 0.18), paper)),
-        toHex(over(withAlpha(accent, 0.38), paper)),
-        toHex(over(withAlpha(accent, 0.62), paper)),
-        toHex(over(withAlpha(accent, 0.82), paper)),
-        toHex(accent)
-      ]
+      heat: heat.map(toHex)
     });
 
     Object.assign(TONE_COLORS, {
@@ -378,7 +485,8 @@
 
     THEME.id = id;
     THEME.name = THEME_NAMES[id] || "Ember";
-    THEME.source = light && parseColor(light.primary) ? "app-theme" : "fallback";
+    THEME.mode = mode;
+    THEME.source = hasTheme ? "app-theme" : "fallback";
     return THEME;
   }
 
@@ -400,6 +508,7 @@
     CHART,
     TONE_COLORS,
     currentThemeId,
+    currentMode,
     refresh,
     toneColor
   };

@@ -25,13 +25,13 @@
   <script src="../js/charts.js?v=27"></script>
 <script src="../js/excel.js"></script>
 <script src="../js/pdf/pdf-options.js?v=1"></script>
-<script src="../js/pdf/pdf-theme.js?v=2"></script>
+<script src="../js/pdf/pdf-theme.js?v=3"></script>
 <script src="../js/pdf/pdf-loader.js?v=2"></script>
 <script src="../js/pdf/pdf-report-data.js?v=1"></script>
-<script src="../js/pdf/pdf-charts.js?v=2"></script>
-<script src="../js/pdf/pdf-layout.js?v=2"></script>
-<script src="../js/pdf/pdf-document.js?v=2"></script>
-<script src="../js/pdf.js?v=3"></script>
+<script src="../js/pdf/pdf-charts.js?v=3"></script>
+<script src="../js/pdf/pdf-layout.js?v=3"></script>
+<script src="../js/pdf/pdf-document.js?v=3"></script>
+<script src="../js/pdf.js?v=4"></script>
 <script src="../js/ui/core.js?v=8"></script>
 <script src="../js/ui/shared/components.js?v=2"></script>
 <script src="../js/ui/shared/dialogs.js?v=2"></script>
@@ -41,7 +41,7 @@
 <script src="../js/ui/views/tools.js?v=3"></script>
 <script src="../js/ui/views/settings.js?v=2"></script>
 <script src="../js/ui/views/progress.js?v=6"></script>
-<script src="../js/ui/views/data.js?v=3"></script>
+<script src="../js/ui/views/data.js?v=4"></script>
   <script src="../js/ui/views/analytics.js?v=4"></script>
   <script src="../js/ui/views/myworkouts.js?v=45"></script>
 <script src="../js/ui.js?v=45"></script>
@@ -576,34 +576,60 @@ function dump() {
       pdf2.blob && pdf2.blob.size > 1000 && document.querySelectorAll("script[data-focus-pdf-lib]").length === 2,
       "size=" + (pdf2.blob && pdf2.blob.size));
     const prevCtheme = document.documentElement.getAttribute("data-ctheme");
+    const prevMode = document.documentElement.getAttribute("data-theme");
     const themeIds = ["ember", "focus-classic", "monokai", "pulse", "forest", "cyan"];
     const themeAccents = {};
     themeIds.forEach((id) => {
-      document.documentElement.setAttribute("data-ctheme", id);
-      const info = Focus.PdfTheme.refresh();
-      themeAccents[id] = Focus.PdfTheme.COLORS.accent;
-      ok("pdf theme resolves " + id,
-        info.id === id && info.source === "app-theme" &&
-        /^#[0-9A-F]{6}$/i.test(themeAccents[id]) &&
-        Focus.PdfTheme.COLORS.paper !== Focus.PdfTheme.COLORS.ink &&
-        Focus.PdfTheme.CHART.heat.length === 6,
-        id + " accent=" + themeAccents[id] + " paper=" + Focus.PdfTheme.COLORS.paper);
+      ["light", "dark"].forEach((mode) => {
+        document.documentElement.setAttribute("data-ctheme", id);
+        document.documentElement.setAttribute("data-theme", mode);
+        const info = Focus.PdfTheme.refresh();
+        themeAccents[id] = Focus.PdfTheme.COLORS.accent;
+        const bgToken = getComputedStyle(document.documentElement).getPropertyValue("--color-background").trim().toUpperCase();
+        const palette = Focus.PdfTheme.CHART.colors || [];
+        ok("pdf theme resolves " + id + " " + mode,
+          info.id === id && info.source === "app-theme" && info.mode === mode &&
+          /^#[0-9A-F]{6}$/i.test(themeAccents[id]) &&
+          Focus.PdfTheme.COLORS.paper !== Focus.PdfTheme.COLORS.ink &&
+          Focus.PdfTheme.COLORS.pageBg === bgToken &&
+          Focus.PdfTheme.CHART.heat.length === 6 &&
+          palette.length >= 5 && new Set(palette).size === palette.length,
+          id + "/" + mode + " accent=" + themeAccents[id] + " pageBg=" + Focus.PdfTheme.COLORS.pageBg + " palette=" + palette.join(","));
+      });
     });
     ok("pdf theme accents are distinct per app theme",
       new Set(Object.values(themeAccents)).size === 6, JSON.stringify(themeAccents));
+    document.documentElement.setAttribute("data-theme", "light");
     document.documentElement.setAttribute("data-ctheme", "cyan");
     const pdfCyan = await Focus.Pdf.exportPdf({ year: 2026, debug: true });
     ok("pdf export follows the active app color theme",
-      pdfCyan.debug && pdfCyan.debug.theme && pdfCyan.debug.theme.id === "cyan" &&
+      pdfCyan.debug && pdfCyan.debug.theme && pdfCyan.debug.theme.id === "cyan" && pdfCyan.debug.theme.mode === "light" &&
       Focus.PdfTheme.COLORS.accent === "#0D718D" &&
+      Focus.PdfTheme.COLORS.pageBg === "#EDF7FA" &&
       Focus.PdfTheme.COLORS.dark === "#0B1D25" &&
       Focus.PdfTheme.CHART.workouts === "#0D718D",
-      JSON.stringify({ theme: pdfCyan.debug && pdfCyan.debug.theme, accent: Focus.PdfTheme.COLORS.accent, dark: Focus.PdfTheme.COLORS.dark }));
+      JSON.stringify({ theme: pdfCyan.debug && pdfCyan.debug.theme, accent: Focus.PdfTheme.COLORS.accent, pageBg: Focus.PdfTheme.COLORS.pageBg, dark: Focus.PdfTheme.COLORS.dark }));
+    document.documentElement.setAttribute("data-theme", "dark");
+    document.documentElement.setAttribute("data-ctheme", "cyan");
+    const pdfDark = await Focus.Pdf.exportPdf({ year: 2026, debug: true });
+    ok("pdf dark mode uses the app dark page background and theme palette",
+      pdfDark.debug && pdfDark.debug.theme && pdfDark.debug.theme.id === "cyan" && pdfDark.debug.theme.mode === "dark" &&
+      Focus.PdfTheme.COLORS.pageBg === "#0B1D25" &&
+      Focus.PdfTheme.COLORS.paper === "#14313B" &&
+      Focus.PdfTheme.COLORS.surface === "#14313B" &&
+      Focus.PdfTheme.COLORS.ink === "#E9F6FA" &&
+      Focus.PdfTheme.COLORS.accent === "#22D3EE" &&
+      Focus.PdfTheme.CHART.pageBg === "#0B1D25" &&
+      Focus.PdfTheme.CHART.workouts === "#22D3EE",
+      JSON.stringify({ theme: pdfDark.debug && pdfDark.debug.theme, pageBg: Focus.PdfTheme.COLORS.pageBg, paper: Focus.PdfTheme.COLORS.paper, ink: Focus.PdfTheme.COLORS.ink, accent: Focus.PdfTheme.COLORS.accent }));
+    if (prevMode == null) document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", prevMode);
     if (prevCtheme == null) document.documentElement.removeAttribute("data-ctheme");
     else document.documentElement.setAttribute("data-ctheme", prevCtheme);
     const pdfRestored = await Focus.Pdf.exportPdf({ year: 2026, debug: true });
     ok("pdf export returns to the previous app theme",
-      pdfRestored.debug && pdfRestored.debug.theme && pdfRestored.debug.theme.id === (prevCtheme || "ember"),
+      pdfRestored.debug && pdfRestored.debug.theme && pdfRestored.debug.theme.id === (prevCtheme || "ember") &&
+      pdfRestored.debug.theme.mode === (prevMode === "dark" ? "dark" : "light"),
       JSON.stringify(pdfRestored.debug && pdfRestored.debug.theme));
     await Focus.Store.addWorkout({ date: "2025-03-15", type: "Other", calories: 500 });
     const pdfC = await Focus.Pdf.exportPdf({ year: 2026, compareYear: 2025, debug: true });
@@ -1874,6 +1900,16 @@ function dump() {
       ok("pdf charts: multi-series legend renders both years", svgMulti.includes("2026") && svgMulti.includes("2025") && (svgMulti.match(/<rect/g) || []).length >= 4);
       const svgDonut = G.donutChart({ width: 300, height: 140, slices: [{ label: "<Run>", value: 3 }, { label: "Walk", value: 1 }] });
       ok("pdf charts: donut escapes labels and computes shares", svgDonut.includes("&lt;Run&gt;") && svgDonut.includes("75%"));
+      const chartPalette = Focus.PdfTheme.CHART.colors || [];
+      const svgMix = G.donutChart({ width: 480, height: 172, slices: [
+        { label: "A", value: 4, color: chartPalette[0] || "#94591A" },
+        { label: "B", value: 3, color: chartPalette[1] || "#047252" },
+        { label: "C", value: 2, color: chartPalette[2] || "#0369A1" }
+      ], centerLabel: "type mentions" });
+      ok("pdf charts: donut uses a track ring and distinct theme colors",
+        svgMix.includes("<circle") && (svgMix.match(/<path/g) || []).length === 3 &&
+        (svgMix.match(/<rect/g) || []).length >= 4 && !svgMix.includes("NaN"),
+        (svgMix.match(/<path/g) || []).length + " paths");
       const svgHeat = G.heatmap({ width: 300, height: 120, grid: { weeks: [[{ date: "2026-01-01", level: 0, workouts: 0 }, { date: "2026-01-02", level: 2, workouts: 1 }]], monthAtWeek: [{ month: 1, label: "Jan" }] } });
       ok("pdf charts: heatmap renders active and inactive cells", svgHeat.startsWith("<svg") && (svgHeat.match(/<rect/g) || []).length >= 3);
     } else {

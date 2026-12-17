@@ -280,7 +280,7 @@
       text: String(hd),
       bold: true,
       fontSize: TY().tableHeader,
-      color: c.white,
+      color: c.tableHeaderText,
       alignment: align[i] || "left",
       margin: [0, 0, 0, 0]
     })));
@@ -329,9 +329,9 @@
         paddingTop: () => 5,
         paddingBottom: () => 5,
         fillColor: (rowIndex) => {
-          if (rowIndex === 0) return c.dark;
+          if (rowIndex === 0) return c.tableHeaderBg;
           if (footer && rowIndex === totalRows - 1) return c.surface2;
-          return rowIndex % 2 === 1 ? c.surface : c.paper;
+          return rowIndex % 2 === 1 ? c.rowAlt : c.paper;
         }
       },
       unbreakable: s.unbreakable === true

@@ -24,11 +24,25 @@
       surface: C.surface || "#F8FAFC",
       surface2: C.surface2 || "#F1F5F9",
       grid: C.grid || "#E2E8F0",
+      pageBg: C.pageBg || C.paper || "#FFFFFF",
+      track: CH.track || C.surface2 || "#E2E8F0",
+      onBright: CH.onBright || C.coverBg || "#141414",
       white: C.white || "#FFFFFF",
       heat: Array.isArray(CH.heat) && CH.heat.length === 6
         ? CH.heat
         : ["#F1F5F9", "#E0E7FF", "#C7D2FE", "#A5B4FC", "#818CF8", "#4F46E5"]
     };
+  }
+
+  /** Pick a readable label color for text placed inside a colored bar. */
+  function onColor(hex, P) {
+    const m = /^#([0-9a-f]{6})$/i.exec(String(hex || ""));
+    if (!m) return P.white || "#FFFFFF";
+    const r = parseInt(m[1].slice(0, 2), 16);
+    const g = parseInt(m[1].slice(2, 4), 16);
+    const b = parseInt(m[1].slice(4, 6), 16);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum > 0.62 ? (P.onBright || "#141414") : (P.white || "#FFFFFF");
   }
 
   function esc(v) {
@@ -151,7 +165,7 @@
     const totalGroup = series.length * barW + Math.max(0, series.length - 1) * gap;
     const out = [];
     out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`);
-    out.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="${esc(P.paper)}"/>`);
+    out.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="${esc(P.pageBg)}"/>`);
     if (multi) out.push(legendSvg(series, left, 13, P));
     // grid + y-axis labels
     dom.ticks.forEach((t) => {
@@ -164,17 +178,18 @@
       s.values.forEach((raw, i) => {
         if (raw == null || !isFinite(Number(raw))) return;
         const v = Number(raw);
+        const barColor = s.color || P.accent;
         const groupCx = left + i * groupW + groupW / 2;
         const bx = groupCx - totalGroup / 2 + si * (barW + gap);
         const yv = yOf(v);
         const yTop = Math.min(yv, zeroY);
         const bh = Math.max(Math.abs(zeroY - yv), v === 0 ? 0 : 1.2);
-        if (bh > 0) out.push(`<rect x="${r2(bx)}" y="${r2(yTop)}" width="${r2(barW)}" height="${r2(bh)}" rx="1.6" fill="${esc(s.color || P.accent)}"/>`);
+        if (bh > 0) out.push(`<rect x="${r2(bx)}" y="${r2(yTop)}" width="${r2(barW)}" height="${r2(bh)}" rx="1.6" fill="${esc(barColor)}"/>`);
         if (!multi && c.showValues !== false && dom.max > 0) {
           const label = fmt(v);
           const small = barW < 10 || v <= 0;
           if (!small && label.length <= 5 && bh >= 13) {
-            out.push(`<text x="${r2(bx + barW / 2)}" y="${r2(yTop + 11)}" text-anchor="middle" font-family="${FONT}" font-size="6.6" font-weight="bold" fill="${esc(P.white)}">${esc(label)}</text>`);
+            out.push(`<text x="${r2(bx + barW / 2)}" y="${r2(yTop + 11)}" text-anchor="middle" font-family="${FONT}" font-size="6.6" font-weight="bold" fill="${esc(onColor(barColor, P))}">${esc(label)}</text>`);
           } else if (label.length <= 6) {
             out.push(`<text x="${r2(bx + barW / 2)}" y="${r2(Math.max(top + 7, yTop - 3))}" text-anchor="middle" font-family="${FONT}" font-size="6.4" fill="${esc(P.inkSoft)}">${esc(label)}</text>`);
           }
@@ -216,7 +231,7 @@
     const yOf = (v) => top + plotH - ((Number(v) - dom.min) / (dom.max - dom.min || 1)) * plotH;
     const out = [];
     out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`);
-    out.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="${esc(P.paper)}"/>`);
+    out.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="${esc(P.pageBg)}"/>`);
     if (multi) out.push(legendSvg(series, left, 13, P));
     dom.ticks.forEach((t) => {
       const yy = yOf(t);
@@ -244,7 +259,7 @@
         s.values.forEach((raw, i) => {
           if (raw == null || !isFinite(Number(raw))) return;
           if (i % pointEvery !== 0 && i !== n - 1) return;
-          out.push(`<circle cx="${r2(xOf(i))}" cy="${r2(yOf(Number(raw)))}" r="2.2" fill="${esc(P.paper)}" stroke="${esc(color)}" stroke-width="1.6"/>`);
+          out.push(`<circle cx="${r2(xOf(i))}" cy="${r2(yOf(Number(raw)))}" r="2.2" fill="${esc(P.pageBg)}" stroke="${esc(color)}" stroke-width="1.6"/>`);
         });
       }
     });
@@ -257,23 +272,28 @@
     return out.join("");
   }
 
-  /** Donut chart with center total and right-side legend. */
+  /** Donut chart with center total, track ring and right-side legend. */
   function donutChart(cfg) {
     const c = cfg || {};
     const P = pal();
     const width = Math.max(260, Number(c.width) || 480);
-    const height = Math.max(120, Number(c.height) || 158);
-    const slices = (Array.isArray(c.slices) ? c.slices : []).filter((s) => s && Number(s.value) > 0)
-      .map((s) => ({ label: String(s.label || ""), value: Number(s.value), color: s.color || P.accent }));
+    const height = Math.max(130, Number(c.height) || 172);
+    const slices = (Array.isArray(c.slices) ? c.slices : [])
+      .filter((s) => s && Number(s.value) > 0)
+      .map((s) => ({ label: String(s.label || ""), value: Number(s.value), color: s.color || P.accent }))
+      .sort((a, b) => b.value - a.value);
     const total = slices.reduce((sum, s) => sum + s.value, 0);
     if (!slices.length || total <= 0) return placeholder(width, height, c.emptyText || "No training types recorded", P);
-    const cx = Math.min(112, Math.round(height * 0.55) + 14);
+    const cx = Math.min(120, Math.round(height * 0.55) + 14);
     const cy = height / 2;
-    const r = Math.max(28, Math.min(52, height * 0.34));
+    const r = Math.max(32, Math.min(64, height * 0.36));
     const rIn = r * 0.62;
     const out = [];
     out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`);
-    out.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="${esc(P.paper)}"/>`);
+    out.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="${esc(P.pageBg)}"/>`);
+    // Subtle track ring keeps the chart balanced for a single slice or gaps.
+    out.push(`<circle cx="${r2(cx)}" cy="${r2(cy)}" r="${r2((r + rIn) / 2)}" fill="none" stroke="${esc(P.track)}" stroke-width="${r2(r - rIn)}"/>`);
+    const gap = slices.length > 1 ? 0.028 : 0;
     let angle = -Math.PI / 2;
     slices.forEach((s) => {
       const frac = s.value / total;
@@ -284,29 +304,34 @@
         angle += Math.PI * 2;
         return;
       }
-      const a1 = angle + frac * Math.PI * 2;
-      const large = a1 - angle > Math.PI ? 1 : 0;
-      const ox0 = cx + r * Math.cos(angle), oy0 = cy + r * Math.sin(angle);
-      const ox1 = cx + r * Math.cos(a1), oy1 = cy + r * Math.sin(a1);
-      const ix1 = cx + rIn * Math.cos(a1), iy1 = cy + rIn * Math.sin(a1);
-      const ix0 = cx + rIn * Math.cos(angle), iy0 = cy + rIn * Math.sin(angle);
+      const sweep = frac * Math.PI * 2;
+      const start = angle + gap / 2;
+      const end = angle + sweep - gap / 2;
+      angle += sweep;
+      if (end <= start) return;
+      const large = end - start > Math.PI ? 1 : 0;
+      const ox0 = cx + r * Math.cos(start), oy0 = cy + r * Math.sin(start);
+      const ox1 = cx + r * Math.cos(end), oy1 = cy + r * Math.sin(end);
+      const ix1 = cx + rIn * Math.cos(end), iy1 = cy + rIn * Math.sin(end);
+      const ix0 = cx + rIn * Math.cos(start), iy0 = cy + rIn * Math.sin(start);
       const d = `M ${r2(ox0)} ${r2(oy0)} A ${r} ${r} 0 ${large} 1 ${r2(ox1)} ${r2(oy1)} ` +
         `L ${r2(ix1)} ${r2(iy1)} A ${r2(rIn)} ${r2(rIn)} 0 ${large} 0 ${r2(ix0)} ${r2(iy0)} Z`;
       out.push(`<path d="${d}" fill="${esc(s.color)}"/>`);
-      angle = a1;
     });
     const centerFmt = typeof c.centerFormatter === "function" ? c.centerFormatter(total) : String(total);
-    out.push(`<text x="${r2(cx)}" y="${r2(cy + 1)}" text-anchor="middle" font-family="${FONT}" font-size="15" font-weight="bold" fill="${esc(P.ink)}">${esc(centerFmt)}</text>`);
-    out.push(`<text x="${r2(cx)}" y="${r2(cy + 13)}" text-anchor="middle" font-family="${FONT}" font-size="7" fill="${esc(P.muted)}">${esc(c.centerLabel || "total")}</text>`);
-    const lx = cx + r + 28;
-    let ly = Math.max(22, cy - (Math.min(slices.length, 7) * 14) / 2 + 8);
-    slices.slice(0, 7).forEach((s) => {
+    out.push(`<text x="${r2(cx)}" y="${r2(cy + 1)}" text-anchor="middle" font-family="${FONT}" font-size="17" font-weight="bold" fill="${esc(P.ink)}">${esc(centerFmt)}</text>`);
+    out.push(`<text x="${r2(cx)}" y="${r2(cy + 14)}" text-anchor="middle" font-family="${FONT}" font-size="7.2" fill="${esc(P.muted)}">${esc(c.centerLabel || "total")}</text>`);
+    const lx = cx + r + 30;
+    const legend = slices.slice(0, 8);
+    const rowH = 15;
+    let ly = Math.max(24, cy - (legend.length * rowH) / 2 + 9);
+    legend.forEach((s) => {
       const pct = Math.round((s.value / total) * 100);
-      const label = s.label.length > 20 ? s.label.slice(0, 19) + "…" : s.label;
-      out.push(`<rect x="${r2(lx)}" y="${r2(ly - 7)}" width="8" height="8" rx="1.8" fill="${esc(s.color)}"/>`);
-      out.push(`<text x="${r2(lx + 13)}" y="${r2(ly)}" font-family="${FONT}" font-size="8.2" fill="${esc(P.inkSoft)}">${esc(label)}</text>`);
-      out.push(`<text x="${r2(width - 12)}" y="${r2(ly)}" text-anchor="end" font-family="${FONT}" font-size="8" fill="${esc(P.muted)}">${s.value} · ${pct}%</text>`);
-      ly += 14;
+      const label = s.label.length > 22 ? s.label.slice(0, 21) + "…" : s.label;
+      out.push(`<rect x="${r2(lx)}" y="${r2(ly - 7)}" width="8.5" height="8.5" rx="2" fill="${esc(s.color)}"/>`);
+      out.push(`<text x="${r2(lx + 14)}" y="${r2(ly)}" font-family="${FONT}" font-size="8.4" fill="${esc(P.inkSoft)}">${esc(label)}</text>`);
+      out.push(`<text x="${r2(width - 12)}" y="${r2(ly)}" text-anchor="end" font-family="${FONT}" font-size="8.2" fill="${esc(P.muted)}">${s.value} · ${pct}%</text>`);
+      ly += rowH;
     });
     out.push("</svg>");
     return out.join("");
@@ -331,7 +356,7 @@
     const labels = window.Focus.Stats.weekdayLabels(c.weekStartsOn);
     const out = [];
     out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`);
-    out.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="${esc(P.paper)}"/>`);
+    out.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="${esc(P.pageBg)}"/>`);
     // month labels
     (grid.monthAtWeek || []).forEach((m, wi) => {
       if (!m) return;
