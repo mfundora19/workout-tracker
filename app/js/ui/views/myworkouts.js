@@ -554,14 +554,23 @@
     });
   }
 
-  function openDayMove(planId, dayIndex, itemId, dir, order, name) {
-    var toIndex = Math.max(0, Number(order) + Number(dir));
-    Focus.UI.openModal("\n      <h2>Move entry</h2>\n      <form id=\"mwDayMoveForm\">\n        <p class=\"modal-sub\">Move the entry in " + esc(scopeDayName(planId, dayIndex)) + "?</p>" +
-        scopeShellHTML("", "Move") + "\n      </form>", {
-      onOpen: function () { wireScopeConfirm(); },
-      onSubmit: function (f, ctl) {
-        submitDayMutation(planId, dayIndex, { op: "move-item", payload: { itemId: itemId, toIndex: toIndex }, target: "day" }, ctl);
-      }
+  /* Arrows in Daily Plans move an entry right away — no dialog and no
+   * confirmation. Days without current-week tweaks update the plan itself;
+   * days with tweaks keep the move in the current week so those tweaks
+   * stay intact. Removing an entry still opens the confirmation dialog. */
+  function openDayMove(planId, dayIndex, itemId, dir, order) {
+    var dayIdx = Number(dayIndex);
+    var cur = Number(order);
+    var toIndex = cur + Number(dir);
+    var count = 0;
+    try { count = ((MW().effectiveDay(planId, dayIdx).day || {}).items || []).length; } catch (e) { /* keep going */ }
+    if (!isFinite(toIndex) || toIndex < 0 || toIndex === cur || (count && toIndex >= count)) return;
+    var tweaks = 0;
+    try { tweaks = MW().planDayOverrides(planId, MW().weekIdNow(), dayIdx).length; } catch (e) { /* keep going */ }
+    var permanent = tweaks === 0;
+    MW().saveDayMutation(planId, dayIdx, { op: "move-item", payload: { itemId: itemId, toIndex: toIndex }, target: "day" }, permanent).then(function (res) {
+      if (!res || !res.ok) { Focus.UI.toast((res && res.message) || "Could not move this entry.", "warn"); return; }
+      Focus.UI.toast(permanent ? "Moved in the Weekly Plan" : "Moved for this week only");
     });
   }
 
