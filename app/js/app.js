@@ -20,6 +20,7 @@
   const App = {
     currentView: "dashboard",
     _exportBusy: {},
+    _suppressBackupReminder: false,
 
     year() {
       return Number(Focus.Store.settings.selectedYear) || new Date().getFullYear();
@@ -39,11 +40,22 @@
 
     rescheduleWorkoutReminder,
 
+    /** Only logged training data makes a backup reminder useful; the
+     *  prebuilt My Workouts starter and settings never trigger it. */
+    hasBackupData() {
+      const st = Focus.Store;
+      return (st.workouts && st.workouts.length > 0) ||
+        (st.measurements && st.measurements.length > 0) ||
+        (st.rests && st.rests.length > 0);
+    },
+
     /** Backup reminder rule — delegates to the pure Stats helper. */
     shouldShowBackupReminder(iso) {
       const s = Focus.Store.settings;
       return S().backupReminderDue(iso, {
         enabled: s.backupReminder,
+        firstLaunch: App._suppressBackupReminder === true,
+        hasData: App.hasBackupData(),
         lastBackupAt: s.lastBackupAt,
         lastShownAt: s.lastBackupReminderAt,
         // backupReminderDays is the interval in the selected unit (days/weeks/years)
@@ -53,7 +65,9 @@
 
     maybeShowBackupReminder() {
       const today = S().todayISO();
-      if (!App.shouldShowBackupReminder(today)) return;
+      const due = App.shouldShowBackupReminder(today);
+      App._suppressBackupReminder = false; // first open only
+      if (!due) { Focus.UI.hideBackupBanner(); return; }
       Focus.Store.setSetting("lastBackupReminderAt", today);
       Focus.UI.showBackupBanner();
     },
@@ -150,6 +164,14 @@
     }
     clearTimeout(noticeTimer);
     hideBootNotice();
+
+    // Never show the backup reminder on the very first app launch. Existing
+    // installs (seedVersion > 0 from a previous boot) count as returning.
+    const returningUser = Focus.Store.settings.appOpenedBefore === true || (Focus.Store.settings.seedVersion || 0) > 0;
+    App._suppressBackupReminder = !returningUser;
+    if (Focus.Store.settings.appOpenedBefore !== true) {
+      try { await Focus.Store.setSetting("appOpenedBefore", true); } catch (e) { /* best effort */ }
+    }
 
     let seeded = null;
     try {
@@ -1414,6 +1436,7 @@
           Focus.UI.showDeleteAllModal(({ deleteMyWorkouts }) => {
             Focus.Store.resetAll({ deleteMyWorkouts }).then(() => {
               if (Focus.UI.state) Focus.UI.state.mwPlanId = null;
+              Focus.UI.hideBackupBanner();
               populateYearSelect(new Date().getFullYear());
               if (typeof App.applyPreferences === "function") App.applyPreferences();
               else renderCurrent();

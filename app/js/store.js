@@ -267,6 +267,7 @@
   function defaultSettings() {
     return {
       theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null,
+      appOpenedBefore: false,
       seedVersion: 0, weightUnit: "lb", sex: "male", height: null, heightUnit: "cm",
       age: null, neck: null, neckUnit: "cm", ctheme: "ember", accent: "violet",
       animations: true, backupReminder: true, backupReminderDays: 10,
