@@ -145,7 +145,7 @@ html[data-theme="dark"][data-ctheme="pulse"] .heat .day.has-workout.lvl-4 { colo
 .goal-block { display: flex; flex-direction: column; gap: 4px; background: var(--surface-2); border-radius: 10px; padding: 8px 10px; min-width: 0; }
 .goal-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; }
 .goal-row span { color: var(--text-dim); flex: 0 1 auto; min-width: 0; }
-.goal-row b { font-variant-numeric: tabular-nums; flex: 1 1 auto; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.goal-row b { font-variant-numeric: tabular-nums; flex: 1 1 auto; min-width: 0; text-align: right; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .goal-row.ok b { color: var(--success); }
 
 /* ---------- Recovery states (Weekly Recovery System) ----------
@@ -223,7 +223,8 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
 .stat-pill { font-size: 12px; color: var(--text-dim); background: var(--surface-2); border-radius: 999px; padding: 6px 12px; white-space: nowrap; }
 
 /* Day popover */
-.day-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+.day-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; container-type: inline-size; overflow-wrap: normal; word-break: normal; hyphens: none; }
+.month-summary { container-type: inline-size; }
 .day-panel > *, .month-summary > * { min-width: 0; }
 .day-panel h3 { margin: 0 0 2px; font-size: 16px; }
 .day-panel .chart-empty { padding: 10px 4px; }
@@ -231,8 +232,8 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
 .day-note-preview { flex: 1; min-width: 0; font-size: 12px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .day-note-btn { flex: none; margin-left: auto; }
 .rest-note-preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.day-actions { display: flex; gap: 10px; margin-top: 12px; }
-.day-actions .btn { flex: 1; }
+.day-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.day-actions .btn { flex: 1; min-width: 0; }
 /* Day-panel actions: Add workout and its rest variant share one equal row,
    while Add measurement spans the full combined width below them. */
 .day-actions-trio { flex-direction: column; }
@@ -241,9 +242,17 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
 .month-summary .day-total + .day-total { margin-top: 8px; }
 #dayPanel .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .day-total { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.day-total .t { background: var(--surface-2); border-radius: 11px; padding: 9px; text-align: center; }
-.day-total .t b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
-.day-total .t span { font-size: 10.5px; color: var(--text-faint); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+/* Keep the monthly tiles readable: two columns in a narrow side card, three
+   equal columns once the card is wide enough for the longest label. */
+.month-summary .day-total { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.day-panel .day-total { grid-template-columns: minmax(0, 1.65fr) minmax(0, .65fr) minmax(0, .9fr); }
+@container (min-width: 420px) {
+  .month-summary .day-total,
+  .day-panel .day-total { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.day-total .t { min-width: 0; background: var(--surface-2); border-radius: 11px; padding: 9px 7px; text-align: center; }
+.day-total .t b { display: block; font-size: 17px; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: normal; word-break: normal; }
+.day-total .t span { display: block; font-size: 10.5px; line-height: 1.3; color: var(--text-faint); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .wk-item {
   display: flex; align-items: center; gap: 10px;
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
