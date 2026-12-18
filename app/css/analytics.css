@@ -2,26 +2,26 @@
 /* Two independent card columns: each one stacks on its own, so a short card
    never leaves a hole above the next one. Collapses to one column in
    responsive.css like .grid-2. */
-.ana-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.ana-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .ana-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .analytics-compare { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; }
 .analytics-compare .lbl { font-size: 13px; font-weight: 700; color: var(--text-dim); }
 .analytics-compare .select { width: auto; }
 .big-card { grid-column: 1 / -1; }
 .bars-compare { display: flex; flex-direction: column; gap: 7px; }
-.bars-row { display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: center; }
-.bars-row .bl { font-size: 12px; font-weight: 700; color: var(--text-dim); text-align: right; }
+.bars-row { display: grid; grid-template-columns: minmax(0, 92px) minmax(0, 1fr); gap: 10px; align-items: center; }
+.bars-row .bl { min-width: 0; font-size: 12px; font-weight: 700; color: var(--text-dim); text-align: right; line-height: 1.2; overflow-wrap: normal; word-break: normal; hyphens: none; }
 /* Analytics: stacked-chart legend (type colors match Workout types). */
 .stack-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 10px; }
 .stack-legend .stk { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-dim); }
 .stack-legend .sw { width: 9px; height: 9px; border-radius: 3px; flex: 0 0 auto; }
 /* Hint pill pointing to Workout types (replaces the old ⓘ icon). */
-.type-hint { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 99px; padding: 1px 8px; white-space: nowrap; cursor: help; }
+.type-hint { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 99px; padding: 1px 8px; max-width: 100%; white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: none; cursor: help; }
 /* Analytics: workout-type rows (horizontal bars). */
 .type-bar-row { margin-bottom: 11px; }
 .type-bar-row:last-child { margin-bottom: 2px; }
-.tbr-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; margin-bottom: 5px; }
-.tbr-head span { font-weight: 600; }
+.tbr-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 8px; font-size: 12.5px; margin-bottom: 5px; }
+.tbr-head span { min-width: 0; font-weight: 600; overflow-wrap: normal; word-break: normal; hyphens: none; }
 /* Percentage is the headline number; the raw count is informational. */
 .tbr-head .tbr-meta { display: inline-flex; align-items: baseline; gap: 5px; }
 .tbr-head .pct { font-size: 13px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }

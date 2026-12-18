@@ -270,7 +270,7 @@
     if (g.calPerDay != null) gParts.push(`<b class="goal-hit-count cal">🔥 ${esc(tr("views1.calendar.goalSummary.cal", { count: calHits, n: St().fmtNum(calHits) }))}</b>`);
     if (g.durPerDay != null) gParts.push(`<b class="goal-hit-count time">⏱️ ${esc(tr("views1.calendar.goalSummary.dur", { count: durHits, n: St().fmtNum(durHits) }))}</b>`);
     const gLine = gParts.length
-      ? `<div class="goal-summary">${gParts.join(`<span class="goal-summary-sep">·</span>`)}</div>`
+      ? `<div class="goal-summary">${gParts.join("")}</div>`
       : "";
     const dayPanel = sel ? dayPanelHTML(sel) : `
       <div class="card month-summary">
@@ -279,8 +279,6 @@
           <div class="t"><b>${St().fmtNum(mStats.workouts)}</b><span>${esc(tr("views1.calendar.summary.workouts"))}</span></div>
           <div class="t"><b>${St().fmtNum(mStats.days)}</b><span>${esc(tr("views1.calendar.summary.workoutDays"))}</span></div>
           <div class="t"><b>${monthRecoveryCounts(year, month)}</b><span>${esc(tr("views1.calendar.summary.restMissed"))}</span></div>
-        </div>
-        <div class="day-total">
           <div class="t"><b>${St().fmtNum(mStats.calories)}</b><span>kcal</span></div>
           <div class="t"><b>${mStats.duration ? St().fmtDuration(mStats.duration) : "—"}</b><span>${esc(tr("views1.calendar.summary.duration"))}</span></div>
           <div class="t"><b>${mStats.bestStreak ? esc(tr("views1.daysShort", { days: St().fmtNum(mStats.bestStreak) })) : "—"}</b><span>${esc(tr("views1.calendar.summary.bestStreak"))}</span></div>

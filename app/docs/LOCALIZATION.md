@@ -183,7 +183,9 @@ application source. The smoke test covers switching and persistence, Spanish
 views, missing-key checks, user-content preservation, Excel/CSV round-trip
 and PDF model/export in Spanish. The PWA test covers offline Spanish
 switching/persistence, localized exports offline, update banner strings,
-update data preservation and `file://` Spanish reload persistence.
+update data preservation, raw English user notes visible unchanged in the
+Spanish Calendar day panel, and `file://` reload persistence in both Spanish
+and English with saved data preserved.
 
 ## 7. Export contracts and localization
 

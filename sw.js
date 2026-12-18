@@ -22,7 +22,7 @@
 "use strict";
 
 const CACHE_PREFIX = "focus-app-";
-const CACHE_VERSION = "v15";
+const CACHE_VERSION = "v21";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 // Application shell precache list — keep in sync with index.html and lazy
@@ -37,22 +37,22 @@ const PRECACHE = [
   "./app/icons/icon-512-maskable.png",
   "./app/icons/apple-touch-icon.png",
 
-  "./app/css/app.css?v=95",
+  "./app/css/app.css?v=101",
   "./app/css/tokens.css?v=36",
   "./app/css/base.css?v=35",
-  "./app/css/controls.css?v=35",
-  "./app/css/components.css?v=42",
-  "./app/css/calendar.css?v=40",
-  "./app/css/lists.css?v=34",
-  "./app/css/overlays.css?v=35",
-  "./app/css/analytics.css?v=34",
-  "./app/css/data.css?v=36",
-  "./app/css/tools.css?v=37",
-  "./app/css/progress.css?v=34",
+  "./app/css/controls.css?v=36",
+  "./app/css/components.css?v=43",
+  "./app/css/calendar.css?v=46",
+  "./app/css/lists.css?v=35",
+  "./app/css/overlays.css?v=36",
+  "./app/css/analytics.css?v=35",
+  "./app/css/data.css?v=37",
+  "./app/css/tools.css?v=38",
+  "./app/css/progress.css?v=35",
   "./app/css/settings.css?v=37",
-  "./app/css/myworkouts.css?v=51",
-  "./app/css/dashboard.css?v=35",
-  "./app/css/responsive.css?v=34",
+  "./app/css/myworkouts.css?v=52",
+  "./app/css/dashboard.css?v=36",
+  "./app/css/responsive.css?v=35",
   "./app/css/milestones.css?v=1",
   "./app/css/motion.css?v=34",
   "./app/css/onboarding.css?v=1",
@@ -102,7 +102,7 @@ const PRECACHE = [
   "./app/js/ui/shared/dialogs.js?v=3",
   "./app/js/ui/shared/forms.js?v=8",
   "./app/js/ui/views/dashboard.js?v=13",
-  "./app/js/ui/views/calendar.js?v=15",
+  "./app/js/ui/views/calendar.js?v=17",
   "./app/js/ui/views/tools.js?v=6",
   "./app/js/ui/views/settings.js?v=9",
   "./app/js/ui/views/progress.js?v=7",
