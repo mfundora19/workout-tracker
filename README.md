@@ -295,8 +295,8 @@ WorkoutTracker/
 │   │   ├── app.js          ← bootstrap & wiring
 │   │   ├── charts.js       ← SVG charts (zero dependencies)
 │   │   ├── i18n/           ← Focus.I18n engine, catalog resolver, en/ and es/ dictionaries
-│   │   ├── exercise-library.js ← starter exercises, groups and Workouts plan
 │   │   ├── myWorkouts/     ← My Workouts domain (models, validation, service, dates)
+│   │   │   └── exercise-library.js ← starter exercises, groups and Workouts plan
 │   │   ├── onboarding.js   ← first-run tour
 │   │   ├── pwa.js          ← Service Worker registration, update notice, storage helpers
 │   │   ├── excel.js        ← .xlsx/.csv import & export (styled workbook)

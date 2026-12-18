@@ -43,7 +43,7 @@ export function runI18nCheck(root = SELF_ROOT) {
   };
   let loaded = true;
   loaded = load("app/js/i18n/i18n.js") && loaded;
-  loaded = load("app/js/exercise-library.js") && loaded;
+  loaded = load("app/js/myWorkouts/exercise-library.js") && loaded;
   const dictDir = "app/js/i18n";
   const langs = fs.existsSync(path.join(root, dictDir))
     ? fs.readdirSync(path.join(root, dictDir), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()
