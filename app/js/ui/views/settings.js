@@ -16,6 +16,20 @@
   const currentCtheme = Focus.UI.currentCtheme;
   const toast = Focus.UI.toast;
   const openInfoPop = Focus.UI.openInfoPop;
+  const I = () => window.Focus && window.Focus.I18n;
+  const tr = (key, params) => {
+    const i = I();
+    return i && typeof i.t === "function" ? i.t(key, params) : key;
+  };
+  const fmtNum = (value, opts) => {
+    const i = I();
+    if (i && typeof i.formatNumber === "function") return i.formatNumber(value, opts);
+    return String(value);
+  };
+  const reminderUnitLabel = (unit, count) => {
+    const base = "views2.settings.reminder.unit." + (REMINDER_MAX[unit] ? unit : "days");
+    return tr(base + (count === 1 ? ".one" : ".other"));
+  };
 
   /* ---------------- settings input rules ----------------
    * Every free-number field in Settings is checked against a realistic
@@ -86,14 +100,15 @@
   function themeCardHTML(t, current, action) {
     const p = t.preview;
     const active = t.id === current;
-    return `<button type="button" class="theme-card${active ? " is-active" : ""}" data-action="${action || "set-ctheme"}" data-ctheme="${t.id}" role="radio" aria-checked="${active ? "true" : "false"}" aria-label="${esc(t.name)} theme">` +
+    const tag = tr("views2.settings.theme.tag." + t.id);
+    return `<button type="button" class="theme-card${active ? " is-active" : ""}" data-action="${action || "set-ctheme"}" data-ctheme="${t.id}" role="radio" aria-checked="${active ? "true" : "false"}" aria-label="${esc(tr("views2.settings.theme.aria", { name: t.name }))}">` +
       `<span class="tc-check" aria-hidden="true">✓</span>` +
       `<span class="theme-preview" aria-hidden="true" style="--pv-bg:${p.bg};--pv-surface:${p.surface};--pv-text:${p.text};--pv-accent:${p.accent};--pv-accent2:${p.accent2}">` +
       `<span class="pv-nav"><span class="pv-dot"></span><span class="pv-line" style="width:55%"></span></span>` +
       `<span class="pv-body"><span class="pv-bar" style="height:70%;background:${p.accent}"></span>` +
       `<span class="pv-bar" style="height:45%;background:${p.accent2}"></span>` +
       `<span class="pv-side"><span class="pv-line" style="width:100%"></span><span class="pv-line" style="width:70%"></span></span></span></span>` +
-      `<span class="tc-name">${esc(t.name)}</span><span class="tc-tag">${esc(t.tag)}</span></button>`;
+      `<span class="tc-name">${esc(t.name)}</span><span class="tc-tag">${esc(tag === "views2.settings.theme.tag." + t.id ? t.tag : tag)}</span></button>`;
   }
 
   /* Per-unit maximum interval for the backup reminder. */
@@ -101,22 +116,24 @@
   /* Settings sections (tabs). Existing settings are migrated into these —
    * nothing is dropped, only regrouped. */
   const SETTINGS_TABS = [
-    ["profile", "👤 Profile"],
-    ["preferences", "🎨 Preferences"],
-    ["goals", "🎯 Goals"],
-    ["recovery", "🛌 Recovery"],
-    ["notifications", "🔔 Notifications"],
-    ["data", "🔒 Data & Privacy"],
-    ["about", "ℹ️ About"]
+    ["profile", "views2.settings.tab.profile"],
+    ["preferences", "views2.settings.tab.preferences"],
+    ["goals", "views2.settings.tab.goals"],
+    ["recovery", "views2.settings.tab.recovery"],
+    ["notifications", "views2.settings.tab.notifications"],
+    ["data", "views2.settings.tab.data"],
+    ["about", "views2.settings.tab.about"]
   ];
-  const PRIVACY_HTML = `
-    <b>Privacy</b>
+  function privacyHTML() {
+    return `
+    <b>${esc(tr("views2.settings.privacy.title"))}</b>
     <ul class="info-list">
-      <li>🔒 No account, no login, no tracking.</li>
-      <li>🚫 No workout or personal data is sent over the internet.</li>
-      <li>💾 Everything is stored in this browser only.</li>
-      <li>📦 Move data with the export/import tools in the <b>Data</b> view.</li>
+      <li>${esc(tr("views2.settings.privacy.noAccount"))}</li>
+      <li>${esc(tr("views2.settings.privacy.noDataSent"))}</li>
+      <li>${esc(tr("views2.settings.privacy.localOnly"))}</li>
+      <li>${tr("views2.settings.privacy.moveData")}</li>
     </ul>`;
+  }
 
   /** Optional Storage Manager row (shown only when the browser supports it).
    *  Requesting persistent storage is a user action; it never runs at boot. */
@@ -124,10 +141,10 @@
     const P = window.Focus && window.Focus.Pwa;
     if (!P || typeof P.storageSupported !== "function" || !P.storageSupported()) return "";
     return `<div class="setting-row">
-      <div class="setting-label"><b>Storage protection</b><span>Ask the browser to keep Focus data and offline files when device storage runs low. Browsers decide whether to allow it — keep exporting backups either way.</span></div>
+      <div class="setting-label"><b>${esc(tr("views2.settings.storage.title"))}</b><span>${esc(tr("views2.settings.storage.desc"))}</span></div>
       <div class="pwa-storage-ctl">
-        <span class="stat-pill" id="pwaStorageStatus">Checking…</span>
-        <button type="button" class="btn btn-sm btn-ghost" id="pwaPersistBtn" data-action="pwa-protect-storage" hidden>Protect</button>
+        <span class="stat-pill" id="pwaStorageStatus">${esc(tr("views2.settings.storage.checking"))}</span>
+        <button type="button" class="btn btn-sm btn-ghost" id="pwaPersistBtn" data-action="pwa-protect-storage" hidden>${esc(tr("views2.settings.storage.protect"))}</button>
       </div>
     </div>`;
   }
@@ -139,14 +156,17 @@
     if (!statusEl || !P || typeof P.storageInfo !== "function") return;
     P.storageInfo().then((info) => {
       if (!statusEl.isConnected) return;
-      if (!info || !info.supported) { statusEl.textContent = "Not available"; return; }
-      statusEl.textContent = info.persisted ? "Protected" : "Best effort";
+      if (!info || !info.supported) { statusEl.textContent = tr("views2.settings.storage.notAvailable"); return; }
+      statusEl.textContent = info.persisted ? tr("views2.settings.storage.protected") : tr("views2.settings.storage.bestEffort");
       if (btn) btn.hidden = !!info.persisted;
       if (info.usage != null) {
         const kb = Math.round(info.usage / 1024);
-        statusEl.title = "Site storage used (data + offline files): " + (kb < 1024 ? Math.max(1, kb) + " KB" : (info.usage / 1048576).toFixed(1) + " MB");
+        const size = kb < 1024
+          ? fmtNum(Math.max(1, kb)) + " KB"
+          : fmtNum(info.usage / 1048576, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " MB";
+        statusEl.title = tr("views2.settings.storage.usageTitle", { size });
       }
-    }).catch(() => { if (statusEl.isConnected) statusEl.textContent = "Unavailable"; });
+    }).catch(() => { if (statusEl.isConnected) statusEl.textContent = tr("views2.settings.storage.unavailable"); });
   }
 
   /** Keep a length input physically the same when its unit toggles
@@ -159,7 +179,7 @@
       const lim = SETTING_LIMITS[limKey][unit.value === "in" ? "in" : "cm"];
       input.min = String(lim.min);
       input.max = String(lim.max);
-      input.title = `Between ${lim.min} and ${lim.max} ${unit.value}`;
+      input.title = tr("views2.settings.limit.between", { min: fmtNum(lim.min), max: fmtNum(lim.max), unit: unit.value });
     };
     syncLimits();
     unit.addEventListener("change", () => {
@@ -182,7 +202,7 @@
       const lim = SETTING_LIMITS.weight[unit.value === "kg" ? "kg" : "lb"];
       input.min = String(lim.min);
       input.max = String(lim.max);
-      input.title = `Between ${lim.min} and ${lim.max} ${unit.value}`;
+      input.title = tr("views2.settings.limit.between", { min: fmtNum(lim.min), max: fmtNum(lim.max), unit: unit.value });
     };
     unit.dataset.prev = unit.value === "kg" ? "kg" : "lb";
     syncLimits();
@@ -213,22 +233,25 @@
     const used = R ? R.getWeeklyRestUsed(Store().restDateSet ? Store().restDateSet() : new Set(), wid, weekStartsOn) : 0;
     const remaining = Math.max(0, limit - used);
     const weekEnd = R ? R.addDays(wid, 6) : wid;
+    const activationDisplay = rec.activationDate
+      ? ((I() && I().getLanguage && I().getLanguage() !== "en" && St().prettyDate) ? St().prettyDate(rec.activationDate) : rec.activationDate)
+      : "—";
     return `<div class="card data-card">
-      <h3>🛌 Weekly Recovery</h3>
-      <p class="desc">Planned rest days. Only a workout resets a missed-day run — a rest day never hides one.</p>
+      <h3>${esc(tr("views2.settings.recovery.title"))}</h3>
+      <p class="desc">${esc(tr("views2.settings.recovery.desc"))}</p>
       <div class="setting-row">
-        <div class="setting-label"><b>Allowed Rest Days per Week</b><span>Maximum rest days per calendar week. Unused days are fine — an allowance, not a requirement. Affects this week and future weeks; completed weeks keep their old limit.</span></div>
-        <div class="seg" role="group" aria-label="Allowed rest days per week">
+        <div class="setting-label"><b>${esc(tr("views2.settings.recovery.allowedTitle"))}</b><span>${esc(tr("views2.settings.recovery.allowedDesc"))}</span></div>
+        <div class="seg" role="group" aria-label="${esc(tr("views2.settings.recovery.allowedAria"))}">
           ${[0, 1, 2, 3, 4, 5, 6].map((n) => `<button type="button" class="seg-btn ${limit === n ? "is-active" : ""}" data-action="set-allowed-rest" data-limit="${n}" aria-pressed="${limit === n}">${n}</button>`).join("")}
         </div>
       </div>
       <div class="setting-row">
-        <div class="setting-label"><b>Allowance this week</b><span>Week of ${esc(St().shortDate(wid))} – ${esc(St().shortDate(weekEnd))} · ${used} of ${limit} used · ${remaining} remaining.</span></div>
+        <div class="setting-label"><b>${esc(tr("views2.settings.recovery.allowanceTitle"))}</b><span>${esc(tr("views2.settings.recovery.allowanceDesc", { start: St().shortDate(wid), end: St().shortDate(weekEnd), used, limit, remaining }))}</span></div>
         <span class="stat-pill">🛌 ${used} / ${limit}</span>
       </div>
       <div class="setting-row">
-        <div class="setting-label"><b>Tracking since</b><span>Recovery tracking began on this date. Earlier days are never reclassified as missed.</span></div>
-        <span class="stat-pill">${esc(rec.activationDate || "—")}</span>
+        <div class="setting-label"><b>${esc(tr("views2.settings.recovery.trackingSince"))}</b><span>${esc(tr("views2.settings.recovery.trackingSinceDesc"))}</span></div>
+        <span class="stat-pill">${esc(activationDisplay)}</span>
       </div>
     </div>`;
   }
@@ -273,133 +296,139 @@
     const ver = window.FOCUS_VERSION || { major: 1, minor: 0, patch: 0 };
     const versionStr = String(ver.major) + "." + String(ver.minor) + "." + String(ver.patch);
     document.getElementById("settingsBody").innerHTML = `
-      <div class="chip-row settings-tabs" role="tablist" aria-label="Settings sections">
-        ${SETTINGS_TABS.map(([id, label]) => `<button type="button" class="chip ${tab === id ? "is-active" : ""}" role="tab" aria-selected="${tab === id}" data-action="settings-tab" data-tab="${id}">${label}</button>`).join("")}
+      <div class="chip-row settings-tabs" role="tablist" aria-label="${esc(tr("views2.settings.tabsAria"))}">
+        ${SETTINGS_TABS.map(([id, labelKey]) => `<button type="button" class="chip ${tab === id ? "is-active" : ""}" role="tab" aria-selected="${tab === id}" data-action="settings-tab" data-tab="${id}">${esc(tr(labelKey))}</button>`).join("")}
       </div>
       <div class="settings-grid">
         ${tab === "preferences" ? `<div class="card data-card">
-          <h3>Preferences</h3>
-          <p class="desc">The look and feel of Focus. Your choices are saved locally and apply instantly.</p>
+          <h3>${esc(tr("views2.settings.preferences.title"))}</h3>
+          <p class="desc">${esc(tr("views2.settings.preferences.desc"))}</p>
           <div class="setting-row">
-            <div class="setting-label"><b>Theme</b><span>Dark is easy on the eyes; light is crisp; system follows your device.</span></div>
-            <div class="seg" role="group" aria-label="Theme">
-              <button class="seg-btn ${themePref === "dark" ? "is-active" : ""}" data-action="set-theme" data-set-theme="dark">🌙 Dark</button>
-              <button class="seg-btn ${themePref === "light" ? "is-active" : ""}" data-action="set-theme" data-set-theme="light">☀️ Light</button>
-              <button class="seg-btn ${themePref === "system" ? "is-active" : ""}" data-action="set-theme" data-set-theme="system">🖥️ System</button>
+            <div class="setting-label"><b>${esc(tr("views2.settings.preferences.theme"))}</b><span>${esc(tr("views2.settings.preferences.themeDesc"))}</span></div>
+            <div class="seg" role="group" aria-label="${esc(tr("views2.settings.preferences.theme"))}">
+              <button class="seg-btn ${themePref === "dark" ? "is-active" : ""}" data-action="set-theme" data-set-theme="dark">🌙 ${esc(tr("views2.settings.theme.dark"))}</button>
+              <button class="seg-btn ${themePref === "light" ? "is-active" : ""}" data-action="set-theme" data-set-theme="light">☀️ ${esc(tr("views2.settings.theme.light"))}</button>
+              <button class="seg-btn ${themePref === "system" ? "is-active" : ""}" data-action="set-theme" data-set-theme="system">🖥️ ${esc(tr("views2.settings.theme.system"))}</button>
             </div>
           </div>
           <div class="setting-row">
-            <div class="setting-label"><b>Color theme</b><span>Six designed palettes. Surfaces, charts and heat follow the theme. Works with dark, light or system mode.</span></div>
-            <div class="seg theme-seg" role="group" aria-label="Color theme">
+            <div class="setting-label"><b>${esc(tr("views2.settings.preferences.colorTheme"))}</b><span>${esc(tr("views2.settings.preferences.colorThemeDesc"))}</span></div>
+            <div class="seg theme-seg" role="group" aria-label="${esc(tr("views2.settings.preferences.colorTheme"))}">
               <span class="seg-btn is-active seg-static"><span class="theme-dot" style="background:${cthemeMeta.preview.accent}"></span>${esc(cthemeMeta.name)}</span>
-              <button type="button" class="seg-btn ${state.cthemeOpen ? "is-active" : ""}" data-action="toggle-ctheme" aria-expanded="${state.cthemeOpen ? "true" : "false"}" aria-label="${state.cthemeOpen ? "Collapse" : "Change"} color theme">Change</button>
+              <button type="button" class="seg-btn ${state.cthemeOpen ? "is-active" : ""}" data-action="toggle-ctheme" aria-expanded="${state.cthemeOpen ? "true" : "false"}" aria-label="${esc(state.cthemeOpen ? tr("views2.settings.preferences.collapseColorTheme") : tr("views2.settings.preferences.changeColorTheme"))}">${esc(tr("views2.settings.preferences.change"))}</button>
             </div>
           </div>
           ${state.cthemeOpen ? `
-          <div class="theme-grid" role="radiogroup" aria-label="Color theme">
+          <div class="theme-grid" role="radiogroup" aria-label="${esc(tr("views2.settings.preferences.colorTheme"))}">
             ${COLOR_THEMES.map((t) => themeCardHTML(t, ctheme)).join("")}
           </div>` : ""}
           <div class="setting-row">
-            <div class="setting-label"><b>Animations</b><span>Ambient background glows, card highlights, chart draw-ins and entrance animations. Respects your system's reduced-motion preference.</span></div>
-            <div class="seg" role="group" aria-label="Animations">
-              <button class="seg-btn ${anim ? "is-active" : ""}" data-action="set-animations" data-set-animations="on">✨ On</button>
-              <button class="seg-btn ${!anim ? "is-active" : ""}" data-action="set-animations" data-set-animations="off">Off</button>
+            <div class="setting-label"><b>${esc(tr("views2.settings.preferences.animations"))}</b><span>${esc(tr("views2.settings.preferences.animationsDesc"))}</span></div>
+            <div class="seg" role="group" aria-label="${esc(tr("views2.settings.preferences.animations"))}">
+              <button class="seg-btn ${anim ? "is-active" : ""}" data-action="set-animations" data-set-animations="on">✨ ${esc(tr("views2.settings.common.on"))}</button>
+              <button class="seg-btn ${!anim ? "is-active" : ""}" data-action="set-animations" data-set-animations="off">${esc(tr("views2.settings.common.off"))}</button>
             </div>
           </div>
           <div class="setting-row">
-            <div class="setting-label"><b>Week starts on</b><span>Sets the first day for weekly summaries and calendar layouts.</span></div>
-            <div class="seg" role="group" aria-label="Week starts on">
-              <button type="button" class="seg-btn ${weekStartsOn === "monday" ? "is-active" : ""}" data-action="set-week-start" data-week-start="monday" aria-pressed="${weekStartsOn === "monday"}">Monday</button>
-              <button type="button" class="seg-btn ${weekStartsOn === "sunday" ? "is-active" : ""}" data-action="set-week-start" data-week-start="sunday" aria-pressed="${weekStartsOn === "sunday"}">Sunday</button>
+            <div class="setting-label"><b>${esc(tr("views2.settings.preferences.weekStart"))}</b><span>${esc(tr("views2.settings.preferences.weekStartDesc"))}</span></div>
+            <div class="seg" role="group" aria-label="${esc(tr("views2.settings.preferences.weekStart"))}">
+              <button type="button" class="seg-btn ${weekStartsOn === "monday" ? "is-active" : ""}" data-action="set-week-start" data-week-start="monday" aria-pressed="${weekStartsOn === "monday"}">${esc(tr("views2.settings.weekday.monday"))}</button>
+              <button type="button" class="seg-btn ${weekStartsOn === "sunday" ? "is-active" : ""}" data-action="set-week-start" data-week-start="sunday" aria-pressed="${weekStartsOn === "sunday"}">${esc(tr("views2.settings.weekday.sunday"))}</button>
             </div>
           </div>
           <div class="setting-row">
-            <div class="setting-label"><b>Weight unit</b><span>Only affects new records — existing ones keep their units.</span></div>
-            <div class="seg" role="group" aria-label="Weight unit">
+            <div class="setting-label"><b>${esc(tr("views2.settings.preferences.weightUnit"))}</b><span>${esc(tr("views2.settings.preferences.weightUnitDesc"))}</span></div>
+            <div class="seg" role="group" aria-label="${esc(tr("views2.settings.preferences.weightUnit"))}">
               <button class="seg-btn ${wt === "kg" ? "is-active" : ""}" data-action="set-weightunit" data-set-weightunit="kg">kg</button>
               <button class="seg-btn ${wt === "lb" ? "is-active" : ""}" data-action="set-weightunit" data-set-weightunit="lb">lb</button>
             </div>
           </div>
           <div class="setting-row">
-            <div class="setting-label"><b>Replay App Tour</b><span>Start the introductory tour again to review the main sections of Focus.</span></div>
-            <button class="btn" data-action="replay-tour">▶ Replay App Tour</button>
+            <div class="setting-label"><b>${esc(tr("views2.settings.preferences.replayTour"))}</b><span>${esc(tr("views2.settings.preferences.replayTourDesc"))}</span></div>
+            <button class="btn" data-action="replay-tour">▶ ${esc(tr("views2.settings.preferences.replayTour"))}</button>
           </div>
         </div>` : ""}
 
         ${tab === "profile" ? `<div class="card data-card">
-          <h3>Profile</h3>
-          <p class="desc">Your body profile — height and neck power the BMI and body-fat estimates, so you only set them once.</p>
+          <h3>${esc(tr("views2.settings.profile.title"))}</h3>
+          <p class="desc">${esc(tr("views2.settings.profile.desc"))}</p>
           <div class="setting-row">
-            <div class="setting-label"><b>Body profile</b><span>Used for the body-fat estimate (U.S. Navy method) in Tools and Progress.</span></div>
-            <div class="seg" role="group" aria-label="Body profile">
-              <button class="seg-btn ${sex === "male" ? "is-active" : ""}" data-action="set-sex" data-set-sex="male">Male</button>
-              <button class="seg-btn ${sex === "female" ? "is-active" : ""}" data-action="set-sex" data-set-sex="female">Female</button>
+            <div class="setting-label"><b>${esc(tr("settings.profile.language.label"))}</b><span>${esc(tr("settings.profile.language.desc"))}</span></div>
+            <div class="seg" role="group" aria-label="${esc(tr("language.aria"))}">
+              ${((I() && I().getSupportedLanguages) ? I().getSupportedLanguages() : [{ code: "en", nativeName: "English" }, { code: "es", nativeName: "Español" }]).map((lang) => `<button type="button" class="seg-btn ${((I() && I().getLanguage) ? I().getLanguage() : "en") === lang.code ? "is-active" : ""}" data-action="set-language" data-language="${esc(lang.code)}" aria-pressed="${((I() && I().getLanguage) ? I().getLanguage() : "en") === lang.code}">${esc(lang.nativeName)}</button>`).join("")}
             </div>
           </div>
           <div class="setting-row">
-            <div class="setting-label"><b>Height</b><span>Your height barely changes — set it here and every estimate uses it. Accepted range: 100–250 cm (39–98 in).</span></div>
+            <div class="setting-label"><b>${esc(tr("views2.settings.profile.bodyProfile"))}</b><span>${esc(tr("views2.settings.profile.bodyProfileDesc"))}</span></div>
+            <div class="seg" role="group" aria-label="${esc(tr("views2.settings.profile.bodyProfile"))}">
+              <button class="seg-btn ${sex === "male" ? "is-active" : ""}" data-action="set-sex" data-set-sex="male">${esc(tr("views2.settings.common.male"))}</button>
+              <button class="seg-btn ${sex === "female" ? "is-active" : ""}" data-action="set-sex" data-set-sex="female">${esc(tr("views2.settings.common.female"))}</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-label"><b>${esc(tr("views2.settings.profile.height"))}</b><span>${esc(tr("views2.settings.profile.heightDesc"))}</span></div>
             <div class="input-with-unit">
-              <input class="input" id="setHeight" type="number" step="any" min="${hLim.min}" max="${hLim.max}" placeholder="175" value="${hDisp.text}" title="Between ${hLim.min} and ${hLim.max} ${hDisp.unit}" aria-label="Height">
-              <select class="select" id="setHeightUnit" aria-label="Height unit">
+              <input class="input" id="setHeight" type="number" step="any" min="${hLim.min}" max="${hLim.max}" placeholder="175" value="${hDisp.text}" title="${esc(tr("views2.settings.limit.between", { min: fmtNum(hLim.min), max: fmtNum(hLim.max), unit: hDisp.unit }))}" aria-label="${esc(tr("views2.settings.profile.height"))}">
+              <select class="select" id="setHeightUnit" aria-label="${esc(tr("views2.settings.unit.height"))}">
                 <option value="cm" ${hDisp.unit !== "in" ? "selected" : ""}>cm</option>
                 <option value="in" ${hDisp.unit === "in" ? "selected" : ""}>in</option>
               </select>
             </div>
           </div>
           <div class="setting-row">
-            <div class="setting-label"><b>Age</b><span>Saved with your profile. Whole number from 10 to 100.</span></div>
-            <input class="input" id="setAge" type="number" min="${SETTING_LIMITS.age.min}" max="${SETTING_LIMITS.age.max}" step="1" placeholder="e.g. 30" value="${s.age ?? ""}" style="width:90px" title="Between 10 and 100 years" aria-label="Age">
+            <div class="setting-label"><b>${esc(tr("views2.settings.profile.age"))}</b><span>${esc(tr("views2.settings.profile.ageDesc"))}</span></div>
+            <input class="input" id="setAge" type="number" min="${SETTING_LIMITS.age.min}" max="${SETTING_LIMITS.age.max}" step="1" placeholder="${esc(tr("views2.settings.profile.agePlaceholder"))}" value="${s.age ?? ""}" style="width:90px" title="${esc(tr("views2.settings.profile.ageTitle", { min: SETTING_LIMITS.age.min, max: SETTING_LIMITS.age.max }))}" aria-label="${esc(tr("views2.settings.profile.age"))}">
           </div>
           <div class="setting-row">
-            <div class="setting-label"><b>Neck</b><span>Used for the body-fat estimate (U.S. Navy method). Accepted range: 20–60 cm (8–24 in). Past Neck records still work as a fallback.</span></div>
+            <div class="setting-label"><b>${esc(tr("views2.settings.profile.neck"))}</b><span>${esc(tr("views2.settings.profile.neckDesc"))}</span></div>
             <div class="input-with-unit">
-              <input class="input" id="setNeck" type="number" step="any" min="${nLim.min}" max="${nLim.max}" placeholder="38" value="${nDisp.text}" title="Between ${nLim.min} and ${nLim.max} ${nDisp.unit}" aria-label="Neck">
-              <select class="select" id="setNeckUnit" aria-label="Neck unit">
+              <input class="input" id="setNeck" type="number" step="any" min="${nLim.min}" max="${nLim.max}" placeholder="38" value="${nDisp.text}" title="${esc(tr("views2.settings.limit.between", { min: fmtNum(nLim.min), max: fmtNum(nLim.max), unit: nDisp.unit }))}" aria-label="${esc(tr("views2.settings.profile.neck"))}">
+              <select class="select" id="setNeckUnit" aria-label="${esc(tr("views2.settings.unit.neck"))}">
                 <option value="cm" ${nDisp.unit !== "in" ? "selected" : ""}>cm</option>
                 <option value="in" ${nDisp.unit === "in" ? "selected" : ""}>in</option>
               </select>
             </div>
           </div>
           <div class="setting-row">
-            <div class="setting-label"><b>Save profile</b><span>Height, neck and age are applied to the BMI & body-fat tools.</span></div>
-            <button class="btn btn-primary" data-action="save-profile">${ICONS.check} Save</button>
+            <div class="setting-label"><b>${esc(tr("views2.settings.profile.saveTitle"))}</b><span>${esc(tr("views2.settings.profile.saveDesc"))}</span></div>
+            <button class="btn btn-primary" data-action="save-profile">${ICONS.check} ${esc(tr("views2.settings.profile.saveBtn"))}</button>
           </div>
         </div>` : ""}
 
         ${tab === "goals" ? `<div class="card data-card">
-          <h3>🎯 Goals</h3>
-          <p class="desc">Set daily and weekly targets. Progress shows on the dashboard and lights up on the calendar when you beat them. Leave a field empty to skip that goal.</p>
+          <h3>${esc(tr("views2.settings.goals.title"))}</h3>
+          <p class="desc">${esc(tr("views2.settings.goals.desc"))}</p>
           <div class="goal-form">
             <div class="goal-field">
-              <label for="goalCal">🔥 Daily calories</label>
+              <label for="goalCal">${esc(tr("views2.settings.goals.calLabel"))}</label>
               <div class="input-with-unit">
-                <input class="input" id="goalCal" type="number" min="${SETTING_LIMITS.calPerDay.min}" max="${SETTING_LIMITS.calPerDay.max}" step="1" placeholder="50–20,000" value="${g.calPerDay ?? ""}" title="Between 50 and 20,000 kcal">
+                <input class="input" id="goalCal" type="number" min="${SETTING_LIMITS.calPerDay.min}" max="${SETTING_LIMITS.calPerDay.max}" step="1" placeholder="${esc(tr("views2.settings.goals.calPlaceholder"))}" value="${g.calPerDay ?? ""}" title="${esc(tr("views2.settings.limit.between", { min: SETTING_LIMITS.calPerDay.min, max: fmtNum(SETTING_LIMITS.calPerDay.max), unit: "kcal" }))}">
                 <span class="suffix">kcal</span>
               </div>
             </div>
             <div class="goal-field">
-              <label for="goalDur">⏱️ Daily duration</label>
+              <label for="goalDur">${esc(tr("views2.settings.goals.durLabel"))}</label>
               <div class="input-with-unit">
-                <input class="input" id="goalDur" type="number" min="${SETTING_LIMITS.durPerDay.min}" max="${SETTING_LIMITS.durPerDay.max}" step="1" placeholder="5–720" value="${g.durPerDay ?? ""}" title="Between 5 and 720 minutes">
+                <input class="input" id="goalDur" type="number" min="${SETTING_LIMITS.durPerDay.min}" max="${SETTING_LIMITS.durPerDay.max}" step="1" placeholder="${esc(tr("views2.settings.goals.durPlaceholder"))}" value="${g.durPerDay ?? ""}" title="${esc(tr("views2.settings.limit.between", { min: SETTING_LIMITS.durPerDay.min, max: SETTING_LIMITS.durPerDay.max, unit: tr("views2.settings.unit.minutes") }))}">
                 <span class="suffix">min</span>
               </div>
             </div>
             <div class="goal-field">
-              <label for="goalWk">Weekly workouts</label>
+              <label for="goalWk">${esc(tr("views2.settings.goals.weeklyLabel"))}</label>
               <div class="input-with-unit">
-                <input class="input" id="goalWk" type="number" min="${SETTING_LIMITS.workoutsPerWeek.min}" max="${SETTING_LIMITS.workoutsPerWeek.max}" step="1" placeholder="1–7" value="${g.workoutsPerWeek ?? ""}" title="Between 1 and 7 days per week">
-                <span class="suffix">days</span>
+                <input class="input" id="goalWk" type="number" min="${SETTING_LIMITS.workoutsPerWeek.min}" max="${SETTING_LIMITS.workoutsPerWeek.max}" step="1" placeholder="${esc(tr("views2.settings.goals.weeklyPlaceholder"))}" value="${g.workoutsPerWeek ?? ""}" title="${esc(tr("views2.settings.goals.weeklyTitle"))}">
+                <span class="suffix">${esc(tr("views2.settings.unit.days"))}</span>
               </div>
             </div>
             <div class="goal-field goal-field-wide">
-              <label for="goalWeight">Target weight</label>
+              <label for="goalWeight">${esc(tr("views2.settings.goals.targetWeight"))}</label>
               <div class="input-with-unit">
-                <input class="input" id="goalWeight" type="number" min="${wLim.min}" max="${wLim.max}" step="any" placeholder="Optional" value="${targetWeightValue}" title="Between ${wLim.min} and ${wLim.max} ${wt}">
-                <select class="select" id="goalWeightUnit" aria-label="Target weight unit"><option value="lb" ${wt === "lb" ? "selected" : ""}>lb</option><option value="kg" ${wt === "kg" ? "selected" : ""}>kg</option></select>
+                <input class="input" id="goalWeight" type="number" min="${wLim.min}" max="${wLim.max}" step="any" placeholder="${esc(tr("views2.settings.goals.targetPlaceholder"))}" value="${targetWeightValue}" title="${esc(tr("views2.settings.limit.between", { min: fmtNum(wLim.min), max: fmtNum(wLim.max), unit: wt }))}">
+                <select class="select" id="goalWeightUnit" aria-label="${esc(tr("views2.settings.goals.targetUnitAria"))}"><option value="lb" ${wt === "lb" ? "selected" : ""}>lb</option><option value="kg" ${wt === "kg" ? "selected" : ""}>kg</option></select>
               </div>
             </div>
             <div class="goal-actions">
-              <button class="btn btn-primary" data-action="save-goals">${ICONS.check} Save goals</button>
+              <button class="btn btn-primary" data-action="save-goals">${ICONS.check} ${esc(tr("views2.settings.goals.saveBtn"))}</button>
             </div>
           </div>
         </div>` : ""}
@@ -407,68 +436,68 @@
         ${tab === "recovery" ? recoveryCardHTML() : ""}
 
         ${tab === "notifications" ? `<div class="card data-card">
-          <h3>Notifications</h3>
-          <p class="desc">Gentle nudges to keep your tracking on rails. Browser notifications need permission — your browser will ask once.</p>
+          <h3>${esc(tr("views2.settings.notifications.title"))}</h3>
+          <p class="desc">${esc(tr("views2.settings.notifications.desc"))}</p>
           <div class="setting-row">
-            <div class="setting-label"><b>Daily workout reminder</b><span>Shows a browser notification at your training time.</span></div>
-            <div class="seg" role="group" aria-label="Daily workout reminder">
-              <button type="button" class="seg-btn ${wRem ? "is-active" : ""}" data-action="set-workout-reminder" data-set-workout-reminder="on" aria-pressed="${wRem}">On</button>
-              <button type="button" class="seg-btn ${!wRem ? "is-active" : ""}" data-action="set-workout-reminder" data-set-workout-reminder="off" aria-pressed="${!wRem}">Off</button>
+            <div class="setting-label"><b>${esc(tr("views2.settings.notifications.workoutReminder"))}</b><span>${esc(tr("views2.settings.notifications.workoutReminderDesc"))}</span></div>
+            <div class="seg" role="group" aria-label="${esc(tr("views2.settings.notifications.workoutReminder"))}">
+              <button type="button" class="seg-btn ${wRem ? "is-active" : ""}" data-action="set-workout-reminder" data-set-workout-reminder="on" aria-pressed="${wRem}">${esc(tr("views2.settings.common.on"))}</button>
+              <button type="button" class="seg-btn ${!wRem ? "is-active" : ""}" data-action="set-workout-reminder" data-set-workout-reminder="off" aria-pressed="${!wRem}">${esc(tr("views2.settings.common.off"))}</button>
             </div>
           </div>
           <div class="setting-row ${wRem ? "" : "is-disabled"}">
-            <div class="setting-label"><b>Remind me at</b><span>Your daily training time.</span></div>
+            <div class="setting-label"><b>${esc(tr("views2.settings.notifications.remindAt"))}</b><span>${esc(tr("views2.settings.notifications.remindAtDesc"))}</span></div>
             <div class="remind-picker">
-              <input class="input" id="setWorkoutTime" type="time" value="${wTime}" ${wRem ? "" : "disabled"} aria-label="Workout reminder time">
-              <button class="btn btn-sm btn-ghost" data-action="test-reminder" ${wRem ? "" : "disabled"}>Send test</button>
+              <input class="input" id="setWorkoutTime" type="time" value="${wTime}" ${wRem ? "" : "disabled"} aria-label="${esc(tr("views2.settings.notifications.remindAtAria"))}">
+              <button class="btn btn-sm btn-ghost" data-action="test-reminder" ${wRem ? "" : "disabled"}>${esc(tr("views2.settings.notifications.sendTest"))}</button>
             </div>
           </div>
           <div class="setting-row">
-            <div class="setting-label"><b>Backup reminder</b><span>Reminds you to download a JSON backup after your last one.</span></div>
-            <div class="seg" role="group" aria-label="Backup reminder">
-              <button class="seg-btn ${rem ? "is-active" : ""}" data-action="set-backup-reminder" data-set-backup-reminder="on">✨ On</button>
-              <button class="seg-btn ${!rem ? "is-active" : ""}" data-action="set-backup-reminder" data-set-backup-reminder="off">Off</button>
+            <div class="setting-label"><b>${esc(tr("views2.settings.notifications.backupReminder"))}</b><span>${esc(tr("views2.settings.notifications.backupReminderDesc"))}</span></div>
+            <div class="seg" role="group" aria-label="${esc(tr("views2.settings.notifications.backupReminder"))}">
+              <button class="seg-btn ${rem ? "is-active" : ""}" data-action="set-backup-reminder" data-set-backup-reminder="on">✨ ${esc(tr("views2.settings.common.on"))}</button>
+              <button class="seg-btn ${!rem ? "is-active" : ""}" data-action="set-backup-reminder" data-set-backup-reminder="off">${esc(tr("views2.settings.common.off"))}</button>
             </div>
           </div>
           <div class="setting-row ${rem ? "" : "is-disabled"}">
-            <div class="setting-label"><b>Remind every</b><span>How often to nudge you for a backup after your last one.</span></div>
+            <div class="setting-label"><b>${esc(tr("views2.settings.notifications.remindEvery"))}</b><span>${esc(tr("views2.settings.notifications.remindEveryDesc"))}</span></div>
             <div class="remind-picker">
-              <input class="input" id="setBackupDays" type="number" min="1" max="${REMINDER_MAX[remUnit] || 365}" step="1" value="${remVal}" ${rem ? "" : "disabled"} aria-label="Backup reminder interval">
-              <select class="select" id="setBackupUnit" ${rem ? "" : "disabled"} aria-label="Backup reminder unit">
-                <option value="days" ${remUnit === "days" ? "selected" : ""}>days</option>
-                <option value="weeks" ${remUnit === "weeks" ? "selected" : ""}>weeks</option>
-                <option value="years" ${remUnit === "years" ? "selected" : ""}>years</option>
+              <input class="input" id="setBackupDays" type="number" min="1" max="${REMINDER_MAX[remUnit] || 365}" step="1" value="${remVal}" ${rem ? "" : "disabled"} aria-label="${esc(tr("views2.settings.notifications.backupIntervalAria"))}">
+              <select class="select" id="setBackupUnit" ${rem ? "" : "disabled"} aria-label="${esc(tr("views2.settings.notifications.backupUnitAria"))}">
+                <option value="days" ${remUnit === "days" ? "selected" : ""}>${esc(reminderUnitLabel("days"))}</option>
+                <option value="weeks" ${remUnit === "weeks" ? "selected" : ""}>${esc(reminderUnitLabel("weeks"))}</option>
+                <option value="years" ${remUnit === "years" ? "selected" : ""}>${esc(reminderUnitLabel("years"))}</option>
               </select>
             </div>
           </div>
         </div>` : ""}
 
         ${tab === "data" ? `<div class="card data-card">
-          <h3>Data & privacy</h3>
-          <p class="desc">Your data never leaves this device. Export, import and deletion live in the Data view.</p>
+          <h3>${esc(tr("views2.settings.data.title"))}</h3>
+          <p class="desc">${esc(tr("views2.settings.data.desc"))}</p>
           <div class="setting-row">
-            <div class="setting-label"><b>Privacy</b><span>Focus is designed to be completely private.</span></div>
-            <button type="button" class="info-btn" id="privacyInfoBtn" aria-label="About privacy">${ICONS.info}</button>
+            <div class="setting-label"><b>${esc(tr("views2.settings.data.privacy"))}</b><span>${esc(tr("views2.settings.data.privacyDesc"))}</span></div>
+            <button type="button" class="info-btn" id="privacyInfoBtn" aria-label="${esc(tr("views2.settings.data.privacyAria"))}">${ICONS.info}</button>
           </div>
           <div class="setting-row">
-            <div class="setting-label"><b>Stored data</b><span>Workouts, measurements and settings in this browser.</span></div>
-            <span class="stat-pill">${St().fmtNum(w + m)} records · ${dataSize} KB</span>
+            <div class="setting-label"><b>${esc(tr("views2.settings.data.storedTitle"))}</b><span>${esc(tr("views2.settings.data.storedDesc"))}</span></div>
+            <span class="stat-pill">${esc(tr("views2.settings.data.recordsPill", { count: w + m, n: fmtNum(w + m), size: fmtNum(dataSize) }))}</span>
           </div>
           ${storageProtectionRowHTML()}
           <div class="setting-row">
-            <div class="setting-label"><b>Manage data</b><span>Backups, CSV/Excel/PDF export, import and deletion.</span></div>
-            <button class="btn" data-action="goto" data-view="data">${ICONS.database} Open Data</button>
+            <div class="setting-label"><b>${esc(tr("views2.settings.data.manageTitle"))}</b><span>${esc(tr("views2.settings.data.manageDesc"))}</span></div>
+            <button class="btn" data-action="goto" data-view="data">${ICONS.database} ${esc(tr("views2.settings.data.openData"))}</button>
           </div>
         </div>` : ""}
 
         ${tab === "about" ? `<div class="card data-card">
-          <h3>About</h3>
-          <p class="desc">Focus — a personal, offline fitness tracker.</p>
+          <h3>${esc(tr("views2.settings.about.title"))}</h3>
+          <p class="desc">${esc(tr("views2.settings.about.desc"))}</p>
           <ul class="about-list">
-            <li><b>Data</b> — ${St().fmtNum(w)} workouts · ${St().fmtNum(m)} measurements</li>
-            <li><b>Version</b> — ${versionStr}</li>
-            <li><b>Storage</b> — your browser's IndexedDB</li>
-            <li><b>Offline</b> — ${esc(Focus.Pwa && Focus.Pwa.offlineStatusText ? Focus.Pwa.offlineStatusText() : "open index.html and it just works")}</li>
+            <li><b>${esc(tr("views2.settings.about.dataLabel"))}</b> — ${esc(tr("views2.settings.about.workoutsCount", { count: w, n: fmtNum(w) }))} · ${esc(tr("views2.settings.about.measurementsCount", { count: m, n: fmtNum(m) }))}</li>
+            <li><b>${esc(tr("views2.settings.about.versionLabel"))}</b> — ${versionStr}</li>
+            <li><b>${esc(tr("views2.settings.about.storageLabel"))}</b> — ${esc(tr("views2.settings.about.storageValue"))}</li>
+            <li><b>${esc(tr("views2.settings.about.offlineLabel"))}</b> — ${esc(Focus.Pwa && Focus.Pwa.offlineStatusText ? Focus.Pwa.offlineStatusText() : tr("views2.settings.about.offlineFallback"))}</li>
           </ul>
         </div>` : ""}
       </div>`;
@@ -480,7 +509,7 @@
     // Privacy details live behind the ⓘ button to keep the card compact.
     const privacyBtn = document.getElementById("privacyInfoBtn");
     if (privacyBtn) {
-      privacyBtn.addEventListener("click", () => openInfoPop(privacyBtn, PRIVACY_HTML));
+      privacyBtn.addEventListener("click", () => openInfoPop(privacyBtn, privacyHTML()));
     }
     refreshStorageProtectionUI();
     // Backup reminder interval — value in the selected unit (days/weeks/years),
@@ -507,7 +536,8 @@
         const raw = daysInp.value.trim();
         const v = Number(raw);
         if (raw === "" || !isFinite(v) || !Number.isInteger(v) || v < 1 || v > max) {
-          const msg = `Backup reminder must be a whole number between 1 and ${max} ${unit}. Zero or negative days cannot be scheduled, and more than ${max} ${unit} is too far ahead.`;
+          const unitWord = reminderUnitLabel(unit);
+          const msg = tr("views2.settings.reminder.invalid", { max: fmtNum(max), unit: unitWord });
           showFieldError(daysInp, msg);
           toast(msg, "warn", 5500);
           daysInp.value = daysInp.dataset.last || String(remVal);
@@ -515,7 +545,7 @@
         }
         clearFieldError(daysInp);
         applyReminder(v, unit);
-        toast(`Backup reminder: every ${v} ${unit}`);
+        toast(tr("views2.settings.reminder.every", { count: v, unit: reminderUnitLabel(unit, v) }));
       };
       daysInp.addEventListener("change", commitReminder);
       unitSel.addEventListener("change", () => {
@@ -528,7 +558,7 @@
         unitSel.dataset.prev = unit;
         clearFieldError(daysInp);
         applyReminder(v, unit);
-        toast(`Backup reminder: every ${v} ${unit}`);
+        toast(tr("views2.settings.reminder.every", { count: v, unit: reminderUnitLabel(unit, v) }));
       });
     }
     // Workout reminder time applies instantly and reschedules the notification.
@@ -538,14 +568,14 @@
         const t = wTimeInp.value;
         const mt = /^(\d{2}):(\d{2})$/.exec(t);
         if (!mt || Number(mt[1]) > 23 || Number(mt[2]) > 59) {
-          const msg = "Workout reminder time must be between 00:00 and 23:59 (for example 18:00).";
+          const msg = tr("views2.settings.workoutReminder.invalid");
           showFieldError(wTimeInp, msg);
           toast(msg, "warn", 5500);
           return;
         }
         clearFieldError(wTimeInp);
         Focus.App.setSetting("workoutReminderTime", t).then(() => {
-          toast(`Workout reminder at ${t}`);
+          toast(tr("views2.settings.workoutReminder.toast", { time: t }));
           if (Focus.App.rescheduleWorkoutReminder) Focus.App.rescheduleWorkoutReminder();
         });
       });

@@ -30,6 +30,40 @@
 (function () {
   "use strict";
 
+  const I = () => (typeof window !== "undefined" && window.Focus && window.Focus.I18n) || null;
+  function tr(key, params, fallback) {
+    const i = I();
+    if (i && typeof i.t === "function") {
+      const out = i.t(key, params);
+      if (out !== key) return out;
+    }
+    return fallback != null ? fallback : key;
+  }
+  function activeLocale() {
+    const i = I();
+    return i && typeof i.getLocale === "function" ? i.getLocale() : undefined;
+  }
+  function formatDateIn(iso, opts) {
+    const d = new Date(iso + "T12:00:00");
+    if (Number.isNaN(d.getTime())) return iso;
+    try { return d.toLocaleDateString(activeLocale() || undefined, opts); } catch (e) { return iso; }
+  }
+  function fixedNumber(value, dp) {
+    try {
+      return new Intl.NumberFormat(activeLocale() || undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp }).format(Number(value));
+    } catch (e) { return Number(value).toFixed(dp); }
+  }
+  function formatCount(value) {
+    try {
+      return new Intl.NumberFormat(activeLocale() || undefined, { maximumFractionDigits: 0 }).format(Number(value));
+    } catch (e) { return String(value); }
+  }
+  function measurementLabel(type) {
+    const i = I();
+    if (i && typeof i.measurementTypeLabel === "function") return i.measurementTypeLabel(type);
+    return type;
+  }
+
   const DAYS_PER_MONTH = 30.4375;
   const PROJECTION_PRIMARY_DAYS = 90;
   const PROJECTION_MAX_DAYS = 180;
@@ -48,7 +82,7 @@
     return !Number.isNaN(date.getTime()) && localISO(date) === s;
   };
   const dateMs = (s) => new Date(s + "T12:00:00").getTime();
-  const dateLabel = (s, locale) => new Date(s + "T12:00:00").toLocaleDateString(locale || undefined, { month: "long", year: "numeric" });
+  const dateLabel = (s, locale) => new Date(s + "T12:00:00").toLocaleDateString(locale || activeLocale(), { month: "long", year: "numeric" });
   const localISO = (date) => date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
   const addCalendarMonths = (iso, months) => {
     const base = new Date(iso + "T12:00:00");
@@ -285,18 +319,18 @@
     const r2 = input.r2 != null ? input.r2 : null;
     const cv = input.cv != null ? input.cv : null;
     const limitations = [];
-    if (count <= 1) limitations.push("Only one reading: no direction can be estimated yet.");
-    if (count === 2) limitations.push("Two readings show a numerical difference, not a pattern.");
-    if (distinctDays <= 1 && count > 1) limitations.push("Readings share the same day, so time coverage is zero.");
-    if (coverageDays < 7 && count > 1) limitations.push("Readings cover less than a week.");
-    if (fitN < 3 && count >= 3) limitations.push("Fewer than 3 buckets fall inside the window.");
-    if (r2 != null && r2 < 0.3) limitations.push("Readings scatter widely around the fitted line.");
-    if (input.distribution === "uneven") limitations.push("Readings are unevenly distributed over time.");
-    if (input.distribution === "clustered") limitations.push("Most readings are clustered on a few days.");
-    if (input.maxGapDays != null && input.maxGapDays > 60) limitations.push("A gap of 60+ days breaks the pattern.");
-    if (input.stability != null && input.stability < 0.3) limitations.push("The slope shifts when recent readings change.");
-    if (input.windowExpanded) limitations.push("Recent window expanded for more evidence.");
-    if (cv != null && cv > 8) limitations.push("High variability between readings.");
+    if (count <= 1) limitations.push(tr("domain2.reliability.lim.oneReading", null, "Only one reading: no direction can be estimated yet."));
+    if (count === 2) limitations.push(tr("domain2.reliability.lim.twoReadings", null, "Two readings show a numerical difference, not a pattern."));
+    if (distinctDays <= 1 && count > 1) limitations.push(tr("domain2.reliability.lim.sameDay", null, "Readings share the same day, so time coverage is zero."));
+    if (coverageDays < 7 && count > 1) limitations.push(tr("domain2.reliability.lim.shortCoverage", null, "Readings cover less than a week."));
+    if (fitN < 3 && count >= 3) limitations.push(tr("domain2.reliability.lim.fewBuckets", null, "Fewer than 3 buckets fall inside the window."));
+    if (r2 != null && r2 < 0.3) limitations.push(tr("domain2.reliability.lim.scatter", null, "Readings scatter widely around the fitted line."));
+    if (input.distribution === "uneven") limitations.push(tr("domain2.reliability.lim.uneven", null, "Readings are unevenly distributed over time."));
+    if (input.distribution === "clustered") limitations.push(tr("domain2.reliability.lim.clustered", null, "Most readings are clustered on a few days."));
+    if (input.maxGapDays != null && input.maxGapDays > 60) limitations.push(tr("domain2.reliability.lim.gap", null, "A gap of 60+ days breaks the pattern."));
+    if (input.stability != null && input.stability < 0.3) limitations.push(tr("domain2.reliability.lim.slopeShift", null, "The slope shifts when recent readings change."));
+    if (input.windowExpanded) limitations.push(tr("domain2.reliability.lim.windowExpanded", null, "Recent window expanded for more evidence."));
+    if (cv != null && cv > 8) limitations.push(tr("domain2.reliability.lim.highVariability", null, "High variability between readings."));
     const countScore = count <= 1 ? 0 : count === 2 ? 0.2 : count <= 4 ? 0.4 : count <= 7 ? 0.65 : 0.85;
     const coverageScore = coverageDays < 7 ? 0.1 : coverageDays < 30 ? 0.4 : coverageDays < 60 ? 0.65 : coverageDays < 90 ? 0.85 : 1;
     const distScore = input.distribution === "good" ? 1 : input.distribution === "uneven" ? 0.5 : input.distribution === "clustered" ? 0.25 : 0.4;
@@ -323,6 +357,7 @@
     if (level === "good" && !(count >= 5 && distinctDays >= 4 && coverageDays >= 28)) level = "moderate";
     return {
       level, score: round(score, 2),
+      label: tr("domain2.reliability.level." + level, null, level),
       factors: {
         totalReadings: count, recentReadings: fitN, distinctDays,
         coverageDays: Math.round(coverageDays), temporalDistribution: input.distribution || "sparse",
@@ -672,8 +707,7 @@
       const months = (goal - latest.value) / projRate;
       if (months >= 0 && months < 600) {
         const dateISO = addCalendarMonths(latest.date, Math.round(months));
-        const date = new Date(dateISO + "T12:00:00");
-        goalETA = { months: round(months, 1), date: dateISO, label: date.toLocaleDateString(undefined, { month: "long", year: "numeric" }) };
+        goalETA = { months: round(months, 1), date: dateISO, label: formatDateIn(dateISO, { month: "long", year: "numeric" }) };
       }
     }
 
@@ -712,38 +746,82 @@
     };
     const insights = { past: [], present: [], future: [] };
     const unitLabel = unit ? " " + unit : "";
-    const show = (v) => finite(v) ? round(v, precision).toLocaleString(undefined, { maximumFractionDigits: precision }) : "—";
+    const typeLower = measurementLabel(type).toLowerCase();
+    const show = (v) => finite(v) ? round(v, precision).toLocaleString(activeLocale() || undefined, { maximumFractionDigits: precision }) : "—";
     const showSigned = (v) => finite(v) ? (v > 0 ? "+" : v < 0 ? "−" : "") + show(Math.abs(v)) : "—";
     if (count >= 2) {
-      const verb = change < 0 ? "decreased" : change > 0 ? "increased" : "stayed level";
-      insights.past.push(`Your ${type.toLowerCase()} ${verb} by ${show(Math.abs(change))}${unitLabel} since ${dateLabel(first.date)}${pctChange == null ? "" : ` (${showSigned(pctChange)}%)`}.`);
-      insights.past.push(`Your average ${type.toLowerCase()} was ${show(mean)}${unitLabel}; the low was ${show(lowest.value)}${unitLabel} on ${new Date(lowest.date + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric" })}.`);
+      const verbKey = change < 0 ? "down" : change > 0 ? "up" : "flat";
+      const verb = tr("domain2.progress.verb." + verbKey, null, change < 0 ? "decreased" : change > 0 ? "increased" : "stayed level");
+      const pctPart = pctChange == null ? "" : tr("domain2.progress.parentheticalPct", { value: showSigned(pctChange) }, ` (${showSigned(pctChange)}%)`);
+      insights.past.push(tr("domain2.progress.past.change", {
+        type: typeLower, verb, change: show(Math.abs(change)), unit: unitLabel,
+        date: dateLabel(first.date), pct: pctPart
+      }));
+      insights.past.push(tr("domain2.progress.past.average", {
+        type: typeLower, mean: show(mean), unit: unitLabel, low: show(lowest.value),
+        date: formatDateIn(lowest.date, { month: "long", day: "numeric" })
+      }));
     } else {
-      insights.past.push(`Your first ${type.toLowerCase()} reading was ${show(first.value)}${unitLabel} on ${first.date}. Add another reading to reveal a trend.`);
+      insights.past.push(tr("domain2.progress.past.first", {
+        type: typeLower, value: show(first.value), unit: unitLabel,
+        date: formatDateIn(first.date, { month: "long", day: "numeric", year: "numeric" })
+      }));
     }
     if (count >= 2 && trendRate != null && trend.available) {
-      insights.present.push(`Your ${type.toLowerCase()} is trending ${trendDirection} at ${showSigned(trendRate)}${unitLabel}/month across ${trend.buckets.length} buckets in this view (${view}).`);
-      insights.present.push(`View average: ${show(recentAverage)}${unitLabel} in ${view}; all-time average is ${show(mean)}${unitLabel}.`);
-      insights.present.push(`You track about ${show(recordsPerMonth)} readings per month over ${show(spanMonths)} months; typical variation is ${show(stdDev)}${unitLabel}${directionChanges ? ` with ${directionChanges} direction change${directionChanges === 1 ? "" : "s"}` : ""}.`);
-      if (monthComparison.change != null) insights.present.push(`This month is ${show(Math.abs(monthComparison.change))}${unitLabel} ${monthComparison.change < 0 ? "lower" : monthComparison.change > 0 ? "higher" : "unchanged"} than last month.`);
-      if (streak.current >= 2) insights.present.push(`${streak.current} consecutive measurements have moved ${trendDirection === "down" ? "down" : trendDirection === "up" ? "up" : "in the same direction"}.`);
+      insights.present.push(tr("domain2.progress.present.trend", {
+        type: typeLower,
+        direction: tr("domain2.progress.direction." + trendDirection, null, trendDirection),
+        rate: showSigned(trendRate), unit: unitLabel, buckets: trend.buckets.length, view
+      }));
+      insights.present.push(tr("domain2.progress.present.viewAverage", {
+        recent: show(recentAverage), unit: unitLabel, view, mean: show(mean)
+      }));
+      const directionPart = directionChanges
+        ? tr("domain2.progress.present.directionPart", { count: directionChanges }, ` with ${directionChanges} direction change${directionChanges === 1 ? "" : "s"}`)
+        : "";
+      insights.present.push(tr("domain2.progress.present.tracking", {
+        perMonth: show(recordsPerMonth), months: show(spanMonths), variation: show(stdDev), unit: unitLabel, directionPart
+      }));
+      if (monthComparison.change != null) {
+        const dirKey = monthComparison.change < 0 ? "down" : monthComparison.change > 0 ? "up" : "same";
+        insights.present.push(tr("domain2.progress.present.month", {
+          change: show(Math.abs(monthComparison.change)), unit: unitLabel,
+          dir: tr("domain2.progress.monthDir." + dirKey, null, monthComparison.change < 0 ? "lower" : monthComparison.change > 0 ? "higher" : "unchanged")
+        }));
+      }
+      if (streak.current >= 2) {
+        const trendKey = trendDirection === "down" ? "down" : trendDirection === "up" ? "up" : "same";
+        insights.present.push(tr("domain2.progress.present.streak", {
+          count: formatCount(streak.current),
+          dir: tr("domain2.progress.trendDir." + trendKey, null, trendDirection === "down" ? "down" : trendDirection === "up" ? "up" : "in the same direction")
+        }));
+      }
       const previous = normalized[count - 2];
-      insights.present.push(`Last change: ${showSigned(latest.value - previous.value)}${unitLabel} since ${new Date(previous.date + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric" })}.`);
+      insights.present.push(tr("domain2.progress.present.lastChange", {
+        change: showSigned(latest.value - previous.value), unit: unitLabel,
+        date: formatDateIn(previous.date, { month: "long", day: "numeric" })
+      }));
     } else if (count >= 2) {
-      insights.present.push(`Not enough ${view} history for a reliable trend yet — add readings spread across the period.`);
-    } else if (count === 1) insights.present.push("There is not enough history to estimate a monthly trend yet.");
+      insights.present.push(tr("domain2.progress.present.notEnoughView", { view }));
+    } else if (count === 1) insights.present.push(tr("domain2.progress.present.single"));
     if (gated) {
-      const eoy = new Date(milestones.endOfYear + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
-      const eoj = new Date(milestones.endOfNextJanuary + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
-      insights.future.push(`At your recent rate of ${projRate > 0 ? "+" : ""}${show(projRate)}${unitLabel}/month, you're projected to reach ${show(projections.endOfYear)}${unitLabel} by ${eoy} and ${show(projections.endOfNextJanuary)}${unitLabel} by ${eoj}.`);
-      insights.future.push(`At the recent pace, the projection is ${show(projections.oneMonth)}${unitLabel} in 1 month, ${show(projections.threeMonths)}${unitLabel} in 3 months, and ${show(projections.sixMonths)}${unitLabel} in 6 months.`);
-      if (goalETA) insights.future.push(`At this rate, you may reach ${show(goal)}${unitLabel} around ${goalETA.label}.`);
-      if (Math.abs(projRate) < stabilityThreshold) insights.future.push("Stable recent behavior: the projection holds near your latest reading.");
-    } else if (count === 2) insights.future.push("Two readings show a numerical difference; add a third reading spread over time before trusting a projection.");
-    else insights.future.push("More dated readings are needed before a projection is meaningful.");
+      const eoy = formatDateIn(milestones.endOfYear, { month: "long", day: "numeric", year: "numeric" });
+      const eoj = formatDateIn(milestones.endOfNextJanuary, { month: "long", day: "numeric", year: "numeric" });
+      insights.future.push(tr("domain2.progress.future.rate", {
+        rate: (projRate > 0 ? "+" : "") + show(projRate), unit: unitLabel,
+        endOfYear: show(projections.endOfYear), eoy,
+        endOfNextJanuary: show(projections.endOfNextJanuary), eoj
+      }));
+      insights.future.push(tr("domain2.progress.future.pace", {
+        one: show(projections.oneMonth), three: show(projections.threeMonths), six: show(projections.sixMonths), unit: unitLabel
+      }));
+      if (goalETA) insights.future.push(tr("domain2.progress.future.goal", { goal: show(goal), unit: unitLabel, date: goalETA.label }));
+      if (Math.abs(projRate) < stabilityThreshold) insights.future.push(tr("domain2.progress.future.stable"));
+    } else if (count === 2) insights.future.push(tr("domain2.progress.future.twoReadings"));
+    else insights.future.push(tr("domain2.progress.future.moreReadings"));
     let recommendation = null;
-    if (count >= 3 && trendDirection === "stable") recommendation = "Your measurements are holding steady. Keep tracking to confirm whether this is a true plateau.";
-    else if (count >= 3 && trendDirection !== "stable") recommendation = "Your measurements are moving consistently. Keep the same measurement routine to make the trend easier to compare.";
+    if (count >= 3 && trendDirection === "stable") recommendation = tr("domain2.progress.reco.stable");
+    else if (count >= 3 && trendDirection !== "stable") recommendation = tr("domain2.progress.reco.moving");
 
     // Walk-forward check of PAST projections against actuals, recomputed from
     // the same full history on every call (no stored forecasts, no look-ahead).
@@ -794,7 +872,7 @@
 
   function analyzeComposition(records, profile = {}) {
     const S = window.Focus && window.Focus.Stats;
-    if (!S) return { bmi: null, bodyFat: null, leanMass: null, fatMass: null, waistHeightRatio: null, interpretation: "Composition estimates are unavailable." };
+    if (!S) return { bmi: null, bodyFat: null, leanMass: null, fatMass: null, waistHeightRatio: null, interpretation: tr("domain2.progress.comp.unavailable", null, "Composition estimates are unavailable.") };
     const measurements = Array.isArray(records) ? records : [];
     const latest = (type) => S.latestOfType(measurements, type);
     const mass = latest("Weight");
@@ -818,9 +896,11 @@
     const displayMassUnit = mass ? mass.unit : "kg";
     const displayMass = (kg) => kg == null ? null : S.convertTo(kg, "kg", displayMassUnit);
     const parts = [];
-    if (bmi != null) parts.push(`BMI ${bmi.toFixed(1)} (${bmiCategory.label})`);
-    if (bodyFat != null && bodyFatCategory) parts.push(`estimated body fat ${bodyFat.toFixed(1)}% (${bodyFatCategory.label})`);
-    const interpretation = parts.length ? `Your ${parts.join(" and ")}. These are estimates, not a diagnosis.` : "Add a weight and height for BMI; add neck and waist (plus hips for women) for body-fat estimates.";
+    if (bmi != null) parts.push(tr("domain2.progress.comp.bmiPart", { value: fixedNumber(bmi, 1), label: bmiCategory.label }, `BMI ${bmi.toFixed(1)} (${bmiCategory.label})`));
+    if (bodyFat != null && bodyFatCategory) parts.push(tr("domain2.progress.comp.bodyFatPart", { value: fixedNumber(bodyFat, 1), label: bodyFatCategory.label }, `estimated body fat ${bodyFat.toFixed(1)}% (${bodyFatCategory.label})`));
+    const interpretation = parts.length
+      ? tr("domain2.progress.comp.interpretation", { parts: parts.join(tr("domain2.progress.comp.and", null, " and ")) }, `Your ${parts.join(" and ")}. These are estimates, not a diagnosis.`)
+      : tr("domain2.progress.comp.empty", null, "Add a weight and height for BMI; add neck and waist (plus hips for women) for body-fat estimates.");
     return {
       bmi: bmi == null ? null : round(bmi, 1), bmiCategory,
       bodyFat: bodyFat == null ? null : round(bodyFat, 1), bodyFatCategory,

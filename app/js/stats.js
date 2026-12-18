@@ -13,8 +13,54 @@
 (function () {
   "use strict";
 
-  const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const I = () => (typeof window !== "undefined" && window.Focus && window.Focus.I18n) || null;
+  function tr(key, params, fallback) {
+    const i = I();
+    if (i && typeof i.t === "function") {
+      const out = i.t(key, params);
+      if (out !== key) return out;
+    }
+    return fallback != null ? fallback : key;
+  }
+  function currentLang() {
+    const i = I();
+    return i && typeof i.getLanguage === "function" ? i.getLanguage() : "en";
+  }
+  function isEn() { return currentLang() !== "es"; }
+  function activeLocale() {
+    const i = I();
+    if (i && typeof i.getLocale === "function") return i.getLocale();
+    return "en-US";
+  }
+  function formatNumber(value, opts) {
+    const i = I();
+    try {
+      if (i && typeof i.formatNumber === "function") return i.formatNumber(value, opts);
+      return Number(value).toLocaleString(activeLocale(), opts || {});
+    } catch (e) { return String(value); }
+  }
+  function measurementLabel(type) {
+    const i = I();
+    if (i && typeof i.measurementTypeLabel === "function") return i.measurementTypeLabel(type);
+    return type;
+  }
+
+  const EN_MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const EN_MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const EN_WEEKDAYS_SHORT = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+  const EN_WEEKDAYS_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  function monthShortName(idx) {
+    return isEn() ? EN_MONTHS_SHORT[idx] : tr("domain2.month.short." + idx, null, EN_MONTHS_SHORT[idx]);
+  }
+  function monthLongName(idx) {
+    return isEn() ? EN_MONTHS_LONG[idx] : tr("domain2.month.long." + idx, null, EN_MONTHS_LONG[idx]);
+  }
+  function weekdayShortName(dayIdx) {
+    return isEn() ? EN_WEEKDAYS_SHORT[dayIdx] : tr("domain2.weekday.short." + dayIdx, null, EN_WEEKDAYS_SHORT[dayIdx]);
+  }
+  function weekdayLongName(dayIdx) {
+    return isEn() ? EN_WEEKDAYS_LONG[dayIdx] : tr("domain2.weekday.long." + dayIdx, null, EN_WEEKDAYS_LONG[dayIdx]);
+  }
 
   /* ---------------- date helpers (local, tz-safe) ---------------- */
 
@@ -133,7 +179,7 @@
       const stats = periodRecoveryStats(workouts, start, end, ref);
       elapsedDays += stats.elapsedDays;
       workoutDays += stats.workoutDays;
-      months.push({ month, label: MONTHS_SHORT[month - 1], ...stats });
+      months.push({ month, label: monthShortName(month - 1), ...stats });
     }
     const longestRestStreak = longestRestStreakAcrossPeriods(months);
     return {
@@ -253,9 +299,8 @@
 
   /** Localized-independent weekday abbreviations in configured calendar order. */
   function weekdayLabels(weekStartsOn) {
-    const labels = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
     const start = weekStartIndex(weekStartsOn);
-    return Array.from({ length: 7 }, (_, i) => labels[(start + i) % 7]);
+    return Array.from({ length: 7 }, (_, i) => weekdayShortName((start + i) % 7));
   }
 
   /**
@@ -306,7 +351,7 @@
       const wd = monthDays.length;
       out.push({
         month: m,
-        label: MONTHS_SHORT[m - 1],
+        label: monthShortName(m - 1),
         workouts: workoutsN,
         days: wd,
         restDays: daysInMonth(year, m) - wd,
@@ -394,7 +439,7 @@
    * Returns { days: [names], series: [{ type, counts: [7] }], totals: [7] }.
    */
   function weekdayTypeStacks(workouts, year, weekStartsOn, topN) {
-    const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const names = EN_WEEKDAYS_LONG.map((_, i) => weekdayLongName(i));
     const start = weekStartIndex(weekStartsOn);
     const perDay = Array.from({ length: 7 }, () => new Map());
     const yearTotals = new Map();
@@ -448,7 +493,7 @@
         if (d == null || !isFinite(d) || d < 0) continue;
         sum += d; n += 1;
       }
-      out.push({ month: m, label: MONTHS_SHORT[m - 1], avg: n ? sum / n : null, count: n });
+      out.push({ month: m, label: monthShortName(m - 1), avg: n ? sum / n : null, count: n });
     }
     return out;
   }
@@ -512,7 +557,7 @@
       cumB.workouts += mb[i].workouts; cumB.calories += mb[i].calories; cumB.duration += mb[i].duration;
       months.push({
         m: i + 1,
-        label: MONTHS_SHORT[i],
+        label: monthShortName(i),
         a: { workouts: ma[i].workouts, calories: ma[i].calories, duration: ma[i].duration },
         b: { workouts: mb[i].workouts, calories: mb[i].calories, duration: mb[i].duration },
         cumA: { workouts: cumA.workouts, calories: cumA.calories, duration: cumA.duration },
@@ -749,14 +794,14 @@
   }
 
   const BMI_CATEGORIES = [
-    { max: 16, label: "Severe thinness", desc: "below 16 · underweight", cls: "bad" },
-    { max: 17, label: "Moderate thinness", desc: "16 – 17 · underweight", cls: "bad" },
-    { max: 18.5, label: "Mild thinness", desc: "17 – 18.5 · underweight", cls: "warn" },
-    { max: 25, label: "Normal weight", desc: "18.5 – 25 · healthy range", cls: "ok" },
-    { max: 30, label: "Overweight", desc: "25 – 30 · pre-obese", cls: "warn" },
-    { max: 35, label: "Obesity class I", desc: "30 – 35 · moderate", cls: "bad" },
-    { max: 40, label: "Obesity class II", desc: "35 – 40 · severe", cls: "bad" },
-    { max: Infinity, label: "Obesity class III", desc: "40+ · extreme", cls: "bad" }
+    { max: 16, key: "severeThinness", label: "Severe thinness", desc: "below 16 · underweight", cls: "bad" },
+    { max: 17, key: "moderateThinness", label: "Moderate thinness", desc: "16 – 17 · underweight", cls: "bad" },
+    { max: 18.5, key: "mildThinness", label: "Mild thinness", desc: "17 – 18.5 · underweight", cls: "warn" },
+    { max: 25, key: "normalWeight", label: "Normal weight", desc: "18.5 – 25 · healthy range", cls: "ok" },
+    { max: 30, key: "overweight", label: "Overweight", desc: "25 – 30 · pre-obese", cls: "warn" },
+    { max: 35, key: "obesityI", label: "Obesity class I", desc: "30 – 35 · moderate", cls: "bad" },
+    { max: 40, key: "obesityII", label: "Obesity class II", desc: "35 – 40 · severe", cls: "bad" },
+    { max: Infinity, key: "obesityIII", label: "Obesity class III", desc: "40+ · extreme", cls: "bad" }
   ];
 
   /** WHO BMI category for a BMI value (categorised by the value actually shown). */
@@ -764,7 +809,12 @@
     const v = Number(bmi);
     if (!isFinite(v) || v <= 0) return null;
     const shown = Number(v.toFixed(1));
-    return BMI_CATEGORIES.find((c) => shown < c.max) || BMI_CATEGORIES[BMI_CATEGORIES.length - 1];
+    const c = BMI_CATEGORIES.find((x) => shown < x.max) || BMI_CATEGORIES[BMI_CATEGORIES.length - 1];
+    return {
+      max: c.max, key: c.key, cls: c.cls,
+      label: tr("domain2.bmi." + c.key + ".label", null, c.label),
+      desc: tr("domain2.bmi." + c.key + ".desc", null, c.desc)
+    };
   }
 
   /** Circumference measurements the Navy formula needs for a given body profile. */
@@ -823,28 +873,33 @@
     const high = female ? 42 : 35;       // ≤ this: high (above: very high)
     const muscular = bmi != null && bmi >= 25;
 
+    const out = (key, cls, label, note) => ({
+      label: tr("domain2.bodyComp." + key + ".label", null, label),
+      cls,
+      note: tr("domain2.bodyComp." + key + ".note", null, note)
+    });
     if (bf <= lean) {
       if (muscular) {
-        return { label: "Very Athletic / Muscular", cls: "ok", note: "Your BMI reads high, but your body fat is low — the weight is mostly lean mass, not fat." };
+        return out("veryAthleticMuscular", "ok", "Very Athletic / Muscular", "Your BMI reads high, but your body fat is low — the weight is mostly lean mass, not fat.");
       }
       if (bf <= comp) {
-        return { label: "Very Athletic / Competition", cls: "ok", note: "Body fat in the competition range with a healthy BMI — an elite-level composition." };
+        return out("veryAthleticCompetition", "ok", "Very Athletic / Competition", "Body fat in the competition range with a healthy BMI — an elite-level composition.");
       }
-      return { label: "Athletic / Lean", cls: "ok", note: "Low body fat with a healthy BMI — a lean, athletic composition." };
+      return out("athleticLean", "ok", "Athletic / Lean", "Low body fat with a healthy BMI — a lean, athletic composition.");
     }
     if (bf <= fit) {
-      return { label: "Fit / Fitness", cls: "ok", note: "Body fat in the fitness range — a solid, athletic level." };
+      return out("fitFitness", "ok", "Fit / Fitness", "Body fat in the fitness range — a solid, athletic level.");
     }
     if (bf <= healthy) {
-      return { label: "Normal / Healthy", cls: "ok", note: "BMI and body fat are both in the healthy range." };
+      return out("normalHealthy", "ok", "Normal / Healthy", "BMI and body fat are both in the healthy range.");
     }
     if (bf <= sHigh) {
-      return { label: "Slightly High", cls: "warn", note: "Body fat is above the recommended range — a good moment to focus on recomposition." };
+      return out("slightlyHigh", "warn", "Slightly High", "Body fat is above the recommended range — a good moment to focus on recomposition.");
     }
     if (bf <= high) {
-      return { label: "High", cls: "warn", note: "Body fat is elevated. Combined with your BMI, this suggests reducing body fat would improve health markers." };
+      return out("high", "warn", "High", "Body fat is elevated. Combined with your BMI, this suggests reducing body fat would improve health markers.");
     }
-    return { label: "Very High", cls: "bad", note: "Body fat is well above healthy levels. Consider professional guidance." };
+    return out("veryHigh", "bad", "Very High", "Body fat is well above healthy levels. Consider professional guidance.");
   }
 
   /**
@@ -853,15 +908,16 @@
    */
   function bfInfoRanges(sex) {
     const male = sex !== "female";
-    return [
-      { label: "Essential fat", range: male ? "2 – 5%" : "10 – 13%" },
-      { label: "Athletic / Competition", range: male ? "6 – 10%" : "14 – 16%" },
-      { label: "Athletic / Lean", range: male ? "11 – 13%" : "17 – 20%" },
-      { label: "Fitness", range: male ? "14 – 17%" : "21 – 24%" },
-      { label: "Healthy / Average", range: male ? "18 – 24%" : "25 – 31%" },
-      { label: "Higher than recommended", range: male ? "25 – 30%" : "32 – 37%" },
-      { label: "High", range: male ? "31%+" : "38%+" }
+    const rows = [
+      ["essential", "Essential fat", male ? "2 – 5%" : "10 – 13%"],
+      ["athleticCompetition", "Athletic / Competition", male ? "6 – 10%" : "14 – 16%"],
+      ["athleticLean", "Athletic / Lean", male ? "11 – 13%" : "17 – 20%"],
+      ["fitness", "Fitness", male ? "14 – 17%" : "21 – 24%"],
+      ["healthyAverage", "Healthy / Average", male ? "18 – 24%" : "25 – 31%"],
+      ["higher", "Higher than recommended", male ? "25 – 30%" : "32 – 37%"],
+      ["high", "High", male ? "31%+" : "38%+"]
     ];
+    return rows.map(([key, label, range]) => ({ label: tr("domain2.bfRange." + key, null, label), range }));
   }
 
   /* ---------------- report insights engine ---------------- */
@@ -925,28 +981,35 @@
     const out = [];
     if (ys.workouts <= 0) return out;
     const perMonth = ys.monthsWithData ? Math.round(ys.workouts / ys.monthsWithData) : 0;
+    const workoutsPhrase = tr("domain2.count.workout", { count: ys.workouts }, plural(ys.workouts, "workout"));
+    const activeDaysPhrase = tr("domain2.count.activeDay", { count: ys.days }, plural(ys.days, "active day"));
+    const perMonthPhrase = tr("domain2.count.workout", { count: perMonth }, plural(perMonth, "workout"));
     out.push(mkInsight("volume", "workouts",
-      plural(ys.workouts, "workout") + " in " + year,
-      "You trained on **" + plural(ys.days, "active day") +
-        "**, averaging **" + plural(perMonth, "workout") +
-        "** per active month across **" + ys.monthsWithData + " of 12 months**.",
+      tr("domain2.ins.volume.title", { workouts: workoutsPhrase, year }, workoutsPhrase + " in " + year),
+      tr("domain2.ins.volume.body", {
+        activeDays: activeDaysPhrase, perMonth: perMonthPhrase, months: fmtNum(ys.monthsWithData)
+      }, "You trained on **" + activeDaysPhrase + "**, averaging **" + perMonthPhrase +
+        "** per active month across **" + ys.monthsWithData + " of 12 months**."),
       ys.workouts >= 48 ? "positive" : ys.workouts < 12 ? "negative" : "neutral",
       { magnitude: ys.workouts }));
     if (ys.monthsWithData === 1) {
       const only = monthlyStats(workouts, year).find((m) => m.days > 0);
+      const month = only ? only.label : (isEn() ? "one month" : "un mes");
       out.push(mkInsight("pattern", "concentration",
-        "All training fell in " + (only ? only.label : "one month"),
-        "The rest of the year has no recorded workouts — a regular weekly rhythm would smooth this out.",
+        tr("domain2.ins.concentration.title", { month }, "All training fell in " + month),
+        tr("domain2.ins.concentration.body", null, "The rest of the year has no recorded workouts — a regular weekly rhythm would smooth this out."),
         "warn"));
     } else if (ys.monthsWithData >= 2 && ys.bestMonth && ys.worstMonth && ys.bestMonth.label !== ys.worstMonth.label) {
+      const peakDays = tr("domain2.count.workoutDay", { count: ys.bestMonth.days }, plural(ys.bestMonth.days, "workout day"));
       out.push(mkInsight("peak", "activity",
-        "Strongest month: " + ys.bestMonth.label,
-        ys.bestMonth.label + " was your most active month with **" + ys.bestMonth.days +
-          "** workout day" + (ys.bestMonth.days === 1 ? "" : "s") + ".",
+        tr("domain2.ins.peak.title", { month: ys.bestMonth.label }, "Strongest month: " + ys.bestMonth.label),
+        tr("domain2.ins.peak.body", { month: ys.bestMonth.label, days: peakDays },
+          ys.bestMonth.label + " was your most active month with **" + peakDays + "**."),
         "positive"));
       out.push(mkInsight("trough", "activity",
-        "Quietest month: " + ys.worstMonth.label,
-        ys.worstMonth.label + " had the fewest workouts of the year (**" + ys.worstMonth.workouts + "**).",
+        tr("domain2.ins.trough.title", { month: ys.worstMonth.label }, "Quietest month: " + ys.worstMonth.label),
+        tr("domain2.ins.trough.body", { month: ys.worstMonth.label, workouts: fmtNum(ys.worstMonth.workouts) },
+          ys.worstMonth.label + " had the fewest workouts of the year (**" + ys.worstMonth.workouts + "**)."),
         "warn"));
     }
     return out;
@@ -962,30 +1025,37 @@
     const now = todayISO();
     const isCurMonth = (m) => yearOf(now) === year && monthOf(now) === m.month;
     if (ma.monthsWithData >= 2 && ma.bestMom && ma.bestMom.delta > 0) {
+      const delta = tr("domain2.count.workout", { count: ma.bestMom.delta }, plural(ma.bestMom.delta, "workout"));
       out.push(mkInsight("improvement", "workouts",
-        "Biggest month-over-month jump: " + ma.bestMom.cur.label,
-        "**" + ma.bestMom.cur.label + "** added " + ma.bestMom.delta + " workout" + (ma.bestMom.delta === 1 ? "" : "s") +
-          " vs " + ma.bestMom.prev.label + " (" + ma.bestMom.prev.workouts + " to " + ma.bestMom.cur.workouts + ").",
+        tr("domain2.ins.jump.title", { month: ma.bestMom.cur.label }, "Biggest month-over-month jump: " + ma.bestMom.cur.label),
+        tr("domain2.ins.jump.body", {
+          month: ma.bestMom.cur.label, delta, prevMonth: ma.bestMom.prev.label,
+          prevWorkouts: fmtNum(ma.bestMom.prev.workouts), curWorkouts: fmtNum(ma.bestMom.cur.workouts)
+        }, "**" + ma.bestMom.cur.label + "** added " + delta + " vs " + ma.bestMom.prev.label +
+          " (" + ma.bestMom.prev.workouts + " to " + ma.bestMom.cur.workouts + ")."),
         "positive"));
     }
     if (ma.monthsWithData >= 2 && ma.worstMom && ma.worstMom.delta < 0 && !isCurMonth(ma.worstMom.cur)) {
+      const delta = tr("domain2.count.workout", { count: Math.abs(ma.worstMom.delta) }, plural(Math.abs(ma.worstMom.delta), "workout"));
       out.push(mkInsight("decline", "workouts",
-        "Largest month-over-month drop: " + ma.worstMom.cur.label,
-        "**" + ma.worstMom.cur.label + "** fell " + Math.abs(ma.worstMom.delta) + " workout" +
-          (Math.abs(ma.worstMom.delta) === 1 ? "" : "s") + " vs " + ma.worstMom.prev.label + ".",
+        tr("domain2.ins.drop.title", { month: ma.worstMom.cur.label }, "Largest month-over-month drop: " + ma.worstMom.cur.label),
+        tr("domain2.ins.drop.body", { month: ma.worstMom.cur.label, delta, prevMonth: ma.worstMom.prev.label },
+          "**" + ma.worstMom.cur.label + "** fell " + delta + " vs " + ma.worstMom.prev.label + "."),
         "warn"));
     }
     if (ma.mostConsistent && ma.mostConsistent.bestStreak >= 3) {
+      const streak = tr("domain2.count.consecutiveDay", { count: ma.mostConsistent.bestStreak }, plural(ma.mostConsistent.bestStreak, "consecutive day"));
       out.push(mkInsight("consistency", "streak",
-        "Most consistent stretch: " + ma.mostConsistent.label,
-        "**" + ma.mostConsistent.label + "** held your longest in-month streak of " + ma.mostConsistent.bestStreak +
-          " consecutive day" + (ma.mostConsistent.bestStreak === 1 ? "" : "s") + ".",
+        tr("domain2.ins.stretch.title", { month: ma.mostConsistent.label }, "Most consistent stretch: " + ma.mostConsistent.label),
+        tr("domain2.ins.stretch.body", { month: ma.mostConsistent.label, streak },
+          "**" + ma.mostConsistent.label + "** held your longest in-month streak of " + streak + "."),
         "positive"));
     }
     if (ma.mostCal && ma.mostCal.calories > 0) {
       out.push(mkInsight("peak", "calories",
-        "Highest-calorie month: " + ma.mostCal.label,
-        "**" + ma.mostCal.label + "** led the year with " + fmtNum(ma.mostCal.calories) + " kcal.",
+        tr("domain2.ins.highCal.title", { month: ma.mostCal.label }, "Highest-calorie month: " + ma.mostCal.label),
+        tr("domain2.ins.highCal.body", { month: ma.mostCal.label, calories: fmtNum(ma.mostCal.calories) },
+          "**" + ma.mostCal.label + "** led the year with " + fmtNum(ma.mostCal.calories) + " kcal."),
         "neutral"));
     }
     return out;
@@ -995,29 +1065,39 @@
   function comparisonInsights(workouts, cmp) {
     const out = [];
     if (!cmp) return out;
-    const t = cmp.totals;
-    // `noun` labels the value in the card title; `bodyNoun`/`bodyFmt` read
+    const totals = cmp.totals;
+    // `nounKey` labels the value in the card title; `bodyNounKey`/`bodyFmt` read
     // naturally in the sentence ("Calories went from 44,421 kcal in 2025 …").
-    const add = (metric, noun, fmt, bodyNoun, bodyFmt) => {
-      const row = t[metric];
+    const add = (metric, nounKey, fmt, bodyNounKey, bodyFmt) => {
+      const row = totals[metric];
       if (!row) return;
       const pct = pctChange(row.a, row.b);
       if (row.a === 0 && row.b === 0) return;
       const dir = row.diff > 0 ? "up" : row.diff < 0 ? "down" : "flat";
       const pctPart = pct == null
-        ? (row.a > 0 && row.b === 0 ? "up from zero" : "unchanged")
-        : (pct > 0 ? "+" : "") + Math.round(pct) + "%";
+        ? (row.a > 0 && row.b === 0 ? tr("domain2.comparison.pctUpFromZero", null, "up from zero") : tr("domain2.comparison.unchanged", null, "unchanged"))
+        : (pct > 0 ? "+" : "") + Math.round(pct) + (isEn() ? "%" : " %");
+      const noun = tr("domain2.comparison.noun." + nounKey, null, nounKey);
+      const title = pct != null
+        ? tr("domain2.comparison.titleWithPct", {
+            value: fmt(row.a), noun, pct: pctPart,
+            vs: tr("domain2.comparison.vsYear", { year: cmp.yearB }, " vs " + cmp.yearB)
+          }, fmt(row.a) + " " + noun + " (" + pctPart + " vs " + cmp.yearB + ")")
+        : tr("domain2.comparison.titleNoPct", { value: fmt(row.a), noun, pctPart },
+            fmt(row.a) + " " + noun + " (" + pctPart + ")");
       out.push(mkInsight("comparison", metric,
-        fmt(row.a) + " " + noun + " (" + pctPart + (pct != null ? " vs " + cmp.yearB : "") + ")",
-        bodyNoun + " went from **" + bodyFmt(row.b) + "** in " + cmp.yearB +
-          " to **" + bodyFmt(row.a) + "** in " + cmp.yearA + ".",
+        title,
+        tr("domain2.comparison.body." + bodyNounKey, {
+          b: bodyFmt(row.b), yearB: cmp.yearB, a: bodyFmt(row.a), yearA: cmp.yearA
+        }, "" + bodyNounKey + " went from **" + bodyFmt(row.b) + "** in " + cmp.yearB +
+          " to **" + bodyFmt(row.a) + "** in " + cmp.yearA + "."),
         dir === "up" ? "positive" : dir === "down" ? "negative" : "neutral",
         { magnitude: Math.round(row.diff) }));
     };
-    add("workouts", "workouts", (v) => String(v), "Workouts", (v) => String(v));
-    add("days", "active days", (v) => String(v), "Active days", (v) => String(v));
-    add("calories", "kcal", (v) => fmtNum(v), "Calories", (v) => fmtNum(v) + " kcal");
-    add("duration", "min of training", (v) => fmtNum(v), "Training duration", (v) => fmtNum(v) + " min");
+    add("workouts", "workouts", (v) => String(v), "workouts", (v) => String(v));
+    add("days", "activeDays", (v) => String(v), "activeDays", (v) => String(v));
+    add("calories", "kcal", (v) => fmtNum(v), "calories", (v) => fmtNum(v) + " kcal");
+    add("duration", "minTraining", (v) => fmtNum(v), "duration", (v) => fmtNum(v) + " min");
     // Which months drove the change?
     const deltas = cmp.months
       .map((m) => ({ month: m.label, delta: m.a.workouts - m.b.workouts }))
@@ -1026,17 +1106,19 @@
     if (deltas.length) {
       const top = deltas[0], bottom = deltas[deltas.length - 1];
       if (top.delta > 0) {
+        const delta = tr("domain2.count.workout", { count: top.delta }, plural(top.delta, "workout"));
         out.push(mkInsight("trend", "driver",
-          "Driven by " + top.month,
-          "**" + top.month + "** contributed the largest month-over-year gain (" + top.delta + " workout" +
-            (top.delta === 1 ? "" : "s") + " more than " + cmp.yearB + ").",
+          tr("domain2.ins.driver.top.title", { month: top.month }, "Driven by " + top.month),
+          tr("domain2.ins.driver.top.body", { month: top.month, delta, yearB: cmp.yearB },
+            "**" + top.month + "** contributed the largest month-over-year gain (" + delta + " more than " + cmp.yearB + ")."),
           "positive"));
       }
       if (bottom.delta < 0 && bottom.month !== top.month) {
+        const delta = tr("domain2.count.workout", { count: Math.abs(bottom.delta) }, plural(Math.abs(bottom.delta), "workout"));
         out.push(mkInsight("decline", "driver",
-          "Weakest vs " + cmp.yearB + ": " + bottom.month,
-          "**" + bottom.month + "** was " + Math.abs(bottom.delta) + " workout" + (Math.abs(bottom.delta) === 1 ? "" : "s") +
-            " behind " + cmp.yearB + ".",
+          tr("domain2.ins.driver.bottom.title", { yearB: cmp.yearB, month: bottom.month }, "Weakest vs " + cmp.yearB + ": " + bottom.month),
+          tr("domain2.ins.driver.bottom.body", { month: bottom.month, delta, yearB: cmp.yearB },
+            "**" + bottom.month + "** was " + delta + " behind " + cmp.yearB + "."),
           "warn"));
       }
     }
@@ -1044,10 +1126,12 @@
     const mA = monthlyStats(workouts, cmp.yearA).filter((m) => m.days > 0).length;
     const mB = monthlyStats(workouts, cmp.yearB).filter((m) => m.days > 0).length;
     if (mA !== mB) {
+      const aPhrase = tr("domain2.count.month", { count: mA }, plural(mA, "month"));
+      const bPhrase = tr("domain2.count.month", { count: mB }, plural(mB, "month"));
       out.push(mkInsight("consistency", "months",
-        "Active months: " + mA + " vs " + mB,
-        "You trained in **" + mA + " month" + (mA === 1 ? "" : "s") + "** in " + cmp.yearA +
-          " compared with **" + mB + "** in " + cmp.yearB + ".",
+        tr("domain2.ins.months.title", { a: fmtNum(mA), b: fmtNum(mB) }, "Active months: " + mA + " vs " + mB),
+        tr("domain2.ins.months.body", { a: aPhrase, yearA: cmp.yearA, b: bPhrase, yearB: cmp.yearB },
+          "You trained in **" + aPhrase + "** in " + cmp.yearA + " compared with **" + bPhrase + "** in " + cmp.yearB + "."),
         mA > mB ? "positive" : "warn"));
     }
     return out;
@@ -1062,14 +1146,28 @@
       if (s.count < 2) continue;
       const delta = Number(s.latest.value) - Number(s.first.value);
       const pct = pctChange(s.latest.value, s.first.value);
-      const dirWord = delta < -0.0001 ? "decreased" : delta > 0.0001 ? "increased" : "held steady";
+      const dirKey = delta < -0.0001 ? "down" : delta > 0.0001 ? "up" : "flat";
+      const dirWord = tr("domain2.meas.dir." + dirKey, null, delta < -0.0001 ? "decreased" : delta > 0.0001 ? "increased" : "held steady");
       const unit = s.unit ? " " + s.unit : "";
-      let body = s.type + " " + dirWord + " from " + fmtNum(s.first.value, 1) + unit + " (" +
-        shortDate(s.first.date) + ") to **" + fmtNum(s.latest.value, 1) + unit + "** (" + shortDate(s.latest.date) + ")";
-      if (pct != null && Math.abs(delta) > 0.0001) body += ", a **" + Math.round(Math.abs(pct) * 10) / 10 + "% change**";
-      if (s.count >= 3) body += ". Across **" + s.count + "** readings it ranged from " + fmtNum(s.min, 1) + " to " + fmtNum(s.max, 1) + unit;
+      const typeLabel = measurementLabel(s.type);
+      let body = tr("domain2.meas.body", {
+        type: typeLabel, dir: dirWord,
+        fromValue: fmtNum(s.first.value, 1), unit, fromDate: shortDate(s.first.date),
+        toValue: fmtNum(s.latest.value, 1), toDate: shortDate(s.latest.date)
+      }, typeLabel + " " + dirWord + " from " + fmtNum(s.first.value, 1) + unit + " (" +
+        shortDate(s.first.date) + ") to **" + fmtNum(s.latest.value, 1) + unit + "** (" + shortDate(s.latest.date) + ")");
+      if (pct != null && Math.abs(delta) > 0.0001) {
+        body += tr("domain2.meas.pctPart", { pct: fmtNum(Math.round(Math.abs(pct) * 10) / 10, 1) },
+          ", a **" + Math.round(Math.abs(pct) * 10) / 10 + "% change**");
+      }
+      if (s.count >= 3) {
+        body += tr("domain2.meas.rangePart", {
+          count: fmtNum(s.count), min: fmtNum(s.min, 1), max: fmtNum(s.max, 1), unit
+        }, ". Across **" + s.count + "** readings it ranged from " + fmtNum(s.min, 1) + " to " + fmtNum(s.max, 1) + unit);
+      }
       out.push(mkInsight("measurement", s.type,
-        s.type + ": " + fmtNum(s.latest.value, 1) + unit,
+        tr("domain2.meas.title", { type: typeLabel, value: fmtNum(s.latest.value, 1), unit },
+          typeLabel + ": " + fmtNum(s.latest.value, 1) + unit),
         body + ".",
         "info",
         { magnitude: Math.round(delta * 10) / 10 }));
@@ -1091,13 +1189,22 @@
       const gap = Math.round((parse(sorted[i]) - parse(sorted[i - 1])) / 86400000) - 1;
       if (gap > maxGap) { maxGap = gap; gapFrom = sorted[i - 1]; gapTo = sorted[i]; }
     }
+    const pctText = activePct < 1
+      ? tr("domain2.ins.lessThanOnePct", null, "less than 1%")
+      : fmtNum(Math.round(activePct)) + (isEn() ? "%" : " %");
+    const activeDaysPhrase = tr("domain2.count.activeDay", { count: sorted.length }, plural(sorted.length, "active day"));
+    const gap = maxGap > 0
+      ? tr("domain2.ins.frequency.gap", {
+          days: tr("domain2.count.day", { count: maxGap }, plural(maxGap, "day")),
+          from: shortDate(gapFrom), to: shortDate(gapTo)
+        }, ", with a longest break of **" + plural(maxGap, "day") + "** (" + shortDate(gapFrom) + " to " + shortDate(gapTo) + ")")
+      : "";
     out.push(mkInsight("consistency", "frequency",
-      "Trained on " + (activePct < 1 ? "less than 1%" : Math.round(activePct) + "%") + " of the year's days",
+      tr("domain2.ins.frequency.title", { pct: pctText }, "Trained on " + pctText + " of the year's days"),
       // (the denominator is the full calendar year, visible as "N of 365" in
       // the report's stat strip — even when the year is still in progress)
-      "**" + plural(sorted.length, "active day") + "** across " + year +
-        (maxGap > 0 ? ", with a longest break of **" + plural(maxGap, "day") +
-          "** (" + shortDate(gapFrom) + " to " + shortDate(gapTo) + ")" : "") + ".",
+      tr("domain2.ins.frequency.body", { activeDays: activeDaysPhrase, year, gap },
+        "**" + activeDaysPhrase + "** across " + year + gap + "."),
       activePct >= 25 ? "positive" : activePct >= 10 ? "neutral" : "warn"));
     // Longest run of consecutive days, with its date range, for the narrative.
     let best = { run: 0, from: null, to: null }, run = 0, runFrom = null, prevD = null;
@@ -1109,16 +1216,17 @@
     }
     if (best.run >= 3) {
       out.push(mkInsight("milestone", "streak",
-        "Longest streak: " + best.run + " days",
-        "Your best run of consecutive training days in " + year + " stretched from **" +
-          shortDate(best.from) + "** to **" + shortDate(best.to) + "**.",
+        tr("domain2.ins.longestStreak.title", { days: fmtNum(best.run) }, "Longest streak: " + best.run + " days"),
+        tr("domain2.ins.longestStreak.body", { year, from: shortDate(best.from), to: shortDate(best.to) },
+          "Your best run of consecutive training days in " + year + " stretched from **" +
+          shortDate(best.from) + "** to **" + shortDate(best.to) + "**."),
         "positive"));
     }
     const cur = streaks(workouts, todayISO()).current;
     if (cur >= 3) {
       out.push(mkInsight("consistency", "streak",
-        "Current streak: " + cur + " days",
-        "As of today you have trained **" + cur + "** days in a row.",
+        tr("domain2.ins.currentStreak.title", { days: fmtNum(cur) }, "Current streak: " + cur + " days"),
+        tr("domain2.ins.currentStreak.body", { days: fmtNum(cur) }, "As of today you have trained **" + cur + "** days in a row."),
         "positive"));
     }
     return out;
@@ -1147,15 +1255,36 @@
       const d = sorted[i].workouts - sorted[i - 1].workouts;
       if (d > 0 && (!bestMom || d > bestMom.delta)) bestMom = { delta: d, cur: sorted[i], prev: sorted[i - 1] };
     }
-    out.workouts = (best ? "Training peaked in **" + best.label + "** with **" + best.days + "** workout day" + (best.days === 1 ? "" : "s") + ". " : "") +
-      (quiet && quiet.label !== best.label
-        ? (isCurMonth(quiet) ? quiet.label + " has " + quiet.workouts + " workout" + (quiet.workouts === 1 ? "" : "s") + " so far this month. "
-          : "**" + quiet.label + "** had the fewest workouts (**" + quiet.workouts + "**). ")
-        : "") +
-      (bestMom ? "The biggest climb came between **" + bestMom.prev.label + "** and **" + bestMom.cur.label + "** (+" + bestMom.delta + " workouts)." : "");
-    out.calories = mostCal && mostCal.calories > 0 ? mostCal.label + " led in calories with **" + fmtNum(mostCal.calories) + " kcal**." : "";
-    out.duration = mostDur && mostDur.duration > 0 ? mostDur.label + " led in training time with **" + fmtDuration(mostDur.duration) + "**." :
-      withData.length ? "No training duration was recorded in " + year + "." : "";
+    const wParts = [];
+    if (best) {
+      const daysPhrase = tr("domain2.count.workoutDay", { count: best.days }, plural(best.days, "workout day"));
+      wParts.push(tr("domain2.captions.workouts.peak", { month: best.label, days: daysPhrase },
+        "Training peaked in **" + best.label + "** with **" + daysPhrase + "**."));
+    }
+    if (quiet && quiet.label !== best.label) {
+      if (isCurMonth(quiet)) {
+        const workoutsPhrase = tr("domain2.count.workout", { count: quiet.workouts }, plural(quiet.workouts, "workout"));
+        wParts.push(tr("domain2.captions.workouts.quietCurrent", { month: quiet.label, workouts: workoutsPhrase },
+          quiet.label + " has " + workoutsPhrase + " so far this month."));
+      } else {
+        wParts.push(tr("domain2.captions.workouts.quiet", { month: quiet.label, workouts: fmtNum(quiet.workouts) },
+          "**" + quiet.label + "** had the fewest workouts (**" + quiet.workouts + "**)."));
+      }
+    }
+    if (bestMom) {
+      wParts.push(tr("domain2.captions.workouts.climb", {
+        prev: bestMom.prev.label, cur: bestMom.cur.label, delta: fmtNum(bestMom.delta)
+      }, "The biggest climb came between **" + bestMom.prev.label + "** and **" + bestMom.cur.label + "** (+" + bestMom.delta + " workouts)."));
+    }
+    out.workouts = wParts.join(" ");
+    out.calories = mostCal && mostCal.calories > 0
+      ? tr("domain2.captions.calories", { month: mostCal.label, calories: fmtNum(mostCal.calories) },
+          mostCal.label + " led in calories with **" + fmtNum(mostCal.calories) + " kcal**.")
+      : "";
+    out.duration = mostDur && mostDur.duration > 0
+      ? tr("domain2.captions.duration", { month: mostDur.label, duration: fmtDuration(mostDur.duration) },
+          mostDur.label + " led in training time with **" + fmtDuration(mostDur.duration) + "**.")
+      : (withData.length ? tr("domain2.captions.noDuration", { year }, "No training duration was recorded in " + year + ".") : "");
     return out;
   }
 
@@ -1164,36 +1293,54 @@
     const ys = yearlyStats(workouts, year);
     const paras = [];
     if (ys.workouts <= 0) {
-      paras.push({ title: "No workouts recorded", body: "There is no workout data for " + year + ". This report covers only what you logged." });
+      paras.push({
+        title: tr("domain2.exec.noWorkouts.title", null, "No workouts recorded"),
+        body: tr("domain2.exec.noWorkouts.body", { year }, "There is no workout data for " + year + ". This report covers only what you logged.")
+      });
       return paras;
     }
     const perMonth = ys.monthsWithData ? Math.round(ys.workouts / ys.monthsWithData) : 0;
-    let s = "You completed **" + plural(ys.workouts, "workout") + "** across **" + plural(ys.days, "active day") +
-      "**, averaging **" + plural(perMonth, "workout") +
-      "** per active month" + (ys.monthsWithData < 12 ? " — training was concentrated in **" + ys.monthsWithData + " of 12 months**" : "") +
-      ". " + (ys.duration > 0 ? "Total training time reached **" + fmtDuration(ys.duration) + "** and you burned **" + fmtCal(ys.calories) + "**." : "You burned **" + fmtCal(ys.calories) + "** in total.");
-    paras.push({ title: "The year in numbers", body: s });
+    const workoutsPhrase = tr("domain2.count.workout", { count: ys.workouts }, plural(ys.workouts, "workout"));
+    const activeDaysPhrase = tr("domain2.count.activeDay", { count: ys.days }, plural(ys.days, "active day"));
+    const perMonthPhrase = tr("domain2.count.workout", { count: perMonth }, plural(perMonth, "workout"));
+    const concentration = ys.monthsWithData < 12
+      ? tr("domain2.exec.year.concentration", { months: fmtNum(ys.monthsWithData) }, " — training was concentrated in **" + ys.monthsWithData + " of 12 months**")
+      : "";
+    const energy = ys.duration > 0
+      ? tr("domain2.exec.year.energyWithDuration", { duration: fmtDuration(ys.duration), calories: fmtCal(ys.calories) },
+          "Total training time reached **" + fmtDuration(ys.duration) + "** and you burned **" + fmtCal(ys.calories) + "**.")
+      : tr("domain2.exec.year.energyOnly", { calories: fmtCal(ys.calories) }, "You burned **" + fmtCal(ys.calories) + "** in total.");
+    const s = tr("domain2.exec.year.body", {
+      workouts: workoutsPhrase, activeDays: activeDaysPhrase, perMonth: perMonthPhrase, concentration, energy
+    }, "You completed **" + workoutsPhrase + "** across **" + activeDaysPhrase + "**, averaging **" + perMonthPhrase +
+      "** per active month" + concentration + ". " + energy);
+    paras.push({ title: tr("domain2.exec.year.title", null, "The year in numbers"), body: s });
     if (compareYear && compareYear !== year) {
       const cmp = compareYears(workouts, year, compareYear);
       const p = cmp.totals.workouts;
       const pct = pctChange(p.a, p.b);
-      let c = "Compared with " + cmp.yearB + ", workout volume **" +
-        (pct == null ? (p.a > 0 ? "went from zero to " + p.a : "was unchanged") :
-          pct > 0 ? "rose " + Math.round(pct) + "%" : pct < 0 ? "fell " + Math.round(Math.abs(pct)) + "%" : "held steady") +
-        "** (" + p.b + " to " + p.a + " workouts).";
+      const change = pct == null
+        ? (p.a > 0 ? tr("domain2.exec.compare.fromZero", { a: fmtNum(p.a) }, "went from zero to " + p.a) : tr("domain2.exec.compare.unchanged", null, "was unchanged"))
+        : pct > 0 ? tr("domain2.exec.compare.rose", { pct: Math.round(pct) }, "rose " + Math.round(pct) + "%")
+        : pct < 0 ? tr("domain2.exec.compare.fell", { pct: Math.round(Math.abs(pct)) }, "fell " + Math.round(Math.abs(pct)) + "%")
+        : tr("domain2.exec.compare.steady", null, "held steady");
+      let c = tr("domain2.exec.compare.body", { yearB: cmp.yearB, change, b: fmtNum(p.b), a: fmtNum(p.a) },
+        "Compared with " + cmp.yearB + ", workout volume **" + change + "** (" + p.b + " to " + p.a + " workouts).");
       const ad = cmp.totals.duration.a && cmp.totals.workouts.a ? cmp.totals.duration.a / cmp.totals.workouts.a : null;
       const bd = cmp.totals.duration.b && cmp.totals.workouts.b ? cmp.totals.duration.b / cmp.totals.workouts.b : null;
       if (ad != null && bd != null) {
         const dp = pctChange(ad, bd);
         if (dp != null && Math.abs(dp) > 0.5) {
-          c += " Average session length **" + (dp > 0 ? "grew " : "shrank ") + Math.round(Math.abs(dp)) + "%**.";
+          c += dp > 0
+            ? tr("domain2.exec.compare.sessionGrew", { pct: Math.round(Math.abs(dp)) }, " Average session length **grew " + Math.round(Math.abs(dp)) + "%**.")
+            : tr("domain2.exec.compare.sessionShrank", { pct: Math.round(Math.abs(dp)) }, " Average session length **shrank " + Math.round(Math.abs(dp)) + "%**.");
         }
       }
-      paras.push({ title: "Year over year", body: c });
+      paras.push({ title: tr("domain2.exec.compare.title", null, "Year over year"), body: c });
     }
     const cons = consistencyInsights(workouts, year);
     if (cons.length) {
-      paras.push({ title: "Consistency", body: cons.map((i) => i.body).join(" ") });
+      paras.push({ title: tr("domain2.exec.consistency.title", null, "Consistency"), body: cons.map((i) => i.body).join(" ") });
     }
     return paras;
   }
@@ -1203,28 +1350,34 @@
     const out = [];
     const ys = yearlyStats(workouts, year);
     if (ys.workouts > 0) {
+      const workoutsPhrase = tr("domain2.count.workout", { count: ys.workouts }, plural(ys.workouts, "workout"));
+      const activeDaysPhrase = tr("domain2.count.activeDay", { count: ys.days }, plural(ys.days, "active day"));
       out.push(mkInsight("milestone", "workouts",
-        plural(ys.workouts, "workout") + " logged",
-        "Across **" + plural(ys.days, "active day") + "** in " + year + ".", "positive"));
+        tr("domain2.takeaways.workouts.title", { workouts: workoutsPhrase }, workoutsPhrase + " logged"),
+        tr("domain2.takeaways.workouts.body", { activeDays: activeDaysPhrase, year },
+          "Across **" + activeDaysPhrase + "** in " + year + "."), "positive"));
     }
     if (ys.bestMonth && ys.monthsWithData >= 2) {
+      const daysPhrase = tr("domain2.count.activeDay", { count: ys.bestMonth.days }, plural(ys.bestMonth.days, "active day"));
       out.push(mkInsight("peak", "activity",
-        "Peak month: " + ys.bestMonth.label,
-        "Your busiest month, with **" + ys.bestMonth.days + "** active days.", "positive"));
+        tr("domain2.takeaways.peak.title", { month: ys.bestMonth.label }, "Peak month: " + ys.bestMonth.label),
+        tr("domain2.takeaways.peak.body", { days: daysPhrase }, "Your busiest month, with **" + daysPhrase + "**."), "positive"));
     }
     if (ys.longestStreak >= 3) {
       out.push(mkInsight("milestone", "streak",
-        ys.longestStreak + "-day best streak",
-        "Your longest run of consecutive training days this year.", "positive"));
+        tr("domain2.takeaways.streak.title", { days: fmtNum(ys.longestStreak) }, ys.longestStreak + "-day best streak"),
+        tr("domain2.takeaways.streak.body", null, "Your longest run of consecutive training days this year."), "positive"));
     }
     if (compareYear && compareYear !== year) {
       const cmp = compareYears(workouts, year, compareYear);
       const p = cmp.totals.workouts;
       const pct = pctChange(p.a, p.b);
       if (pct != null && pct !== 0) {
+        const pctText = (pct > 0 ? "+" : "") + Math.round(pct) + (isEn() ? "%" : " %");
         out.push(mkInsight("comparison", "workouts",
-          (pct > 0 ? "+" : "") + Math.round(pct) + "% workouts vs " + cmp.yearB,
-          "Workout volume went from **" + p.b + "** to **" + p.a + "** sessions.",
+          tr("domain2.takeaways.compare.title", { pct: pctText, yearB: cmp.yearB }, pctText + " workouts vs " + cmp.yearB),
+          tr("domain2.takeaways.compare.body", { b: fmtNum(p.b), a: fmtNum(p.a) },
+            "Workout volume went from **" + p.b + "** to **" + p.a + "** sessions."),
           pct > 0 ? "positive" : "warn"));
       }
     }
@@ -1233,8 +1386,8 @@
     if (ys.monthsWithData >= 1 && ys.monthsWithData < 12) {
       const inactive = 12 - ys.monthsWithData;
       out.push(mkInsight("pattern", "opportunity",
-        inactive + " month" + (inactive === 1 ? "" : "s") + " with no training",
-        "Scheduling workouts in quieter months would raise consistency.", "warn"));
+        tr("domain2.takeaways.inactive.title", { count: inactive }, inactive + " month" + (inactive === 1 ? "" : "s") + " with no training"),
+        tr("domain2.takeaways.inactive.body", null, "Scheduling workouts in quieter months would raise consistency."), "warn"));
     }
     return out.slice(0, 7);
   }
@@ -1267,7 +1420,7 @@
       }
       const firstCell = cells.find((c) => c);
       weeks.push(cells);
-      monthAtWeek.push(firstCell ? { month: monthOf(firstCell.date), label: MONTHS_SHORT[monthOf(firstCell.date) - 1] } : null);
+      monthAtWeek.push(firstCell ? { month: monthOf(firstCell.date), label: monthShortName(monthOf(firstCell.date) - 1) } : null);
       guard++;
     }
     return { weeks, monthAtWeek };
@@ -1324,39 +1477,47 @@
 
   function fmtNum(n, dp = 0) {
     if (n == null || !isFinite(n)) return "—";
-    return Number(n).toLocaleString(undefined, { maximumFractionDigits: dp });
+    return formatNumber(Number(n), { maximumFractionDigits: dp });
   }
   function fmtDuration(min) {
     if (min == null || !isFinite(min)) return "—";
-    if (min < 60) return Math.round(min) + " min";
+    if (min < 60) return tr("domain2.duration.minutes", { value: Math.round(min) }, Math.round(min) + " min");
     const totalHours = Math.floor(min / 60);
     // Day-scale totals read better as days + hours (e.g. 143h 11m -> 5d 23h).
     // Minutes are dropped once days are present.
     if (totalHours >= 24) {
       const days = Math.floor(totalHours / 24);
       const hours = totalHours % 24;
-      return days + "d " + hours + "h";
+      return tr("domain2.duration.daysHours", { days, hours }, days + "d " + hours + "h");
     }
     const m = Math.round(min % 60);
-    return m ? totalHours + "h " + m + "m" : totalHours + "h";
+    return m
+      ? tr("domain2.duration.hoursMinutes", { hours: totalHours, minutes: m }, totalHours + "h " + m + "m")
+      : tr("domain2.duration.hours", { hours: totalHours }, totalHours + "h");
   }
   function fmtCal(n) {
     return fmtNum(n) + " kcal";
   }
   function fmtDelta(n) {
     const v = Math.round(n * 10) / 10;
-    return (v > 0 ? "+" : "") + v.toLocaleString(undefined, { maximumFractionDigits: 1 });
+    return (v > 0 ? "+" : "") + formatNumber(v, { maximumFractionDigits: 1 });
   }
   function prettyDate(iso) {
     const p = parse(iso);
-    return MONTHS_LONG[p.getMonth()] + " " + p.getDate() + ", " + p.getFullYear();
+    if (isEn()) return EN_MONTHS_LONG[p.getMonth()] + " " + p.getDate() + ", " + p.getFullYear();
+    const i = I();
+    if (i && typeof i.formatDate === "function") return i.formatDate(iso, { day: "numeric", month: "long", year: "numeric" });
+    return p.getDate() + " de " + monthLongName(p.getMonth()).toLowerCase() + " de " + p.getFullYear();
   }
   function shortDate(iso) {
     const p = parse(iso);
-    return MONTHS_SHORT[p.getMonth()] + " " + p.getDate();
+    if (isEn()) return EN_MONTHS_SHORT[p.getMonth()] + " " + p.getDate();
+    const i = I();
+    if (i && typeof i.formatDate === "function") return i.formatDate(iso, { day: "numeric", month: "short" });
+    return p.getDate() + " " + monthShortName(p.getMonth()).toLowerCase();
   }
   function weekdayName(iso) {
-    return ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][parse(iso).getDay()];
+    return weekdayLongName(parse(iso).getDay());
   }
 
   /** Days per backup-reminder unit, so "every 2 weeks" / "every 1 year" can be
@@ -1415,7 +1576,7 @@
     const activeDays = activeSet.size;
     const inactiveDays = Math.max(0, elapsedDays - activeDays);
 
-    const monthNames = MONTHS_SHORT;
+    const monthNames = EN_MONTHS_SHORT.map((_, i) => monthShortName(i));
     const months = [];
     for (let m = 1; m <= 12; m++) {
       const mStart = isoDate(year, m, 1);
@@ -1477,8 +1638,8 @@
 
     const startIdx = weekStartIndex(weekStartsOn);
     const order = Array.from({ length: 7 }, (_, i) => (startIdx + i) % 7);
-    const dayNamesByIdx = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-    const shortByIdx = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+    const dayNamesByIdx = EN_WEEKDAYS_LONG.map((_, i) => weekdayLongName(i));
+    const shortByIdx = EN_WEEKDAYS_SHORT.map((_, i) => weekdayShortName(i));
     const wCounts = Array(7).fill(0);
     const wActiveSets = Array.from({ length: 7 }, () => new Set());
     for (const w of inYear) {
@@ -1578,7 +1739,7 @@
       }
       return {
         month: i + 1,
-        label: MONTHS_SHORT[i],
+        label: monthShortName(i),
         workouts: mr.length,
         activeDays: new Set(mr.map((w) => w.date)).size,
         duration: mdCount ? mdSum : null,
@@ -1629,7 +1790,7 @@
       cumB.calories += b.months[i].calories || 0;
       months.push({
         m: i + 1,
-        label: MONTHS_SHORT[i],
+        label: monthShortName(i),
         a: { workouts: a.months[i].workouts, days: a.months[i].activeDays, duration: a.months[i].duration, calories: a.months[i].calories },
         b: { workouts: b.months[i].workouts, days: b.months[i].activeDays, duration: b.months[i].duration, calories: b.months[i].calories },
         cumA: { workouts: cumA.workouts, duration: cumA.duration, calories: cumA.calories },
@@ -1704,14 +1865,19 @@
     const leanMassKg = weightKg != null && bodyFat != null ? weightKg - fatMassKg : null;
     const waistToHeight = waistCm != null && heightCm != null && heightCm > 0 ? waistCm / heightCm : null;
     const missing = [];
-    if (weightKg == null) missing.push("weight");
-    if (heightCm == null) missing.push("height");
+    const missingCodes = [];
+    const addMissing = (code, fallback) => {
+      missingCodes.push(code);
+      missing.push(tr("domain2.comp.missing." + code, null, fallback));
+    };
+    if (weightKg == null) addMissing("weight", "weight");
+    if (heightCm == null) addMissing("height", "height");
     if (!sex) {
-      missing.push("sex (optional profile field; required only for a body-fat estimate)");
+      addMissing("sex", "sex (optional profile field; required only for a body-fat estimate)");
     } else {
-      if (neckCm == null) missing.push("neck circumference");
-      if (waistCm == null) missing.push("waist circumference");
-      if (needsHips && hipsCm == null) missing.push("hips circumference");
+      if (neckCm == null) addMissing("neck", "neck circumference");
+      if (waistCm == null) addMissing("waist", "waist circumference");
+      if (needsHips && hipsCm == null) addMissing("hips", "hips circumference");
     }
     return {
       weight: wRec ? { value: wRec.value, unit: wRec.unit, kg: weightKg, date: wRec.date } : null,
@@ -1725,13 +1891,15 @@
       leanMassKg,
       waistToHeight,
       missing,
+      missingCodes,
       isEstimate: true
     };
   }
 
   window.Focus = window.Focus || {};
   window.Focus.Stats = {
-    MONTHS_SHORT, MONTHS_LONG,
+    get MONTHS_SHORT() { return EN_MONTHS_SHORT.map((_, i) => monthShortName(i)); },
+    get MONTHS_LONG() { return EN_MONTHS_LONG.map((_, i) => monthLongName(i)); },
     parse, toISO, isoDate, addDays, todayISO, yearOf, monthOf, dayOf, dayOfYear, daysInMonth, weekdayOf,
     dayAggregates, workoutDays, streaks, weeklyStats, monthlyStats, yearlyStats, compareYears,
     validISODate,

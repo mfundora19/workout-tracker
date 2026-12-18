@@ -5,6 +5,32 @@
 (function () {
   "use strict";
 
+  const I = () => (typeof window !== "undefined" && window.Focus && window.Focus.I18n) || null;
+  function tr(key, params) {
+    const i = I();
+    return i ? i.t("pdf." + key, params) : key;
+  }
+  function countOf(kind, count) { return tr("count." + kind, { count }); }
+  function typeLabel(t) {
+    const i = I();
+    return i && typeof i.workoutTypeLabel === "function" ? i.workoutTypeLabel(t) : t;
+  }
+  function measLabel(t) {
+    const i = I();
+    return i && typeof i.measurementTypeLabel === "function" ? i.measurementTypeLabel(t) : t;
+  }
+  function num1(n) {
+    const i = I();
+    if (i && typeof i.formatNumber === "function") {
+      return i.formatNumber(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    }
+    return Number(n).toFixed(1);
+  }
+  function fmtPctInt(n) {
+    const i = I();
+    return i && typeof i.formatPercent === "function" ? i.formatPercent(Number(n) / 100, 0) : Math.round(Number(n)) + "%";
+  }
+
   function validNum(v) {
     if (v == null || v === "") return null;
     const n = Number(v);
@@ -61,41 +87,39 @@
       const through = analytics.isCurrentYear ? today : year + "-12-31";
       const cmp = S.compareYearsEquivalent(workouts, year, compareYear, through);
       cmp.insights = [];
-      const cmpRow = (metric, noun, fmt) => {
+      const cmpRow = (metric, nounKey, fmt) => {
         const r = cmp.totals[metric];
         if (!r || r.a == null || r.b == null || (r.a === 0 && r.b === 0)) return;
-        const pctText = r.pct == null ? "from zero" : (r.pct > 0 ? "+" : "") + Math.round(r.pct) + "%";
+        const noun = tr("comparison.noun." + nounKey);
+        const pctText = r.pct == null ? tr("comparison.fromZero") : (r.pct > 0 ? "+" : "") + fmtPctInt(Math.round(r.pct));
         addInsight(cmp.insights, "comparison", metric,
-          fmt(r.a) + " " + noun + " vs " + compareYear + " (" + pctText + ")",
-          noun.charAt(0).toUpperCase() + noun.slice(1) + " changed from **" + fmt(r.b) + "** in " + compareYear +
-            " to **" + fmt(r.a) + "** in " + year + " over the equivalent period.",
+          tr("comparison.item.title", { a: fmt(r.a), noun, year: compareYear, pct: pctText }),
+          tr("comparison.item.body", { a: fmt(r.a), b: fmt(r.b), noun, yearA: year, yearB: compareYear }),
           "info",
-          cmp.rangeA.start + " to " + cmp.rangeA.end);
+          tr("comparison.periodRange", { from: S.prettyDate(cmp.rangeA.start), to: S.prettyDate(cmp.rangeA.end) }));
       };
       cmpRow("workouts", "workouts", (v) => String(v));
-      cmpRow("days", "active days", (v) => String(v));
-      cmpRow("duration", "minutes of training", (v) => S.fmtNum(v));
+      cmpRow("days", "days", (v) => String(v));
+      cmpRow("duration", "duration", (v) => S.fmtNum(v));
       cmpRow("calories", "calories", (v) => S.fmtNum(v));
-      cmpRow("avgDuration", "minutes per recorded session", (v) => S.fmtNum(Math.round(v)));
-      cmpRow("avgCalories", "calories per recorded workout", (v) => S.fmtNum(Math.round(v)));
+      cmpRow("avgDuration", "avgDuration", (v) => S.fmtNum(Math.round(v)));
+      cmpRow("avgCalories", "avgCalories", (v) => S.fmtNum(Math.round(v)));
       const deltas = cmp.months
         .map((m) => ({ month: m.label, delta: m.a.workouts - m.b.workouts }))
         .filter((d) => d.delta !== 0)
         .sort((a, b) => b.delta - a.delta);
       if (deltas.length && deltas[0].delta > 0) {
         addInsight(cmp.insights, "trend", "month_driver",
-          "Largest monthly gain: " + deltas[0].month,
-          "**" + deltas[0].month + "** had the largest workout gain versus " + compareYear +
-            " (**+" + deltas[0].delta + "** sessions over the equivalent month).",
-          "info", cmp.rangeA.start + " to " + cmp.rangeA.end);
+          tr("comparison.gain.title", { month: deltas[0].month }),
+          tr("comparison.gain.body", { month: deltas[0].month, year: compareYear, delta: deltas[0].delta }),
+          "info", tr("comparison.periodRange", { from: S.prettyDate(cmp.rangeA.start), to: S.prettyDate(cmp.rangeA.end) }));
       }
       const last = deltas[deltas.length - 1];
       if (last && last.delta < 0) {
         addInsight(cmp.insights, "decline", "month_driver",
-          "Largest monthly gap: " + last.month,
-          "**" + last.month + "** was **" + Math.abs(last.delta) + "** session" + (Math.abs(last.delta) === 1 ? "" : "s") +
-            " behind " + compareYear + " over the equivalent month.",
-          "info", cmp.rangeA.start + " to " + cmp.rangeA.end);
+          tr("comparison.gap.title", { month: last.month }),
+          tr("comparison.gap.body", { month: last.month, count: Math.abs(last.delta), year: compareYear }),
+          "info", tr("comparison.periodRange", { from: S.prettyDate(cmp.rangeA.start), to: S.prettyDate(cmp.rangeA.end) }));
       }
       comparison = {
         yearA: year,
@@ -171,135 +195,173 @@
 
     // Deterministic narrative paragraphs grounded in the model.
     const execParagraphs = [];
+    const rateText = (r) => (r == null ? "—" : (r < 1 ? tr("rate.lessThan1") : fmtPctInt(Math.round(r))));
     if (hasWorkouts) {
-      let p = "You completed **" + analytics.workouts + " workout" + (analytics.workouts === 1 ? "" : "s") +
-        "** across **" + analytics.activeDays + " active day" + (analytics.activeDays === 1 ? "" : "s") + "**" +
-        (analytics.elapsedDays > 0 ? " in " + analytics.elapsedDays + " elapsed days" : "") + ".";
+      let p = tr("exec.p1", {
+        workouts: countOf("workouts", analytics.workouts),
+        activeDays: countOf("activeDays", analytics.activeDays),
+        elapsed: analytics.elapsedDays > 0 ? tr("exec.p1.elapsed", { days: countOf("elapsedDays", analytics.elapsedDays) }) : ""
+      });
       if (analytics.duration.total != null) {
-        p += " Recorded training time reached **" + S.fmtDuration(analytics.duration.total) + "** across " +
-          analytics.duration.recorded + " of " + analytics.workouts + " sessions with a valid duration.";
+        p += tr("exec.duration", {
+          duration: S.fmtDuration(analytics.duration.total),
+          recorded: analytics.duration.recorded,
+          workouts: analytics.workouts
+        });
       } else {
-        p += " No valid training durations were recorded for " + year + ".";
+        p += tr("exec.duration.none", { year });
       }
       if (analytics.calories.total != null) {
-        p += " Recorded calories totalled **" + S.fmtNum(analytics.calories.total) + " kcal** across " +
-          analytics.calories.recorded + " of " + analytics.workouts + " sessions with a valid calorie value.";
+        p += tr("exec.calories", {
+          calories: S.fmtNum(analytics.calories.total),
+          recorded: analytics.calories.recorded,
+          workouts: analytics.workouts
+        });
       } else {
-        p += " No valid calorie values were recorded for " + year + ".";
+        p += tr("exec.calories.none", { year });
       }
-      execParagraphs.push({ title: "The year in numbers", body: p });
+      execParagraphs.push({ title: tr("exec.year.title"), body: p });
 
-      let c = "You trained on **" + (analytics.activeRate == null ? "—" : (analytics.activeRate < 1 ? "less than 1%" : Math.round(analytics.activeRate) + "%")) +
-        "** of the elapsed days" + (analytics.isCurrentYear ? " through " + S.prettyDate(today) : "") +
-        ", averaging **" + (analytics.avgSessionsPerWeek == null ? "—" : analytics.avgSessionsPerWeek.toFixed(1)) +
-        " sessions per week**.";
-      if (analytics.longestStreak >= 2) c += " Your longest run of consecutive training days was **" + analytics.longestStreak + " days**.";
+      let c = tr("exec.consistency", {
+        rate: rateText(analytics.activeRate),
+        through: analytics.isCurrentYear ? tr("exec.consistency.through", { date: S.prettyDate(today) }) : "",
+        avg: analytics.avgSessionsPerWeek == null ? "—" : num1(analytics.avgSessionsPerWeek)
+      });
+      if (analytics.longestStreak >= 2) c += tr("exec.consistency.streak", { days: countOf("days", analytics.longestStreak) });
       if (analytics.mostActiveWeekday) {
-        c += " **" + analytics.mostActiveWeekday.day + "** was the weekday with the most sessions (**" + analytics.mostActiveWeekday.workouts + "**).";
+        c += tr("exec.consistency.weekday", { day: analytics.mostActiveWeekday.day, workouts: analytics.mostActiveWeekday.workouts });
       }
-      execParagraphs.push({ title: "Consistency", body: c });
+      execParagraphs.push({ title: tr("exec.consistency.title"), body: c });
     }
     if (comparison) {
       const r = comparison.totals.workouts;
-      let text = "Compared with **" + compareYear + "** over equivalent periods (" + comparison.rangeLabelA +
-        " vs " + comparison.rangeLabelB + "), workout volume was **" + r.a + " vs " + r.b + "**";
+      let text = tr("exec.compare.body", {
+        yearB: compareYear,
+        rangeA: comparison.rangeLabelA,
+        rangeB: comparison.rangeLabelB,
+        a: S.fmtNum(r.a),
+        b: S.fmtNum(r.b)
+      });
       if (r.diff != null && r.diff !== 0) {
-        text += " (" + (r.pct == null ? (r.diff > 0 ? "+" : "") + r.diff + " sessions" : (r.pct > 0 ? "+" : "") + Math.round(r.pct) + "%") + ")";
+        if (r.pct == null) {
+          text += tr("exec.compare.diffSessions", {
+            count: Math.abs(r.diff),
+            value: (r.diff > 0 ? "+" : "-") + S.fmtNum(Math.abs(r.diff))
+          });
+        } else {
+          text += tr("exec.compare.diffPct", { value: (r.pct > 0 ? "+" : "") + fmtPctInt(Math.round(r.pct)) });
+        }
       }
       text += ".";
-      if (comparison.equivalentPeriod) {
-        text += " The year-to-date window is compared with the same elapsed window in " + compareYear + ", not the full previous year.";
-      }
-      execParagraphs.push({ title: "Year over year", body: text });
+      if (comparison.equivalentPeriod) text += tr("exec.compare.ytd", { yearB: compareYear });
+      execParagraphs.push({ title: tr("exec.compare.title"), body: text });
     }
     if (hasMeasurements) {
-      let m = "You recorded **" + measurementYearRecords.length + " body measurement" + (measurementYearRecords.length === 1 ? "" : "s") +
-        "** across **" + normalizedMeasurements.length + " measurement type" + (normalizedMeasurements.length === 1 ? "" : "s") + "**.";
+      let m = tr("exec.measure", {
+        measurements: countOf("bodyMeasurements", measurementYearRecords.length),
+        types: countOf("measurementTypes", normalizedMeasurements.length)
+      });
       if (measurementSeries.length) {
-        m += " **" + measurementSeries.length + " type" + (measurementSeries.length === 1 ? "" : "s") + "** had at least two valid readings and can be charted as a trend.";
+        m += tr("exec.measure.trend", { types: countOf("measurementTypes", measurementSeries.length) });
       } else {
-        m += " No type had two valid readings, so measurement trends are not charted.";
+        m += tr("exec.measure.noTrend");
       }
       if (excludedMeasurementCount > 0) {
-        m += " **" + excludedMeasurementCount + "** reading" + (excludedMeasurementCount === 1 ? "" : "s") + " with an incompatible or invalid unit/value were excluded from comparison.";
+        m += tr("exec.measure.excluded", { count: excludedMeasurementCount });
       }
-      execParagraphs.push({ title: "Body measurements", body: m });
+      execParagraphs.push({ title: tr("exec.measure.title"), body: m });
     }
 
     // Key insights (deterministic, evidence-based).
     const insights = [];
-    const periodLabel = analytics.isCurrentYear ? "Jan 1 – " + S.prettyDate(today) + ", " + year : "Jan 1 – Dec 31, " + year;
+    const periodLabel = tr("period.range", {
+      from: S.shortDate(year + "-01-01"),
+      to: analytics.isCurrentYear ? S.shortDate(today) : S.shortDate(year + "-12-31"),
+      year
+    });
     if (hasWorkouts) {
       addInsight(insights, "volume", "workouts",
-        analytics.workouts + " workout" + (analytics.workouts === 1 ? "" : "s") + " across " + analytics.activeDays + " active day" + (analytics.activeDays === 1 ? "" : "s"),
-        "Recorded sessions cover **" + analytics.activeDays + "** calendar day" + (analytics.activeDays === 1 ? "" : "s") +
-          " and **" + analytics.monthsWithActivity + "** month" + (analytics.monthsWithActivity === 1 ? "" : "s") + ".",
+        tr("insight.volume.title", { workouts: countOf("workouts", analytics.workouts), activeDays: countOf("activeDays", analytics.activeDays) }),
+        tr("insight.volume.body", { days: countOf("calendarDays", analytics.activeDays), months: countOf("months", analytics.monthsWithActivity) }),
         "neutral", periodLabel);
       if (analytics.activeRate != null) {
         addInsight(insights, "consistency", "activity_rate",
-          "Trained on " + (analytics.activeRate < 1 ? "less than 1%" : Math.round(analytics.activeRate) + "%") + " of elapsed days",
-          "**" + analytics.activeDays + " active day" + (analytics.activeDays === 1 ? "" : "s") + "** out of **" + analytics.elapsedDays +
-            " elapsed days**" + (analytics.isCurrentYear ? " through " + S.prettyDate(today) : "") + ".",
+          tr("insight.rate.title", { rate: rateText(analytics.activeRate) }),
+          tr("insight.rate.body", {
+            activeDays: countOf("activeDays", analytics.activeDays),
+            elapsedDays: countOf("elapsedDays", analytics.elapsedDays),
+            through: analytics.isCurrentYear ? tr("insight.rate.through", { date: S.prettyDate(today) }) : ""
+          }),
           "info", periodLabel);
       }
       if (analytics.avgSessionsPerWeek != null) {
         addInsight(insights, "consistency", "frequency",
-          "Training frequency: " + analytics.avgSessionsPerWeek.toFixed(1) + " sessions per week",
-          "Average over the elapsed period: **" + analytics.workouts + " sessions** divided by **" +
-            (analytics.elapsedDays / 7).toFixed(1) + " elapsed weeks**.",
+          tr("insight.freq.title", { avg: num1(analytics.avgSessionsPerWeek) }),
+          tr("insight.freq.body", { workouts: countOf("sessions", analytics.workouts), weeks: num1(analytics.elapsedDays / 7) }),
           "info", periodLabel);
       }
       if (busiestMonth && analytics.monthsWithActivity >= 2) {
         addInsight(insights, "peak", "month",
-          "Busiest month: " + busiestMonth.label,
-          "**" + busiestMonth.label + "** had **" + busiestMonth.workouts + " workout" + (busiestMonth.workouts === 1 ? "" : "s") +
-            "** across **" + busiestMonth.activeDays + " active day" + (busiestMonth.activeDays === 1 ? "" : "s") + "**.",
-          "positive", year + " completed months");
+          tr("insight.peak.title", { month: busiestMonth.label }),
+          tr("insight.peak.body", {
+            month: busiestMonth.label,
+            workouts: countOf("workouts", busiestMonth.workouts),
+            activeDays: countOf("activeDays", busiestMonth.activeDays)
+          }),
+          "positive", tr("period.completedMonths", { year }));
       }
       if (analytics.mostActiveWeekday) {
         addInsight(insights, "pattern", "weekday",
-          "Most active weekday: " + analytics.mostActiveWeekday.day,
-          "**" + analytics.mostActiveWeekday.day + "** logged **" + analytics.mostActiveWeekday.workouts + " session" +
-            (analytics.mostActiveWeekday.workouts === 1 ? "" : "s") + "** across **" + analytics.mostActiveWeekday.activeDays +
-            " active day" + (analytics.mostActiveWeekday.activeDays === 1 ? "" : "s") + "**.",
+          tr("insight.weekday.title", { day: analytics.mostActiveWeekday.day }),
+          tr("insight.weekday.body", {
+            day: analytics.mostActiveWeekday.day,
+            sessions: countOf("sessions", analytics.mostActiveWeekday.workouts),
+            activeDays: countOf("activeDays", analytics.mostActiveWeekday.activeDays)
+          }),
           "accent", periodLabel);
       }
       if (analytics.duration.longest) {
         addInsight(insights, "peak", "duration",
-          "Longest recorded session: " + S.fmtDuration(analytics.duration.longest.value),
-          "On **" + S.prettyDate(analytics.duration.longest.date) + "**" +
-            (analytics.duration.longest.type ? " (" + analytics.duration.longest.type + ")" : "") + ".",
+          tr("insight.duration.title", { duration: S.fmtDuration(analytics.duration.longest.value) }),
+          tr("insight.duration.body", {
+            date: S.prettyDate(analytics.duration.longest.date),
+            type: analytics.duration.longest.type ? tr("insight.duration.type", { type: typeLabel(analytics.duration.longest.type) }) : ""
+          }),
           "neutral", periodLabel);
       }
       if (analytics.longestStreak >= 2) {
         addInsight(insights, "milestone", "streak",
-          "Longest streak: " + analytics.longestStreak + " day" + (analytics.longestStreak === 1 ? "" : "s"),
-          "Consecutive calendar days with at least one workout inside " + year + ".",
+          tr("insight.streak.title", { days: countOf("days", analytics.longestStreak) }),
+          tr("insight.streak.body", { year }),
           "positive", periodLabel);
       }
       if (analytics.isCurrentYear && analytics.currentStreak != null && analytics.currentStreak >= 2) {
         addInsight(insights, "consistency", "current_streak",
-          "Current streak: " + analytics.currentStreak + " day" + (analytics.currentStreak === 1 ? "" : "s"),
-          "Consecutive workout days ending **" + S.prettyDate(today) + "** (today may still be empty only if yesterday kept the streak alive).",
-          "positive", "As of " + S.prettyDate(today));
+          tr("insight.currentStreak.title", { days: countOf("days", analytics.currentStreak) }),
+          tr("insight.currentStreak.body", { date: S.prettyDate(today) }),
+          "positive", tr("period.asOf", { date: S.prettyDate(today) }));
       }
       const missingDuration = analytics.duration.missing;
       const missingCalories = analytics.calories.missing;
       if (missingDuration > 0 || missingCalories > 0) {
         const parts = [];
-        if (missingDuration > 0) parts.push("**" + missingDuration + "** workout" + (missingDuration === 1 ? "" : "s") + " had no valid duration");
-        if (missingCalories > 0) parts.push("**" + missingCalories + "** workout" + (missingCalories === 1 ? "" : "s") + " had no valid calorie value");
+        if (missingDuration > 0) parts.push(tr("insight.coverage.part.duration", { count: missingDuration }));
+        if (missingCalories > 0) parts.push(tr("insight.coverage.part.calories", { count: missingCalories }));
         addInsight(insights, "data_quality", "coverage",
-          "Optional fields were not complete for every session",
-          parts.join("; ") + ". Averages use only recorded values; missing fields are not treated as zero.",
+          tr("insight.coverage.title"),
+          tr("insight.coverage.body", { parts: parts.join("; ") }),
           "warning", periodLabel);
       }
       const mostType = topTypes.slice().sort((a, b) => b.value - a.value)[0];
       if (mostType) {
         addInsight(insights, "pattern", "type",
-          "Most frequent training type: " + mostType.label,
-          "**" + mostType.value + "** of **" + mentionTotal + "** type mentions (**" + Math.round(mostType.pct) + "%**) across **" +
-            analytics.workouts + "** workouts. Each workout counts once per type it was tagged with.",
+          tr("insight.type.title", { type: typeLabel(mostType.label) }),
+          tr("insight.type.body", {
+            value: mostType.value,
+            total: mentionTotal,
+            pct: fmtPctInt(Math.round(mostType.pct)),
+            workouts: analytics.workouts
+          }),
           "accent", periodLabel);
       }
     }
@@ -311,8 +373,8 @@
       measIns.forEach((i) => addInsight(insights, "measurement", i.metric, i.title, i.body, i.tone || "neutral", year));
       if (excludedMeasurementCount > 0) {
         addInsight(insights, "data_quality", "measurement_units",
-          excludedMeasurementCount + " measurement reading" + (excludedMeasurementCount === 1 ? " was" : "s were") + " excluded",
-          "Only readings with a valid value and compatible unit are compared. Compatible units are converted to the latest reading's unit first.",
+          tr("insight.excluded.title", { count: excludedMeasurementCount }),
+          tr("insight.excluded.body"),
           "warning", year);
       }
     }
@@ -321,81 +383,81 @@
     }
     if (!hasData) {
       addInsight(insights, "data_quality", "empty",
-        "No records in " + year,
-        "No valid workouts or body measurements were found for the selected reporting period.",
-        "neutral", "Jan 1 – Dec 31, " + year);
+        tr("insight.empty.title", { year }),
+        tr("insight.empty.body"),
+        "neutral", tr("insight.empty.period", { year }));
     }
 
     // Cover headline metrics: only valid, non-duplicated, meaningful values.
     const coverStats = [];
     if (hasWorkouts) {
-      coverStats.push({ label: "Workouts", value: S.fmtNum(analytics.workouts), unit: "sessions" });
-      coverStats.push({ label: "Active days", value: S.fmtNum(analytics.activeDays), unit: "days" });
+      coverStats.push({ label: tr("cover.workouts.label"), value: S.fmtNum(analytics.workouts), unit: tr("unit.sessions", { count: analytics.workouts }) });
+      coverStats.push({ label: tr("cover.activeDays.label"), value: S.fmtNum(analytics.activeDays), unit: tr("unit.days", { count: analytics.activeDays }) });
       if (analytics.duration.total != null) {
-        coverStats.push({ label: "Training time", value: S.fmtDuration(analytics.duration.total), unit: "" });
+        coverStats.push({ label: tr("cover.trainingTime.label"), value: S.fmtDuration(analytics.duration.total), unit: "" });
       }
       if (analytics.calories.total != null) {
-        coverStats.push({ label: "Recorded calories", value: S.fmtNum(analytics.calories.total), unit: "kcal" });
+        coverStats.push({ label: tr("cover.calories.label"), value: S.fmtNum(analytics.calories.total), unit: tr("unit.kcal") });
       }
       if (coverStats.length < 4) {
-        coverStats.push({ label: "Longest streak", value: String(analytics.longestStreak), unit: analytics.longestStreak === 1 ? "day" : "days" });
+        coverStats.push({ label: tr("cover.longestStreak.label"), value: String(analytics.longestStreak), unit: tr("unit.days", { count: analytics.longestStreak }) });
       }
       if (coverStats.length < 4 && analytics.avgSessionsPerWeek != null) {
-        coverStats.push({ label: "Avg sessions / week", value: analytics.avgSessionsPerWeek.toFixed(1), unit: "/ week" });
+        coverStats.push({ label: tr("cover.avgSessions.label"), value: num1(analytics.avgSessionsPerWeek), unit: tr("unit.week") });
       }
     } else if (hasMeasurements) {
-      coverStats.push({ label: "Measurement readings", value: S.fmtNum(measurementYearRecords.length), unit: "records" });
-      coverStats.push({ label: "Measurement types", value: S.fmtNum(normalizedMeasurements.length), unit: "types" });
+      coverStats.push({ label: tr("cover.measureReadings.label"), value: S.fmtNum(measurementYearRecords.length), unit: tr("unit.records", { count: measurementYearRecords.length }) });
+      coverStats.push({ label: tr("cover.measureTypes.label"), value: S.fmtNum(normalizedMeasurements.length), unit: tr("unit.types", { count: normalizedMeasurements.length }) });
       if (measurementSeries[0]) {
-        coverStats.push({ label: "Latest " + measurementSeries[0].type, value: S.fmtNum(measurementSeries[0].latest.value, 1), unit: measurementSeries[0].unit || "" });
+        coverStats.push({ label: tr("cover.latestType.label", { type: measLabel(measurementSeries[0].type) }), value: S.fmtNum(measurementSeries[0].latest.value, 1), unit: measurementSeries[0].unit || "" });
       }
     }
 
     const monthly = analytics.months.map((m) => Object.assign({}, m));
     const overviewKpis = [];
     if (hasWorkouts) {
-      overviewKpis.push({ label: "Workouts", value: S.fmtNum(analytics.workouts), unit: "sessions", detail: analytics.activeDays + " active days", tone: "accent" });
-      overviewKpis.push({ label: "Active days", value: S.fmtNum(analytics.activeDays), unit: "days", detail: "of " + analytics.elapsedDays + " elapsed days", tone: "info" });
+      overviewKpis.push({ label: tr("kpi.workouts.label"), value: S.fmtNum(analytics.workouts), unit: tr("unit.sessions", { count: analytics.workouts }), detail: countOf("activeDays", analytics.activeDays), tone: "accent" });
+      overviewKpis.push({ label: tr("kpi.activeDays.label"), value: S.fmtNum(analytics.activeDays), unit: tr("unit.days", { count: analytics.activeDays }), detail: tr("kpi.activeDays.detail", { elapsed: countOf("elapsedDays", analytics.elapsedDays) }), tone: "info" });
       overviewKpis.push({
-        label: "Training time",
+        label: tr("kpi.trainingTime.label"),
         value: analytics.duration.total != null ? S.fmtDuration(analytics.duration.total) : "—",
         unit: "",
-        detail: analytics.duration.total != null ? analytics.duration.recorded + " of " + analytics.workouts + " sessions recorded" : "No duration recorded",
+        detail: analytics.duration.total != null ? tr("kpi.trainingTime.detail", { recorded: analytics.duration.recorded, workouts: analytics.workouts }) : tr("kpi.trainingTime.none"),
         tone: "accent2"
       });
       overviewKpis.push({
-        label: "Recorded calories",
+        label: tr("kpi.calories.label"),
         value: analytics.calories.total != null ? S.fmtNum(analytics.calories.total) : "—",
-        unit: analytics.calories.total != null ? "kcal" : "",
-        detail: analytics.calories.total != null ? analytics.calories.recorded + " of " + analytics.workouts + " workouts recorded" : "No calories recorded",
+        unit: analytics.calories.total != null ? tr("unit.kcal") : "",
+        detail: analytics.calories.total != null ? tr("kpi.calories.detail", { recorded: analytics.calories.recorded, workouts: analytics.workouts }) : tr("kpi.calories.none"),
         tone: "accent2"
       });
       overviewKpis.push({
-        label: "Avg duration / session",
+        label: tr("kpi.avgDuration.label"),
         value: analytics.duration.avg != null ? S.fmtDuration(analytics.duration.avg) : "—",
         unit: "",
-        detail: "over sessions with valid duration",
+        detail: tr("kpi.avgDuration.detail"),
         tone: "accent2"
       });
       overviewKpis.push({
-        label: "Avg calories / workout",
+        label: tr("kpi.avgCalories.label"),
         value: analytics.calories.avg != null ? S.fmtNum(Math.round(analytics.calories.avg)) : "—",
-        unit: analytics.calories.avg != null ? "kcal" : "",
-        detail: "over workouts with valid calories",
+        unit: analytics.calories.avg != null ? tr("unit.kcal") : "",
+        detail: tr("kpi.avgCalories.detail"),
         tone: "info"
       });
       overviewKpis.push({
-        label: "Avg sessions / week",
-        value: analytics.avgSessionsPerWeek != null ? analytics.avgSessionsPerWeek.toFixed(1) : "—",
-        unit: analytics.avgSessionsPerWeek != null ? "/ week" : "",
-        detail: "over the elapsed period",
+        label: tr("kpi.avgSessions.label"),
+        value: analytics.avgSessionsPerWeek != null ? num1(analytics.avgSessionsPerWeek) : "—",
+        unit: analytics.avgSessionsPerWeek != null ? tr("unit.week") : "",
+        detail: tr("kpi.avgSessions.detail"),
         tone: "info"
       });
       overviewKpis.push({
-        label: "Longest streak",
+        label: tr("kpi.longestStreak.label"),
         value: String(analytics.longestStreak),
-        unit: analytics.longestStreak === 1 ? "day" : "days",
-        detail: "consecutive workout days",
+        unit: tr("unit.days", { count: analytics.longestStreak }),
+        detail: tr("kpi.longestStreak.detail"),
         tone: "positive"
       });
     }
@@ -423,30 +485,30 @@
         num += 1;
         sections.push({ key, number: String(num).padStart(2, "0"), title, subtitle });
       };
-      addSec("overview", "Executive Overview", "A concise summary of the reporting period");
-      if (hasWorkouts) addSec("training", "Training Performance", "Volume, frequency, duration, calories and training mix");
-      if (hasWorkouts) addSec("monthly", "Monthly Performance", "Month-by-month activity, consistency and field coverage");
-      if (hasWorkouts) addSec("consistency", "Consistency & Activity Patterns", "Calendar heatmap, streaks and weekday distribution");
-      if (hasMeasurements) addSec("body", "Body Progress", "Normalized measurement trends and composition snapshot");
-      if (comparison) addSec("comparison", "Year-over-Year Comparison", "Equivalent-period comparison with " + compareYear);
-      addSec("insights", "Key Insights & Takeaways", "Evidence-based observations from the recorded data");
-      if (workoutLog) addSec("log", "Detailed Workout Log", "Chronological session history — personal notes excluded");
-      addSec("methodology", "Methodology & Data Quality", "Definitions, data coverage and how to read the report");
+      addSec("overview", tr("section.overview.title"), tr("section.overview.subtitle"));
+      if (hasWorkouts) addSec("training", tr("section.training.title"), tr("section.training.subtitle"));
+      if (hasWorkouts) addSec("monthly", tr("section.monthly.title"), tr("section.monthly.subtitle"));
+      if (hasWorkouts) addSec("consistency", tr("section.consistency.title"), tr("section.consistency.subtitle"));
+      if (hasMeasurements) addSec("body", tr("section.body.title"), tr("section.body.subtitle"));
+      if (comparison) addSec("comparison", tr("section.comparison.title"), tr("section.comparison.subtitle", { year: compareYear }));
+      addSec("insights", tr("section.insights.title"), tr("section.insights.subtitle"));
+      if (workoutLog) addSec("log", tr("section.log.title"), tr("section.log.subtitle"));
+      addSec("methodology", tr("section.methodology.title"), tr("section.methodology.subtitle"));
     } else {
       sections.push({
         key: "methodology",
         number: "01",
-        title: "About This Report",
-        subtitle: "No records were found for the selected reporting period"
+        title: tr("section.about.title"),
+        subtitle: tr("section.about.subtitle")
       });
     }
 
-    const periodEndLabel = analytics.isCurrentYear ? S.prettyDate(today) : "December 31, " + year;
-    const periodStartLabel = "January 1, " + year;
+    const periodEndLabel = analytics.isCurrentYear ? S.prettyDate(today) : S.prettyDate(year + "-12-31");
+    const periodStartLabel = S.prettyDate(year + "-01-01");
     const report = {
       metadata: {
         brand: "FOCUS",
-        title: "Annual Performance Report",
+        title: tr("meta.title"),
         year,
         compareYear,
         generatedISO: today,
@@ -463,7 +525,7 @@
         hasMeasurements,
         includeWorkoutLog: !!workoutLog,
         engine: "pdfmake " + (Focus.PdfLoader ? Focus.PdfLoader.VERSION : "0.3.16"),
-        description: "A locally generated annual fitness report built from recorded workouts, measurements and derived statistics."
+        description: tr("meta.description")
       },
       overview: {
         analytics,
@@ -516,7 +578,7 @@
       methodology: {
         periodLabel: periodStartLabel + " – " + periodEndLabel,
         generatedLabel: S.prettyDate(today),
-        weekStartsOn: weekStartsOn === "sunday" ? "Sunday" : "Monday",
+        weekStartsOn: tr(weekStartsOn === "sunday" ? "meta.weekStart.sunday" : "meta.weekStart.monday"),
         elapsedDays: analytics.elapsedDays,
         workouts: analytics.workouts,
         durationCoverage: analytics.duration.coveragePct,

@@ -18,6 +18,21 @@
   const UI = () => Focus.UI;
   const esc = Focus.UI.esc;
   const ICONS = Focus.UI.ICONS;
+  const I = () => window.Focus && window.Focus.I18n;
+  const tr = (key, params) => {
+    const i = I();
+    return i && typeof i.t === "function" ? i.t(key, params) : key;
+  };
+  const typeLabel = (value) => {
+    const i = I();
+    return i && typeof i.measurementTypeLabel === "function" ? i.measurementTypeLabel(value) : value;
+  };
+  const fmtDisplay = (n, opts) => {
+    const i = I();
+    if (i && typeof i.formatNumber === "function") return i.formatNumber(n, opts);
+    const fixed = Number(n).toFixed(opts && opts.maximumFractionDigits != null ? opts.maximumFractionDigits : 2);
+    return fixed.replace(/\.?0+$/, "");
+  };
 
   /* =====================================================================
    * TOOLS (BMI calculator + TDEE calculator + weight converter)
@@ -27,9 +42,9 @@
   const G_PER_OZ = 28.349523125;
 
   const TOOLS_TABS = [
-    ["bmi", "BMI & Body Fat"],
-    ["tdee", "TDEE Calculator"],
-    ["conv", "Weight Converter"]
+    ["bmi", "views2.tools.tab.bmi"],
+    ["tdee", "views2.tools.tab.tdee"],
+    ["conv", "views2.tools.tab.conv"]
   ];
 
   /* Per-panel drafts: raw user input that survives tab switches and full
@@ -169,9 +184,9 @@
       ? (v <= 13 ? 0 : v <= 16 ? 1 : v <= 20 ? 2 : v <= 24 ? 3 : v <= 31 ? 4 : v <= 37 ? 5 : 6)
       : (v <= 5 ? 0 : v <= 10 ? 1 : v <= 13 ? 2 : v <= 17 ? 3 : v <= 24 ? 4 : v <= 30 ? 5 : 6);
     openInfoPop(anchor, `
-      <b>Body-fat reference ranges — ${sex === "female" ? "women" : "men"}</b>
+      <b>${esc(tr(sex === "female" ? "views2.tools.bfPop.titleFemale" : "views2.tools.bfPop.titleMale"))}</b>
       ${compInfoRows(ranges, active)}
-      <p>${active >= 0 ? "Your range is marked. " : ""}U.S. Navy circumference method · estimates, not a medical diagnosis.</p>`);
+      <p>${active >= 0 ? esc(tr("views2.tools.bfPop.marked")) + " " : ""}${esc(tr("views2.tools.bfPop.note"))}</p>`);
   }
 
   /** Reference-range rows sharing the body-fat popover look; the row matching
@@ -185,20 +200,20 @@
     // Full WHO bands — the same 8 categories the app uses to label your BMI,
     // so the popover explains the exact label you see (not a collapsed set).
     const rows = [
-      { label: "Severe thinness", range: "below 16" },
-      { label: "Moderate thinness", range: "16 – 17" },
-      { label: "Mild thinness", range: "17 – 18.5" },
-      { label: "Normal weight", range: "18.5 – 25" },
-      { label: "Overweight", range: "25 – 30" },
-      { label: "Obesity class I", range: "30 – 35" },
-      { label: "Obesity class II", range: "35 – 40" },
-      { label: "Obesity class III", range: "40 and above" }
+      { label: tr("views2.tools.bmiPop.severeThinness"), range: tr("views2.tools.bmiPop.range.below16") },
+      { label: tr("views2.tools.bmiPop.moderateThinness"), range: tr("views2.tools.bmiPop.range.16_17") },
+      { label: tr("views2.tools.bmiPop.mildThinness"), range: tr("views2.tools.bmiPop.range.17_18_5") },
+      { label: tr("views2.tools.bmiPop.normalWeight"), range: tr("views2.tools.bmiPop.range.18_5_25") },
+      { label: tr("views2.tools.bmiPop.overweight"), range: tr("views2.tools.bmiPop.range.25_30") },
+      { label: tr("views2.tools.bmiPop.obesity1"), range: tr("views2.tools.bmiPop.range.30_35") },
+      { label: tr("views2.tools.bmiPop.obesity2"), range: tr("views2.tools.bmiPop.range.35_40") },
+      { label: tr("views2.tools.bmiPop.obesity3"), range: tr("views2.tools.bmiPop.range.40plus") }
     ];
     const active = !(v > 0) ? -1 : v < 16 ? 0 : v < 17 ? 1 : v < 18.5 ? 2 : v < 25 ? 3 : v < 30 ? 4 : v < 35 ? 5 : v < 40 ? 6 : 7;
     openInfoPop(anchor, `
-      <b>BMI reference ranges (WHO)</b>
+      <b>${esc(tr("views2.tools.bmiPop.title"))}</b>
       ${compInfoRows(rows, active)}
-      <p>Your BMI is marked. Underweight splits into three bands and obesity into three classes. BMI can't tell muscle from fat — read it with body fat %.</p>`);
+      <p>${esc(tr("views2.tools.bmiPop.note"))}</p>`);
   }
 
   function openMassPopover(anchor, composition, kind) {
@@ -211,26 +226,26 @@
     const essLo = composition.weightKg != null ? showMass(composition.weightKg * (female ? 0.10 : 0.02)) : "—";
     const essHi = composition.weightKg != null ? showMass(composition.weightKg * (female ? 0.13 : 0.05)) : "—";
     const rows = isLean
-      ? [{ label: "Your lean mass", range: `${St().fmtNum(value, 1)} ${unit}` }, { label: "Share of body weight", range: sharePct == null ? "—" : `${St().fmtNum(sharePct, 1)}%` }]
-      : [{ label: "Your fat mass", range: `${St().fmtNum(value, 1)} ${unit}` }, { label: "Share of body weight", range: sharePct == null ? "—" : `${St().fmtNum(sharePct, 1)}%` }, { label: `Essential minimum (${female ? "women 10–13%" : "men 2–5%"})`, range: `~${essLo} – ${essHi}` }];
+      ? [{ label: tr("views2.tools.mass.yourLeanMass"), range: `${St().fmtNum(value, 1)} ${unit}` }, { label: tr("views2.tools.mass.share"), range: sharePct == null ? "—" : `${St().fmtNum(sharePct, 1)}%` }]
+      : [{ label: tr("views2.tools.mass.yourFatMass"), range: `${St().fmtNum(value, 1)} ${unit}` }, { label: tr("views2.tools.mass.share"), range: sharePct == null ? "—" : `${St().fmtNum(sharePct, 1)}%` }, { label: tr("views2.tools.mass.essentialMinimum", { sex: female ? tr("views2.tools.mass.womenRange") : tr("views2.tools.mass.menRange") }), range: `~${essLo} – ${essHi}` }];
     openInfoPop(anchor, `
-      <b>${isLean ? "Lean mass" : "Fat mass"} — your numbers</b>
+      <b>${esc(tr(isLean ? "views2.tools.mass.leanTitle" : "views2.tools.mass.fatTitle"))}</b>
       ${compInfoRows(rows, 0)}
-      <p>${isLean ? "Everything that isn't fat — muscle, bone, water, organs. No single healthy number: compare against your own history. Rising lean mass at a steady weight usually means recomposition." : "Some fat is essential; above that minimum, less generally tracks with better health markers. An estimate from weight × body-fat %, not a diagnosis."}</p>`);
+      <p>${esc(tr(isLean ? "views2.tools.mass.leanNote" : "views2.tools.mass.fatNote"))}</p>`);
   }
 
   function openWaistRatioPopover(anchor, ratio) {
     const r = Number(ratio);
     const rows = [
-      { label: "Healthy", range: "below 0.50" },
-      { label: "Increased risk", range: "0.50 – 0.60" },
-      { label: "High risk", range: "above 0.60" }
+      { label: tr("views2.tools.waistPop.healthy"), range: tr("views2.tools.waistPop.range.healthy") },
+      { label: tr("views2.tools.waistPop.increased"), range: tr("views2.tools.waistPop.range.increased") },
+      { label: tr("views2.tools.waistPop.high"), range: tr("views2.tools.waistPop.range.high") }
     ];
     const active = !(r > 0) ? -1 : r < 0.5 ? 0 : r <= 0.6 ? 1 : 2;
     openInfoPop(anchor, `
-      <b>Waist-to-height reference</b>
+      <b>${esc(tr("views2.tools.waistPop.title"))}</b>
       ${compInfoRows(rows, active)}
-      <p>Keep your waist less than half your height. Your ratio is marked.</p>`);
+      <p>${esc(tr("views2.tools.waistPop.note"))}</p>`);
   }
 
   /** One binder for every reference popover on a composition card.
@@ -296,64 +311,64 @@
     const lenOpts = (sel) => `<option value="cm" ${sel !== "in" ? "selected" : ""}>cm</option><option value="in" ${sel === "in" ? "selected" : ""}>in</option>`;
     return `
       <div class="card data-card">
-        <h3>BMI + body-fat calculator</h3>
-        <p class="desc">Body Mass Index from height and weight, plus an estimated body fat % (U.S. Navy method) once you add your neck and waist${sex === "female" ? " and hips" : ""} measurements. Estimates — not a diagnosis.</p>
-        <div class="bmi-sex" role="group" aria-label="Body profile">
-          <span class="bmi-sex-lbl">Body profile</span>
-          <button type="button" class="chip ${sex === "male" ? "is-active" : ""}" data-bmi-sex="male">Male</button>
-          <button type="button" class="chip ${sex === "female" ? "is-active" : ""}" data-bmi-sex="female">Female</button>
+        <h3>${esc(tr("views2.tools.bmi.title"))}</h3>
+        <p class="desc">${esc(tr(sex === "female" ? "views2.tools.bmi.descFemale" : "views2.tools.bmi.descMale"))}</p>
+        <div class="bmi-sex" role="group" aria-label="${esc(tr("views2.tools.bmi.bodyProfile"))}">
+          <span class="bmi-sex-lbl">${esc(tr("views2.tools.bmi.bodyProfile"))}</span>
+          <button type="button" class="chip ${sex === "male" ? "is-active" : ""}" data-bmi-sex="male">${esc(tr("views2.tools.common.male"))}</button>
+          <button type="button" class="chip ${sex === "female" ? "is-active" : ""}" data-bmi-sex="female">${esc(tr("views2.tools.common.female"))}</button>
         </div>
         <div class="form-grid">
           <div class="field">
-            <label for="bmiHeight">Height</label>
+            <label for="bmiHeight">${esc(tr("views2.tools.field.height"))}</label>
             <div class="input-with-unit">
               <input class="input" id="bmiHeight" type="number" step="any" min="0" placeholder="175" value="${d.height}">
-              <select class="select" id="bmiHeightUnit" aria-label="Height unit">
+              <select class="select" id="bmiHeightUnit" aria-label="${esc(tr("views2.tools.unit.height"))}">
                 ${lenOpts(d.heightUnit)}
               </select>
             </div>
           </div>
           <div class="field">
-            <label for="bmiWeight">Weight</label>
+            <label for="bmiWeight">${esc(tr("views2.tools.field.weight"))}</label>
             <div class="input-with-unit">
               <input class="input" id="bmiWeight" type="number" step="any" min="0" placeholder="70" value="${d.weight}">
-              <select class="select" id="bmiWeightUnit" aria-label="Weight unit">
+              <select class="select" id="bmiWeightUnit" aria-label="${esc(tr("views2.tools.unit.weight"))}">
                 <option value="kg">kg</option>
                 <option value="lb" ${d.weightUnit === "lb" ? "selected" : ""}>lb</option>
               </select>
             </div>
           </div>
           <div class="field">
-            <label for="bmiNeck">Neck</label>
+            <label for="bmiNeck">${esc(tr("views2.tools.field.neck"))}</label>
             <div class="input-with-unit">
               <input class="input" id="bmiNeck" type="number" step="any" min="0" placeholder="38" value="${d.neck}">
-              <select class="select" id="bmiNeckUnit" aria-label="Neck unit">${lenOpts(d.neckUnit)}</select>
+              <select class="select" id="bmiNeckUnit" aria-label="${esc(tr("views2.tools.unit.neck"))}">${lenOpts(d.neckUnit)}</select>
             </div>
           </div>
           <div class="field">
-            <label for="bmiWaist">Waist</label>
+            <label for="bmiWaist">${esc(tr("views2.tools.field.waist"))}</label>
             <div class="input-with-unit">
               <input class="input" id="bmiWaist" type="number" step="any" min="0" placeholder="81" value="${d.waist}">
-              <select class="select" id="bmiWaistUnit" aria-label="Waist unit">${lenOpts(d.waistUnit)}</select>
+              <select class="select" id="bmiWaistUnit" aria-label="${esc(tr("views2.tools.unit.waist"))}">${lenOpts(d.waistUnit)}</select>
             </div>
           </div>
           <div class="field" id="bmiHipsField" ${sex === "female" ? "" : 'style="display:none"'}>
-            <label for="bmiHips">Hips <span class="req-tag">women only</span></label>
+            <label for="bmiHips">${esc(tr("views2.tools.field.hips"))} <span class="req-tag">${esc(tr("views2.tools.bmi.womenOnly"))}</span></label>
             <div class="input-with-unit">
               <input class="input" id="bmiHips" type="number" step="any" min="0" placeholder="96" value="${d.hips}">
-              <select class="select" id="bmiHipsUnit" aria-label="Hips unit">${lenOpts(d.hipsUnit)}</select>
+              <select class="select" id="bmiHipsUnit" aria-label="${esc(tr("views2.tools.unit.hips"))}">${lenOpts(d.hipsUnit)}</select>
             </div>
           </div>
         </div>
         <div class="bmi-result" aria-live="polite">
-          <div class="bmi-value"><b id="bmiValue">—</b><span>BMI</span></div>
+          <div class="bmi-value"><b id="bmiValue">—</b><span>${esc(tr("views2.tools.bmi.bmiShort"))}</span></div>
           <div class="bmi-cat-wrap">
-            <div class="bmi-cat neutral" id="bmiCat">Enter your height and weight</div>
-            <div class="bmi-desc" id="bmiDesc">both fields are needed</div>
+            <div class="bmi-cat neutral" id="bmiCat">${esc(tr("views2.tools.bmi.prompt"))}</div>
+            <div class="bmi-desc" id="bmiDesc">${esc(tr("views2.tools.bmi.promptDesc"))}</div>
           </div>
         </div>
         <div class="bf-result" id="bfResult" hidden aria-live="polite">
-          <div class="bmi-value"><b id="bfValue">—</b><span>Est. body fat <button type="button" class="info-btn" id="bfInfoBtn" aria-label="About body-fat ranges">${ICONS.info}</button></span></div>
+          <div class="bmi-value"><b id="bfValue">—</b><span>${esc(tr("views2.tools.bmi.estBodyFat"))} <button type="button" class="info-btn" id="bfInfoBtn" aria-label="${esc(tr("views2.tools.bmi.bfInfoAria"))}">${ICONS.info}</button></span></div>
           <div class="bmi-cat-wrap">
             <div class="bmi-cat neutral" id="bfCat">—</div>
             <div class="bmi-desc" id="bfNote"></div>
@@ -361,9 +376,9 @@
         </div>
         <div class="bf-hint" id="bfHint" hidden></div>
         <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <button type="button" class="btn btn-ghost btn-sm" data-bmi-reset>↺ Use profile values</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-bmi-reset>${esc(tr("views2.tools.useProfileValues"))}</button>
         </div>
-        <p class="bmi-note">💪 Body fat is estimated with the U.S. Navy circumference method (±3–4%). BMI doesn't measure muscle — a very muscular build can read “overweight” at low body fat.</p>
+        <p class="bmi-note">${esc(tr("views2.tools.bmi.note"))}</p>
       </div>`;
   }
 
@@ -430,7 +445,9 @@
     if (infoBtn) {
       infoBtn.addEventListener("click", (e) => {
         e.stopPropagation();
-        const cur = parseFloat((document.getElementById("bfValue") || {}).textContent);
+        const bfNode = document.getElementById("bfValue");
+        const raw = bfNode && bfNode.dataset ? bfNode.dataset.raw : null;
+        const cur = raw != null ? parseFloat(raw) : parseFloat(String((bfNode || {}).textContent || "").replace(",", "."));
         openInfoPopover(infoBtn, Store().settings.sex || "male", cur);
       });
     }
@@ -451,8 +468,8 @@
     const kg = wuEl.value === "lb" ? w * KG_PER_LB : w;
     if (!isFinite(h) || !isFinite(w) || h <= 0 || w <= 0 || !(meters > 0)) {
       v.textContent = "—";
-      cat.textContent = "Enter your height and weight";
-      desc.textContent = "both fields are needed";
+      cat.textContent = tr("views2.tools.bmi.prompt");
+      desc.textContent = tr("views2.tools.bmi.promptDesc");
       cat.className = "bmi-cat neutral";
       updateBF(null);
       return;
@@ -461,7 +478,7 @@
     // categorise by the rounded value actually displayed, so the pill always
     // matches the number on screen (e.g. 24.96 shows 25.0 · Overweight)
     const shown = Number(bmi.toFixed(1));
-    v.textContent = shown;
+    v.textContent = fmtDisplay(shown, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const c = St().bmiCategory(bmi);
     cat.textContent = c.label;
     desc.textContent = c.desc;
@@ -495,7 +512,9 @@
       const bf = St().calcNavyBodyFat(sex, hCm, neckCm, waistCm, hipsCm);
       if (bf != null) {
         const cls = St().bodyCompClass(sex, ctx.bmi, bf);
-        bfVal.textContent = Number(bf.toFixed(1));
+        const bfRounded = Number(bf.toFixed(1));
+        bfVal.textContent = fmtDisplay(bfRounded, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+        bfVal.dataset.raw = String(bfRounded);
         bfCat.textContent = cls.label;
         bfCat.className = "bmi-cat " + cls.cls;
         bfNote.textContent = cls.note;
@@ -506,7 +525,7 @@
     }
     bfEl.hidden = true;
     if (ctx && ctx.bmi != null && missing.length > 0) {
-      hint.textContent = "➕ Add " + missing.join(" + ") + " to estimate body fat %";
+      hint.textContent = tr("views2.tools.bmi.addMissing", { missing: missing.map(typeLabel).join(" + ") });
       hint.hidden = false;
     } else {
       hint.hidden = true;
@@ -525,13 +544,13 @@
     const d = convDefaults();
     return `
       <div class="card data-card">
-        <h3>Weight converter</h3>
-        <p class="desc">Convert between kilograms, pounds, grams and ounces instantly.</p>
+        <h3>${esc(tr("views2.tools.conv.title"))}</h3>
+        <p class="desc">${esc(tr("views2.tools.conv.desc"))}</p>
         <div class="field">
-          <label for="convValue">Value</label>
+          <label for="convValue">${esc(tr("views2.tools.conv.value"))}</label>
           <div class="input-with-unit">
             <input class="input" id="convValue" type="number" step="any" min="0" placeholder="80" value="${esc(d.value)}">
-            <select class="select" id="convUnit" aria-label="Source unit">
+            <select class="select" id="convUnit" aria-label="${esc(tr("views2.tools.conv.sourceUnit"))}">
               <option value="kg" ${d.unit === "kg" ? "selected" : ""}>kg</option>
               <option value="lb" ${d.unit === "lb" ? "selected" : ""}>lb</option>
               <option value="g" ${d.unit === "g" ? "selected" : ""}>g</option>
@@ -558,21 +577,25 @@
     const val = parseFloat(document.getElementById("convValue").value);
     const unit = document.getElementById("convUnit").value;
     if (!isFinite(val) || val < 0) {
-      out.innerHTML = `<div class="chart-empty">Enter a value to convert.</div>`;
+      out.innerHTML = `<div class="chart-empty">${esc(tr("views2.tools.conv.empty"))}</div>`;
       return;
     }
     const kg = unit === "kg" ? val : unit === "lb" ? val * KG_PER_LB : unit === "g" ? val / 1000 : val * G_PER_OZ / 1000;
     const rows = [
-      ["Kilograms", kg, "kg"],
-      ["Pounds", kg / KG_PER_LB, "lb"],
-      ["Grams", kg * 1000, "g"],
-      ["Ounces", kg * 1000 / G_PER_OZ, "oz"]
+      ["views2.tools.conv.kilograms", kg, "kg"],
+      ["views2.tools.conv.pounds", kg / KG_PER_LB, "lb"],
+      ["views2.tools.conv.grams", kg * 1000, "g"],
+      ["views2.tools.conv.ounces", kg * 1000 / G_PER_OZ, "oz"]
     ];
-    out.innerHTML = rows.map(([name, v2, u]) => `
-      <div class="conv-row${u === unit ? " source" : ""}"><span>${name}</span><b>${fmtNumber(v2)} ${u}</b></div>`).join("");
+    out.innerHTML = rows.map(([nameKey, v2, u]) => `
+      <div class="conv-row${u === unit ? " source" : ""}"><span>${esc(tr(nameKey))}</span><b>${fmtNumber(v2)} ${u}</b></div>`).join("");
   }
 
   function fmtNumber(n) {
+    const i = I();
+    if (i && typeof i.formatNumber === "function") {
+      return i.formatNumber(n, { maximumFractionDigits: 2 });
+    }
     const s = n.toFixed(2).replace(/\.?0+$/, "");
     return s === "" || s === "-" ? "0" : s;
   }
@@ -621,27 +644,27 @@
     const wRec = latestValidWeight(wt);
     const shown = wRec ? St().convertTo(Number(wRec.value), wRec.unit, wt) : null;
     const hUnit = s.heightUnit === "in" ? "in" : "cm";
-    let height = "", heightUnit = hUnit, heightSrc = "";
+    let height = "", heightUnit = hUnit, heightSource = "", heightDate = null;
     if (s.height != null && St().toCm(s.height, s.heightUnit || "cm") != null) {
       const c = St().convertTo(Number(s.height), s.heightUnit || "cm", hUnit);
       height = String(Math.round(c * 10) / 10);
-      heightSrc = "From Settings › Profile";
+      heightSource = "settings";
     } else {
       const hRec = latestValidHeight();
       if (hRec) {
         heightUnit = hRec.unit === "in" ? "in" : "cm";
         height = String(Math.round(St().convertTo(Number(hRec.value), hRec.unit, heightUnit) * 10) / 10);
-        heightSrc = "From your latest Height measurement · " + St().prettyDate(hRec.date);
+        heightSource = "measurement";
+        heightDate = hRec.date;
       }
     }
     return {
       weight: shown != null ? String(Math.round(shown * 10) / 10) : "",
       weightUnit: wt,
-      weightSrc: wRec ? "From your latest Weight measurement · " + St().prettyDate(wRec.date) : "",
       weightDate: wRec ? wRec.date : null,
-      height, heightUnit, heightSrc,
+      height, heightUnit, heightSource, heightDate,
       age: s.age != null && s.age !== "" ? String(s.age) : "",
-      ageSrc: s.age != null && s.age !== "" ? "From Settings › Profile" : "",
+      ageSource: s.age != null && s.age !== "" ? "settings" : "",
             sex: s.sex === "female" || s.sex === "male" ? s.sex : "",
       // Moderately Active is the default: the middle of the range, and the
       // user can still pick any other level. The multiplier only appears
@@ -679,78 +702,83 @@
     const d = tdeeDraft();
     const acts = TDEE().ACTIVITY_LEVELS;
     const act = acts.find((a) => a.id === d.activity);
+    const weightSrc = d.weightDate ? tr("views2.tools.tdee.fromWeight", { date: St().prettyDate(d.weightDate) }) : "";
+    const heightSrc = d.heightSource === "settings"
+      ? tr("views2.tools.tdee.fromProfile")
+      : (d.heightSource === "measurement" && d.heightDate ? tr("views2.tools.tdee.fromHeight", { date: St().prettyDate(d.heightDate) }) : "");
+    const ageSrc = d.ageSource === "settings" ? tr("views2.tools.tdee.fromProfile") : "";
     return `
       <div class="card data-card">
-        <h3>TDEE calculator</h3>
-        <p class="desc">Estimate the calories you burn per day (Mifflin-St Jeor) and the daily target for maintaining, losing or gaining weight. Prefilled from your profile — edits stay here and never change your saved data.</p>
+        <h3>${esc(tr("views2.tools.tdee.title"))}</h3>
+        <p class="desc">${esc(tr("views2.tools.tdee.desc"))}</p>
         <div class="form-grid">
           <div class="field">
-            <label for="tdeeWeight">Weight</label>
+            <label for="tdeeWeight">${esc(tr("views2.tools.field.weight"))}</label>
             <div class="input-with-unit">
-              <input class="input" id="tdeeWeight" type="number" step="any" min="0" placeholder="e.g. 70" value="${esc(d.weight)}">
-              <select class="select" id="tdeeWeightUnit" aria-label="Weight unit">
+              <input class="input" id="tdeeWeight" type="number" step="any" min="0" placeholder="${esc(tr("views2.tools.tdee.placeholderWeight"))}" value="${esc(d.weight)}">
+              <select class="select" id="tdeeWeightUnit" aria-label="${esc(tr("views2.tools.unit.weight"))}">
                 <option value="kg" ${d.weightUnit !== "lb" ? "selected" : ""}>kg</option>
                 <option value="lb" ${d.weightUnit === "lb" ? "selected" : ""}>lb</option>
               </select>
             </div>
-            ${d.weightSrc ? `<div class="field-hint">${esc(d.weightSrc)}</div>` : `<div class="field-hint">No saved Weight measurement — enter it manually.</div>`}
+            ${weightSrc ? `<div class="field-hint">${esc(weightSrc)}</div>` : `<div class="field-hint">${esc(tr("views2.tools.tdee.noWeight"))}</div>`}
             <div class="form-error" id="tdeeWeightErr" hidden></div>
           </div>
           <div class="field">
-            <label for="tdeeHeight">Height</label>
+            <label for="tdeeHeight">${esc(tr("views2.tools.field.height"))}</label>
             <div class="input-with-unit">
-              <input class="input" id="tdeeHeight" type="number" step="any" min="0" placeholder="e.g. 175" value="${esc(d.height)}">
-              <select class="select" id="tdeeHeightUnit" aria-label="Height unit">
+              <input class="input" id="tdeeHeight" type="number" step="any" min="0" placeholder="${esc(tr("views2.tools.tdee.placeholderHeight"))}" value="${esc(d.height)}">
+              <select class="select" id="tdeeHeightUnit" aria-label="${esc(tr("views2.tools.unit.height"))}">
                 <option value="cm" ${d.heightUnit !== "in" ? "selected" : ""}>cm</option>
                 <option value="in" ${d.heightUnit === "in" ? "selected" : ""}>in</option>
               </select>
             </div>
-            ${d.heightSrc ? `<div class="field-hint">${esc(d.heightSrc)}</div>` : `<div class="field-hint">No saved height — enter it manually.</div>`}
+            ${heightSrc ? `<div class="field-hint">${esc(heightSrc)}</div>` : `<div class="field-hint">${esc(tr("views2.tools.tdee.noHeight"))}</div>`}
             <div class="form-error" id="tdeeHeightErr" hidden></div>
           </div>
           <div class="field">
-            <label for="tdeeAge">Age</label>
-            <input class="input" id="tdeeAge" type="number" step="1" min="10" max="120" placeholder="e.g. 30" value="${esc(d.age)}" style="max-width:140px">
-            ${d.ageSrc ? `<div class="field-hint">${esc(d.ageSrc)}</div>` : `<div class="field-hint">Add your age in Settings or enter it here.</div>`}
+            <label for="tdeeAge">${esc(tr("views2.tools.field.age"))}</label>
+            <input class="input" id="tdeeAge" type="number" step="1" min="10" max="120" placeholder="${esc(tr("views2.tools.tdee.placeholderAge"))}" value="${esc(d.age)}" style="max-width:140px">
+            ${ageSrc ? `<div class="field-hint">${esc(ageSrc)}</div>` : `<div class="field-hint">${esc(tr("views2.tools.tdee.noAge"))}</div>`}
             <div class="form-error" id="tdeeAgeErr" hidden></div>
           </div>
           <div class="field">
-            <span class="bmi-sex-lbl" id="tdeeSexLbl">Sex for the formula</span>
+            <span class="bmi-sex-lbl" id="tdeeSexLbl">${esc(tr("views2.tools.tdee.sexLabel"))}</span>
             <div class="seg" role="group" aria-labelledby="tdeeSexLbl">
-              <button type="button" class="seg-btn ${d.sex === "male" ? "is-active" : ""}" data-tdee-sex="male">Male</button>
-              <button type="button" class="seg-btn ${d.sex === "female" ? "is-active" : ""}" data-tdee-sex="female">Female</button>
+              <button type="button" class="seg-btn ${d.sex === "male" ? "is-active" : ""}" data-tdee-sex="male">${esc(tr("views2.tools.common.male"))}</button>
+              <button type="button" class="seg-btn ${d.sex === "female" ? "is-active" : ""}" data-tdee-sex="female">${esc(tr("views2.tools.common.female"))}</button>
             </div>
             <div class="form-error" id="tdeeSexErr" hidden></div>
           </div>
         </div>
         <div class="field">
-          <label for="tdeeActivity">Activity level</label>
-          <select class="select" id="tdeeActivity" aria-label="Activity level">
-            <option value="">Choose your activity level…</option>
+          <label for="tdeeActivity">${esc(tr("views2.tools.tdee.activityLevel"))}</label>
+          <select class="select" id="tdeeActivity" aria-label="${esc(tr("views2.tools.tdee.activityLevel"))}">
+            <option value="">${esc(tr("views2.tools.tdee.chooseActivity"))}</option>
             ${activityOptions(d.activity)}
           </select>
-          <div class="field-hint" id="tdeeActivityDesc">${act ? esc(act.desc) : "Choose the level that best represents your typical overall activity, not just your best training week."}</div>
+          <div class="field-hint" id="tdeeActivityDesc">${act ? esc(act.desc) : esc(tr("views2.tools.tdee.chooseActivityHint"))}</div>
           <div class="form-error" id="tdeeActivityErr" hidden></div>
         </div>
         <div class="field">
-          <span class="bmi-sex-lbl">Pace</span>
-          <div class="seg" role="group" aria-label="Pace">
-            <button type="button" class="seg-btn ${d.pace === "gradual" ? "is-active" : ""}" data-tdee-pace="gradual">Gradual ±250</button>
-            <button type="button" class="seg-btn ${d.pace === "moderate" ? "is-active" : ""}" data-tdee-pace="moderate">Moderate ±500</button>
-            <button type="button" class="seg-btn ${d.pace === "aggressive" ? "is-active" : ""}" data-tdee-pace="aggressive">Aggressive ±1000</button>
-            <button type="button" class="seg-btn ${d.pace === "custom" ? "is-active" : ""}" data-tdee-pace="custom">Custom…</button>
+          <span class="bmi-sex-lbl">${esc(tr("views2.tools.tdee.pace"))}</span>
+          <div class="seg" role="group" aria-label="${esc(tr("views2.tools.tdee.pace"))}">
+            <button type="button" class="seg-btn ${d.pace === "gradual" ? "is-active" : ""}" data-tdee-pace="gradual">${esc(tr("views2.tools.tdee.paceBtn.gradual"))}</button>
+            <button type="button" class="seg-btn ${d.pace === "moderate" ? "is-active" : ""}" data-tdee-pace="moderate">${esc(tr("views2.tools.tdee.paceBtn.moderate"))}</button>
+            <button type="button" class="seg-btn ${d.pace === "aggressive" ? "is-active" : ""}" data-tdee-pace="aggressive">${esc(tr("views2.tools.tdee.paceBtn.aggressive"))}</button>
+            <button type="button" class="seg-btn ${d.pace === "custom" ? "is-active" : ""}" data-tdee-pace="custom">${esc(tr("views2.tools.tdee.paceBtn.custom"))}</button>
           </div>
         </div>
         <div class="field" id="tdeeCustomField" ${d.pace === "custom" ? "" : "hidden"}>
-          <label for="tdeeCustom">Custom daily adjustment (kcal)</label>
-          <input class="input" id="tdeeCustom" type="number" step="1" min="0" max="2000" placeholder="e.g. 300" value="${esc(d.custom)}" style="max-width:160px">
+          <label for="tdeeCustom">${esc(tr("views2.tools.tdee.customLabel"))}</label>
+          <input class="input" id="tdeeCustom" type="number" step="1" min="0" max="2000" placeholder="${esc(tr("views2.tools.tdee.placeholderCustom"))}" value="${esc(d.custom)}" style="max-width:160px">
           <div class="form-error" id="tdeeCustomErr" hidden></div>
         </div>
         <div id="tdeeResults" aria-live="polite"></div>
         <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <button type="button" class="btn btn-ghost btn-sm" data-tdee-reset>↺ Use profile values</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-tdee-reset>${esc(tr("views2.tools.useProfileValues"))}</button>
         </div>
-        <p class="bmi-note">These values are estimates based on your profile, current weight and selected activity level. Actual needs vary between people. This calculator is for general information and is not medical advice.</p>
+        <p class="bmi-note">${esc(tr("views2.tools.tdee.note"))}</p>
       </div>`;
   }
 
@@ -821,7 +849,7 @@
     const actDesc = document.getElementById("tdeeActivityDesc");
     if (actDesc) {
       const act = TDEE().activityById(d.activity);
-      actDesc.textContent = act ? act.desc : "Choose the level that best represents your typical overall activity, not just your best training week.";
+      actDesc.textContent = act ? act.desc : tr("views2.tools.tdee.chooseActivityHint");
     }
     const setErr = (id, msg) => {
       const n = document.getElementById(id);
@@ -842,9 +870,8 @@
     if (!res.valid) {
       // Nothing filled in yet -> a neutral prompt, not a wall of errors.
       // One or two gaps -> the specific message helps more.
-      const missing = res.errors.length > 2
-        ? "Fill in the fields above to see your estimate."
-        : res.errors[0] || "Fill in the fields above to see your estimate.";
+      const prompt = tr("views2.tools.tdee.fillFields");
+      const missing = res.errors.length > 2 ? prompt : (res.errors[0] || prompt);
       return `<div class="chart-empty">${esc(missing)}</div>`;
     }
     const g = (v) => St().fmtNum(v);
@@ -853,24 +880,24 @@
     if (d.weightDate) {
       const age = daysAgo(d.weightDate);
       if (age > TDEE().STALE_WEIGHT_DAYS) {
-        html += `<div class="sum-headline warn" style="margin-top:12px">⚠️ Your latest saved weight is over ${TDEE().STALE_WEIGHT_DAYS} days old (${esc(St().prettyDate(d.weightDate))}). Consider updating it for a more useful estimate.</div>`;
+        html += `<div class="sum-headline warn" style="margin-top:12px">⚠️ ${esc(tr("views2.tools.tdee.staleWeight", { count: TDEE().STALE_WEIGHT_DAYS, date: St().prettyDate(d.weightDate) }))}</div>`;
       }
     }
     if (res.under18) {
-      html += `<div class="sum-headline warn" style="margin-top:12px">🔞 ${esc(res.warnings[0].message)}</div>
+      html += `<div class="sum-headline warn" style="margin-top:12px">🔞 ${esc(res.warnings[0] ? res.warnings[0].message : "")}</div>
         <div class="bf-result" style="margin-top:10px">
-          <div class="bmi-value"><b>${g(res.tdee)}</b><span>Est. daily burn (TDEE)</span></div>
-          <div class="bmi-cat-wrap"><div class="bmi-cat neutral">BMR ${g(res.bmr)} kcal</div>
-          <div class="bmi-desc">${esc(res.activity.label)} · ${res.activity.multiplier}×</div></div>
+          <div class="bmi-value"><b>${g(res.tdee)}</b><span>${esc(tr("views2.tools.tdee.estDailyBurn"))}</span></div>
+          <div class="bmi-cat-wrap"><div class="bmi-cat neutral">${esc(tr("views2.tools.tdee.bmrLine", { bmr: g(res.bmr) }))}</div>
+          <div class="bmi-desc">${esc(tr("views2.tools.tdee.activityLine", { activity: res.activity.label, multiplier: res.activity.multiplier }))}</div></div>
         </div>`;
       return html;
     }
     // Primary target.
     html += `
       <div class="bf-result" style="margin-top:12px">
-        <div class="bmi-value"><b>${g(res.primaryTarget)}</b><span>Daily calorie target</span></div>
+        <div class="bmi-value"><b>${g(res.primaryTarget)}</b><span>${esc(tr("views2.tools.tdee.dailyTarget"))}</span></div>
         <div class="bmi-cat-wrap"><div class="bmi-cat ok">${esc(res.primaryLabel)}</div>
-        <div class="bmi-desc">BMR ${g(res.bmr)} · TDEE ${g(res.tdee)} · ${esc(res.activity.label)} ${res.activity.multiplier}×</div></div>
+        <div class="bmi-desc">${esc(tr("views2.tools.tdee.breakdown", { bmr: g(res.bmr), tdee: g(res.tdee), activity: res.activity.label, multiplier: res.activity.multiplier }))}</div></div>
       </div>`;
     // Safety + study-range notes.
     res.warnings.forEach((w) => {
@@ -879,21 +906,23 @@
     if (res.ageNote) html += `<p class="bmi-note">${esc(res.ageNote)}</p>`;
     // The three scenarios for the selected pace — Maintain is the
     // reference row and stays highlighted; Lose/Gain follow the pace.
-    const paceName = res.pace === "moderate" ? "Moderate" : res.pace === "aggressive" ? "Aggressive" : res.pace === "custom" ? "Custom" : "Gradual";
+    const paceKey = res.pace === "moderate" ? "moderate" : res.pace === "aggressive" ? "aggressive" : res.pace === "custom" ? "custom" : "gradual";
+    const paceName = tr("views2.tools.tdee.pace." + paceKey);
+    const paceLower = tr("views2.tools.tdee.paceLower." + paceKey);
     const mag = res.pace === "moderate" ? 500 : res.pace === "aggressive" ? 1000 : res.pace === "custom" ? res.customAdjustment : 250;
     const rows = [
-      ["Maintain", res.targets.maintain, true],
-      [`Lose · ${paceName} (−${g(mag)})`, res.tdee - mag, false],
-      [`Gain · ${paceName} (+${g(mag)})`, res.tdee + mag, false]
+      [tr("views2.tools.tdee.result.maintain"), res.targets.maintain, true],
+      [tr("views2.tools.tdee.result.lose", { pace: paceName, amount: g(mag) }), res.tdee - mag, false],
+      [tr("views2.tools.tdee.result.gain", { pace: paceName, amount: g(mag) }), res.tdee + mag, false]
     ];
     // A deficit bigger than the whole TDEE is not a target — say so
     // instead of printing a zero or negative number. A target below
     // resting needs keeps its number but gets an explicit warning.
     if (rows[1][1] <= 0) {
-      html += `<div class="sum-headline warn" style="margin-top:10px">⚠️ That ${paceName.toLowerCase()} deficit is larger than your TDEE — pick a smaller one.</div>`;
+      html += `<div class="sum-headline warn" style="margin-top:10px">⚠️ ${esc(tr("views2.tools.tdee.deficitTooBig", { pace: paceLower }))}</div>`;
       rows[1] = [rows[1][0], null, false];
     } else if ((res.pace === "custom" || res.pace === "aggressive") && rows[1][1] < res.bmr) {
-      html += `<div class="sum-headline warn" style="margin-top:10px">⚠️ That ${paceName.toLowerCase()} target is below your estimated resting needs (${g(res.bmr)} kcal). Very low intakes can be risky — consider professional guidance.</div>`;
+      html += `<div class="sum-headline warn" style="margin-top:10px">⚠️ ${esc(tr("views2.tools.tdee.belowResting", { pace: paceLower, bmr: g(res.bmr) }))}</div>`;
     }
     html += `<div class="conv-results" style="margin-top:10px">${rows.map(([name, v, isSel]) =>
       `<div class="conv-row${isSel ? " source" : ""}"><span>${esc(name)}</span><b>${v == null ? "—" : g(v) + " kcal"}</b></div>`).join("")}</div>`;
@@ -902,12 +931,12 @@
     const constTerm = e.sex === "male" ? "+ 5" : "− 161";
     html += `
       <details class="progress-more">
-        <summary>How is this calculated?</summary>
+        <summary>${esc(tr("views2.tools.tdee.howCalculated"))}</summary>
         <dl>
-          <div><dt>BMR (Mifflin-St Jeor)</dt><dd>(10 × ${g(e.weightKg)}) + (6.25 × ${g(e.heightCm)}) − (5 × ${e.age}) ${constTerm} = <b>${g(e.bmrExact)} kcal</b></dd></div>
-          <div><dt>Activity multiplier</dt><dd>${esc(res.activity.label)} · <b>${res.activity.multiplier}×</b></dd></div>
-          <div><dt>TDEE = BMR × activity</dt><dd><b>${g(res.tdee)} kcal/day</b> — your maintenance estimate</dd></div>
-          <div><dt>Targets</dt><dd>maintenance = TDEE · lose = TDEE − deficit · gain = TDEE + surplus</dd></div>
+          <div><dt>${esc(tr("views2.tools.tdee.formula.bmrDt"))}</dt><dd>${tr("views2.tools.tdee.formula.bmrDd", { weight: g(e.weightKg), height: g(e.heightCm), age: e.age, constTerm, bmr: g(e.bmrExact) })}</dd></div>
+          <div><dt>${esc(tr("views2.tools.tdee.formula.activityDt"))}</dt><dd>${esc(res.activity.label)} · <b>${res.activity.multiplier}×</b></dd></div>
+          <div><dt>${esc(tr("views2.tools.tdee.formula.tdeeDt"))}</dt><dd>${tr("views2.tools.tdee.formula.tdeeDd", { tdee: g(res.tdee) })}</dd></div>
+          <div><dt>${esc(tr("views2.tools.tdee.formula.targetsDt"))}</dt><dd>${esc(tr("views2.tools.tdee.formula.targetsDd"))}</dd></div>
         </dl>
       </details>`;
     return html;
@@ -937,8 +966,8 @@
     state.toolsTab = curTab();
     const tab = state.toolsTab;
     document.getElementById("toolsBody").innerHTML = `
-      <div class="chip-row tools-tabs" role="tablist" aria-label="Tools sections">
-        ${TOOLS_TABS.map(([id, label]) => `<button type="button" class="chip ${tab === id ? "is-active" : ""}" role="tab" id="toolsTab-${id}" aria-selected="${tab === id}" aria-controls="toolsPanel-${id}" data-tools-tab="${id}">${label}</button>`).join("")}
+      <div class="chip-row tools-tabs" role="tablist" aria-label="${esc(tr("views2.tools.tabsAria"))}">
+        ${TOOLS_TABS.map(([id, labelKey]) => `<button type="button" class="chip ${tab === id ? "is-active" : ""}" role="tab" id="toolsTab-${id}" aria-selected="${tab === id}" aria-controls="toolsPanel-${id}" data-tools-tab="${id}">${esc(tr(labelKey))}</button>`).join("")}
       </div>
       <section id="toolsPanel-bmi" role="tabpanel" aria-labelledby="toolsTab-bmi" ${tab === "bmi" ? "" : "hidden"}>${bmiPanelHTML()}</section>
       <section id="toolsPanel-tdee" role="tabpanel" aria-labelledby="toolsTab-tdee" ${tab === "tdee" ? "" : "hidden"}>${tdeePanelHTML()}</section>

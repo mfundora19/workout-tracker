@@ -10,6 +10,26 @@
   if (!Focus.UI) throw new Error("Focus.UI core must load before ui/shared/forms.js.");
   const Store = () => Focus.Store;
   const UI = () => Focus.UI;
+  const I = () => window.Focus && window.Focus.I18n;
+  const t = (key, params) => {
+    const tr = I();
+    return tr ? tr.t(key, params) : key;
+  };
+  const typeLabel = (type) => {
+    const tr = I();
+    return (tr && typeof tr.workoutTypeLabel === "function") ? tr.workoutTypeLabel(type) : type;
+  };
+  const measLabel = (type) => {
+    const tr = I();
+    return (tr && typeof tr.measurementTypeLabel === "function") ? tr.measurementTypeLabel(type) : type;
+  };
+  const fmtDate = (iso) => {
+    const St = window.Focus && window.Focus.Stats;
+    if (St && typeof St.prettyDate === "function") {
+      try { return St.prettyDate(iso); } catch (e) { /* fall back to ISO */ }
+    }
+    return iso;
+  };
   const esc = Focus.UI.esc;
   const typeStyle = Focus.UI.typeStyle;
   const splitTypes = Focus.UI.splitTypes;
@@ -36,10 +56,10 @@
   /** Mini badges shown on the collapsed picker summary for the chosen types. */
   function typeSummaryHTML(selected) {
     const list = splitTypes(selected);
-    if (!list.length) return `<span class="tpt-placeholder">Select types…</span>`;
-    return list.map((t) => {
-      const st = typeStyle(t);
-      return `<span class="tpt-badge" style="--tc:${st.color}">${st.emoji} ${esc(t)}</span>`;
+    if (!list.length) return `<span class="tpt-placeholder">${esc(t("shell.types.pickerPlaceholder"))}</span>`;
+    return list.map((type) => {
+      const st = typeStyle(type);
+      return `<span class="tpt-badge" style="--tc:${st.color}">${st.emoji} ${esc(typeLabel(type))}</span>`;
     }).join("");
   }
 
@@ -56,10 +76,11 @@
   function typePickerHTML(prefix, selected) {
     const sel = new Set(splitTypes(selected));
     const all = pickerTypes();
-    const chips = all.map((t) => {
-      const st = typeStyle(t);
-      const removable = !TYPE_OPTIONS.includes(t);
-      return `<button type="button" class="type-chip${sel.has(t) ? " is-on" : ""}" data-action="toggle-type" data-picker="${prefix}" data-type="${esc(t)}" style="--tc:${st.color}" title="${esc(t)}"><span class="tcdot"></span>${st.emoji} ${esc(t)}${removable ? `<span class="type-chip-x" data-action="remove-type" data-picker="${prefix}" data-type="${esc(t)}" title="Remove ${esc(t)} from the list">✕</span>` : ""}</button>`;
+    const chips = all.map((type) => {
+      const st = typeStyle(type);
+      const removable = !TYPE_OPTIONS.includes(type);
+      const label = typeLabel(type);
+      return `<button type="button" class="type-chip${sel.has(type) ? " is-on" : ""}" data-action="toggle-type" data-picker="${prefix}" data-type="${esc(type)}" style="--tc:${st.color}" title="${esc(label)}"><span class="tcdot"></span>${st.emoji} ${esc(label)}${removable ? `<span class="type-chip-x" data-action="remove-type" data-picker="${prefix}" data-type="${esc(type)}" title="${esc(t("shell.types.removeFromList", { name: label }))}">✕</span>` : ""}</button>`;
     }).join("");
     return `
       <div class="type-picker-wrap">
@@ -70,13 +91,13 @@
         <div class="type-picker-body" id="${prefix}Picker" hidden>
           <div class="type-picker">${chips}</div>
           <div class="type-custom-row">
-            <input class="input" id="${prefix}CustomType" type="text" placeholder="Add a custom type…" maxlength="40" aria-label="New custom type name">
-            <button type="button" class="emoji-toggle" id="${prefix}EmojiToggle" data-action="toggle-emoji" data-picker="${prefix}" aria-haspopup="listbox" aria-expanded="false" aria-controls="${prefix}EmojiGrid" aria-label="Emoji for the new type" title="Pick an emoji for the new type">
+            <input class="input" id="${prefix}CustomType" type="text" placeholder="${esc(t("shell.types.customPlaceholder"))}" maxlength="40" aria-label="${esc(t("shell.types.customAria"))}">
+            <button type="button" class="emoji-toggle" id="${prefix}EmojiToggle" data-action="toggle-emoji" data-picker="${prefix}" aria-haspopup="listbox" aria-expanded="false" aria-controls="${prefix}EmojiGrid" aria-label="${esc(t("shell.types.emojiAria"))}" title="${esc(t("shell.types.emojiTitle"))}">
               <span class="emoji-current" id="${prefix}EmojiValue">${TYPE_EMOJI_OPTIONS[0]}</span><span class="emoji-chev" aria-hidden="true">▾</span>
             </button>
             <input type="hidden" id="${prefix}CustomEmoji" value="${TYPE_EMOJI_OPTIONS[0]}">
-            <button type="button" class="btn btn-ghost btn-sm" data-action="add-type" data-picker="${prefix}">Add</button>
-            <div class="emoji-grid" id="${prefix}EmojiGrid" role="listbox" aria-label="Emoji choices" hidden>${typeEmojiGridHTML(prefix)}</div>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="add-type" data-picker="${prefix}">${esc(t("shell.types.add"))}</button>
+            <div class="emoji-grid" id="${prefix}EmojiGrid" role="listbox" aria-label="${esc(t("shell.types.emojiChoices"))}" hidden>${typeEmojiGridHTML(prefix)}</div>
           </div>
         </div>
       </div>`;
@@ -85,46 +106,46 @@
   /** Individual type badges for a stored type string ("Back, Biceps"). */
   function typeBadgesHTML(typeStr) {
     const parts = splitTypes(typeStr);
-    return (parts.length ? parts : ["Other"]).map((t) => {
-      const st = typeStyle(t);
-      return `<span class="type-badge badge"><span class="dot" style="background:${st.color}"></span>${st.emoji} ${esc(t)}</span>`;
+    return (parts.length ? parts : ["Other"]).map((type) => {
+      const st = typeStyle(type);
+      return `<span class="type-badge badge"><span class="dot" style="background:${st.color}"></span>${st.emoji} ${esc(typeLabel(type))}</span>`;
     }).join("");
   }
 
   function workoutFormHTML(values = {}) {
     const selected = splitTypes(values.type || "");
     return `
-      <h2>${values.id ? "Edit workout" : "Add workout"}</h2>
-      <p class="modal-sub">${values.id ? "Update the details below." : "Quick entry — only date and type are required."}</p>
+      <h2>${esc(values.id ? t("shell.forms.editWorkout") : t("shell.forms.addWorkout"))}</h2>
+      <p class="modal-sub">${esc(values.id ? t("shell.forms.editWorkoutSub") : t("shell.forms.addWorkoutSub"))}</p>
       <form id="workoutForm">
         <div class="form-grid">
           <div class="field">
-            <label for="wfDate">Date *</label>
+            <label for="wfDate">${esc(t("shell.forms.date"))}</label>
             <input class="input" id="wfDate" name="date" type="date" required max="${St_todayISO()}" value="${esc(values.date || "")}">
           </div>
           <div class="field" style="grid-column:1/-1">
-            <label for="wfPickerToggle">Workout type(s) *</label>
+            <label for="wfPickerToggle">${esc(t("shell.forms.workoutTypes"))}</label>
             ${typePickerHTML("wf", selected)}
             <input type="hidden" id="wfType" name="type" value="${esc(values.type || "")}">
           </div>
           <div class="field">
-            <label for="wfDuration">Duration (min)</label>
-            <input class="input" id="wfDuration" name="duration" type="number" min="0" step="1" placeholder="e.g. 45" value="${values.duration ?? ""}">
+            <label for="wfDuration">${esc(t("shell.forms.duration"))}</label>
+            <input class="input" id="wfDuration" name="duration" type="number" min="0" step="1" placeholder="${esc(t("shell.forms.durationPlaceholder"))}" value="${values.duration ?? ""}">
           </div>
           <div class="field">
-            <label for="wfCalories">Calories</label>
-            <input class="input" id="wfCalories" name="calories" type="number" min="0" step="1" placeholder="e.g. 420" value="${values.calories ?? ""}">
+            <label for="wfCalories">${esc(t("shell.forms.calories"))}</label>
+            <input class="input" id="wfCalories" name="calories" type="number" min="0" step="1" placeholder="${esc(t("shell.forms.caloriesPlaceholder"))}" value="${values.calories ?? ""}">
           </div>
         </div>
         <div class="field">
-          <label for="wfNotes">Notes</label>
-          <input class="input" id="wfNotes" name="notes" type="text" placeholder="Optional — how did it feel?" value="${esc(values.notes || "")}">
+          <label for="wfNotes">${esc(t("shell.forms.notes"))}</label>
+          <input class="input" id="wfNotes" name="notes" type="text" placeholder="${esc(t("shell.forms.workoutNotesPlaceholder"))}" value="${esc(values.notes || "")}">
         </div>
         <p class="form-error" id="wfError" hidden></p>
         <div class="modal-actions">
-          <button type="button" class="btn btn-ghost" data-close>Cancel</button>
-          ${values.id ? "" : '<button type="button" class="btn btn-ghost" id="saveAnother">Save &amp; add another</button>'}
-          <button type="submit" class="btn btn-primary">${values.id ? "Save changes" : "Add workout"}</button>
+          <button type="button" class="btn btn-ghost" data-close>${esc(t("shell.forms.cancel"))}</button>
+          ${values.id ? "" : `<button type="button" class="btn btn-ghost" id="saveAnother">${esc(t("shell.forms.saveAddAnother"))}</button>`}
+          <button type="submit" class="btn btn-primary">${esc(values.id ? t("shell.forms.saveChanges") : t("shell.forms.addWorkout"))}</button>
         </div>
       </form>`;
   }
@@ -137,11 +158,11 @@
     const type = f.type.value;
     const duration = f.duration.value === "" ? null : Number(f.duration.value);
     const calories = f.calories.value === "" ? null : Number(f.calories.value);
-    if (!date) return { error: "Please pick a date." };
-    if (date > St_todayISO()) return { error: "You can't log a future date. Choose today or an earlier day." };
-    if (!type) return { error: "Pick at least one workout type." };
-    if (duration != null && (!isFinite(duration) || duration < 0)) return { error: "Duration must be a positive number." };
-    if (calories != null && (!isFinite(calories) || calories < 0)) return { error: "Calories must be a positive number." };
+    if (!date) return { error: t("shell.forms.errorPickDate") };
+    if (date > St_todayISO()) return { error: t("shell.forms.errorFutureDate") };
+    if (!type) return { error: t("shell.forms.errorPickType") };
+    if (duration != null && (!isFinite(duration) || duration < 0)) return { error: t("shell.forms.errorDuration") };
+    if (calories != null && (!isFinite(calories) || calories < 0)) return { error: t("shell.forms.errorCalories") };
     return { data: { date, type, duration, calories, notes: f.notes ? f.notes.value.trim() : "" } };
   }
 
@@ -158,10 +179,10 @@
           const finishEdit = () => Store().updateWorkout(values.id, data).then(() => {
             // Moving onto a rest date converts it: the workout wins the date.
             const rest = data.date && old && data.date !== old.date && Store().rests && Store().rests.find((r) => r.date === data.date);
-            const done = () => UI().toast(rest ? "Workout moved — rest day converted 💪" : "Workout updated");
+            const done = () => UI().toast(rest ? t("shell.forms.workoutMovedRestConverted") : t("shell.forms.workoutUpdated"));
             if (rest) Store().deleteRest(data.date).then(done);
             else done();
-          }).catch((e) => UI().toast((e && e.message) || "Could not save the workout", "warn"));
+          }).catch((e) => UI().toast((e && e.message) || t("shell.quickAdd.saveWorkoutFailed"), "warn"));
           // Moving a workout off its date can invalidate later Rest Days
           // under the missed-streak rule — surface the impact like deletes
           // do, never silently invalidate.
@@ -175,11 +196,11 @@
             // modal shell, so closing afterwards would wipe it.
             close();
             UI().confirmDialog({
-              title: "Move workout?",
-              message: `Moving this workout off ${old.date} would invalidate rest day${impact.affected.length === 1 ? "" : "s"} on ${impact.affected.join(", ")}. Move the workout and remove those rest day${impact.affected.length === 1 ? "" : "s"} together?`,
-              confirmLabel: "Move workout",
+              title: t("shell.forms.moveWorkoutTitle"),
+              message: t(impact.affected.length === 1 ? "shell.forms.moveWorkoutMessage.one" : "shell.forms.moveWorkoutMessage.other", { oldDate: fmtDate(old.date), dates: impact.affected.map(fmtDate).join(", ") }),
+              confirmLabel: t("shell.forms.moveWorkoutConfirm"),
               danger: false,
-              onConfirm: () => finishEdit().then(() => Promise.all(impact.affected.map((d) => Store().deleteRest(d))).then(() => UI().toast("Workout moved and affected rest days removed")))
+              onConfirm: () => finishEdit().then(() => Promise.all(impact.affected.map((d) => Store().deleteRest(d))).then(() => UI().toast(t("shell.forms.workoutMovedRestRemoved"))))
             });
           } else {
             finishEdit();
@@ -192,11 +213,11 @@
             const rest = Store().rests && Store().rests.find((r) => r.date === data.date);
             if (rest) {
               if (!data.notes && rest.notes) Store().updateWorkout(w.id, { notes: rest.notes });
-              Store().deleteRest(data.date).then(() => UI().toast("Rest day converted to workout 💪"));
+              Store().deleteRest(data.date).then(() => UI().toast(t("shell.forms.restConvertedToWorkout")));
             } else {
-              UI().toast("Workout added 💪");
+              UI().toast(t("shell.forms.workoutAdded"));
             }
-          }).catch((e) => UI().toast((e && e.message) || "Could not save the workout", "warn"));
+          }).catch((e) => UI().toast((e && e.message) || t("shell.quickAdd.saveWorkoutFailed"), "warn"));
           close();
         }
       },
@@ -207,10 +228,10 @@
           const read = readWorkoutForm(f);
           if (read.error) { UI().toast(read.error, "warn"); return; }
           Store().addWorkout(read.data).then(() => {
-            UI().toast("Workout added — keep going 🔥");
+            UI().toast(t("shell.forms.workoutAddedKeepGoing"));
             f.duration.value = ""; f.calories.value = ""; f.notes.value = "";
             f.calories.focus();
-          }).catch((e) => UI().toast((e && e.message) || "Could not save the workout", "warn"));
+          }).catch((e) => UI().toast((e && e.message) || t("shell.quickAdd.saveWorkoutFailed"), "warn"));
         });
       }
     });
@@ -234,7 +255,7 @@
   }
 
   function unitOptsHTML(selected) {
-    return UNITS.map((u) => `<option value="${esc(u)}" ${u === selected ? "selected" : ""}>${u === "" ? "None" : esc(u)}</option>`).join("");
+    return UNITS.map((u) => `<option value="${esc(u)}" ${u === selected ? "selected" : ""}>${u === "" ? esc(t("shell.forms.none")) : esc(u)}</option>`).join("");
   }
 
   function measurementFormHTML(values = {}) {
@@ -247,41 +268,41 @@
   /** Single-measurement form (used when editing an existing record). */
   function singleMeasurementFormHTML(values = {}) {
     const types = measurementTypes();
-    const typeOpts = types.map((t) => `<option value="${esc(t)}" ${t === values.type ? "selected" : ""}>${t}</option>`).join("");
+    const typeOpts = types.map((type) => `<option value="${esc(type)}" ${type === values.type ? "selected" : ""}>${esc(measLabel(type))}</option>`).join("");
     const unitOpts = unitOptsHTML(values.unit || "");
     return `
-      <h2>Edit measurement</h2>
-      <p class="modal-sub">Measurements can be recorded at any frequency — daily, weekly, monthly.</p>
+      <h2>${esc(t("shell.forms.editMeasurement"))}</h2>
+      <p class="modal-sub">${esc(t("shell.forms.editMeasurementSub"))}</p>
       <form id="measForm">
         <div class="form-grid">
           <div class="field">
-            <label for="mfDate">Date *</label>
+            <label for="mfDate">${esc(t("shell.forms.date"))}</label>
             <input class="input" id="mfDate" name="date" type="date" required max="${St_todayISO()}" value="${esc(values.date || "")}">
           </div>
           <div class="field">
-            <label for="mfType">Measurement *</label>
+            <label for="mfType">${esc(t("shell.forms.measurement"))}</label>
             <select class="select" id="mfType" name="type">${typeOpts}
-              <option value="__custom__">➕ Custom measurement…</option>
+              <option value="__custom__">${esc(t("shell.forms.customMeasurementOption"))}</option>
             </select>
-            <input class="input" id="mfCustomType" name="customType" type="text" placeholder="Custom name" style="margin-top:8px;display:none">
+            <input class="input" id="mfCustomType" name="customType" type="text" placeholder="${esc(t("shell.forms.customNamePlaceholder"))}" style="margin-top:8px;display:none">
           </div>
           <div class="field">
-            <label for="mfValue">Value *</label>
-            <input class="input" id="mfValue" name="value" type="number" step="any" min="0" required placeholder="e.g. 79.8" value="${values.value ?? ""}">
+            <label for="mfValue">${esc(t("shell.forms.value"))}</label>
+            <input class="input" id="mfValue" name="value" type="number" step="any" min="0" required placeholder="${esc(t("shell.forms.valuePlaceholderGeneral"))}" value="${values.value ?? ""}">
           </div>
           <div class="field">
-            <label for="mfUnit">Unit</label>
+            <label for="mfUnit">${esc(t("shell.forms.unit"))}</label>
             <select class="select" id="mfUnit" name="unit">${unitOpts}</select>
           </div>
         </div>
         <div class="field">
-          <label for="mfNotes">Notes</label>
-          <input class="input" id="mfNotes" name="notes" type="text" placeholder="Optional" value="${esc(values.notes || "")}">
+          <label for="mfNotes">${esc(t("shell.forms.notes"))}</label>
+          <input class="input" id="mfNotes" name="notes" type="text" placeholder="${esc(t("shell.forms.notesOptionalPlaceholder"))}" value="${esc(values.notes || "")}">
         </div>
         <p class="form-error" id="mfError" hidden></p>
         <div class="modal-actions">
-          <button type="button" class="btn btn-ghost" data-close>Cancel</button>
-          <button type="submit" class="btn btn-primary">Save changes</button>
+          <button type="button" class="btn btn-ghost" data-close>${esc(t("shell.forms.cancel"))}</button>
+          <button type="submit" class="btn btn-primary">${esc(t("shell.forms.saveChanges"))}</button>
         </div>
       </form>`;
   }
@@ -290,66 +311,66 @@
    *  Other tab for any remaining measurement type. */
   function multiMeasurementFormHTML(values = {}) {
     const types = measurementTypes();
-    const typeOpts = types.map((t) => `<option value="${esc(t)}" ${t === "Weight" ? "selected" : ""}>${t}</option>`).join("");
+    const typeOpts = types.map((type) => `<option value="${esc(type)}" ${type === "Weight" ? "selected" : ""}>${esc(measLabel(type))}</option>`).join("");
     const section = (type, id, placeholder, unit) => `
       <div class="mtab" data-mpanel="${id}" role="tabpanel" ${id === "Weight" ? "" : "hidden"}>
         <div class="form-grid">
           <div class="field">
-            <label for="mValue_${id}">${esc(type)} *</label>
-            <input class="input" id="mValue_${id}" type="number" step="any" min="0" placeholder="${placeholder}">
+            <label for="mValue_${id}">${esc(measLabel(type))} *</label>
+            <input class="input" id="mValue_${id}" type="number" step="any" min="0" placeholder="${esc(placeholder)}">
           </div>
           <div class="field">
-            <label for="mUnit_${id}">Unit</label>
+            <label for="mUnit_${id}">${esc(t("shell.forms.unit"))}</label>
             <select class="select" id="mUnit_${id}">${unitOptsHTML(unit)}</select>
           </div>
         </div>
         <div class="field">
-          <label for="mNotes_${id}">Notes</label>
-          <input class="input" id="mNotes_${id}" type="text" placeholder="Optional">
+          <label for="mNotes_${id}">${esc(t("shell.forms.notes"))}</label>
+          <input class="input" id="mNotes_${id}" type="text" placeholder="${esc(t("shell.forms.notesOptionalPlaceholder"))}">
         </div>
       </div>`;
     return `
-      <h2>Add measurements</h2>
-      <p class="modal-sub">Log weight and waist together — switch sections and fill in the ones you want. Neck lives in Settings › Profile.</p>
+      <h2>${esc(t("shell.forms.addMeasurements"))}</h2>
+      <p class="modal-sub">${esc(t("shell.forms.addMeasurementsSub"))}</p>
       <form id="measForm">
         <div class="field">
-          <label for="mfDate">Date *</label>
+          <label for="mfDate">${esc(t("shell.forms.date"))}</label>
           <input class="input" id="mfDate" name="date" type="date" required max="${St_todayISO()}" value="${esc(values.date || "")}">
         </div>
-        <div class="seg seg-measure" role="tablist" aria-label="Measurement section">
-          <button type="button" class="seg-btn is-active" data-mtab="Weight" role="tab" aria-selected="true">Weight</button>
-          <button type="button" class="seg-btn" data-mtab="Waist" role="tab" aria-selected="false">Waist</button>
-          <button type="button" class="seg-btn" data-mtab="Other" role="tab" aria-selected="false">Other</button>
+        <div class="seg seg-measure" role="tablist" aria-label="${esc(t("shell.forms.measurementSectionAria"))}">
+          <button type="button" class="seg-btn is-active" data-mtab="Weight" role="tab" aria-selected="true">${esc(measLabel("Weight"))}</button>
+          <button type="button" class="seg-btn" data-mtab="Waist" role="tab" aria-selected="false">${esc(measLabel("Waist"))}</button>
+          <button type="button" class="seg-btn" data-mtab="Other" role="tab" aria-selected="false">${esc(t("shell.forms.otherTab"))}</button>
         </div>
-        ${section("Weight", "Weight", "e.g. 79.8", unitDefault("Weight"))}
-        ${section("Waist", "Waist", "e.g. 91", unitDefault("Waist"))}
+        ${section("Weight", "Weight", t("shell.forms.weightPlaceholder"), unitDefault("Weight"))}
+        ${section("Waist", "Waist", t("shell.forms.waistPlaceholder"), unitDefault("Waist"))}
         <div class="mtab" data-mpanel="Other" role="tabpanel" hidden>
           <div class="form-grid">
             <div class="field">
-              <label for="mfType">Measurement *</label>
+              <label for="mfType">${esc(t("shell.forms.measurement"))}</label>
               <select class="select" id="mfType">${typeOpts}
-                <option value="__custom__">➕ Custom measurement…</option>
+                <option value="__custom__">${esc(t("shell.forms.customMeasurementOption"))}</option>
               </select>
-              <input class="input" id="mfCustomType" type="text" placeholder="Custom name" style="margin-top:8px;display:none">
+              <input class="input" id="mfCustomType" type="text" placeholder="${esc(t("shell.forms.customNamePlaceholder"))}" style="margin-top:8px;display:none">
             </div>
             <div class="field">
-              <label for="mfValue">Value *</label>
-              <input class="input" id="mfValue" type="number" step="any" min="0" placeholder="e.g. 79.8">
+              <label for="mfValue">${esc(t("shell.forms.value"))}</label>
+              <input class="input" id="mfValue" type="number" step="any" min="0" placeholder="${esc(t("shell.forms.valuePlaceholderGeneral"))}">
             </div>
             <div class="field">
-              <label for="mfUnit">Unit</label>
+              <label for="mfUnit">${esc(t("shell.forms.unit"))}</label>
               <select class="select" id="mfUnit">${unitOptsHTML(unitDefault("Weight"))}</select>
             </div>
             <div class="field">
-              <label for="mfNotes">Notes</label>
-              <input class="input" id="mfNotes" type="text" placeholder="Optional">
+              <label for="mfNotes">${esc(t("shell.forms.notes"))}</label>
+              <input class="input" id="mfNotes" type="text" placeholder="${esc(t("shell.forms.notesOptionalPlaceholder"))}">
             </div>
           </div>
         </div>
         <p class="form-error" id="mfError" hidden></p>
         <div class="modal-actions">
-          <button type="button" class="btn btn-ghost" data-close>Cancel</button>
-          <button type="submit" class="btn btn-primary">Add measurements</button>
+          <button type="button" class="btn btn-ghost" data-close>${esc(t("shell.forms.cancel"))}</button>
+          <button type="submit" class="btn btn-primary">${esc(t("shell.forms.addMeasurements"))}</button>
         </div>
       </form>`;
   }
@@ -359,18 +380,18 @@
       onSubmit: (f, { close }) => {
         const err = f.querySelector("#mfError");
         const date = f.querySelector("#mfDate").value;
-        if (!date) { err.textContent = "Please pick a date."; err.hidden = false; return; }
-        if (date > St_todayISO()) { err.textContent = "You can't log measurements for a future date. Choose today or an earlier day."; err.hidden = false; return; }
+        if (!date) { err.textContent = t("shell.forms.errorPickDate"); err.hidden = false; return; }
+        if (date > St_todayISO()) { err.textContent = t("shell.forms.errorMeasurementFuture"); err.hidden = false; return; }
 
         // Editing a single record keeps the original one-field flow.
         if (values.id) {
           const type = f.querySelector("#mfType").value === "__custom__" ? (f.querySelector("#mfCustomType").value || "").trim() : f.querySelector("#mfType").value;
           const value = Number(f.querySelector("#mfValue").value);
-          if (!type) { err.textContent = "Please name the measurement."; err.hidden = false; return; }
-          if (!isFinite(value) || value < 0) { err.textContent = "Value must be a positive number."; err.hidden = false; return; }
+          if (!type) { err.textContent = t("shell.forms.errorNameMeasurement"); err.hidden = false; return; }
+          if (!isFinite(value) || value < 0) { err.textContent = t("shell.forms.errorValuePositive"); err.hidden = false; return; }
           err.hidden = true;
           const data = { date, type, value, unit: f.querySelector("#mfUnit").value, notes: f.querySelector("#mfNotes").value.trim() };
-          Store().updateMeasurement(values.id, data).then(() => UI().toast("Measurement updated")).catch((e) => UI().toast((e && e.message) || "Could not save the measurement", "warn"));
+          Store().updateMeasurement(values.id, data).then(() => UI().toast(t("shell.forms.measurementUpdated"))).catch((e) => UI().toast((e && e.message) || t("shell.forms.saveMeasurementFailed"), "warn"));
           close();
           return;
         }
@@ -385,7 +406,7 @@
           const raw = f.querySelector(`#mValue_${s.id}`).value;
           if (raw === "" || raw == null) continue;
           const v = Number(raw);
-          if (!isFinite(v) || v < 0) { err.textContent = `${s.type} must be a positive number.`; err.hidden = false; return; }
+          if (!isFinite(v) || v < 0) { err.textContent = t("shell.forms.errorSectionPositive", { type: measLabel(s.type) }); err.hidden = false; return; }
           toAdd.push({ date, type: s.type, value: v, unit: f.querySelector(`#mUnit_${s.id}`).value, notes: f.querySelector(`#mNotes_${s.id}`).value.trim() });
         }
         // The Other tab is a single arbitrary measurement (also optional).
@@ -393,17 +414,17 @@
         if (otherRaw !== "" && otherRaw != null) {
           const type = f.querySelector("#mfType").value === "__custom__" ? (f.querySelector("#mfCustomType").value || "").trim() : f.querySelector("#mfType").value;
           const v = Number(otherRaw);
-          if (!type) { err.textContent = "Please name the measurement."; err.hidden = false; return; }
-          if (!isFinite(v) || v < 0) { err.textContent = "Value must be a positive number."; err.hidden = false; return; }
+          if (!type) { err.textContent = t("shell.forms.errorNameMeasurement"); err.hidden = false; return; }
+          if (!isFinite(v) || v < 0) { err.textContent = t("shell.forms.errorValuePositive"); err.hidden = false; return; }
           toAdd.push({ date, type, value: v, unit: f.querySelector("#mfUnit").value, notes: f.querySelector("#mfNotes").value.trim() });
         }
 
-        if (toAdd.length === 0) { err.textContent = "Enter at least one measurement."; err.hidden = false; return; }
+        if (toAdd.length === 0) { err.textContent = t("shell.forms.errorAtLeastOneMeasurement"); err.hidden = false; return; }
         err.hidden = true;
         Promise.all(toAdd.map((d) => Store().addMeasurement(d))).then(() => {
-          UI().toast(toAdd.length === 1 ? "Measurement added" : `${toAdd.length} measurements added`);
+          UI().toast(t("shell.forms.measurementAdded", { count: toAdd.length }));
           close();
-        }).catch((e) => { err.textContent = (e && e.message) || "Could not save the measurements"; err.hidden = false; });
+        }).catch((e) => { err.textContent = (e && e.message) || t("shell.forms.saveMeasurementsFailed"); err.hidden = false; });
       },
       onOpen: (m) => {
         // Section bar: switch the visible panel.
@@ -432,33 +453,33 @@
    *  out of the payload — a REST record never holds training values. */
   function restFormHTML(values = {}) {
     const R = window.Focus && window.Focus.Recovery;
-    let hint = "A rest day pauses training without breaking consistency. Only a workout resets a missed-day run.";
+    let hint = t("shell.forms.restGenericHint");
     try {
       if (R && Store().recoveryCtx) {
         const v = R.canRegisterRest(values.date || St_todayISO(), Store().recoveryCtx());
         hint = v.ok
-          ? `This week: ${v.used} of ${v.limit} rest days used.`
+          ? t("shell.forms.restUsed", { used: v.used, limit: v.limit })
           : v.message;
       }
     } catch (e) { /* hint stays generic */ }
     return `
-      <h2>🛌 Add rest day</h2>
+      <h2>${esc(t("shell.forms.addRestDay"))}</h2>
       <p class="modal-sub">${esc(hint)}</p>
       <form id="restForm">
         <div class="form-grid">
           <div class="field">
-            <label for="rfDate">Date *</label>
+            <label for="rfDate">${esc(t("shell.forms.date"))}</label>
             <input class="input" id="rfDate" name="date" type="date" required max="${St_todayISO()}" value="${esc(values.date || "")}">
           </div>
         </div>
         <div class="field">
-          <label for="rfNotes">Notes</label>
-          <input class="input" id="rfNotes" name="notes" type="text" maxlength="500" placeholder="Optional — e.g. sore legs" value="${esc(values.notes || "")}">
+          <label for="rfNotes">${esc(t("shell.forms.notes"))}</label>
+          <input class="input" id="rfNotes" name="notes" type="text" maxlength="500" placeholder="${esc(t("shell.forms.restNotesPlaceholder"))}" value="${esc(values.notes || "")}">
         </div>
         <p class="form-error" id="rfError" hidden></p>
         <div class="modal-actions">
-          <button type="button" class="btn btn-ghost" data-close>Cancel</button>
-          <button type="submit" class="btn btn-primary">Add rest day</button>
+          <button type="button" class="btn btn-ghost" data-close>${esc(t("shell.forms.cancel"))}</button>
+          <button type="submit" class="btn btn-primary">${esc(t("shell.forms.addRestDayButton"))}</button>
         </div>
       </form>`;
   }
@@ -476,16 +497,16 @@
         const err = f.querySelector("#rfError");
         const date = f.querySelector("#rfDate").value;
         const notes = f.querySelector("#rfNotes").value.trim().slice(0, 500);
-        if (!date) { err.textContent = "Please pick a date."; err.hidden = false; return; }
-        if (date > St_todayISO()) { err.textContent = "You can't log a rest day for a future date. Choose today or an earlier day."; err.hidden = false; return; }
+        if (!date) { err.textContent = t("shell.forms.errorPickDate"); err.hidden = false; return; }
+        if (date > St_todayISO()) { err.textContent = t("shell.forms.errorRestFuture"); err.hidden = false; return; }
         err.hidden = true;
         Store().addRest({ date, notes }).then((res) => {
           if (!res || !res.ok) {
-            err.textContent = (res && res.message) || "This date cannot be a rest day.";
+            err.textContent = (res && res.message) || t("shell.forms.restInvalid");
             err.hidden = false;
             return;
           }
-          UI().toast("Rest day logged 🛌");
+          UI().toast(t("shell.forms.restAdded"));
           close();
         });
       }
@@ -496,17 +517,17 @@
    *  data (duration/calories/notes) would be replaced. Notes survive. */
   function confirmWorkoutToRest(date) {
     const day = Store().workouts.filter((w) => w.date === date);
-    if (!day.length) { UI().toast("No workout on this date", "warn"); return; }
+    if (!day.length) { UI().toast(t("shell.forms.noWorkoutOnDate"), "warn"); return; }
     const hasData = day.some((w) => w.duration != null || w.calories != null || (w.notes && w.notes.trim()));
     const doIt = () => Store().convertWorkoutToRest(date).then((res) => {
-      if (!res || !res.ok) UI().toast((res && res.message) || "This date cannot be a rest day.", "warn");
-      else UI().toast("Converted to rest day 🛌");
+      if (!res || !res.ok) UI().toast((res && res.message) || t("shell.forms.restInvalid"), "warn");
+      else UI().toast(t("shell.forms.convertedToRest"));
     });
     if (hasData) {
       UI().confirmDialog({
-        title: "Convert workout to rest?",
-        message: `This will remove ${day.length} workout${day.length === 1 ? "" : "s"} on ${date} (duration, calories and exercises) and register a rest day instead. Notes are kept.`,
-        confirmLabel: "Convert to rest",
+        title: t("shell.forms.convertWorkoutTitle"),
+        message: t(day.length === 1 ? "shell.forms.convertWorkoutMessage.one" : "shell.forms.convertWorkoutMessage.other", { count: day.length, date: fmtDate(date) }),
+        confirmLabel: t("shell.forms.convertToRest"),
         onConfirm: doIt
       });
     } else {

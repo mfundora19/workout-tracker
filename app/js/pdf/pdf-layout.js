@@ -5,6 +5,12 @@
 (function () {
   "use strict";
 
+  const I = () => (typeof window !== "undefined" && window.Focus && window.Focus.I18n) || null;
+  function tr(key, params) {
+    const i = I();
+    return i ? i.t("pdf." + key, params) : key;
+  }
+
   const T = () => window.Focus.PdfTheme;
   const C = () => T().COLORS;
   const PAGE = () => T().PAGE;
@@ -215,7 +221,7 @@
     const stack = clean([
       { text: String(ins.title || ""), bold: true, fontSize: o.titleSize || 9.2, color: c.ink, margin: [0, 0, 0, 2] },
       { text: rich(ins.body || "", { color: c.muted, boldColor: c.ink }), fontSize: o.bodySize || 8.2, color: c.muted, lineHeight: 1.24 },
-      ins.period && o.showPeriod !== false ? { text: "Period: " + ins.period, fontSize: 6.6, color: c.faint, margin: [0, 2, 0, 0] } : null
+      ins.period && o.showPeriod !== false ? { text: tr("layout.period", { period: ins.period }), fontSize: 6.6, color: c.faint, margin: [0, 2, 0, 0] } : null
     ]);
     return {
       table: {
@@ -274,7 +280,7 @@
     const widths = (s.widths || headers.map(() => "*")).map((w) =>
       typeof w === "number" ? Math.max(12, w - PAD_X * 2) : w);
     const footer = s.footer || null;
-    if (!headers.length) return note(s.emptyText || "No rows available.");
+    if (!headers.length) return note(s.emptyText || tr("layout.noRows"));
     const body = [];
     body.push(headers.map((hd, i) => ({
       text: String(hd),
