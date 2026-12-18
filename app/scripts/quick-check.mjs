@@ -128,5 +128,21 @@ function checkPwa() {
 }
 checkPwa();
 
+/* ---------- 4. localization completeness + static key references ---------- */
+const i18nScript = path.join(ROOT, "app/scripts/check-i18n.mjs");
+if (fs.existsSync(i18nScript)) {
+  const res = Bun.spawnSync([process.execPath, i18nScript], { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
+  const out = (res.stdout ? res.stdout.toString() : "") + (res.stderr ? res.stderr.toString() : "");
+  if (res.exitCode === 0) {
+    const passLine = out.split(/\r?\n/).find((l) => l.startsWith("I18N-CHECK PASS"));
+    ok("i18n " + (passLine || "check"));
+  } else {
+    bad("i18n check failed");
+    console.log(out.trim());
+  }
+} else {
+  bad("missing app/scripts/check-i18n.mjs");
+}
+
 console.log(fail === 0 ? "QUICK-CHECK PASS" : `QUICK-CHECK FAIL (${fail})`);
 process.exit(fail === 0 ? 0 : 1);
