@@ -1,6 +1,6 @@
 /* ---------- Workout list ---------- */
 .wk-row {
-  display: flex; align-items: center; gap: 14px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 13px;
   padding: 12px 14px; margin-bottom: 8px; transition: border-color .15s, box-shadow .15s;
 }
@@ -9,10 +9,16 @@
 #dashRecent .wk-row { cursor: pointer; }
 /* Dashboard month days jump to that day; padding cells stay inert. */
 #dashMonthGrid .day-cell[data-day] { cursor: pointer; }
-.wk-date { min-width: 92px; }
+.wk-date { flex: 0 0 auto; min-width: 92px; }
+.wk-date b, .wk-date span { overflow-wrap: normal; word-break: normal; hyphens: none; }
 .wk-date b { display: block; font-size: 14.5px; font-variant-numeric: tabular-nums; }
 .wk-date span { font-size: 11px; color: var(--text-faint); font-weight: 600; text-transform: uppercase; }
-.wk-meta { display: flex; gap: 14px; margin-left: auto; align-items: center; }
+.wk-meta { display: flex; gap: 14px; margin-left: auto; align-items: center; flex: none; }
+@media (max-width: 360px) {
+  .wk-row { gap: 8px 10px; }
+  .wk-date { min-width: 0; }
+  .wk-meta { gap: 10px; }
+}
 .wk-meta .m { text-align: right; }
 .wk-meta .m b { font-size: 14px; font-variant-numeric: tabular-nums; }
 .wk-meta .m span { font-size: 10.5px; color: var(--text-faint); font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
@@ -20,9 +26,9 @@
 /* ---------- Progress ---------- */
 .progress-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
 #progressTable { margin-top: 22px; }
-.stat-mini-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-.stat-mini { background: var(--surface-2); border-radius: 12px; padding: 11px 13px; }
-.stat-mini .l { font-size: 11px; color: var(--text-faint); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+.stat-mini-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.stat-mini { min-width: 0; background: var(--surface-2); border-radius: 12px; padding: 11px 13px; overflow-wrap: normal; word-break: normal; hyphens: none; }
+.stat-mini .l { font-size: 11px; color: var(--text-faint); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; line-height: 1.3; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .stat-mini .v { font-size: 19px; font-weight: 750; font-variant-numeric: tabular-nums; margin-top: 2px; }
 .stat-mini .v small { font-size: 12px; color: var(--text-faint); font-weight: 600; }
 .stat-mini .trend { font-size: 12px; font-weight: 700; }
