@@ -3,10 +3,12 @@
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   padding: 9px 16px; border-radius: 11px; border: 1px solid var(--border-strong);
   background: var(--surface); color: var(--text);
-  font-size: 14px; font-weight: 600;
+  font-size: 14px; font-weight: 600; line-height: 1.25;
+  flex-shrink: 0; max-width: 100%;
+  overflow-wrap: normal; word-break: normal; hyphens: none;
   transition: transform .1s, box-shadow .15s, background .15s, border-color .15s;
 }
-.btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* Icons inside buttons follow the button text (the stat-card pill styling does
    not apply here). */
 .btn .stat-icon { background: none; color: inherit; width: auto; height: auto; }

@@ -233,6 +233,9 @@ Run from the project root (Git Bash on Windows):
      all views render, unknown files are not served, add/edit/delete workouts
      and measurements, settings changes, dashboard refresh, JSON backup, Excel
      and PDF generation, close/reopen persistence, immediate IndexedDB writes.
+     Offline localization: Spanish switching/persistence, localized exports,
+     and English user notes remain raw and visible in the Spanish Calendar
+     day panel.
   3. Reconnection: records remain and are not duplicated; server sees only
      static GET requests.
   4. Hosting outage (server stopped, network emulation online): app reopens
@@ -241,8 +244,10 @@ Run from the project root (Git Bash on Windows):
      notice appears, IndexedDB is untouched, clicking Reload switches to the
      new shell, deletes only the old Focus cache and keeps all data;
      post-update offline reopen works.
-  6. `file://`: app boots, IndexedDB writes work, a reload keeps the saved
-     record and Service Worker registration is skipped.
+  6. `file://`: app boots in English, IndexedDB writes work, switching to
+     Spanish works with classic local dictionaries, and reloads keep the saved
+     record and the selected language (Spanish and English), while Service
+     Worker registration is skipped.
   It always removes its temporary profile. The script uses the same fixed
   Chrome path as `run-smoke.mjs` (`C:\Program Files\Google\Chrome\Application\chrome.exe`).
 
