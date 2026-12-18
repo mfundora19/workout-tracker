@@ -498,6 +498,23 @@ try {
       const sec = document.getElementById('view-' + v);
       if (!sec || sec.hidden || !sec.textContent.trim()) emptyViews.push(v);
     }
+    const target = rec();
+    document.querySelector('.nav-item[data-view="calendar"]').click(); await sleep(80);
+    Focus.UI.state.calMode = "month";
+    Focus.UI.state.calMonth = Number(String(target.date || "").slice(5, 7)) || (new Date().getMonth() + 1);
+    Focus.UI.state.calDay = target.date;
+    Focus.UI.renderCalendar(); await sleep(60);
+    const dayPanel = document.getElementById("dayPanel");
+    const dayNoteEls = dayPanel ? Array.from(dayPanel.querySelectorAll(".wk-note-preview")) : [];
+    const dayNoteEl = dayNoteEls.find((el) => el.textContent.trim().includes("offline add") || (el.getAttribute("title") || "").includes("offline add")) || null;
+    const dayNote = {
+      exists: !!dayNoteEl,
+      text: dayNoteEl ? dayNoteEl.textContent.trim() : "",
+      title: dayNoteEl ? (dayNoteEl.getAttribute("title") || "") : "",
+      allNotes: dayNoteEls.map((el) => el.textContent.trim()),
+      panelHasSpanishType: !!(dayPanel && dayPanel.textContent.includes("Espalda")),
+      panelText: dayPanel ? dayPanel.textContent.trim().slice(0, 240) : ""
+    };
     document.querySelector('.nav-item[data-view="dashboard"]').click(); await sleep(80);
     const missViews = Focus.I18n.getMissingKeys().es || [];
     const afterRecords = { workouts: Focus.Store.workouts.length, measurements: Focus.Store.measurements.length, note: rec().notes, type: rec().type };
@@ -512,12 +529,14 @@ try {
       sheets: wb.SheetNames, pdfBytes: pdf.blob && pdf.blob.size,
       pdfWarnings: pdf.debug && pdf.debug.warnings,
       pdfSections: pdf.debug && pdf.debug.sections && pdf.debug.sections.map((s) => s.title),
-      dashHasSpanishType: dashText.includes('Espalda')
+      dashHasSpanishType: dashText.includes('Espalda'),
+      dayNote
     };
   })()`);
   check("offline i18n: Settings > Profile selector switches to Spanish immediately without losing view/unsaved input", langOffline.afterSwitch.lang === "es" && langOffline.afterSwitch.htmlLang === "es" && langOffline.afterSwitch.stored === "es" && langOffline.afterSwitch.cached === "es" && langOffline.afterSwitch.title === langOffline.afterSwitch.metaTitle && langOffline.afterSwitch.title.includes("Entrenamiento") && langOffline.afterSwitch.viewSettings && langOffline.afterSwitch.profileActive && langOffline.afterSwitch.height === "181" && langOffline.afterSwitch.esActive && langOffline.afterSwitch.tabs.length === 7 && langOffline.afterSwitch.selectorCount === 2 && langOffline.afterSwitch.navDashboard === "Panel" && langOffline.afterSwitch.navSettings === "Ajustes", JSON.stringify(langOffline.afterSwitch));
   check("offline i18n: every main view renders in Spanish offline with no missing keys", langOffline.emptyViews.length === 0 && langOffline.missingViews.length === 0, JSON.stringify({ empty: langOffline.emptyViews, missing: langOffline.missingViews.slice(0, 8) }));
   check("offline i18n: language persists offline and user notes/types stay unchanged", langOffline.afterRecords.workouts === langOffline.before.workouts && langOffline.afterRecords.measurements === langOffline.before.measurements && langOffline.afterRecords.note === langOffline.before.note && langOffline.afterRecords.note === "offline add" && langOffline.afterRecords.type === "Back" && langOffline.dashHasSpanishType, JSON.stringify({ before: langOffline.before, after: langOffline.afterRecords, spanishTypeVisible: langOffline.dashHasSpanishType }));
+  check("offline i18n: English user note stays raw and visible in the Spanish Calendar day panel", langOffline.dayNote.exists && langOffline.dayNote.text.includes("offline add") && langOffline.dayNote.title.includes("offline add") && langOffline.dayNote.allNotes.includes("offline add") && langOffline.dayNote.allNotes.includes("pwa online") && langOffline.dayNote.panelHasSpanishType, JSON.stringify(langOffline.dayNote));
   check("offline i18n: Excel/PDF exports work offline in Spanish with localized sheets/sections and no missing keys", JSON.stringify(langOffline.sheets) === JSON.stringify(["Resumen", "Entrenamientos", "Mediciones", "Resumen mensual", "Resumen anual", "Analítica", "_AppData"]) && langOffline.pdfBytes > 1000 && langOffline.pdfWarnings && langOffline.pdfWarnings.length === 0 && langOffline.pdfSections.includes("Resumen ejecutivo") && langOffline.missingExports.length === 0, JSON.stringify({ sheets: langOffline.sheets, pdfBytes: langOffline.pdfBytes, warnings: langOffline.pdfWarnings, sections: langOffline.pdfSections && langOffline.pdfSections.slice(0, 4), missing: langOffline.missingExports.slice(0, 5) }));
 
   /* Close and reopen while still offline */
@@ -710,6 +729,40 @@ try {
   })`);
   check("file://: saved workout persists after reload with storage skipped", fileReload.ready && fileReload.hasFileRecord && fileReload.supported === false && fileReload.controller === false, JSON.stringify(fileReload));
   check("file://: Spanish language persists after reload with local storage working", fileReload.lang === "es" && fileReload.storedLang === "es" && fileReload.htmlLang === "es" && fileReload.title.includes("Entrenamiento") && fileReload.navDashboard === "Panel" && fileReload.missing.length === 0, JSON.stringify({ lang: fileReload.lang, stored: fileReload.storedLang, title: fileReload.title, nav: fileReload.navDashboard, missing: fileReload.missing.slice(0, 5) }));
+  const fileBackEn = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    document.querySelector('.nav-item[data-view="settings"]').click(); await sleep(80);
+    document.querySelector('[data-action="settings-tab"][data-tab="profile"]').click(); await sleep(40);
+    const enBtn = document.querySelector('#view-settings [data-action="set-language"][data-language="en"]');
+    if (!enBtn) return { error: "no selector" };
+    enBtn.click(); await sleep(150);
+    return {
+      lang: Focus.I18n.getLanguage(), htmlLang: document.documentElement.lang,
+      stored: Focus.Store.settings.language,
+      cached: JSON.parse(localStorage.getItem("focus:prefs") || "{}").language,
+      title: document.title, metaTitle: Focus.I18n.t("meta.title"),
+      navDashboard: document.querySelector('.nav-item[data-view="dashboard"] span').textContent,
+      missing: Focus.I18n.getMissingKeys().en || [],
+      hasWorkout: !!Focus.Store.workouts.find(x => x.notes === 'file local'),
+      note: (Focus.Store.workouts.find(x => x.notes === 'file local') || {}).notes
+    };
+  })()`);
+  check("file://: switching back to English works locally and preserves data", !fileBackEn.error && fileBackEn.lang === "en" && fileBackEn.htmlLang === "en" && fileBackEn.stored === "en" && fileBackEn.cached === "en" && fileBackEn.title === fileBackEn.metaTitle && fileBackEn.navDashboard === "Dashboard" && fileBackEn.missing.length === 0 && fileBackEn.hasWorkout && fileBackEn.note === "file local", JSON.stringify(fileBackEn));
+  await reload("file:// app boot reload English");
+  const fileReloadEn = await evalJS(`({
+    ready: Focus.Store.ready,
+    hasFileRecord: !!Focus.Store.workouts.find(x => x.notes === 'file local'),
+    supported: Focus.Pwa.getStatus().supported,
+    controller: !!navigator.serviceWorker.controller,
+    lang: Focus.I18n.getLanguage(),
+    storedLang: Focus.Store.settings.language,
+    htmlLang: document.documentElement.lang,
+    title: document.title,
+    metaTitle: Focus.I18n.t("meta.title"),
+    navDashboard: document.querySelector('.nav-item[data-view="dashboard"] span').textContent,
+    missing: Focus.I18n.getMissingKeys().en || []
+  })`);
+  check("file://: English language persists after reload and reaches ready state", fileReloadEn.ready && fileReloadEn.hasFileRecord && fileReloadEn.supported === false && fileReloadEn.controller === false && fileReloadEn.lang === "en" && fileReloadEn.storedLang === "en" && fileReloadEn.htmlLang === "en" && fileReloadEn.title === fileReloadEn.metaTitle && fileReloadEn.navDashboard === "Dashboard" && fileReloadEn.missing.length === 0, JSON.stringify(fileReloadEn));
 
   /* Console/runtime errors */
   const realErrors = pageErrors.filter((e) => !/favicon/i.test(e));
