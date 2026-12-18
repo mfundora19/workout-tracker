@@ -1,19 +1,27 @@
 # Focus PWA & Offline Behavior
 
-This document explains how Focus works as a hosted HTTPS Progressive Web App
-and how the local `file://` copy keeps working from the same source code. It
-also gives maintainers the rules for updating the offline cache and testing
-offline behavior safely.
+This document explains how Focus's offline/PWA layer is built, how the local
+`file://` copy keeps working from the same source code, and what is needed for
+a future hosted HTTPS Progressive Web App. It also gives maintainers the rules
+for updating the offline cache and testing offline behavior safely.
+
+> **Status:** the PWA/offline code is implemented and tested on localhost, but
+> no public HTTPS site is deployed yet. The local `file://` copy is the
+> supported way to use Focus right now; HTTPS hosting is planned for the
+> future.
 
 ## 1. User-facing behavior
 
-- Focus has two supported ways to run from one codebase:
-  1. **Hosted HTTPS web app (primary):** open `https://<your-domain>/` in a
-     modern browser. Installation as an app is optional (browser menu or
-     install icon where supported).
-  2. **Local GitHub copy:** download the repository and open `index.html`
-     directly (`file://`), as before. No server, build step or install is
-     needed.
+- Focus shares one codebase across these environments:
+  1. **Local copy (available now):** download the repository and open
+     `index.html` directly (`file://`). No server, build step or install is
+     needed. The local copy skips Service Worker registration and works
+     offline.
+  2. **Hosted HTTPS web app (planned for the future):** when available, open
+     `https://<your-domain>/` in a modern browser. Installation as an app is
+     optional (browser menu or install icon where supported). The service
+     worker and installable app need HTTPS; `localhost` also works for
+     development only.
 - **First visit (online):** the browser downloads the app, Focus opens its
   IndexedDB database, and the Service Worker (`sw.js`) caches the complete
   application shell and lazy local libraries. The first load needs the

@@ -401,6 +401,42 @@
     });
   }
 
+  /* ---------------- weekly goal / recovery link ---------------- */
+
+  /** Write a rest-day allowance (0-6) to the recovery policy for the current
+   *  and future weeks. Does not persist or notify; callers do. */
+  function writeRecoveryLimit(n) {
+    const R = (window.Focus && window.Focus.Recovery) || null;
+    if (!R) throw new Error(tr("domain1.store.recoveryUnavailable", null, "Recovery engine unavailable."));
+    const localToday = toISODate(new Date());
+    const weekStartsOn = state.settings.weekStartsOn || "monday";
+    const wid = R.weekIdOf(localToday, weekStartsOn);
+    const rec = R.normalizeRecovery(state.settings.recovery, weekStartsOn, localToday);
+    rec.allowedPerWeek = n;
+    const hist = (rec.history || []).filter((h) => h && h.weekId !== wid);
+    hist.push({ weekId: wid, limit: n, changedAt: nowIso() });
+    hist.sort((a, b) => a.weekId < b.weekId ? -1 : 1);
+    rec.history = hist;
+    state.settings.recovery = rec;
+    return rec;
+  }
+
+  /** Keep the rest-day allowance aligned with the weekly workouts goal:
+   *  rest days = 7 - workouts. Past weeks keep their historical limit. */
+  function enforceGoalRecoveryLink() {
+    const R = (window.Focus && window.Focus.Recovery) || null;
+    if (!R || !state.settings.goals) return false;
+    const workouts = Number(state.settings.goals.workoutsPerWeek);
+    if (!Number.isInteger(workouts) || workouts < 1 || workouts > 7) return false;
+    const want = 7 - workouts;
+    const today = toISODate(new Date());
+    const weekStartsOn = state.settings.weekStartsOn || "monday";
+    const rec = R.normalizeRecovery(state.settings.recovery, weekStartsOn, today);
+    if (rec.allowedPerWeek === want && R.getPolicyForWeek(today, rec, weekStartsOn) === want) return false;
+    writeRecoveryLimit(want);
+    return true;
+  }
+
   /* ---------------- public API ---------------- */
 
   const Store = {
@@ -518,6 +554,9 @@
         state.settings.recoveryDefaultsV3 = true;
         recoveryTouched = true;
       }
+      // Weekly workouts goal and rest-day allowance are linked (7 days):
+      // reconcile older settings that stored both independently.
+      if (enforceGoalRecoveryLink()) recoveryTouched = true;
       // Deduplicate rest records by date (one canonical state per day).
       const rSeen = new Set();
       const cleanRests = [];
@@ -678,25 +717,31 @@
       }, extra || {});
     },
     /** Set weekly allowance 0-6. Affects current + future weeks; completed
-     *  weeks keep their historical limit. Existing rests are grandfathered. */
+     *  weeks keep their historical limit. Existing rests are grandfathered.
+     *  Also sets the Weekly workouts goal to 7 - allowance so both stay linked. */
     async setAllowedRest(limit) {
       const R = (window.Focus && window.Focus.Recovery) || null;
       if (!R) throw new Error(tr("domain1.store.recoveryUnavailable", null, "Recovery engine unavailable."));
       const n = R.sanitizeAllowed(limit);
       if (n == null) throw new Error(tr("domain1.store.allowedRestInvalid", null, "Allowed Rest Days must be a whole number from 0 to 6."));
-      const rec = this.getRecovery();
-      const localToday = toISODate(new Date());
-      const weekStartsOn = state.settings.weekStartsOn || "monday";
-      const wid = R.weekIdOf(localToday, weekStartsOn);
-      rec.allowedPerWeek = n;
-      const hist = (rec.history || []).filter((h) => h && h.weekId !== wid);
-      hist.push({ weekId: wid, limit: n, changedAt: nowIso() });
-      hist.sort((a, b) => a.weekId < b.weekId ? -1 : 1);
-      rec.history = hist;
-      state.settings.recovery = rec;
+      const rec = writeRecoveryLimit(n);
+      state.settings.goals = Object.assign({}, state.settings.goals || {}, { workoutsPerWeek: 7 - n });
       await saveSettings();
       this.notify();
       return rec;
+    },
+    /** Save the Goals form. A weekly workouts value drives the recovery
+     *  rest-day allowance (7 - workouts); an empty goal leaves recovery as is. */
+    async saveGoals(goals) {
+      const next = Object.assign({}, goals || {});
+      state.settings.goals = next;
+      const R = (window.Focus && window.Focus.Recovery) || null;
+      const workouts = Number(next.workoutsPerWeek);
+      if (R && Number.isInteger(workouts) && workouts >= 1 && workouts <= 7) {
+        writeRecoveryLimit(7 - workouts);
+      }
+      await saveSettings();
+      this.notify();
     },
     /** Validated REST creation. Returns { ok, code, message, ... }. */
     async addRest(data, opts) {
@@ -1429,6 +1474,7 @@
       }
       if (prefs.changed.length) {
         Object.assign(state.settings, prefs.values);
+        enforceGoalRecoveryLink();
         await saveSettings();
         this.notify();
       }
