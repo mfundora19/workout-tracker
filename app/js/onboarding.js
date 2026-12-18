@@ -13,6 +13,16 @@
   var SEEN_KEY = "onboardingSeen";
   var activeDriver = null;
 
+  /* Localized copy: English strings are kept as fallbacks so the tour still
+   * works if it is ever started before the i18n dictionaries are present. */
+  function tr(key, fallback, params) {
+    var I = window.Focus && window.Focus.I18n;
+    if (I && typeof I.t === "function") {
+      try { return I.t(key, params); } catch (e) { /* fall through */ }
+    }
+    return fallback;
+  }
+
   /* Driver.js + its stylesheet load lazily the first time the tour starts,
    * so all other boots skip ~55KB of parse plus a render-blocking sheet.
    * Same on-demand injection pattern as Focus.App.ensureLibs; the vendored
@@ -38,7 +48,7 @@
       var el = document.createElement("script");
       el.src = DRIVER_JS_URL;
       el.onload = function () { resolve(true); };
-      el.onerror = function () { driverScriptLoading = null; reject(new Error("Could not load " + DRIVER_JS_URL)); };
+      el.onerror = function () { driverScriptLoading = null; reject(new Error(tr("shell.boot.loadScriptFailed", "Could not load {src}", { src: DRIVER_JS_URL }))); };
       document.head.appendChild(el);
     });
     return driverScriptLoading;
@@ -54,43 +64,43 @@
       {
         element: "#view-dashboard #dashGrid",
         fallback: '.nav-item[data-view="dashboard"]',
-        title: "Dashboard",
-        text: "Your starting point: streaks, records and recent activity, with shortcuts to the most important parts."
+        title: tr("view.dashboard.title", "Dashboard"),
+        text: tr("shell.onboarding.steps.dashboard.text", "Your starting point: streaks, records and recent activity, with shortcuts to the most important parts.")
       },
       {
         element: '.nav-item[data-view="progress"]',
-        title: "Body Progress",
-        text: "Track measurements, BMI and body composition over time."
+        title: tr("view.progress.title", "Body Progress"),
+        text: tr("shell.onboarding.steps.progress.text", "Track measurements, BMI and body composition over time.")
       },
       {
         element: '.nav-item[data-view="calendar"]',
-        title: "Calendar",
-        text: "Workout days, rest days and missed days, across the whole year or a single month."
+        title: tr("view.calendar.title", "Calendar"),
+        text: tr("shell.onboarding.steps.calendar.text", "Workout days, rest days and missed days, across the whole year or a single month.")
       },
       {
         element: '.nav-item[data-view="analytics"]',
-        title: "Analytics",
-        text: "Charts and year-over-year insights about training."
+        title: tr("view.analytics.title", "Analytics"),
+        text: tr("shell.onboarding.steps.analytics.text", "Charts and year-over-year insights about training.")
       },
       {
         element: '.nav-item[data-view="myworkouts"]',
-        title: "My Workouts",
-        text: "Plan reusable weeks with daily plans, workout groups and exercises. You can go to Data and delete all workouts to leave it like new."
+        title: tr("view.myworkouts.title", "My Workouts"),
+        text: tr("shell.onboarding.steps.myworkouts.text", "Plan reusable weeks with daily plans, workout groups and exercises. You can go to Data and delete all workouts to leave it like new.")
       },
       {
         element: '.nav-item[data-view="tools"]',
-        title: "Tools",
-        text: "Converters for BMI, TDEE and weight."
+        title: tr("view.tools.title", "Tools"),
+        text: tr("shell.onboarding.steps.tools.text", "Converters for BMI, TDEE and weight.")
       },
       {
         element: '.nav-item[data-view="data"]',
-        title: "Data",
-        text: "Export backups, move everything to another browser, or delete records. Used the app before? Import that JSON backup here."
+        title: tr("view.data.title", "Data"),
+        text: tr("shell.onboarding.steps.data.text", "Export backups, move everything to another browser, or delete records. Used the app before? Import that JSON backup here.")
       },
       {
         element: '.nav-item[data-view="settings"]',
-        title: "Settings",
-        text: "Change units, themes and reminders. Replay this tour any time from Preferences."
+        title: tr("view.settings.title", "Settings"),
+        text: tr("shell.onboarding.steps.settings.text", "Change units, themes and reminders. Replay this tour any time from Preferences.")
       }
     ];
   }
@@ -184,9 +194,11 @@
         showProgress: true,
         showButtons: ["next", "previous", "close"],
         popoverClass: "focus-tour",
-        nextBtnText: "Next",
-        prevBtnText: "Back",
-        doneBtnText: "Finish",
+        progressText: tr("shell.onboarding.progress", "{{current}} of {{total}}"),
+        nextBtnText: tr("shell.onboarding.next", "Next"),
+        prevBtnText: tr("shell.onboarding.prev", "Back"),
+        doneBtnText: tr("shell.onboarding.done", "Finish"),
+        closeBtnLabel: tr("shell.onboarding.close", "Close"),
         onDestroyed: function () {
           activeDriver = null;
           markSeen(); /* finish, skip and close all count as seen */

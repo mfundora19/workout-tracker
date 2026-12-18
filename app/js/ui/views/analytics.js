@@ -15,6 +15,18 @@
   const ICONS = Focus.UI.ICONS;
   const typeStyle = Focus.UI.typeStyle;
   const fmtTypePct = Focus.UI.fmtTypePct;
+  const I = () => window.Focus && window.Focus.I18n;
+  const tr = (key, params) => { const i = I(); return i ? i.t(key, params) : key; };
+  const typeLabel = (type) => {
+    const i = I();
+    return i && i.workoutTypeLabel ? i.workoutTypeLabel(type) : type;
+  };
+  const workoutCountText = (v) => tr("views1.workoutCount", { count: Number(v), n: St().fmtNum(v) });
+  const pctText = (fraction, digits) => {
+    const i = I();
+    return i && i.formatPercent ? i.formatPercent(fraction, digits || 0) : Math.round(fraction * 100) + "%";
+  };
+  const pctSuffix = () => tr("views1.percentSuffix");
 
   /* =====================================================================
    * ANALYTICS
@@ -41,17 +53,17 @@
     const cmp = hasCmp ? St().compareYears(all, a, b) : null;
 
     document.getElementById("analyticsCompare").innerHTML = hasCmp ? `
-      <span class="lbl">Compare</span>
-      <select class="select" id="anaA" aria-label="Year A">
+      <span class="lbl">${esc(tr("views1.analytics.compare"))}</span>
+      <select class="select" id="anaA" aria-label="${esc(tr("views1.analytics.yearA"))}">
         ${cmpYears.map((y) => `<option value="${y}" ${y === a ? "selected" : ""}>${y}</option>`).join("")}
       </select>
-      <span style="color:var(--text-faint)">vs</span>
-      <select class="select" id="anaB" aria-label="Year B">
+      <span style="color:var(--text-faint)">${esc(tr("views1.analytics.vs"))}</span>
+      <select class="select" id="anaB" aria-label="${esc(tr("views1.analytics.yearB"))}">
         ${cmpYears.map((y) => `<option value="${y}" ${y === b ? "selected" : ""}>${y}</option>`).join("")}
       </select>
       <span style="color:var(--text-dim);font-size:13px">
-        ${a}: <strong>${cmp.totals.workouts.a}</strong> workouts · <strong>${St().fmtNum(cmp.totals.calories.a)}</strong> kcal
-        &nbsp;·&nbsp; ${b}: <strong>${cmp.totals.workouts.b}</strong> workouts · <strong>${St().fmtNum(cmp.totals.calories.b)}</strong> kcal
+        ${a}: <strong>${St().fmtNum(cmp.totals.workouts.a)}</strong> ${esc(tr("views1.analytics.workoutsWord"))} · <strong>${St().fmtNum(cmp.totals.calories.a)}</strong> kcal
+        &nbsp;·&nbsp; ${b}: <strong>${St().fmtNum(cmp.totals.workouts.b)}</strong> ${esc(tr("views1.analytics.workoutsWord"))} · <strong>${St().fmtNum(cmp.totals.calories.b)}</strong> kcal
       </span>` : "";
 
     const wrap = document.getElementById("analyticsCharts");
@@ -84,16 +96,16 @@
       const total = denominator == null ? yearDays.size : denominator;
       const pct = total ? Math.round((hits / total) * 100) : null;
       return `<div class="type-bar-row">
-        <div class="tbr-head"><span>${icon} ${label}</span><span class="tbr-meta"><b class="pct" style="color:${color}">${pct == null ? "—" : pct + "%"}</b><span class="cnt">· ${hits} / ${total} ${denominator == null ? "workout days" : "logged days"}</span></span></div>
+        <div class="tbr-head"><span>${icon} ${esc(label)}</span><span class="tbr-meta"><b class="pct" style="color:${color}">${pct == null ? "—" : esc(pctText(pct / 100, 0))}</b><span class="cnt">· ${St().fmtNum(hits)} / ${St().fmtNum(total)} ${esc(tr(denominator == null ? "views1.analytics.workoutDays" : "views1.analytics.loggedDays"))}</span></span></div>
         <div class="tbr-track"><span style="width:${pct == null ? 0 : Math.max(pct, 2.5)}%;background:${color}"></span></div>
       </div>`;
     };
     const goalRows = [];
-    if (gA.calPerDay != null) goalRows.push(hitRow("🔥", "Calorie goal", calHitsY, "var(--warn)"));
-    if (gA.durPerDay != null) goalRows.push(hitRow("⏱️", "Duration goal", durHitsY, "var(--info)"));
+    if (gA.calPerDay != null) goalRows.push(hitRow("🔥", tr("views1.analytics.calorieGoal"), calHitsY, "var(--warn)"));
+    if (gA.durPerDay != null) goalRows.push(hitRow("⏱️", tr("views1.analytics.durationGoal"), durHitsY, "var(--info)"));
     const goalCardHTML = goalRows.length
       ? `<div class="card">
-          <div class="card-title"><h3>Daily goals · hit rate</h3><span class="sub">${yearDays.size} workout day${yearDays.size === 1 ? "" : "s"}</span></div>
+          <div class="card-title"><h3>${esc(tr("views1.analytics.dailyGoals.title"))}</h3><span class="sub">${esc(tr("views1.analytics.workoutDaysCount", { count: yearDays.size, days: tr("views1.analytics.workoutDaysWord", { count: yearDays.size, n: St().fmtNum(yearDays.size) }) }))}</span></div>
           <div class="goal-hits">${goalRows.join("")}</div>
         </div>`
       : "";
@@ -110,17 +122,18 @@
     const recPer = (recBd ? recBd.order : []).map((d) => recBd.per[d]);
     const recEligible = recPer.reduce((a, p) => a + p.eligible, 0);
     const REC_COLORS = { workout: "var(--chart-recovery-workout)", rest: "var(--chart-recovery-rest)", missed: "var(--chart-recovery-missed)" };
+    const recoveryTitle = tr("views1.analytics.recovery.title");
     const recoveryDowCardHTML = (!recBd || !recEligible)
       ? `<div class="card">
-          <div class="card-title"><h3>Active / Rest / Missed</h3><span class="sub">${year}</span></div>
-          <div class="chart-empty">No recovery data in ${year} yet.</div>
+          <div class="card-title"><h3>${esc(recoveryTitle)}</h3><span class="sub">${esc(String(year))}</span></div>
+          <div class="chart-empty">${esc(tr("views1.analytics.recovery.empty", { year }))}</div>
         </div>`
       : `<div class="card">
-          <div class="card-title"><h3>Active / Rest / Missed</h3><span class="sub">${recEligible} eligible day${recEligible === 1 ? "" : "s"}</span></div>
+          <div class="card-title"><h3>${esc(recoveryTitle)}</h3><span class="sub">${esc(tr("views1.analytics.recovery.eligibleDays", { count: recEligible, days: tr("views1.analytics.eligibleDaysCount", { count: recEligible, n: St().fmtNum(recEligible) }) }))}</span></div>
           <div class="stack-legend">
-            <span class="stk"><span class="sw" style="background:${REC_COLORS.workout}"></span>Workout</span>
-            <span class="stk"><span class="sw" style="background:${REC_COLORS.rest}"></span>Rest</span>
-            <span class="stk"><span class="sw" style="background:${REC_COLORS.missed}"></span>Missed</span>
+            <span class="stk"><span class="sw" style="background:${REC_COLORS.workout}"></span>${esc(tr("views1.analytics.recovery.workout"))}</span>
+            <span class="stk"><span class="sw" style="background:${REC_COLORS.rest}"></span>${esc(tr("views1.analytics.recovery.rest"))}</span>
+            <span class="stk"><span class="sw" style="background:${REC_COLORS.missed}"></span>${esc(tr("views1.analytics.recovery.missed"))}</span>
           </div>
           <div class="chart-wrap" id="acRecoveryDow"></div>
         </div>`;
@@ -129,7 +142,7 @@
     // with the usual 16px gap; without goal cards it spans the full width
     // instead of leaving a half-empty row.
     const typesBody = `
-          <div class="card-title"><h3>Workout types · ${year}</h3><span class="sub">${tbWorkouts} workouts</span></div>
+          <div class="card-title"><h3>${esc(tr("views1.analytics.types.title", { year }))}</h3><span class="sub">${esc(workoutCountText(tbWorkouts))}</span></div>
           <div id="acTypeBars"></div>`;
     const typesCard = goalRows.length ? `<div class="card">${typesBody}</div>` : "";
     const typesWide = goalRows.length ? "" : `
@@ -141,15 +154,15 @@
       <div class="ana-cols">
         <div class="ana-col">
           <div class="card">
-            <div class="card-title"><h3>Workouts per month · ${year}</h3><span class="sub">frequency</span></div>
+            <div class="card-title"><h3>${esc(tr("views1.analytics.monthly.title", { year }))}</h3><span class="sub">${esc(tr("views1.analytics.monthly.sub"))}</span></div>
             <div class="chart-wrap" id="acMonthly"></div>
           </div>
           <div class="card">
-            <div class="card-title"><h3>Workout duration · ${year}</h3><span class="sub">hours</span></div>
+            <div class="card-title"><h3>${esc(tr("views1.analytics.duration.title", { year }))}</h3><span class="sub">${esc(tr("views1.analytics.duration.sub"))}</span></div>
             <div class="chart-wrap" id="acDuration"></div>
           </div>
           <div class="card">
-            <div class="card-title"><h3>Workouts by day of week · ${year}</h3><span class="sub"><button type="button" class="info-btn" data-dow-info aria-label="About workouts by day of week">${ICONS.info}</button></span></div>
+            <div class="card-title"><h3>${esc(tr("views1.analytics.dow.title", { year }))}</h3><span class="sub"><button type="button" class="info-btn" data-dow-info aria-label="${esc(tr("views1.analytics.dow.aria"))}">${ICONS.info}</button></span></div>
             <div class="chart-wrap" id="acDayOfWeek"></div>
           </div>
           ${goalCardHTML}
@@ -157,15 +170,15 @@
         </div>
         <div class="ana-col">
           <div class="card">
-            <div class="card-title"><h3>Calories per month · ${year}</h3><span class="sub">kcal</span></div>
+            <div class="card-title"><h3>${esc(tr("views1.analytics.calories.title", { year }))}</h3><span class="sub">kcal</span></div>
             <div class="chart-wrap" id="acCalories"></div>
           </div>
           <div class="card">
-            <div class="card-title"><h3>Average calories / workout · ${year}</h3><span class="sub">intensity trend</span></div>
+            <div class="card-title"><h3>${esc(tr("views1.analytics.avgCal.title", { year }))}</h3><span class="sub">${esc(tr("views1.analytics.avgCal.sub"))}</span></div>
             <div class="chart-wrap" id="acAvgCal"></div>
           </div>
           <div class="card">
-            <div class="card-title"><h3>Average workout duration · ${year}</h3><span class="sub">minutes per session</span></div>
+            <div class="card-title"><h3>${esc(tr("views1.analytics.avgDur.title", { year }))}</h3><span class="sub">${esc(tr("views1.analytics.avgDur.sub"))}</span></div>
             <div class="chart-wrap" id="acAvgDur"></div>
           </div>
           ${typesCard}
@@ -177,11 +190,11 @@
       ${hasCmp ? `
       <div class="grid-2" style="margin-top:16px">
         <div class="card">
-          <div class="card-title"><h3>${a} vs ${b} · monthly workouts</h3><span class="sub">${St().fmtNum(cmp.totals.workouts.a)} vs ${St().fmtNum(cmp.totals.workouts.b)} (${St().fmtDelta(cmp.totals.workouts.diff)})</span></div>
+          <div class="card-title"><h3>${esc(tr("views1.analytics.compareMonthly", { a: String(a), b: String(b) }))}</h3><span class="sub">${esc(tr("views1.analytics.compareSub", { a: St().fmtNum(cmp.totals.workouts.a), b: St().fmtNum(cmp.totals.workouts.b), delta: St().fmtDelta(cmp.totals.workouts.diff) }))}</span></div>
           <div class="chart-wrap" id="acCompareWk"></div>
         </div>
         <div class="card">
-          <div class="card-title"><h3>${a} vs ${b} · cumulative workouts</h3><span class="sub">${St().fmtNum(cmp.totals.workouts.a)} vs ${St().fmtNum(cmp.totals.workouts.b)} (${St().fmtDelta(cmp.totals.workouts.diff)})</span></div>
+          <div class="card-title"><h3>${esc(tr("views1.analytics.compareCumulative", { a: String(a), b: String(b) }))}</h3><span class="sub">${esc(tr("views1.analytics.compareSub", { a: St().fmtNum(cmp.totals.workouts.a), b: St().fmtNum(cmp.totals.workouts.b), delta: St().fmtDelta(cmp.totals.workouts.diff) }))}</span></div>
           <div class="chart-wrap" id="acCompareCum"></div>
         </div>
       </div>` : ""}
@@ -190,13 +203,17 @@
     const labels = ms.map((m) => m.label);
     // Monthly metric charts reference the centralized chart roles, so one
     // metric keeps one color everywhere (averages included).
-    C().barChart(document.getElementById("acMonthly"), labels, [{ name: "Workouts", values: ms.map((m) => m.workouts), color: "var(--chart-workouts)" }], { height: 180, valueFmt: (v) => v + " workouts", highlight: hl });
+    C().barChart(document.getElementById("acMonthly"), labels, [{ name: tr("views1.analytics.series.workouts"), values: ms.map((m) => m.workouts), color: "var(--chart-workouts)" }], { height: 180, valueFmt: (v) => workoutCountText(v), highlight: hl });
     C().barChart(document.getElementById("acCalories"), labels, [{ name: "kcal", values: ms.map((m) => m.calories), color: "var(--chart-calories)" }], { height: 180, valueFmt: (v) => St().fmtNum(v) + " kcal", highlight: hl });
     // Monthly training time reads in hours on both the axis and the hover —
     // minutes pile up into unreadable 4-digit ticks over a full year.
-    const trimH = (h) => String(Math.round(h * 10) / 10);
-    C().barChart(document.getElementById("acDuration"), labels, [{ name: "hours", values: ms.map((m) => m.duration / 60), color: "var(--chart-duration)" }], { height: 180, valueFmt: (v) => trimH(v) + " h", yFmt: (v) => trimH(v), highlight: hl });
-    C().lineChart(document.getElementById("acAvgCal"), labels, [{ name: "kcal / workout", values: ms.map((m) => (m.avgCal ? Math.round(m.avgCal) : null)), color: "var(--chart-calories)" }], { height: 180, valueFmt: (v) => St().fmtNum(v) + " kcal", hoverSlot: true });
+    const trimH = (h) => {
+      const value = Math.round(h * 10) / 10;
+      const i = I();
+      return i && i.formatNumber ? i.formatNumber(value, { maximumFractionDigits: 1 }) : String(value);
+    };
+    C().barChart(document.getElementById("acDuration"), labels, [{ name: tr("views1.analytics.series.hours"), values: ms.map((m) => m.duration / 60), color: "var(--chart-duration)" }], { height: 180, valueFmt: (v) => trimH(v) + " " + tr("views1.unit.h"), yFmt: (v) => trimH(v), highlight: hl });
+    C().lineChart(document.getElementById("acAvgCal"), labels, [{ name: tr("views1.analytics.series.kcalPerWorkout"), values: ms.map((m) => (m.avgCal ? Math.round(m.avgCal) : null)), color: "var(--chart-calories)" }], { height: 180, valueFmt: (v) => St().fmtNum(v) + " kcal", hoverSlot: true });
 
     // workout types — clean horizontal bars instead of the donut
     document.getElementById("acTypeBars").innerHTML = tb.length
@@ -204,11 +221,11 @@
         const st = typeStyle(t.type);
         const pctLabel = fmtTypePct(t.pct, t.count);
         return `<div class="type-bar-row">
-          <div class="tbr-head"><span>${st.emoji} ${esc(t.type)}</span><span class="tbr-meta"><span class="cnt">${t.count} ·</span><b class="pct">${pctLabel}</b></span></div>
+          <div class="tbr-head"><span>${st.emoji} ${esc(typeLabel(t.type))}</span><span class="tbr-meta"><span class="cnt">${St().fmtNum(t.count)} ·</span><b class="pct">${esc(pctLabel)}</b></span></div>
           <div class="tbr-track"><span style="width:${Math.max(t.pct, 2.5)}%;background:${st.color}"></span></div>
         </div>`;
       }).join("")
-      : `<div class="chart-empty">No workouts in ${year}.</div>`;
+      : `<div class="chart-empty">${esc(tr("views1.analytics.empty.year", { year }))}</div>`;
 
     // workouts by day of week (session counts, in the configured week order)
     // workouts by day of week — stacked bars: the year's top 5 types per
@@ -218,13 +235,13 @@
     const dws = St().weekdayTypeStacks(all, year, Store().settings.weekStartsOn, 5);
     const dowEl = document.getElementById("acDayOfWeek");
     if (!all.some((w) => St().yearOf(w.date) === year)) {
-      dowEl.innerHTML = `<div class="chart-empty">No workouts in ${year}.</div>`;
+      dowEl.innerHTML = `<div class="chart-empty">${esc(tr("views1.analytics.empty.year", { year }))}</div>`;
     } else {
-      const stackSeries = dws.series.map((s) => ({ ...s, style: typeStyle(s.type) }));
+      const stackSeries = dws.series.map((s) => ({ ...s, style: typeStyle(s.type), label: typeLabel(s.type) }));
       dowEl.innerHTML = `<div id="acDayOfWeekChart"></div>`;
       C().barChart(document.getElementById("acDayOfWeekChart"), dws.days, stackSeries.map((s) => ({
-        name: s.type, values: s.counts, color: s.style.color
-      })), { height: 280, stacked: true, stackTotals: true, valueFmt: (v) => v + (v === 1 ? " workout" : " workouts") });
+        name: s.label, values: s.counts, color: s.style.color
+      })), { height: 280, stacked: true, stackTotals: true, valueFmt: (v) => workoutCountText(v) });
     }
 
     // average session duration (valid recorded durations only — months without
@@ -232,18 +249,17 @@
     const ad = St().monthlyAvgDuration(all, year);
     const avgDurEl = document.getElementById("acAvgDur");
     if (ad.every((m) => m.avg == null)) {
-      avgDurEl.innerHTML = `<div class="chart-empty">${all.some((w) => St().yearOf(w.date) === year) ? `No recorded durations in ${year}.` : `No workouts in ${year}.`}</div>`;
+      avgDurEl.innerHTML = `<div class="chart-empty">${esc(all.some((w) => St().yearOf(w.date) === year) ? tr("views1.analytics.empty.noDurations", { year }) : tr("views1.analytics.empty.year", { year }))}</div>`;
     } else {
       C().lollipopChart(avgDurEl, labels, [{
-        name: "Avg minutes", values: ad.map((m) => m.avg), color: "var(--chart-duration)"
+        name: tr("views1.analytics.series.avgMinutes"), values: ad.map((m) => m.avg), color: "var(--chart-duration)"
       }], {
         height: 180,
-        valueFmt: (v) => Math.round(v) + " min",
+        valueFmt: (v) => St().fmtNum(Math.round(v)) + " min",
         tipFmt: (i, label, v, fmt) => {
           const m = ad[i];
-          const plural = m.count === 1 ? "duration" : "durations";
-          return `<div class="row"><span class="sw" style="background:${"var(--chart-duration)"}"></span>Avg minutes: <strong>${fmt(v)}</strong></div>` +
-            `<div class="row tip-sub">Based on ${m.count} recorded ${plural}</div>`;
+          return `<div class="row"><span class="sw" style="background:${"var(--chart-duration)"}"></span>${esc(tr("views1.analytics.avgDur.tipTitle"))}: <strong>${fmt(v)}</strong></div>` +
+            `<div class="row tip-sub">${esc(tr("views1.analytics.avgDur.tipBasedOn", { count: m.count, n: St().fmtNum(m.count), durations: tr("views1.analytics.avgDur.durations", { count: m.count, n: St().fmtNum(m.count) }) }))}</div>`;
         }
       });
     }
@@ -251,23 +267,29 @@
     // recovery breakdown chart (below the goals card in the left column)
     const recEl = document.getElementById("acRecoveryDow");
     if (recEl && recBd && recEligible) {
+      const recNames = [tr("views1.analytics.recovery.workout"), tr("views1.analytics.recovery.rest"), tr("views1.analytics.recovery.missed")];
       C().barChart(recEl, recBd.days, [
-        { name: "Workout", values: recPer.map((p) => p.workout), color: REC_COLORS.workout },
-        { name: "Rest", values: recPer.map((p) => p.rest), color: REC_COLORS.rest },
-        { name: "Missed", values: recPer.map((p) => p.missed), color: REC_COLORS.missed }
+        { name: recNames[0], values: recPer.map((p) => p.workout), color: REC_COLORS.workout },
+        { name: recNames[1], values: recPer.map((p) => p.rest), color: REC_COLORS.rest },
+        { name: recNames[2], values: recPer.map((p) => p.missed), color: REC_COLORS.missed }
       ], {
         height: 280,
         stacked: true,
         stackTotals: true,
         stackTip: (i, label, series, colors) => {
           const p = recPer[i];
-          const pct1 = (v) => p.eligible ? (Math.round((v / p.eligible) * 1000) / 10) + "%" : "—";
-          const row = (name, v, c) => `<div class="row"><span class="sw" style="background:${c}"></span>${name}: <strong>${v}</strong><span class="tip-sub">${pct1(v)}</span></div>`;
-          return `<b>${label}</b>`
-            + row("Workout", p.workout, colors[0])
-            + row("Rest", p.rest, colors[1])
-            + row("Missed", p.missed, colors[2])
-            + `<div class="row tip-sub">Eligible ${label}s: ${p.eligible}</div>`;
+          const pct1 = (v) => {
+            if (!p.eligible) return "—";
+            const i18n = I();
+            const val = Math.round((v / p.eligible) * 1000) / 10;
+            return (i18n && i18n.formatNumber ? i18n.formatNumber(val, { maximumFractionDigits: 1 }) : String(val)) + pctSuffix();
+          };
+          const row = (name, v, c) => `<div class="row"><span class="sw" style="background:${c}"></span>${esc(name)}: <strong>${St().fmtNum(v)}</strong><span class="tip-sub">${esc(pct1(v))}</span></div>`;
+          return `<b>${esc(label)}</b>`
+            + row(recNames[0], p.workout, colors[0])
+            + row(recNames[1], p.rest, colors[1])
+            + row(recNames[2], p.missed, colors[2])
+            + `<div class="row tip-sub">${esc(tr("views1.analytics.recovery.eligibleDay", { day: label, n: St().fmtNum(p.eligible) }))}</div>`;
         }
       });
     }
@@ -278,7 +300,7 @@
     // because the card HTML is recreated each time.
     const dowInfo = wrap.querySelector("[data-dow-info]");
     if (dowInfo && Focus.UI.openInfoPop) {
-      const html = `<b>Workouts by day of week</b><p>Stacked bars show the year's top 5 workout types per weekday, plus an Other remainder. Bar colors match the Workout types card. A "Back, Biceps" session counts once for each listed type.</p>`;
+      const html = `<b>${esc(tr("views1.analytics.dow.infoTitle"))}</b><p>${esc(tr("views1.analytics.dow.infoBody"))}</p>`;
       let hoverOpen = false;
       dowInfo.addEventListener("click", (e) => { e.stopPropagation(); hoverOpen = false; Focus.UI.openInfoPop(dowInfo, html); });
       dowInfo.addEventListener("mouseenter", () => { hoverOpen = true; Focus.UI.openInfoPop(dowInfo, html); });
@@ -292,11 +314,11 @@
       C().barChart(document.getElementById("acCompareWk"), cmp.months.map((m) => m.label), [
         { name: String(a), values: cmp.months.map((m) => m.a.workouts), color: "var(--chart-workouts)" },
         { name: String(b), values: cmp.months.map((m) => m.b.workouts), color: colorB }
-      ], { height: 200, valueFmt: (v) => v + " workouts" });
+      ], { height: 200, valueFmt: (v) => workoutCountText(v) });
       C().lineChart(document.getElementById("acCompareCum"), cmp.months.map((m) => m.label), [
-        { name: String(a) + " workouts", values: cmp.months.map((m) => m.cumA.workouts), color: "var(--chart-workouts)" },
-        { name: String(b) + " workouts", values: cmp.months.map((m) => m.cumB.workouts), color: colorB }
-      ], { height: 200, area: false, valueFmt: (v) => v + " workouts", hoverSlot: true });
+        { name: tr("views1.analytics.yearWorkouts", { year: String(a) }), values: cmp.months.map((m) => m.cumA.workouts), color: "var(--chart-workouts)" },
+        { name: tr("views1.analytics.yearWorkouts", { year: String(b) }), values: cmp.months.map((m) => m.cumB.workouts), color: colorB }
+      ], { height: 200, area: false, valueFmt: (v) => workoutCountText(v), hoverSlot: true });
     }
   }
 

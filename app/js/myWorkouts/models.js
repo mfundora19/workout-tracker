@@ -11,6 +11,23 @@
 (function () {
   "use strict";
 
+  function I18n() {
+    if (typeof window !== "undefined" && window.Focus && window.Focus.I18n) return window.Focus.I18n;
+    if (typeof globalThis !== "undefined" && globalThis.Focus && globalThis.Focus.I18n) return globalThis.Focus.I18n;
+    return null;
+  }
+  function tr(key, params, fallback) {
+    var i = I18n();
+    if (!i || typeof i.t !== "function") return fallback;
+    var value = i.t(key, params);
+    return value === key ? fallback : value;
+  }
+  function formatNumber(value, opts, fallback) {
+    var i = I18n();
+    if (i && typeof i.formatNumber === "function") return i.formatNumber(value, opts);
+    return fallback;
+  }
+
   var uid = function () {
     return "mw-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9);
   };
@@ -139,25 +156,32 @@
 
   /** Human-readable short target for one exercise config. */
   function configSummary(cfg) {
-    if (!cfg) return "Not configured";
+    if (!cfg) return tr("domain1.models.notConfigured", null, "Not configured");
     var parts = [];
-    if (cfg.sets != null) parts.push(cfg.sets + " sets");
-    if (cfg.mode === "reps" && cfg.reps != null) parts.push("× " + cfg.reps + " reps");
+    if (cfg.sets != null) parts.push(tr("domain1.models.sets", { count: cfg.sets }, cfg.sets + " sets"));
+    if (cfg.mode === "reps" && cfg.reps != null) parts.push(tr("domain1.models.reps", { count: cfg.reps }, "× " + cfg.reps + " reps"));
     else if (cfg.mode === "duration" && cfg.durationSec != null) parts.push("× " + formatDuration(cfg.durationSec));
-    if (cfg.weight != null) parts.push(String(Math.round(Number(cfg.weight) * 100) / 100) + " " + (cfg.weightUnit || "kg"));
-    return parts.length ? parts.join(" · ") : "Not configured";
+    if (cfg.weight != null) {
+      var w = formatNumber(Math.round(Number(cfg.weight) * 100) / 100, null, String(Math.round(Number(cfg.weight) * 100) / 100));
+      parts.push(w + " " + (cfg.weightUnit || "kg"));
+    }
+    return parts.length ? parts.join(" · ") : tr("domain1.models.notConfigured", null, "Not configured");
   }
 
   function formatDuration(sec) {
     var s = Math.round(Number(sec));
     if (!isFinite(s) || s < 0) return "—";
-    if (s < 60) return s + "s";
+    if (s < 60) return tr("domain1.duration.seconds", { value: formatNumber(s, null, String(s)) }, s + "s");
     if (s > 90) {
       var mins = Math.round(s / 6) / 10;
-      return (mins % 1 === 0 ? String(mins) : mins.toFixed(1)) + " min";
+      var num = mins % 1 === 0 ? String(mins) : formatNumber(mins, { minimumFractionDigits: 1, maximumFractionDigits: 1 }, mins.toFixed(1));
+      return tr("domain1.duration.minutes", { value: num }, num + " min");
     }
     var m = Math.floor(s / 60), r = s % 60;
-    return r ? m + "m " + r + "s" : m + " min";
+    if (r) {
+      return tr("domain1.duration.minutesSeconds", { m: formatNumber(m, null, String(m)), s: formatNumber(r, null, String(r)) }, m + "m " + r + "s");
+    }
+    return tr("domain1.duration.minutes", { value: formatNumber(m, null, String(m)) }, m + " min");
   }
 
   var api = {

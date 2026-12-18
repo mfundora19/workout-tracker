@@ -5,6 +5,83 @@
   "use strict";
   const S = () => Focus.Stats;
   const U = () => Focus.UI;
+  const I = () => window.Focus && window.Focus.I18n;
+
+  function t(key, params) {
+    const tr = I();
+    return tr ? tr.t(key, params) : key;
+  }
+  function displayType(value) {
+    const tr = I();
+    return (tr && typeof tr.workoutTypesLabel === "function") ? tr.workoutTypesLabel(value) : value;
+  }
+  function displayMeasType(value) {
+    const tr = I();
+    return (tr && typeof tr.measurementTypeLabel === "function") ? tr.measurementTypeLabel(value) : value;
+  }
+  function fmtInt(n) {
+    const tr = I();
+    if (tr && typeof tr.formatNumber === "function") {
+      try { return tr.formatNumber(n); } catch (e) { /* fall back */ }
+    }
+    return Number(n).toLocaleString("en-US");
+  }
+
+  function viewTitleKey(view, part) { return "view." + view + "." + part; }
+
+
+  /** Snapshot/restore named form controls so an immediate language switch can
+   *  re-render the active view without discarding unsaved user input. */
+  function snapshotFormState(root) {
+    const out = {};
+    if (!root) return out;
+    root.querySelectorAll("input[id], select[id], textarea[id]").forEach((el) => {
+      out[el.id] = { value: el.value, checked: !!el.checked };
+    });
+    return out;
+  }
+  function restoreFormState(root, snap) {
+    if (!root || !snap) return;
+    Object.keys(snap).forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el || !root.contains(el)) return;
+      const rec = snap[id];
+      if (el.type === "checkbox" || el.type === "radio") el.checked = rec.checked;
+      else el.value = rec.value;
+    });
+  }
+
+  /** Refresh every app-owned label after the active language changes. Keeps
+   *  the current view, selected records and typed (unsaved) form values. */
+  function syncLanguageUI() {
+    const tr = I();
+    if (!tr) return;
+    tr.applyTranslations(document);
+    try { document.title = tr.t("meta.title"); } catch (e) { /* non-fatal */ }
+    const viewEl = document.getElementById("view-" + App.currentView);
+    const snap = snapshotFormState(viewEl);
+    const modalBackdrop = document.getElementById("modalBackdrop");
+    const modalOpen = !!(modalBackdrop && !modalBackdrop.hidden);
+    if (!modalOpen) {
+      renderCurrent();
+      restoreFormState(viewEl, snap);
+    } else {
+      const modal = document.getElementById("modal");
+      if (modal) tr.applyTranslations(modal);
+    }
+    try {
+      if (document.querySelector(".backup-banner") && Focus.UI.showBackupBanner) Focus.UI.showBackupBanner();
+    } catch (e) { /* banner optional */ }
+    try {
+      if (document.getElementById("pwaUpdateBanner") && Focus.Pwa && typeof Focus.Pwa.refreshUpdateBanner === "function") Focus.Pwa.refreshUpdateBanner();
+    } catch (e) { /* pwa banner optional */ }
+    if (tr.hasKey(viewTitleKey(App.currentView, "title"))) {
+      const titleEl = document.getElementById("pageTitle");
+      const subEl = document.getElementById("pageSubtitle");
+      if (titleEl) titleEl.textContent = tr.t(viewTitleKey(App.currentView, "title"));
+      if (subEl) subEl.textContent = tr.t(viewTitleKey(App.currentView, "subtitle"));
+    }
+  }
 
   const VIEW_META = {
     dashboard: ["Dashboard", "Your year at a glance"],
@@ -36,6 +113,14 @@
 
     async setSetting(key, value) {
       await Focus.Store.setSetting(key, value);
+    },
+
+    /** Persist + apply a language immediately through Focus.I18n. */
+    async setLanguage(lang) {
+      const tr = I();
+      const next = lang === "es" ? "es" : "en";
+      if (!tr || tr.getLanguage() === next) return;
+      tr.setLanguage(next);
     },
 
     rescheduleWorkoutReminder,
@@ -82,6 +167,13 @@
       applyCtheme(currentCthemeId());
       applyMotionPref();
       rescheduleWorkoutReminder();
+      const restoredLang = s.language === "es" ? "es" : "en";
+      if (I() && I().getLanguage() !== restoredLang) {
+        I().setLanguage(restoredLang, { persist: false });
+      } else if (I()) {
+        I().applyTranslations(document);
+        document.title = I().t("meta.title");
+      }
       renderCurrent();
     }
   };
@@ -104,7 +196,7 @@
       const el = document.createElement("script");
       el.src = src;
       el.onload = () => resolve();
-      el.onerror = () => reject(new Error("Could not load " + src));
+      el.onerror = () => reject(new Error(t("shell.boot.loadScriptFailed", { src })));
       document.head.appendChild(el);
     }).catch((e) => { delete libState[src]; throw e; });
     return libState[src];
@@ -132,9 +224,9 @@
     box.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(10,14,24,.72);padding:24px;";
     box.innerHTML =
       '<div style="max-width:460px;background:#1b2233;color:#e8edf7;border:1px solid #3a4763;border-radius:14px;padding:22px 24px;font:15px/1.5 system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.45)">' +
-      '<h2 style="margin:0 0 10px;font-size:18px">Focus is taking longer to start</h2>' +
-      '<p style="margin:0 0 14px">An older Focus tab may still hold the database. Close every other Focus tab or window, then reload this page. If this is the only Focus tab, just reload. Your data stays safe.</p>' +
-      '<button type="button" id="bootNoticeReload" style="background:#4f7cff;color:#fff;border:0;border-radius:9px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer">Reload</button>' +
+      '<h2 style="margin:0 0 10px;font-size:18px">' + Focus.UI.esc(t("shell.boot.noticeTitle")) + '</h2>' +
+      '<p style="margin:0 0 14px">' + Focus.UI.esc(t("shell.boot.noticeBody")) + '</p>' +
+      '<button type="button" id="bootNoticeReload" style="background:#4f7cff;color:#fff;border:0;border-radius:9px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer">' + Focus.UI.esc(t("shell.boot.reload")) + '</button>' +
       '</div>';
     document.body.appendChild(box);
     const btn = document.getElementById("bootNoticeReload");
@@ -147,6 +239,16 @@
   }
 
   async function boot() {
+    // Use the cached language for the early boot notice before IndexedDB
+    // finishes opening; the stored preference is applied below.
+    if (I()) {
+      let early = "en";
+      try {
+        const cached = JSON.parse(localStorage.getItem("focus:prefs") || "{}");
+        if (cached && cached.language === "es") early = "es";
+      } catch (e) { /* default to English */ }
+      I().init(early);
+    }
     window.addEventListener("focus:storage-blocked", showBootNotice);
     // If the open request waits silently (a pending upgrade from an older
     // tab), show the same notice after a short delay.
@@ -156,7 +258,7 @@
     } catch (e) {
       clearTimeout(noticeTimer);
       hideBootNotice();
-      const msg = "Storage unavailable: " + (e && e.message ? e.message : e);
+      const msg = t("shell.boot.storageUnavailable", { error: (e && e.message ? e.message : e) });
       document.getElementById("pageSubtitle").textContent = msg;
       console.error("[Focus] Storage unavailable:", e);
       try { Focus.UI.toast(msg, "error", 7000); } catch (e2) { /* message stays visible in the subtitle */ }
@@ -164,6 +266,22 @@
     }
     clearTimeout(noticeTimer);
     hideBootNotice();
+
+    // Localization: default English, restore the saved preference, and wire
+    // persistence + immediate in-place refresh before the first render.
+    const tr = I();
+    if (tr) {
+      tr.init(Focus.Store.settings.language === "es" ? "es" : "en");
+      tr.setPersistHandler((lang) => {
+        const next = lang === "es" ? "es" : "en";
+        Focus.Store.settings.language = next;
+        return Focus.Store.setSetting("language", next);
+      });
+      tr.onChange(() => syncLanguageUI());
+      tr.applyTranslations(document);
+      try { document.title = tr.t("meta.title"); } catch (e) { /* non-fatal */ }
+      tr.clearMissingKeys();
+    }
 
     // Never show the backup reminder on the very first app launch. Existing
     // installs (seedVersion > 0 from a previous boot) count as returning.
@@ -180,7 +298,7 @@
       console.warn("[Focus] seed import skipped:", e);
     }
     if (seeded && seeded.added) {
-      Focus.UI.toast("📊 Imported your historical data from Workout Calendar.xlsx", "success", 5000);
+      Focus.UI.toast(t("shell.boot.importedSeed"), "success", 5000);
     }
 
     initTheme();
@@ -298,7 +416,7 @@
       if (next <= now) next.setDate(next.getDate() + 1);
       workoutReminderTimer = setTimeout(() => {
         try {
-          const n = new Notification("Time to train \uD83D\uDCAA", { body: "Log today's workout in Focus." });
+          const n = new Notification(t("shell.reminder.title"), { body: t("shell.reminder.body") });
           n.onclick = () => window.focus();
         } catch (e) { /* notifications unavailable here */ }
         rescheduleWorkoutReminder();
@@ -357,8 +475,11 @@
     Focus.UI.closeInfoPopover(); // drop any open ⓘ popover when leaving the view
     document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("is-active", b.dataset.view === name));
     document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== "view-" + name));
-    document.getElementById("pageTitle").textContent = VIEW_META[name][0];
-    document.getElementById("pageSubtitle").textContent = VIEW_META[name][1];
+    const tr = I();
+    const titleKey = viewTitleKey(name, "title");
+    const subKey = viewTitleKey(name, "subtitle");
+    document.getElementById("pageTitle").textContent = (tr && tr.hasKey(titleKey)) ? tr.t(titleKey) : VIEW_META[name][0];
+    document.getElementById("pageSubtitle").textContent = (tr && tr.hasKey(subKey)) ? tr.t(subKey) : VIEW_META[name][1];
     // The year picker + Add Workout belong on data-driven views; hide them on
     // Settings and Data where they'd just sit there doing nothing.
     document.getElementById("topbarRight").hidden = name === "settings" || name === "data" || name === "myworkouts";
@@ -418,7 +539,7 @@
         const input = row.querySelector(selector);
         if (input) input.id = id + suffix;
         if (labels[li]) {
-          labels[li].textContent = li === 0 ? Focus.UI.qaMeasRowLabel(i) : text;
+          labels[li].textContent = li === 0 ? Focus.UI.qaMeasRowLabel(i) : (li === 1 ? t("shell.quickAdd.valueLabel") : t("shell.quickAdd.unitLabel"));
           labels[li].setAttribute('for', id + suffix);
         }
       });
@@ -436,12 +557,12 @@
       const read = Focus.UI.readWorkoutForm(f);
       if (read.error) { Focus.UI.toast(read.error, "warn"); return; }
       Focus.Store.addWorkout(read.data).then(() => {
-        Focus.UI.toast("Workout added 💪");
+        Focus.UI.toast(t("shell.quickAdd.workoutAdded"));
         f.duration.value = "";
         f.calories.value = "";
         if (f.notes) f.notes.value = "";
         f.calories.focus();
-      }).catch((e) => Focus.UI.toast((e && e.message) || "Could not save the workout", "warn"));
+      }).catch((e) => Focus.UI.toast((e && e.message) || t("shell.quickAdd.saveWorkoutFailed"), "warn"));
     });
 
     // quick add: rest day (validated by the recovery engine, notes optional)
@@ -450,11 +571,11 @@
       e.preventDefault();
       const f = e.target;
       if (!f.date.value) f.date.value = S().todayISO();
-      if (f.date.value > S().todayISO()) { Focus.UI.toast("You can't log a rest day for a future date. Choose today or an earlier day.", "warn"); return; }
+      if (f.date.value > S().todayISO()) { Focus.UI.toast(t("shell.quickAdd.restFuture"), "warn"); return; }
       const notes = f.notes ? f.notes.value.trim().slice(0, 500) : "";
       Focus.Store.addRest({ date: f.date.value, notes }).then((res) => {
-        if (!res || !res.ok) { Focus.UI.toast((res && res.message) || "This date cannot be a rest day.", "warn"); return; }
-        Focus.UI.toast("Rest day logged 🛌");
+        if (!res || !res.ok) { Focus.UI.toast((res && res.message) || t("shell.quickAdd.restInvalid"), "warn"); return; }
+        Focus.UI.toast(t("shell.quickAdd.restAdded"));
         if (f.notes) f.notes.value = "";
         renderCurrent();
       });
@@ -541,8 +662,8 @@
       e.preventDefault();
       const f = e.target;
       const date = f.date.value || S().todayISO();
-      if (!date) { Focus.UI.toast("Pick a date", "warn"); return; }
-      if (date > S().todayISO()) { Focus.UI.toast("You can't log measurements for a future date. Choose today or an earlier day.", "warn"); return; }
+      if (!date) { Focus.UI.toast(t("shell.quickAdd.pickDate"), "warn"); return; }
+      if (date > S().todayISO()) { Focus.UI.toast(t("shell.quickAdd.measFuture"), "warn"); return; }
       const rows = Array.from(f.querySelectorAll(".qa-meas-row"));
       const readRow = (row, index) => {
         const sel = row.querySelector(".qm-type");
@@ -556,17 +677,17 @@
         const r = readRow(row, rowIndex);
         if (r.raw === "" || r.raw == null) { skipped.push(r); continue; }
         const value = Number(r.raw);
-        if (!r.type) { Focus.UI.toast("Name the custom measurement", "warn"); return; }
-        if (!isFinite(value) || value < 0) { Focus.UI.toast(`${r.type}: value must be a positive number`, "warn"); return; }
+        if (!r.type) { Focus.UI.toast(t("shell.quickAdd.nameCustomMeasurement"), "warn"); return; }
+        if (!isFinite(value) || value < 0) { Focus.UI.toast(t("shell.quickAdd.valuePositive", { type: displayMeasType(r.type) }), "warn"); return; }
         entries.push({ date, type: r.type, value, unit: r.unit, notes: "" });
       }
 
       // Nothing at all to save: remind instead of failing silently.
       if (!entries.length) {
         Focus.UI.openModal(`
-          <h2>Add at least one value</h2>
-          <p class="modal-sub">Every measurement row is empty. Fill in a value for at least one of them —${rows.length > 1 ? " the others can stay blank." : ""}</p>
-          <div class="modal-actions"><button class="btn btn-primary" data-close>Got it</button></div>`);
+          <h2>${Focus.UI.esc(t("shell.quickAdd.emptyTitle"))}</h2>
+          <p class="modal-sub">${Focus.UI.esc(t(rows.length > 1 ? "shell.quickAdd.emptyBodyMultiple" : "shell.quickAdd.emptyBodySingle"))}</p>
+          <div class="modal-actions"><button class="btn btn-primary" data-close>${Focus.UI.esc(t("shell.quickAdd.gotIt"))}</button></div>`);
         const first = document.querySelector("#quickMeasForm .qm-value");
         if (first) first.focus();
         return;
@@ -579,22 +700,22 @@
           return sel.value === "__custom__" ? "Weight" : sel.value;
         });
         Promise.all(entries.map((entry) => Focus.Store.addMeasurement(entry))).then(() => {
-          Focus.UI.toast(entries.length === 1 ? "Measurement added 📏" : `${entries.length} measurements added 📏`);
+          Focus.UI.toast(t("shell.quickAdd.measAdded", { count: entries.length }));
           const first = document.querySelector("#quickMeasForm .qm-value");
           if (first) first.focus();
-        }).catch((e) => Focus.UI.toast((e && e.message) || "Could not save the measurements", "warn"));
+        }).catch((e) => Focus.UI.toast((e && e.message) || t("shell.quickAdd.saveMeasurementsFailed"), "warn"));
       };
 
       // Mixed rows: some filled, some left blank — confirm before dropping the blanks.
       if (skipped.length) {
-        const filled = entries.map((entry) => `${entry.type} ${S().fmtNum(entry.value, 1)}${entry.unit ? " " + entry.unit : ""}`).join(" + ");
+        const filled = entries.map((entry) => `${displayMeasType(entry.type)} ${S().fmtNum(entry.value, 1)}${entry.unit ? " " + entry.unit : ""}`).join(" + ");
         // Rows can share a type, so name the row position too.
         const one = skipped.length === 1;
-        const blank = skipped.map((r) => `row ${r.index + 1} (${r.type || "no type"})`).join(", ");
+        const blank = skipped.map((r) => t("shell.quickAdd.skippedRow", { row: r.index + 1, type: r.type ? displayMeasType(r.type) : t("shell.quickAdd.noType") })).join(", ");
         Focus.UI.confirmDialog({
-          title: "Add only the filled measurement?",
-          message: `${filled} will be saved — ${blank} ${one ? "was" : "were"} left out because ${one ? "it has" : "they have"} no value. Fill ${one ? "it" : "them"} in first if you meant to log ${one ? "it" : "them"}.`,
-          confirmLabel: entries.length === 1 ? "Add this value" : "Add these values",
+          title: t("shell.quickAdd.skippedTitle"),
+          message: t(one ? "shell.quickAdd.skippedMessage.one" : "shell.quickAdd.skippedMessage.other", { filled, blank }),
+          confirmLabel: t(entries.length === 1 ? "shell.quickAdd.confirmAdd.one" : "shell.quickAdd.confirmAdd.other"),
           danger: false,
           onConfirm: commit
         });
@@ -649,6 +770,11 @@
         case "goto":
           showView(target.dataset.view);
           break;
+        case "set-language": {
+          const lang = target.dataset.language;
+          if (lang === "en" || lang === "es") App.setLanguage(lang);
+          break;
+        }
         case "replay-tour":
           if (Focus.Onboarding) Focus.Onboarding.startTour({ manual: true });
           break;
@@ -661,11 +787,11 @@
           // multi-select workout type chips: keep the joined value in the
           // form's hidden input so submits read it like the old select did.
           const picker = target.dataset.picker;
-          const t = target.dataset.type;
+          const typeVal = target.dataset.type;
           const hidden = document.getElementById(picker + "Type");
           if (!hidden) break;
           const cur = new Set((hidden.value || "").split(",").map((s) => s.trim()).filter(Boolean));
-          if (cur.has(t)) cur.delete(t); else cur.add(t);
+          if (cur.has(typeVal)) cur.delete(typeVal); else cur.add(typeVal);
           hidden.value = Focus.Store.normalizeTypes(Array.from(cur).join(", "));
           document.querySelectorAll(`.type-chip[data-picker="${picker}"]`).forEach((c) => {
             c.classList.toggle("is-on", cur.has(c.dataset.type));
@@ -720,15 +846,15 @@
           // this workout (and silently emptying the selection would turn the
           // workout into "Other" on save).
           const picker = target.dataset.picker;
-          const t = target.dataset.type;
+          const typeVal = target.dataset.type;
           const stg = Focus.Store.settings;
-          const customTypes = (stg.customTypes || []).filter((x) => x !== t);
-          const removedTypes = [...(stg.removedTypes || []).filter((x) => x !== t), t];
+          const customTypes = (stg.customTypes || []).filter((x) => x !== typeVal);
+          const removedTypes = [...(stg.removedTypes || []).filter((x) => x !== typeVal), typeVal];
           const meta = Object.assign({}, stg.customTypeMeta || {});
-          delete meta[t];
+          delete meta[typeVal];
           Focus.Store.setSettings({ customTypes, removedTypes, customTypeMeta: meta });
           const container = document.getElementById(picker + "Picker");
-          if (container) container.querySelectorAll(".type-chip").forEach((c) => { if (c.dataset.type === t) c.remove(); });
+          if (container) container.querySelectorAll(".type-chip").forEach((c) => { if (c.dataset.type === typeVal) c.remove(); });
           break;
         }
         case "add-type": {
@@ -776,7 +902,7 @@
             x.dataset.action = "remove-type";
             x.dataset.picker = picker;
             x.dataset.type = name;
-            x.title = "Remove " + name + " from the list";
+            x.title = t("shell.types.removeFromList", { name });
             x.textContent = "✕";
             chip.appendChild(x);
             container.querySelector(".type-picker")?.appendChild(chip);
@@ -801,19 +927,19 @@
           const sameDay = Focus.Store.workouts.filter((x) => x.date === w.date && x.id !== w.id);
           const impact = (R && !sameDay.length) ? R.impactOfWorkoutRemoval(w.date, Focus.Store.recoveryCtx()) : { ok: true, affected: [] };
           const message = impact.ok
-            ? `This will permanently remove the ${w.type} workout on ${S().prettyDate(w.date)}.`
-            : `Removing this workout would invalidate rest day${impact.affected.length === 1 ? "" : "s"} on ${impact.affected.join(", ")}. Delete the workout and ${impact.affected.length === 1 ? "that rest day" : "those rest days"} together?`;
+            ? t("shell.delete.workoutMessage", { type: displayType(w.type), date: S().prettyDate(w.date) })
+            : t(impact.affected.length === 1 ? "shell.delete.workoutRestImpact.one" : "shell.delete.workoutRestImpact.other", { dates: impact.affected.join(", ") });
           Focus.UI.confirmDialog({
-            title: "Delete workout?",
+            title: t("shell.delete.workoutTitle"),
             message,
             onConfirm: () => Focus.Store.deleteWorkout(id).then(() => {
               if (!impact.ok && impact.affected.length) {
-                Promise.all(impact.affected.map((d) => Focus.Store.deleteRest(d))).then(() => Focus.UI.toast("Workout and affected rest days removed"));
+                Promise.all(impact.affected.map((d) => Focus.Store.deleteRest(d))).then(() => Focus.UI.toast(t("shell.toast.workoutRestRemoved")));
               } else {
-                Focus.UI.toast("Workout deleted");
+                Focus.UI.toast(t("shell.toast.workoutDeleted"));
               }
             }),
-            confirmLabel: "Delete"
+            confirmLabel: t("shell.common.delete")
           });
           break;
         }
@@ -835,10 +961,10 @@
           const m = Focus.Store.measurements.find((x) => x.id === id);
           if (!m) break;
           Focus.UI.confirmDialog({
-            title: "Delete measurement?",
-            message: `This will permanently remove the ${m.type} measurement from ${S().prettyDate(m.date)}.`,
-            onConfirm: () => Focus.Store.deleteMeasurement(id).then(() => Focus.UI.toast("Measurement deleted")),
-            confirmLabel: "Delete"
+            title: t("shell.delete.measurementTitle"),
+            message: t("shell.delete.measurementMessage", { type: displayMeasType(m.type), date: S().prettyDate(m.date) }),
+            onConfirm: () => Focus.Store.deleteMeasurement(id).then(() => Focus.UI.toast(t("shell.toast.measurementDeleted"))),
+            confirmLabel: t("shell.common.delete")
           });
           break;
         }
@@ -878,7 +1004,7 @@
           if (id && window.Focus.MyWorkouts) {
             window.Focus.MyWorkouts.setDefaultPlan(id).then((res) => {
               if (!res.ok) Focus.UI.toast(res.message, "warn");
-              else Focus.UI.toast("Main plan updated");
+              else Focus.UI.toast(t("shell.toast.mainPlanUpdated"));
               renderCurrent();
             });
           }
@@ -1049,13 +1175,13 @@
         case "set-workout-reminder": {
           const on = target.dataset.setWorkoutReminder === "on";
           const apply = () => Focus.Store.setSetting("workoutReminder", on).then(() => {
-            Focus.UI.toast(on ? "Workout reminder on \uD83D\uDD14" : "Workout reminder off");
+            Focus.UI.toast(t(on ? "shell.reminder.on" : "shell.reminder.off"));
             rescheduleWorkoutReminder();
             renderCurrent();
           });
           if (on && "Notification" in window && Notification.permission === "default") {
             Notification.requestPermission().then((perm) => {
-              if (perm !== "granted") Focus.UI.toast("Browser blocked notifications — reminder saved but can't pop up", "warn");
+              if (perm !== "granted") Focus.UI.toast(t("shell.reminder.blocked"), "warn");
               apply();
             }).catch(apply);
           } else apply();
@@ -1064,11 +1190,11 @@
         case "test-reminder": {
           try {
             if ("Notification" in window && Notification.permission === "granted") {
-              new Notification("Time to train \uD83D\uDCAA", { body: "This is how your daily Focus reminder looks." });
+              new Notification(t("shell.reminder.title"), { body: t("shell.reminder.testBody") });
             } else {
-              Focus.UI.toast("Time to train \uD83D\uDCAA — enable browser notifications to see pop-ups", "warn");
+              Focus.UI.toast(t("shell.reminder.testNoPermission"), "warn");
             }
-          } catch (e) { Focus.UI.toast("Notifications aren't available here", "warn"); }
+          } catch (e) { Focus.UI.toast(t("shell.reminder.unavailable"), "warn"); }
           break;
         }
         case "set-ctheme": {
@@ -1077,8 +1203,8 @@
             applyCtheme(next);
             Focus.UI.state.cthemeOpen = false;
             Focus.Store.setSetting("ctheme", next).then(() => {
-              const meta = Focus.UI.COLOR_THEMES.find((t) => t.id === next);
-              Focus.UI.toast("Theme: " + (meta ? meta.name : next));
+              const meta = Focus.UI.COLOR_THEMES.find((th) => th.id === next);
+              Focus.UI.toast(t("shell.theme.selected", { name: meta ? meta.name : next }));
             });
             renderCurrent();
           }
@@ -1099,15 +1225,15 @@
         case "pwa-protect-storage": {
           const P = window.Focus && window.Focus.Pwa;
           if (!P || typeof P.requestPersistence !== "function") {
-            Focus.UI.toast("Storage protection is not available in this browser", "warn");
+            Focus.UI.toast(t("shell.storage.unavailable"), "warn");
             break;
           }
           P.requestPersistence().then((res) => {
-            if (res && res.error) Focus.UI.toast("Storage protection failed: " + res.error, "warn", 5000);
-            else if (res && res.persisted) Focus.UI.toast("Browser storage protection enabled");
-            else Focus.UI.toast("The browser kept storage as best effort — export backups regularly", "warn", 5000);
+            if (res && res.error) Focus.UI.toast(t("shell.storage.failed", { error: res.error }), "warn", 5000);
+            else if (res && res.persisted) Focus.UI.toast(t("shell.storage.enabled"));
+            else Focus.UI.toast(t("shell.storage.bestEffort"), "warn", 5000);
             renderCurrent();
-          }).catch((e) => Focus.UI.toast("Storage protection failed: " + (e && e.message ? e.message : e), "warn", 5000));
+          }).catch((e) => Focus.UI.toast(t("shell.storage.failed", { error: (e && e.message ? e.message : e) }), "warn", 5000));
           break;
         }
         case "set-backup-reminder": {
@@ -1115,7 +1241,7 @@
           Focus.Store.setSetting("backupReminder", on);
           Focus.UI.closeModal(); // safety: close any open modal
           Focus.UI.hideBackupBanner(); // "Turn off reminders" on the banner
-          Focus.UI.toast(on ? "Backup reminders on" : "Backup reminders turned off");
+          Focus.UI.toast(t(on ? "shell.backup.remindersOn" : "shell.backup.remindersOff"));
           renderCurrent();
           break;
         }
@@ -1128,7 +1254,7 @@
           const next = target.dataset.setWeightunit;
           if (next === "kg" || next === "lb") {
             Focus.Store.setSetting("weightUnit", next);
-            Focus.UI.toast("New weight entries will default to " + next);
+            Focus.UI.toast(t("shell.settings.weightUnitToast", { unit: next }));
             renderCurrent();
           }
           break;
@@ -1137,7 +1263,7 @@
           const next = target.dataset.setSex;
           if (next === "male" || next === "female") {
             Focus.Store.setSetting("sex", next);
-            Focus.UI.toast("Body profile saved — body-fat estimates use " + (next === "female" ? "women" : "men") + " ranges");
+            Focus.UI.toast(t("shell.settings.profileSavedSex", { group: t(next === "female" ? "shell.gender.women" : "shell.gender.men") }));
             renderCurrent();
           }
           break;
@@ -1146,7 +1272,7 @@
           const next = target.dataset.weekStart;
           if (next === "monday" || next === "sunday") {
             Focus.Store.setSetting("weekStartsOn", next).then(() => {
-              Focus.UI.toast("Week now starts on " + (next === "monday" ? "Monday" : "Sunday"));
+              Focus.UI.toast(t("shell.settings.weekStartToast", { day: t(next === "monday" ? "shell.weekday.monday" : "shell.weekday.sunday") }));
               renderCurrent();
             });
           }
@@ -1170,9 +1296,9 @@
           const hVal = Number(hRaw);
           const hLim = LIM.height[hu];
           if (hRaw === "" || !isFinite(hVal)) {
-            fail(hEl, `Enter your height: a number between ${hLim.min} and ${hLim.max} ${hu}.`);
+            fail(hEl, t("shell.profile.heightRequired", { min: fmtInt(hLim.min), max: fmtInt(hLim.max), unit: hu }));
           } else if (hVal < hLim.min || hVal > hLim.max) {
-            fail(hEl, `Height must be between ${hLim.min} and ${hLim.max} ${hu}. A value outside this range is not a realistic human height.`);
+            fail(hEl, t("shell.profile.heightRange", { min: fmtInt(hLim.min), max: fmtInt(hLim.max), unit: hu }));
           }
 
           const aRaw = aEl ? aEl.value.trim() : "";
@@ -1180,7 +1306,7 @@
           if (aRaw !== "") {
             const n = Number(aRaw);
             if (!isFinite(n) || !Number.isInteger(n) || n < LIM.age.min || n > LIM.age.max) {
-              fail(aEl, `Age must be a whole number between ${LIM.age.min} and ${LIM.age.max} years.`);
+              fail(aEl, t("shell.profile.ageRange", { min: fmtInt(LIM.age.min), max: fmtInt(LIM.age.max) }));
             } else ageVal = n;
           }
 
@@ -1190,7 +1316,7 @@
             const n = Number(nRaw);
             const nLim = LIM.neck[nu];
             if (!isFinite(n) || n < nLim.min || n > nLim.max) {
-              fail(nEl, `Neck must be between ${nLim.min} and ${nLim.max} ${nu}. Body-fat estimates need a realistic neck circumference.`);
+              fail(nEl, t("shell.profile.neckRange", { min: fmtInt(nLim.min), max: fmtInt(nLim.max), unit: nu }));
             } else nVal = n;
           }
 
@@ -1207,7 +1333,7 @@
             neckUnit: nu
           }).then(() => {
             UI.clearSettingsErrors();
-            UI.toast("Profile saved — BMI & body-fat tools will use your height & neck");
+            UI.toast(t("shell.profile.saved"));
             renderCurrent();
           });
           break;
@@ -1224,14 +1350,14 @@
             if (raw === "") return null; // empty = no goal
             const v = Number(raw);
             if (!isFinite(v) || !Number.isInteger(v) || v < lim.min || v > lim.max) {
-              fail(el, `${label} must be a whole number between ${lim.min.toLocaleString("en-US")} and ${lim.max.toLocaleString("en-US")}. ${why}`);
+              fail(el, t("shell.goals.wholeNumber", { label, min: fmtInt(lim.min), max: fmtInt(lim.max), why }));
               return null;
             }
             return v;
           };
-          const calPerDay = readGoal("goalCal", "Daily calories", LIM.calPerDay, "A workout day below 50 kcal or above 20,000 kcal is not realistic.");
-          const durPerDay = readGoal("goalDur", "Daily duration", LIM.durPerDay, "A session shorter than 5 minutes or longer than 12 hours is not realistic.");
-          const workoutsPerWeek = readGoal("goalWk", "Weekly workouts", LIM.workoutsPerWeek, "A week has 7 days.");
+          const calPerDay = readGoal("goalCal", t("shell.goals.dailyCalories"), LIM.calPerDay, t("shell.goals.whyCalories"));
+          const durPerDay = readGoal("goalDur", t("shell.goals.dailyDuration"), LIM.durPerDay, t("shell.goals.whyDuration"));
+          const workoutsPerWeek = readGoal("goalWk", t("shell.goals.weeklyWorkouts"), LIM.workoutsPerWeek, t("shell.goals.whyWorkouts"));
           const wEl = document.getElementById("goalWeight");
           const wUnitEl = document.getElementById("goalWeightUnit");
           const wUnit = wUnitEl && wUnitEl.value === "kg" ? "kg" : "lb";
@@ -1243,7 +1369,7 @@
             if (!isFinite(v) || v < wLim.min || v > wLim.max) {
               const altUnit = wUnit === "kg" ? "lb" : "kg";
               const altLim = LIM.weight[altUnit];
-              fail(wEl, `Target weight must be between ${wLim.min} and ${wLim.max} ${wUnit} (${altLim.min}–${altLim.max} ${altUnit}). That is a realistic body weight range.`);
+              fail(wEl, t("shell.goals.targetWeight", { min: fmtInt(wLim.min), max: fmtInt(wLim.max), unit: wUnit, altMin: fmtInt(altLim.min), altMax: fmtInt(altLim.max), altUnit }));
             } else weight = v;
           }
           if (errors.length) {
@@ -1260,7 +1386,7 @@
           };
           Focus.Store.setSettings({ goals }).then(() => {
             UI.clearSettingsErrors();
-            UI.toast("Goals saved 🎯 — check your dashboard and calendar");
+            UI.toast(t("shell.goals.saved"));
             renderCurrent();
           });
           break;
@@ -1268,9 +1394,9 @@
         case "set-allowed-rest": {
           const n = Number(target.dataset.limit);
           Focus.Store.setAllowedRest(n).then(() => {
-            Focus.UI.toast(`Recovery: ${n} rest day${n === 1 ? "" : "s"} per week 🛌`);
+            Focus.UI.toast(t("shell.recovery.limitToast", { count: n }));
             renderCurrent();
-          }).catch((e) => Focus.UI.toast(e.message || "Invalid limit", "warn"));
+          }).catch((e) => Focus.UI.toast(e.message || t("shell.recovery.invalidLimit"), "warn"));
           break;
         }
         case "toggle-qa-notes": {
@@ -1287,10 +1413,10 @@
           const r = Focus.Store.rests.find((x) => x.date === date);
           if (!r) break;
           Focus.UI.confirmDialog({
-            title: "Remove rest day?",
-            message: `This will remove the rest day on ${date}.${r.notes ? ` Notes: "${r.notes}".` : ""}`,
-            confirmLabel: "Remove",
-            onConfirm: () => Focus.Store.deleteRest(date).then(() => Focus.UI.toast("Rest day removed"))
+            title: t("shell.delete.restTitle"),
+            message: r.notes ? t("shell.delete.restMessageWithNotes", { date: S().prettyDate(date), notes: r.notes }) : t("shell.delete.restMessage", { date: S().prettyDate(date) }),
+            confirmLabel: t("shell.common.remove"),
+            onConfirm: () => Focus.Store.deleteRest(date).then(() => Focus.UI.toast(t("shell.toast.restRemoved")))
           });
           break;
         }
@@ -1315,12 +1441,12 @@
           App._exportBusy.excel = true;
           Focus.UI.ensureDataWrappers().then(() => ensureLibs(["xlsx"])).then(() => {
             const blob = Focus.Excel.exportExcel();
-            if (!blob || !blob.size) throw new Error("empty workbook");
+            if (!blob || !blob.size) throw new Error(t("shell.export.emptyWorkbook"));
             downloadBlob(blob, "focus-export-" + S().todayISO() + ".xlsx");
             Focus.App.setSetting("lastExcelExportAt", new Date().toISOString()).then(() => Focus.UI.renderData());
-            Focus.UI.toast("Excel workbook downloaded — open it in Excel or Google Sheets");
+            Focus.UI.toast(t("shell.export.excelDownloaded"));
           }).catch((e) => {
-            Focus.UI.toast("Excel export failed: " + (e && e.message ? e.message : e), "error", 5000);
+            Focus.UI.toast(t("shell.export.excelFailed", { error: (e && e.message ? e.message : e) }), "error", 5000);
           }).finally(() => {
             App._exportBusy.excel = false;
           });
@@ -1341,18 +1467,19 @@
           App._exportBusy.pdf = true;
           const confirmBtn = target;
           const originalHtml = confirmBtn ? confirmBtn.innerHTML : "";
+          const loadingLabel = t("shell.export.generatingPdf");
           if (confirmBtn) {
             confirmBtn.disabled = true;
             confirmBtn.setAttribute("aria-busy", "true");
-            confirmBtn.innerHTML = "Generating report…";
+            confirmBtn.innerHTML = loadingLabel;
           }
           Focus.UI.ensureDataWrappers()
             .then(() => Focus.Pdf.exportPdf({ year, compareYear: cmp, includeWorkoutLog }))
             .then(({ blob, filename }) => {
-              if (!blob || !blob.size) throw new Error("empty report");
+              if (!blob || !blob.size) throw new Error(t("shell.export.emptyReport"));
               downloadBlob(blob, filename);
               Focus.UI.closeModal();
-              Focus.UI.toast("PDF report downloaded — " + filename, "success", 4500);
+              Focus.UI.toast(t("shell.export.pdfDownloaded", { filename }), "success", 4500);
               Focus.App.setSetting("lastPdfExportAt", new Date().toISOString())
                 .then(() => Focus.UI.renderData())
                 .catch(() => {});
@@ -1363,14 +1490,14 @@
                 confirmBtn.removeAttribute("aria-busy");
                 confirmBtn.innerHTML = originalHtml;
               }
-              Focus.UI.toast("PDF export failed: " + (e && e.message ? e.message : e), "error", 5000);
+              Focus.UI.toast(t("shell.export.pdfFailed", { error: (e && e.message ? e.message : e) }), "error", 5000);
             })
             .finally(() => {
               App._exportBusy.pdf = false;
               if (confirmBtn && document.body.contains(confirmBtn)) {
                 confirmBtn.disabled = false;
                 confirmBtn.removeAttribute("aria-busy");
-                if (confirmBtn.innerHTML === "Generating report…") confirmBtn.innerHTML = originalHtml;
+                if (confirmBtn.innerHTML === loadingLabel) confirmBtn.innerHTML = originalHtml;
               }
             });
           break;
@@ -1380,14 +1507,14 @@
           App._exportBusy.backup = true;
           try {
           const blob = new Blob([JSON.stringify(Focus.Store.exportBackup(), null, 2)], { type: "application/json" });
-          if (!blob || !blob.size) throw new Error("empty backup");
+          if (!blob || !blob.size) throw new Error(t("shell.export.emptyBackup"));
           downloadBlob(blob, "focus-workout-" + S().todayISO() + ".json");
           Focus.App.setSetting("lastBackupAt", new Date().toISOString());
           Focus.UI.closeModal(); // safety: close any open modal
           Focus.UI.hideBackupBanner(); // "Back up now" on the banner
-          Focus.UI.toast("Full backup downloaded — keep it safe 🗄️");
+          Focus.UI.toast(t("shell.export.backupDownloaded"));
           } catch (e) {
-            Focus.UI.toast("Backup failed: " + e.message, "error", 5000);
+            Focus.UI.toast(t("shell.export.backupFailed", { error: e.message }), "error", 5000);
           } finally {
             App._exportBusy.backup = false;
           }
@@ -1398,12 +1525,12 @@
           App._exportBusy.myworkouts = true;
           try {
             const blob = new Blob([JSON.stringify(Focus.Store.exportMyWorkouts(), null, 2)], { type: "application/json" });
-            if (!blob || !blob.size) throw new Error("empty My Workouts export");
+            if (!blob || !blob.size) throw new Error(t("shell.export.emptyMyworkouts"));
             downloadBlob(blob, "focus-myworkouts-" + S().todayISO() + ".json");
             Focus.UI.closeModal();
-            Focus.UI.toast("My Workouts JSON downloaded");
+            Focus.UI.toast(t("shell.export.myworkoutsDownloaded"));
           } catch (e) {
-            Focus.UI.toast("My Workouts export failed: " + (e && e.message ? e.message : e), "error", 5000);
+            Focus.UI.toast(t("shell.export.myworkoutsFailed", { error: (e && e.message ? e.message : e) }), "error", 5000);
           } finally {
             App._exportBusy.myworkouts = false;
           }
@@ -1413,9 +1540,9 @@
           Focus.UI.ensureDataWrappers().then(() => {
             const blob = Focus.Excel.exportCsv("workouts");
             downloadBlob(blob, "focus-workouts-" + S().todayISO() + ".csv");
-            Focus.UI.toast("Workouts CSV downloaded");
+            Focus.UI.toast(t("shell.export.workoutsCsv"));
           }).catch((e) => {
-            Focus.UI.toast("CSV export failed: " + (e && e.message ? e.message : e), "error", 5000);
+            Focus.UI.toast(t("shell.export.csvFailed", { error: (e && e.message ? e.message : e) }), "error", 5000);
           });
           break;
         }
@@ -1423,9 +1550,9 @@
           Focus.UI.ensureDataWrappers().then(() => {
             const blob = Focus.Excel.exportCsv("measurements");
             downloadBlob(blob, "focus-measurements-" + S().todayISO() + ".csv");
-            Focus.UI.toast("Measurements CSV downloaded");
+            Focus.UI.toast(t("shell.export.measurementsCsv"));
           }).catch((e) => {
-            Focus.UI.toast("CSV export failed: " + (e && e.message ? e.message : e), "error", 5000);
+            Focus.UI.toast(t("shell.export.csvFailed", { error: (e && e.message ? e.message : e) }), "error", 5000);
           });
           break;
         }
@@ -1440,24 +1567,24 @@
               populateYearSelect(new Date().getFullYear());
               if (typeof App.applyPreferences === "function") App.applyPreferences();
               else renderCurrent();
-              Focus.UI.toast(deleteMyWorkouts
-                ? "All local data deleted. The app is now empty."
-                : "Training data and settings deleted. My Workouts was kept.", "warn", 5000);
+              Focus.UI.toast(t(deleteMyWorkouts
+                ? "shell.reset.allDeleted"
+                : "shell.reset.trainingDeleted"), "warn", 5000);
             }).catch((e) => {
-              Focus.UI.toast("Delete failed: " + (e && e.message ? e.message : e), "error", 5000);
+              Focus.UI.toast(t("shell.reset.deleteFailed", { error: (e && e.message ? e.message : e) }), "error", 5000);
             });
           });
           break;
         case "delete-mw-config":
           Focus.UI.confirmDialog({
-            title: "Delete all workout configuration?",
-            message: "Every exercise, workout group and weekly plan in My Workouts will be permanently deleted in this browser. Logged workouts, measurements, rests and settings stay untouched. Prebuilt starter content will not return.",
-            confirmLabel: "Delete configuration",
+            title: t("shell.deleteMw.title"),
+            message: t("shell.deleteMw.message"),
+            confirmLabel: t("shell.deleteMw.confirm"),
             onConfirm: () => Focus.Store.deleteAllMwConfiguration().then(() => {
               if (Focus.UI.state) Focus.UI.state.mwPlanId = null;
-              Focus.UI.toast("My Workouts configuration deleted. My Workouts is now empty.", "warn", 5000);
+              Focus.UI.toast(t("shell.deleteMw.deleted"), "warn", 5000);
             }).catch((e) => {
-              Focus.UI.toast("Delete failed: " + (e && e.message ? e.message : e), "error", 5000);
+              Focus.UI.toast(t("shell.reset.deleteFailed", { error: (e && e.message ? e.message : e) }), "error", 5000);
             })
           });
           break;
@@ -1559,18 +1686,18 @@
   function restoreSeed() {
     ensureLibs(["seed"]).then(() => {
       const seed = window.FocusSeed;
-      if (!seed) { Focus.UI.toast("No built-in data available", "warn"); return; }
+      if (!seed) { Focus.UI.toast(t("shell.seed.unavailable"), "warn"); return; }
       Focus.UI.confirmDialog({
-        title: "Restore built-in historical data?",
-        message: "This re-imports the workouts and measurements extracted from your Workout Calendar.xlsx. Existing identical records are skipped — nothing is duplicated or deleted.",
-        confirmLabel: "Restore data",
+        title: t("shell.seed.restoreTitle"),
+        message: t("shell.seed.restoreMessage"),
+        confirmLabel: t("shell.seed.restoreConfirm"),
         danger: false,
         onConfirm: () => Focus.Store.importRecords(seed.workouts, seed.measurements).then((res) => {
-          Focus.UI.toast(`Restored: ${res.added} new (${res.skipped} duplicates skipped)`, "success", 4500);
+          Focus.UI.toast(t("shell.seed.restored", { added: res.added, skipped: res.skipped }), "success", 4500);
         })
       });
     }).catch(() => {
-      Focus.UI.toast("Could not load the built-in data file.", "error", 5000);
+      Focus.UI.toast(t("shell.seed.loadFailed"), "error", 5000);
     });
   }
 

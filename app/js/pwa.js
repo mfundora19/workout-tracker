@@ -14,6 +14,10 @@
 
   const SW_URL = "sw.js";
   const UPDATE_BANNER_ID = "pwaUpdateBanner";
+  const t = (key, params) => {
+    const tr = typeof window !== "undefined" && window.Focus && window.Focus.I18n;
+    return tr ? tr.t(key, params) : key;
+  };
 
   const status = {
     supported: false,
@@ -66,17 +70,18 @@
     el.className = "pwa-update";
     el.setAttribute("role", "status");
     el.setAttribute("aria-live", "polite");
+    el.setAttribute("aria-label", t("shell.pwa.updateAria"));
     el.innerHTML =
       '<span class="pwa-update-icon" aria-hidden="true">' +
         '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>' +
       '</span>' +
       '<div class="pwa-update-body">' +
-        '<b>New version ready</b>' +
-        '<span>Reload Focus to use the update. Your saved data stays as it is.</span>' +
+        '<b>' + t("shell.pwa.updateTitle") + '</b>' +
+        '<span>' + t("shell.pwa.updateBody") + '</span>' +
       '</div>' +
       '<div class="pwa-update-actions">' +
-        '<button type="button" class="btn btn-sm btn-ghost" data-pwa-action="later">Later</button>' +
-        '<button type="button" class="btn btn-sm btn-primary" data-pwa-action="reload">Reload</button>' +
+        '<button type="button" class="btn btn-sm btn-ghost" data-pwa-action="later">' + t("shell.pwa.later") + '</button>' +
+        '<button type="button" class="btn btn-sm btn-primary" data-pwa-action="reload">' + t("shell.pwa.reload") + '</button>' +
       '</div>';
     document.body.appendChild(el);
     const later = el.querySelector('[data-pwa-action="later"]');
@@ -86,6 +91,15 @@
     });
     const reload = el.querySelector('[data-pwa-action="reload"]');
     if (reload) reload.addEventListener("click", applyUpdate);
+  }
+
+  /** Re-render an already visible update notice in the active language. */
+  function refreshUpdateBanner() {
+    if (typeof document === "undefined") return;
+    const el = document.getElementById(UPDATE_BANNER_ID);
+    if (!el) return;
+    removeUpdateBanner();
+    showUpdateBanner();
   }
 
   /** Ask the waiting worker to activate; controllerchange reloads the page. */
@@ -197,16 +211,16 @@
 
   /** Short honest label for Settings → About. */
   function offlineStatusText() {
-    if (typeof location === "undefined") return "Not available in this browser";
-    if (location.protocol === "file:") return "Local file — works without internet";
+    if (typeof location === "undefined") return t("shell.pwa.status.unavailable");
+    if (location.protocol === "file:") return t("shell.pwa.status.localFile");
     if (!canRegister()) {
-      if (location.protocol === "http:" && (typeof window === "undefined" || window.isSecureContext !== true)) return "Open over HTTPS for offline use";
-      return "Not available in this browser";
+      if (location.protocol === "http:" && (typeof window === "undefined" || window.isSecureContext !== true)) return t("shell.pwa.status.https");
+      return t("shell.pwa.status.unavailable");
     }
-    if (status.offlineReady || isControlled()) return "Ready — works without internet";
-    if (status.registered) return "Caching app files…";
-    if (status.error) return "Offline cache not ready — reload to retry";
-    return "Caching starts automatically";
+    if (status.offlineReady || isControlled()) return t("shell.pwa.status.ready");
+    if (status.registered) return t("shell.pwa.status.caching");
+    if (status.error) return t("shell.pwa.status.error");
+    return t("shell.pwa.status.auto");
   }
 
   async function register() {
@@ -260,6 +274,7 @@
     init,
     getStatus,
     applyUpdate,
+    refreshUpdateBanner,
     offlineStatusText,
     storageSupported,
     storageInfo,

@@ -22,6 +22,90 @@
 
   const SCHEMA_VERSION = "1.0";
 
+  /* ---------------- localization helpers ---------------- */
+
+  const I = () => window.Focus && window.Focus.I18n;
+  function t(key, params) {
+    const i = I();
+    return i && typeof i.t === "function" ? i.t("excel." + key, params) : key;
+  }
+  function sheetName(key) { return t("sheet." + key); }
+  function hasLang() {
+    const i = I();
+    return !!(i && typeof i.getLanguage === "function" && i.getLanguage() === "es");
+  }
+  function dateNumFmt() { return hasLang() ? "d mmm yyyy" : "mmm d, yyyy"; }
+
+  function displayWorkoutTypes(value) {
+    const i = I();
+    if (value == null || value === "") return value == null ? "" : value;
+    if (i && typeof i.workoutTypesLabel === "function") return i.workoutTypesLabel(value);
+    return String(value);
+  }
+  function displayMeasurementType(value) {
+    const i = I();
+    if (value == null || value === "") return value == null ? "" : value;
+    if (i && typeof i.measurementTypeLabel === "function") return i.measurementTypeLabel(value);
+    return String(value);
+  }
+
+  function fold(s) {
+    return String(s == null ? "" : s).trim().replace(/\s+/g, " ").normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  }
+
+  /* Reverse lookups map human-readable built-in labels from any enabled
+   * language back to canonical stored tokens on human-sheet import. Unknown
+   * (custom) values are left untouched. */
+  const WORKOUT_TYPE_LOOKUP = {};
+  const MEASUREMENT_TYPE_LOOKUP = {};
+  [
+    "Back", "Chest", "Legs", "Biceps", "Triceps", "Shoulders", "Forearms", "Abs",
+    "Walk", "Bike", "Cardio", "HIIT", "Other", "Strength", "Arms", "Running",
+    "Walking", "Cycling", "Swimming", "Sports"
+  ].forEach((name) => { WORKOUT_TYPE_LOOKUP[fold(name)] = name; });
+  [
+    ["Back", "Back"], ["Chest", "Chest"], ["Legs", "Legs"], ["Biceps", "Biceps"],
+    ["Triceps", "Triceps"], ["Shoulders", "Shoulders"], ["Forearms", "Forearms"],
+    ["Abs", "Abs"], ["Walk", "Walk"], ["Bike", "Bike"], ["Cardio", "Cardio"],
+    ["HIIT", "HIIT"], ["Other", "Other"], ["Strength", "Strength"], ["Arms", "Arms"],
+    ["Running", "Running"], ["Walking", "Walking"], ["Cycling", "Cycling"],
+    ["Swimming", "Swimming"], ["Sports", "Sports"],
+    /* Spanish canonical labels (see i18n/es/terms.js) */
+    ["Espalda", "Back"], ["Pecho", "Chest"], ["Piernas", "Legs"], ["Bíceps", "Biceps"],
+    ["Tríceps", "Triceps"], ["Hombros", "Shoulders"], ["Antebrazos", "Forearms"],
+    ["Abdominales", "Abs"], ["Caminata", "Walk"], ["Bicicleta", "Bike"],
+    ["Otro", "Other"], ["Fuerza", "Strength"], ["Brazos", "Arms"],
+    ["Carrera", "Running"], ["Ciclismo", "Cycling"], ["Natación", "Swimming"],
+    ["Deportes", "Sports"]
+  ].forEach(([label, canonical]) => { WORKOUT_TYPE_LOOKUP[fold(label)] = canonical; });
+  [
+    ["Weight", "Weight"], ["Body Fat %", "Body Fat %"], ["Height", "Height"],
+    ["Neck", "Neck"], ["Waist", "Waist"], ["Chest", "Chest"], ["Hips", "Hips"],
+    ["Arm", "Arm"], ["Thigh", "Thigh"],
+    /* Spanish canonical labels (see i18n/es/terms.js) */
+    ["Peso", "Weight"], ["% de grasa corporal", "Body Fat %"], ["Altura", "Height"],
+    ["Cuello", "Neck"], ["Cintura", "Waist"], ["Pecho", "Chest"], ["Cadera", "Hips"],
+    ["Brazo", "Arm"], ["Muslo", "Thigh"]
+  ].forEach(([label, canonical]) => { MEASUREMENT_TYPE_LOOKUP[fold(label)] = canonical; });
+
+  function canonicalWorkoutType(value) {
+    if (value == null) return value;
+    const s = String(value).trim();
+    if (!s) return value;
+    return s.split(",").map((part) => {
+      const p = part.trim();
+      if (!p) return "";
+      return WORKOUT_TYPE_LOOKUP[fold(p)] || p;
+    }).filter(Boolean).join(", ");
+  }
+  function canonicalMeasurementType(value) {
+    if (value == null) return value;
+    const s = String(value).trim();
+    if (!s) return value;
+    return MEASUREMENT_TYPE_LOOKUP[fold(s)] || s;
+  }
+
   /* Palette for the workbook (RGB without '#'). */
   const C = {
     accent: "6366F1", accent2: "8B5CF6", dark: "2A2E44", muted: "6B7280",
@@ -95,8 +179,8 @@
     const selYear = Focus.Store.settings.selectedYear;
     if (!years.length) {
       const wb0 = XLSX.utils.book_new();
-      const ws0 = XLSX.utils.aoa_to_sheet([["Focus — Workout & Fitness Tracker"],["No data yet — add workouts or measurements, then re-export."]]);
-      XLSX.utils.book_append_sheet(wb0, ws0, "Overview");
+      const ws0 = XLSX.utils.aoa_to_sheet([[t("title")], [t("empty.noData")]]);
+      XLSX.utils.book_append_sheet(wb0, ws0, sheetName("overview"));
       const out0 = XLSX.write(wb0, { bookType: "xlsx", type: "array", cellStyles: true });
       return new Blob([out0], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     }
@@ -104,12 +188,12 @@
     // derived numerically — years[years.length-1] is NOT the maximum.
     const year = years.includes(selYear) ? selYear : Math.max(...years);
 
-    XLSX.utils.book_append_sheet(wb, sheetOverview(years, year), "Overview");
-    XLSX.utils.book_append_sheet(wb, sheetWorkouts(), "Workouts");
-    XLSX.utils.book_append_sheet(wb, sheetMeasurements(), "Measurements");
-    XLSX.utils.book_append_sheet(wb, sheetMonthly(years), "Monthly Summary");
-    XLSX.utils.book_append_sheet(wb, sheetYearly(years), "Yearly Summary");
-    XLSX.utils.book_append_sheet(wb, sheetAnalytics(years, year), "Analytics");
+    XLSX.utils.book_append_sheet(wb, sheetOverview(years, year), sheetName("overview"));
+    XLSX.utils.book_append_sheet(wb, sheetWorkouts(), sheetName("workouts"));
+    XLSX.utils.book_append_sheet(wb, sheetMeasurements(), sheetName("measurements"));
+    XLSX.utils.book_append_sheet(wb, sheetMonthly(years), sheetName("monthly"));
+    XLSX.utils.book_append_sheet(wb, sheetYearly(years), sheetName("yearly"));
+    XLSX.utils.book_append_sheet(wb, sheetAnalytics(years, year), sheetName("analytics"));
     XLSX.utils.book_append_sheet(wb, sheetAppData(), "_AppData");
 
     wb.Workbook = { Views: [{ RTL: false }] };
@@ -127,38 +211,38 @@
     const sectionRows = [];
     const headerRows = [];
 
-    aoa.push(["Focus — Workout & Fitness Tracker"]);
-    aoa.push(["Year: " + year + "   ·   Exported " + S.prettyDate(S.todayISO())]);
+    aoa.push([t("title")]);
+    aoa.push([t("overview.subtitle", { year: year, date: S.prettyDate(S.todayISO()) })]);
     aoa.push([]);
     headerRows.push(aoa.length);
-    aoa.push(["Metric", "Value"]);
-    aoa.push(["Total Workouts", ys.workouts]);
-    aoa.push(["Workout Days", ys.days]);
-    aoa.push(["Total Calories", ys.calories]);
-    aoa.push(["Total Duration (min)", ys.duration]);
-    aoa.push(["Avg Calories / Workout", fmt1(ys.avgCal)]);
-    aoa.push(["Avg Duration / Workout (min)", fmt1(ys.avgDur)]);
-    aoa.push(["Current Streak (days)", st.current]);
-    aoa.push(["Longest Streak (days)", ys.longestStreak]);
-    aoa.push(["Best Month", ys.bestMonth ? ys.bestMonth.label : ""]);
-    aoa.push(["Measurements", Focus.Store.measurements.length]);
+    aoa.push([t("overview.metric"), t("overview.value")]);
+    aoa.push([t("overview.totalWorkouts"), ys.workouts]);
+    aoa.push([t("overview.workoutDays"), ys.days]);
+    aoa.push([t("overview.totalCalories"), ys.calories]);
+    aoa.push([t("overview.totalDuration"), ys.duration]);
+    aoa.push([t("overview.avgCaloriesPerWorkout"), fmt1(ys.avgCal)]);
+    aoa.push([t("overview.avgDurationPerWorkout"), fmt1(ys.avgDur)]);
+    aoa.push([t("overview.currentStreak"), st.current]);
+    aoa.push([t("overview.longestStreak"), ys.longestStreak]);
+    aoa.push([t("overview.bestMonth"), ys.bestMonth ? ys.bestMonth.label : ""]);
+    aoa.push([t("overview.measurements"), Focus.Store.measurements.length]);
     aoa.push([]);
     sectionRows.push(aoa.length);
-    aoa.push(["By Year", "", "Workouts", "Days", "Calories", "Duration (min)"]);
+    aoa.push([t("overview.byYear"), "", t("overview.workouts"), t("overview.days"), t("overview.calories"), t("overview.duration")]);
     const byYearHeader = aoa.length;
     headerRows.push(byYearHeader);
-    aoa.push(["Year", "", "Workouts", "Workout Days", "Calories", "Duration (min)"]);
+    aoa.push([t("overview.year"), "", t("overview.workouts"), t("overview.workoutDays"), t("overview.calories"), t("overview.duration")]);
     [...years].sort((a, b) => b - a).forEach((y) => {
       const s = S.yearlyStats(w, y);
       aoa.push([y, "", s.workouts, s.days, s.calories, s.duration]);
     });
     aoa.push([]);
     sectionRows.push(aoa.length);
-    aoa.push(["About this workbook"]);
+    aoa.push([t("overview.about")]);
     const aboutStart = aoa.length;
-    aoa.push(["Editable:", "Workouts, Measurements — add or change rows and re-import."]);
-    aoa.push(["Generated:", "Overview, Monthly Summary, Yearly Summary, Analytics — derived from your records."]);
-    aoa.push(["Application Data:", "_AppData — internal sheet, do not edit manually."]);
+    aoa.push([t("overview.editableLabel"), t("overview.editableValue")]);
+    aoa.push([t("overview.generatedLabel"), t("overview.generatedValue")]);
+    aoa.push([t("overview.appDataLabel"), t("overview.appDataValue")]);
 
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     const merges = [
@@ -191,9 +275,9 @@
   /* ----- Workouts (human) ----- */
 
   function sheetWorkouts() {
-    const aoa = [["Date", "Workout Type", "Duration (min)", "Calories", "Notes"]];
+    const aoa = [[t("col.date"), t("col.workoutType"), t("col.durationMin"), t("col.calories"), t("col.notes")]];
     Focus.Store.workouts.forEach((w) => {
-      aoa.push([w.date, w.type, num(w.duration), num(w.calories), w.notes || ""]);
+      aoa.push([w.date, displayWorkoutTypes(w.type), num(w.duration), num(w.calories), w.notes || ""]);
     });
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     dateCol(ws, aoa, 0);
@@ -202,7 +286,7 @@
       headerRow: 0,
       bandRows: true,
       right: [2, 3],
-      numFmt: { 0: "mmm d, yyyy", 2: "#,##0", 3: "#,##0" },
+      numFmt: { 0: dateNumFmt(), 2: "#,##0", 3: "#,##0" },
       freeze: 1,
       filter: true
     });
@@ -212,9 +296,9 @@
   /* ----- Measurements (human) ----- */
 
   function sheetMeasurements() {
-    const aoa = [["Date", "Measurement", "Value", "Unit", "Notes"]];
+    const aoa = [[t("col.date"), t("col.measurement"), t("col.value"), t("col.unit"), t("col.notes")]];
     Focus.Store.measurements.forEach((m) => {
-      aoa.push([m.date, m.type, m.value, m.unit || "", m.notes || ""]);
+      aoa.push([m.date, displayMeasurementType(m.type), m.value, m.unit || "", m.notes || ""]);
     });
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     dateCol(ws, aoa, 0);
@@ -223,7 +307,7 @@
       headerRow: 0,
       bandRows: true,
       right: [2],
-      numFmt: { 0: "mmm d, yyyy", 2: "0.0" },
+      numFmt: { 0: dateNumFmt(), 2: "0.0" },
       freeze: 1,
       filter: true
     });
@@ -233,7 +317,7 @@
   /* ----- Monthly Summary (generated report) ----- */
 
   function sheetMonthly(years) {
-    const aoa = [["Year", "Month", "Workouts", "Workout Days", "Rest Days", "Calories", "Duration (min)", "Avg Calories/Workout", "Avg Duration/Workout", "Longest Streak"]];
+    const aoa = [[t("col.year"), t("col.month"), t("col.workouts"), t("col.workoutDays"), t("col.restDays"), t("col.calories"), t("col.durationMin"), t("col.avgCaloriesPerWorkout"), t("col.avgDurationPerWorkout"), t("col.longestStreak")]];
     years.forEach((y) => {
       S.monthlyStats(Focus.Store.workouts, y).forEach((m) => {
         aoa.push([y, m.label, m.workouts, m.days, m.restDays, m.calories, m.duration,
@@ -256,7 +340,7 @@
   /* ----- Yearly Summary (generated report) ----- */
 
   function sheetYearly(years) {
-    const aoa = [["Year", "Workouts", "Workout Days", "Calories", "Duration (min)", "Avg Calories/Workout", "Avg Workouts/Month", "Best Month", "Longest Streak"]];
+    const aoa = [[t("col.year"), t("col.workouts"), t("col.workoutDays"), t("col.calories"), t("col.durationMin"), t("col.avgCaloriesPerWorkout"), t("col.avgWorkoutsPerMonth"), t("col.bestMonth"), t("col.longestStreak")]];
     [...years].sort((a, b) => a - b).forEach((y) => {
       const st = S.yearlyStats(Focus.Store.workouts, y);
       aoa.push([y, st.workouts, st.days, st.calories, st.duration, fmt1(st.avgCal),
@@ -294,42 +378,42 @@
     };
     const pushMonthRows = (fn) => ms.forEach((m) => aoa.push(fn(m)));
 
-    aoa.push(["Analytics — " + year]);
+    aoa.push([t("analytics.title", { year: year })]);
     aoa.push([]);
 
-    let start = pushSection("Calories by month", ["Month", "Calories"]);
+    let start = pushSection(t("analytics.caloriesByMonth"), [t("col.month"), t("col.calories")]);
     pushMonthRows((m) => [m.label, m.calories]);
     numFmts.push([start, aoa.length, 1, "#,##0"]);
     aoa.push([]);
 
-    start = pushSection("Workouts by month", ["Month", "Workouts"]);
+    start = pushSection(t("analytics.workoutsByMonth"), [t("col.month"), t("col.workouts")]);
     pushMonthRows((m) => [m.label, m.workouts]);
     numFmts.push([start, aoa.length, 1, "#,##0"]);
     aoa.push([]);
 
-    start = pushSection("Duration by month (min)", ["Month", "Duration"]);
+    start = pushSection(t("analytics.durationByMonth"), [t("col.month"), t("col.duration")]);
     pushMonthRows((m) => [m.label, m.duration]);
     numFmts.push([start, aoa.length, 1, "#,##0"]);
     aoa.push([]);
 
-    start = pushSection("Cumulative — calories & workouts", ["Month", "Calories (cumulative)", "Workouts (cumulative)"]);
+    start = pushSection(t("analytics.cumulative"), [t("col.month"), t("col.caloriesCumulative"), t("col.workoutsCumulative")]);
     let cCal = 0, cWk = 0;
     ms.forEach((m) => { cCal += m.calories; cWk += m.workouts; aoa.push([m.label, cCal, cWk]); });
     numFmts.push([start, aoa.length, 1, "#,##0"], [start, aoa.length, 2, "#,##0"]);
     aoa.push([]);
 
-    start = pushSection("Workout type distribution — " + year, ["Type", "Workouts", "% of total"]);
-    S.typeBreakdown(w, year).forEach((t) => aoa.push([t.type, t.count, t.pct]));
+    start = pushSection(t("analytics.typeDistribution", { year: year }), [t("col.type"), t("col.workouts"), t("col.percentOfTotal")]);
+    S.typeBreakdown(w, year).forEach((row) => aoa.push([displayWorkoutTypes(row.type), row.count, row.pct]));
     // pct from typeBreakdown is 0-100, so use a literal % sign (no scaling).
     numFmts.push([start, aoa.length, 1, "#,##0"], [start, aoa.length, 2, '0.0"%"']);
     aoa.push([]);
 
-    start = pushSection("Measurement trends — all years", ["Date", "Measurement", "Value", "Unit"]);
-    Focus.Store.measurements.forEach((m) => aoa.push([m.date, m.type, m.value, m.unit || ""]));
+    start = pushSection(t("analytics.measurementTrends"), [t("col.date"), t("col.measurement"), t("col.value"), t("col.unit")]);
+    Focus.Store.measurements.forEach((m) => aoa.push([m.date, displayMeasurementType(m.type), m.value, m.unit || ""]));
     numFmts.push([start, aoa.length, 2, "0.0"]);
     aoa.push([]);
 
-    start = pushSection("Year comparison", ["Year", "Workouts", "Workout Days", "Calories", "Duration (min)"]);
+    start = pushSection(t("analytics.yearComparison"), [t("col.year"), t("col.workouts"), t("col.workoutDays"), t("col.calories"), t("col.durationMin")]);
     [...years].sort((a, b) => b - a).forEach((y) => {
       const st = S.yearlyStats(w, y);
       aoa.push([y, st.workouts, st.days, st.calories, st.duration]);
@@ -412,13 +496,13 @@
   function exportCsv(kind = "workouts") {
     let header, aoa;
     if (kind === "measurements") {
-      header = ["Date", "Measurement", "Value", "Unit", "Notes"];
+      header = [t("col.date"), t("col.measurement"), t("col.value"), t("col.unit"), t("col.notes")];
       aoa = [header];
-      Focus.Store.measurements.forEach((m) => aoa.push([m.date, m.type, m.value, m.unit || "", m.notes || ""]));
+      Focus.Store.measurements.forEach((m) => aoa.push([m.date, displayMeasurementType(m.type), m.value, m.unit || "", m.notes || ""]));
     } else {
-      header = ["Date", "Workout Type", "Duration (min)", "Calories", "Notes"];
+      header = [t("col.date"), t("col.workoutType"), t("col.durationMin"), t("col.calories"), t("col.notes")];
       aoa = [header];
-      Focus.Store.workouts.forEach((w) => aoa.push([w.date, w.type, num(w.duration), num(w.calories), w.notes || ""]));
+      Focus.Store.workouts.forEach((w) => aoa.push([w.date, displayWorkoutTypes(w.type), num(w.duration), num(w.calories), w.notes || ""]));
     }
     return new Blob(["\ufeff" + toCsv(aoa)], { type: "text/csv;charset=utf-8" });
   }
@@ -436,10 +520,10 @@
     try {
       wb = XLSX.read(data, { type: "array", cellDates: true, dateNF: "yyyy-mm-dd" });
     } catch (e) {
-      throw new Error("Could not read this file as an Excel workbook: " + e.message);
+      throw new Error(t("error.read", { error: e.message }));
     }
     if (!wb || !wb.SheetNames || !wb.SheetNames.length) {
-      throw new Error("This file doesn't look like an Excel workbook — nothing to import.");
+      throw new Error(t("error.notWorkbook"));
     }
 
     // Priority 1: the _AppData sheet is authoritative when present and valid.
@@ -463,29 +547,35 @@
     let wRows = [];
     let mRows = [];
 
-    const sheetNames = wb.SheetNames.map((n) => n.toLowerCase());
-    let wsName = sheetNames.find((n) => n.includes("workout")) || sheetNames.find((n) => n.includes("exercise"));
-    let msName = sheetNames.find((n) => n.includes("measur"));
+    const foldedNames = wb.SheetNames.map((n) => ({ name: n, folded: fold(n) }));
+    const isWorkoutSheet = (f) => f.includes("workout") || f.includes("entrenamiento") || f.includes("exercise") || f.includes("ejercicio");
+    const isMeasurementSheet = (f) => f.includes("measur") || f.includes("medicion");
+    const workoutSheet = foldedNames.find((x) => isWorkoutSheet(x.folded));
+    const measurementSheet = foldedNames.find((x) => isMeasurementSheet(x.folded));
 
-    const workoutWs = wsName ? wb.Sheets[wb.SheetNames[sheetNames.indexOf(wsName)]] : null;
-    const measWs = msName ? wb.Sheets[wb.SheetNames[sheetNames.indexOf(msName)]] : null;
+    const workoutWs = workoutSheet ? wb.Sheets[workoutSheet.name] : null;
+    const measWs = measurementSheet ? wb.Sheets[measurementSheet.name] : null;
+    let fallbackWorkoutSheet = null;
 
     if (workoutWs) {
       const rows = XLSX.utils.sheet_to_json(workoutWs, { defval: null, raw: true });
       rows.forEach((r, i) => {
         const w = mapWorkoutRow(r);
-        if (!w) errors.push("Workouts row " + (i + 2) + ": missing or invalid date — skipped.");
+        if (!w) errors.push(t("error.workoutRow", { row: i + 2 }));
         else wRows.push(w);
       });
     } else {
       for (const name of wb.SheetNames) {
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: null, raw: true });
         if (!rows.length) continue;
-        const keys = Object.keys(rows[0]).map((k) => String(k).toLowerCase());
-        if (keys.some((k) => k.includes("date")) && keys.some((k) => k.includes("type") || k.includes("calorie"))) {
+        const keys = Object.keys(rows[0]).map((k) => fold(k));
+        const hasDate = keys.some((k) => k === "date" || k === "fecha" || k === "day" || k === "dia");
+        const hasKind = keys.some((k) => k.includes("type") || k.includes("tipo") || k.includes("calor") || k.includes("calorie"));
+        if (hasDate && hasKind) {
+          fallbackWorkoutSheet = name;
           rows.forEach((r, i) => {
             const w = mapWorkoutRow(r);
-            if (!w) errors.push("Row " + (i + 2) + " in sheet '" + name + "': invalid date — skipped.");
+            if (!w) errors.push(t("error.rowInSheet", { row: i + 2, sheet: name }));
             else wRows.push(w);
           });
           break;
@@ -498,8 +588,26 @@
       rows.forEach((r, i) => {
         const m = mapMeasurementRow(r);
         if (m) mRows.push(m);
-        else errors.push("Measurements row " + (i + 2) + ": invalid row — skipped.");
+        else errors.push(t("error.measurementRow", { row: i + 2 }));
       });
+    } else {
+      const usedWorkout = workoutSheet ? workoutSheet.name : fallbackWorkoutSheet;
+      for (const name of wb.SheetNames) {
+        if (name === usedWorkout) continue;
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: null, raw: true });
+        if (!rows.length) continue;
+        const keys = Object.keys(rows[0]).map((k) => fold(k));
+        const hasDate = keys.some((k) => k === "date" || k === "fecha" || k === "day" || k === "dia");
+        const hasMeasurement = keys.some((k) => k === "measurement" || k === "measurement type" || k === "medicion" || k === "tipo de medicion");
+        if (hasDate && hasMeasurement) {
+          rows.forEach((r, i) => {
+            const m = mapMeasurementRow(r);
+            if (m) mRows.push(m);
+            else errors.push(t("error.rowInSheet", { row: i + 2, sheet: name }));
+          });
+          break;
+        }
+      }
     }
 
     return { source: "human", workouts: wRows, measurements: mRows, errors, meta: {} };
@@ -550,8 +658,8 @@
           id: row[0], date: row[1], type: row[2], duration: row[3], calories: row[4],
           notes: row[5], createdAt: row[6], updatedAt: row[7]
         });
-        if (!w) { errors.push("_AppData Workouts row " + rowNum + ": invalid record — skipped."); continue; }
-        if (w.id && seenIds.has(w.id)) { errors.push("_AppData Workouts row " + rowNum + ": duplicate ID '" + w.id + "' — skipped."); continue; }
+        if (!w) { errors.push(t("error.appDataWorkoutRow", { row: rowNum })); continue; }
+        if (w.id && seenIds.has(w.id)) { errors.push(t("error.appDataWorkoutDup", { row: rowNum, id: w.id })); continue; }
         if (w.id) seenIds.add(w.id);
         workouts.push(w);
       } else {
@@ -559,8 +667,8 @@
           id: row[0], date: row[1], type: row[2], value: row[3], unit: row[4],
           notes: row[5], createdAt: row[6], updatedAt: row[7]
         });
-        if (!m) { errors.push("_AppData Measurements row " + rowNum + ": invalid record — skipped."); continue; }
-        if (m.id && seenIds.has(m.id)) { errors.push("_AppData Measurements row " + rowNum + ": duplicate ID '" + m.id + "' — skipped."); continue; }
+        if (!m) { errors.push(t("error.appDataMeasurementRow", { row: rowNum })); continue; }
+        if (m.id && seenIds.has(m.id)) { errors.push(t("error.appDataMeasurementDup", { row: rowNum, id: m.id })); continue; }
         if (m.id) seenIds.add(m.id);
         measurements.push(m);
       }
@@ -568,27 +676,37 @@
 
     const schemaVersion = meta["Schema Version"] || "";
     if (schemaVersion && schemaVersion !== SCHEMA_VERSION) {
-      errors.push("This workbook uses schema version '" + schemaVersion + "' (this app expects '" + SCHEMA_VERSION + "'). Import attempted anyway — please keep a backup.");
+      errors.push(t("error.schemaVersion", { found: schemaVersion, expected: SCHEMA_VERSION }));
     }
     return { workouts, measurements, errors, meta: { schemaVersion, app: meta["Application"], exportDate: meta["Export Date"] } };
   }
 
   /* ----- human row mapping (header-name tolerant) ----- */
 
-  function mapWorkoutRow(r) {
+  function headerGetter(r) {
     const keys = Object.keys(r);
-    const get = (names) => {
+    const folded = new Map();
+    keys.forEach((k) => {
+      const f = fold(k);
+      if (!folded.has(f)) folded.set(f, k);
+    });
+    return (names) => {
       for (const n of names) {
-        const k = keys.find((k) => String(k).toLowerCase() === n);
+        const k = folded.get(fold(n));
         if (k != null && r[k] != null && r[k] !== "") return r[k];
       }
       return null;
     };
-    const date = get(["date", "fecha", "day", "día"]);
-    const type = get(["workout type", "type", "tipo"]) || "Other";
-    const duration = get(["duration", "duration (min)", "minutes", "min", "duración"]);
-    const calories = get(["calories", "kcal", "calorías"]);
-    const notes = get(["notes", "notas", "comment", "note"]) || "";
+  }
+
+  function mapWorkoutRow(r) {
+    const get = headerGetter(r);
+    const date = get(["date", "fecha", "day", "día", "dia"]);
+    const rawType = get(["workout type", "type", "tipo", "tipo de entrenamiento", "tipo de ejercicio"]);
+    const type = rawType != null && rawType !== "" ? canonicalWorkoutType(rawType) : "Other";
+    const duration = get(["duration", "duration (min)", "minutes", "min", "duración", "duracion", "duración (min)", "duracion (min)"]);
+    const calories = get(["calories", "kcal", "calorías", "calorias"]);
+    const notes = get(["notes", "notas", "comment", "note", "comentario"]) || "";
     const id = get(["id"]);
     const obj = { date, type, duration, calories, notes };
     if (id) obj.id = String(id);
@@ -596,19 +714,13 @@
   }
 
   function mapMeasurementRow(r) {
-    const keys = Object.keys(r);
-    const get = (names) => {
-      for (const n of names) {
-        const k = keys.find((k) => String(k).toLowerCase() === n);
-        if (k != null && r[k] != null && r[k] !== "") return r[k];
-      }
-      return null;
-    };
-    const date = get(["date", "fecha"]);
-    const type = get(["measurement", "measurement type", "type", "tipo"]) || "Weight";
+    const get = headerGetter(r);
+    const date = get(["date", "fecha", "day", "día", "dia"]);
+    const rawType = get(["measurement", "measurement type", "measurement type", "type", "tipo", "medición", "medicion", "tipo de medición", "tipo de medicion"]);
+    const type = rawType != null && rawType !== "" ? canonicalMeasurementType(rawType) : "Weight";
     const value = get(["value", "valor"]);
     const unit = get(["unit", "unidad"]) || "";
-    const notes = get(["notes", "notas"]) || "";
+    const notes = get(["notes", "notas", "comment", "note", "comentario"]) || "";
     return Focus.Store.normalizeMeasurementRow({ date, type, value, unit, notes });
   }
 

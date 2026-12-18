@@ -6,6 +6,45 @@
 (function () {
   "use strict";
 
+  const I = () => (typeof window !== "undefined" && window.Focus && window.Focus.I18n) || null;
+  function tr(key, params) {
+    const i = I();
+    return i ? i.t("pdf." + key, params) : key;
+  }
+  function countOf(kind, count) { return tr("count." + kind, { count }); }
+  function typeLabel(t) {
+    const i = I();
+    return i && typeof i.workoutTypeLabel === "function" ? i.workoutTypeLabel(t) : t;
+  }
+  function typesLabel(t) {
+    const i = I();
+    return i && typeof i.workoutTypesLabel === "function" ? i.workoutTypesLabel(t) : t;
+  }
+  function measLabel(t) {
+    const i = I();
+    return i && typeof i.measurementTypeLabel === "function" ? i.measurementTypeLabel(t) : t;
+  }
+  function num1(n) {
+    const i = I();
+    return i && typeof i.formatNumber === "function" ? i.formatNumber(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : Number(n).toFixed(1);
+  }
+  function fmtPctInt(n) {
+    const i = I();
+    return i && typeof i.formatPercent === "function" ? i.formatPercent(Number(n) / 100, 0) : Math.round(Number(n)) + "%";
+  }
+  function fmtPctNum(n, digits) {
+    const i = I();
+    const d = digits == null ? 1 : digits;
+    const sign = Number(n) > 0 ? "+" : Number(n) < 0 ? "-" : "";
+    if (i && typeof i.formatPercent === "function") return sign + i.formatPercent(Math.abs(Number(n)) / 100, d);
+    return sign + (Math.round(Number(n) * 10) / 10) + "%";
+  }
+  function rateText(r) {
+    if (r == null) return "—";
+    if (r < 1) return tr("rate.lessThan1");
+    return fmtPctInt(r);
+  }
+
   function build(report) {
     const Focus = window.Focus;
     const S = Focus.Stats;
@@ -34,7 +73,7 @@
           body: [[{
             stack: [
               { canvas: [{ type: "line", x1: 0, y1: 0, x2: 64, y2: 0, lineWidth: 2.4, lineColor: C.coverAccent }], margin: [0, 0, 0, 14] },
-              { text: "FOCUS  /  WORKOUT & FITNESS TRACKER", font: TY.displayFont, fontSize: 8.5, bold: true, color: C.coverAccent, characterSpacing: 1.4, margin: [0, 0, 0, 18] },
+              { text: tr("cover.tagline"), font: TY.displayFont, fontSize: 8.5, bold: true, color: C.coverAccent, characterSpacing: 1.4, margin: [0, 0, 0, 18] },
               { text: String(year), font: TY.displayFont, fontSize: 54, bold: true, color: C.coverText, margin: [0, 0, 0, 2] },
               { text: meta.title, font: TY.displayFont, fontSize: 23, bold: true, color: C.coverText, margin: [0, 0, 0, 8] },
               { text: meta.description, fontSize: 9.5, color: C.coverMuted, lineHeight: 1.35 }
@@ -55,10 +94,10 @@
       };
 
       const metaRows = [
-        ["Reporting period", meta.periodLabel],
-        ["Generated", meta.generatedLabel + " · locally on this device"],
-        ["Data coverage", meta.actualCoverageLabel || "No records in the selected year"],
-        ["Comparison", report.comparison ? report.comparison.rangeLabelA + " vs " + report.comparison.rangeLabelB : "Not included"]
+        [tr("cover.meta.reportingPeriod"), meta.periodLabel],
+        [tr("cover.meta.generated"), tr("cover.meta.generatedDetail", { date: meta.generatedLabel })],
+        [tr("cover.meta.dataCoverage"), meta.actualCoverageLabel || tr("cover.meta.noRecords")],
+        [tr("cover.meta.comparison"), report.comparison ? tr("cover.meta.comparisonValue", { a: report.comparison.rangeLabelA, b: report.comparison.rangeLabelB }) : tr("cover.meta.notIncluded")]
       ];
       const metaTable = {
         table: {
@@ -88,15 +127,15 @@
             unit: s.unit,
             tone: "accent"
           })), { perRow: Math.min(4, coverStats.length), gap: 9 })
-        : L.callout("No records in this year",
-            "There are no valid workouts or body measurements for **" + year + "**. Add records from the app and export again to build the full report.",
+        : L.callout(tr("cover.noData.title"),
+            tr("cover.noData.body", { year }),
             { tone: "info" });
 
       const intro = meta.hasData
-        ? L.body("This report analyses the records stored locally in Focus for **" + year + "**. It combines activity totals, monthly patterns, consistency, body measurements, comparisons and transparent methodology. No personal notes are included in the report or its optional workout log.", { size: 9.2, color: C.inkSoft, after: 0 })
-        : L.body("This report was generated from the local Focus database. No workout or body-measurement records exist for the selected reporting period, so no analytical sections were created.", { size: 9.2, color: C.inkSoft, after: 0 });
+        ? L.body(tr("cover.intro", { year }), { size: 9.2, color: C.inkSoft, after: 0 })
+        : L.body(tr("cover.intro.empty"), { size: 9.2, color: C.inkSoft, after: 0 });
 
-      const footerNote = L.note("Focus · Annual Performance Report · " + year + " · Generated locally with pdfmake " + Focus.PdfLoader.VERSION + ". No data leaves this device.", { after: 0 });
+      const footerNote = L.note(tr("cover.footer", { year, version: Focus.PdfLoader.VERSION }), { after: 0 });
 
       return [
         hero,
@@ -133,15 +172,16 @@
         nodes.push(L.kpiGrid(report.overview.kpis, { perRow: 4, gap: 9 }));
       } else {
         const b = report.body;
+        const totalReadings = b.allStats.reduce((n, s) => n + s.count, 0);
         const cards = [
-          { label: "Measurement readings", value: S.fmtNum(b.allStats.reduce((n, s) => n + s.count, 0)), unit: "records", tone: "accent" },
-          { label: "Measurement types", value: S.fmtNum(b.allStats.length), unit: "types", tone: "info" },
-          { label: "Types with trend", value: S.fmtNum(b.series.length), unit: "chartable", tone: "positive" },
-          { label: "Single readings", value: S.fmtNum(b.singles.length), unit: "types", tone: "accent2" }
+          { label: tr("cover.measureReadings.label"), value: S.fmtNum(totalReadings), unit: tr("unit.records", { count: totalReadings }), tone: "accent" },
+          { label: tr("cover.measureTypes.label"), value: S.fmtNum(b.allStats.length), unit: tr("unit.types", { count: b.allStats.length }), tone: "info" },
+          { label: tr("overview.typesWithTrend.label"), value: S.fmtNum(b.series.length), unit: tr("overview.typesWithTrend.unit"), tone: "positive" },
+          { label: tr("overview.singleReadings.label"), value: S.fmtNum(b.singles.length), unit: tr("unit.types", { count: b.singles.length }), tone: "accent2" }
         ];
         nodes.push(L.kpiGrid(cards, { perRow: 4, gap: 9 }));
-        nodes.push(L.callout("Measurements-only year",
-          "No workouts were recorded in **" + year + "**. This report focuses on body measurements; workout performance and consistency sections are omitted.",
+        nodes.push(L.callout(tr("overview.measurementsOnly.title"),
+          tr("overview.measurementsOnly.body", { year }),
           { tone: "info" }));
       }
       return nodes;
@@ -153,36 +193,38 @@
       const nodes = [L.sectionHeader(sec)];
 
       const cards = [
-        { label: "Workouts", value: S.fmtNum(t.totalWorkouts), unit: "sessions", detail: t.activeDays + " active days", tone: "accent" },
+        { label: tr("cover.workouts.label"), value: S.fmtNum(t.totalWorkouts), unit: tr("unit.sessions", { count: t.totalWorkouts }), detail: countOf("activeDays", t.activeDays), tone: "accent" },
         {
-          label: "Training time",
+          label: tr("cover.trainingTime.label"),
           value: t.duration.total != null ? S.fmtDuration(t.duration.total) : "—",
           unit: "",
-          detail: t.duration.total != null ? t.duration.recorded + " of " + t.totalWorkouts + " sessions recorded" : "No valid duration recorded",
+          detail: t.duration.total != null ? tr("kpi.trainingTime.detail", { recorded: t.duration.recorded, workouts: t.totalWorkouts }) : tr("training.duration.none"),
           tone: "accent2"
         },
         {
-          label: "Recorded calories",
+          label: tr("cover.calories.label"),
           value: t.calories.total != null ? S.fmtNum(t.calories.total) : "—",
-          unit: t.calories.total != null ? "kcal" : "",
-          detail: t.calories.total != null ? t.calories.recorded + " of " + t.totalWorkouts + " workouts recorded" : "No valid calories recorded",
+          unit: t.calories.total != null ? tr("unit.kcal") : "",
+          detail: t.calories.total != null ? tr("kpi.calories.detail", { recorded: t.calories.recorded, workouts: t.totalWorkouts }) : tr("training.calories.none"),
           tone: "info"
         },
-        { label: "Longest streak", value: String(report.overview.analytics.longestStreak), unit: report.overview.analytics.longestStreak === 1 ? "day" : "days", detail: "consecutive workout days", tone: "positive" }
+        { label: tr("cover.longestStreak.label"), value: String(report.overview.analytics.longestStreak), unit: tr("unit.days", { count: report.overview.analytics.longestStreak }), detail: tr("kpi.longestStreak.detail"), tone: "positive" }
       ];
       nodes.push(L.kpiGrid(cards, { perRow: 4, gap: 9 }));
 
       nodes.push(L.statStrip([
-        { label: "Avg duration / session (recorded)", value: t.averages.duration != null ? S.fmtDuration(t.averages.duration) : "—" },
-        { label: "Avg calories / workout (recorded)", value: t.averages.calories != null ? S.fmtNum(Math.round(t.averages.calories)) + " kcal" : "—" },
-        { label: "Avg sessions / week", value: t.averages.sessionsPerWeek != null ? t.averages.sessionsPerWeek.toFixed(1) : "—" },
-        { label: "Longest recorded session", value: t.longestWorkout ? S.fmtDuration(t.longestWorkout.value) : "—" }
+        { label: tr("training.avgDuration.label"), value: t.averages.duration != null ? S.fmtDuration(t.averages.duration) : "—" },
+        { label: tr("training.avgCalories.label"), value: t.averages.calories != null ? S.fmtNum(Math.round(t.averages.calories)) + " " + tr("unit.kcal") : "—" },
+        { label: tr("training.avgSessions.label"), value: t.averages.sessionsPerWeek != null ? num1(t.averages.sessionsPerWeek) : "—" },
+        { label: tr("training.longestSession.label"), value: t.longestWorkout ? S.fmtDuration(t.longestWorkout.value) : "—" }
       ], { perRow: 4, valueSize: 10.5 }));
 
       if (t.longestWorkout) {
-        nodes.push(L.callout("Longest recorded session",
-          "**" + S.fmtDuration(t.longestWorkout.value) + "** on **" + fmtDate(t.longestWorkout.date) + "**" +
-            (t.longestWorkout.type ? " (" + t.longestWorkout.type + ")" : "") + ".",
+        nodes.push(L.callout(tr("training.longestSession.label"),
+          tr("insight.duration.body", {
+            date: fmtDate(t.longestWorkout.date),
+            type: t.longestWorkout.type ? tr("insight.duration.type", { type: typeLabel(t.longestWorkout.type) }) : ""
+          }),
           { tone: "accent2" }));
       }
 
@@ -190,30 +232,30 @@
         const sortedTypes = t.typeDistribution.slice().sort((a, b) => b.value - a.value);
         const maxSlices = 7;
         const slices = sortedTypes.slice(0, maxSlices).map((s, i) => ({
-          label: s.label,
+          label: typeLabel(s.label),
           value: s.value,
           color: CH.colors[i % CH.colors.length]
         }));
         if (sortedTypes.length > maxSlices) {
           const rest = sortedTypes.slice(maxSlices).reduce((sum, s) => sum + s.value, 0);
-          if (rest > 0) slices.push({ label: "Other types", value: rest, color: CH.muted });
+          if (rest > 0) slices.push({ label: tr("chart.otherTypes"), value: rest, color: CH.muted });
         }
         const svg = G.donutChart({
           width: CW,
           height: 172,
           slices,
-          centerLabel: "type mentions",
-          centerFormatter: (n) => String(n)
+          centerLabel: tr("training.typeMix.center"),
+          centerFormatter: (n) => S.fmtNum(n)
         });
         const top = sortedTypes[0];
         const groupedNote = sortedTypes.length > maxSlices
-          ? " Types beyond the top " + maxSlices + " are grouped as Other types."
+          ? tr("training.typeMix.groupedNote", { max: maxSlices })
           : "";
         nodes.push(L.chartCard({
-          title: "Training mix by type mentions",
-          subtitle: t.typeMentions + " type mentions across " + t.totalWorkouts + " workouts",
+          title: tr("training.typeMix.title"),
+          subtitle: tr("training.typeMix.subtitle", { mentions: S.fmtNum(t.typeMentions), workouts: S.fmtNum(t.totalWorkouts) }),
           svg,
-          caption: "**" + top.label + "** was the most frequent type mention (**" + Math.round(top.pct) + "%**). Each workout counts once per type it was tagged with; multi-type sessions therefore add more than one mention." + groupedNote,
+          caption: tr("training.typeMix.caption", { top: typeLabel(top.label), pct: fmtPctInt(Math.round(top.pct)), groupedNote }),
           after: 12
         }));
       }
@@ -223,17 +265,21 @@
           width: CW,
           height: 168,
           labels: t.weekdayDistribution.map((d) => d.short),
-          series: [{ name: "Sessions", values: t.weekdayDistribution.map((d) => d.workouts), color: CH.workouts }],
+          series: [{ name: tr("chart.sessions"), values: t.weekdayDistribution.map((d) => d.workouts), color: CH.workouts }],
           valueFormatter: (v) => String(Math.round(v)),
           showValues: true
         });
         nodes.push(L.chartCard({
-          title: "Sessions by weekday",
-          subtitle: "Configured week starts on " + report.methodology.weekStartsOn + " · counts sessions, not active days",
+          title: tr("training.weekday.title"),
+          subtitle: tr("training.weekday.subtitle", { weekStart: report.methodology.weekStartsOn }),
           svg,
           caption: t.mostActiveWeekday
-            ? "**" + t.mostActiveWeekday.day + "** had the most sessions (**" + t.mostActiveWeekday.workouts + "** across **" + t.mostActiveWeekday.activeDays + " active days**)."
-            : "No weekday pattern is available yet.",
+            ? tr("training.weekday.caption", {
+                day: t.mostActiveWeekday.day,
+                workouts: countOf("sessions", t.mostActiveWeekday.workouts),
+                activeDays: countOf("activeDays", t.mostActiveWeekday.activeDays)
+              })
+            : tr("training.weekday.noPattern"),
           after: 12
         }));
       }
@@ -249,20 +295,26 @@
       const nodes = [L.sectionHeader(sec)];
 
       const workoutCaption = (() => {
-        if (!m.busiest) return "No completed month had recorded activity in this period.";
-        let s = "Busiest completed month: **" + m.busiest.label + "** with **" + m.busiest.workouts + " workout" + (m.busiest.workouts === 1 ? "" : "s") + "** across **" + m.busiest.activeDays + " active day" + (m.busiest.activeDays === 1 ? "" : "s") + "**.";
+        if (!m.busiest) return tr("monthly.workouts.noActivity");
+        let s = tr("monthly.workouts.busiest", {
+          month: m.busiest.label,
+          workouts: countOf("workouts", m.busiest.workouts),
+          activeDays: countOf("activeDays", m.busiest.activeDays)
+        });
         if (m.quietest && m.quietest.label !== m.busiest.label) {
-          s += " Quietest completed month: **" + m.quietest.label + "** with **" + m.quietest.workouts + "** workout" + (m.quietest.workouts === 1 ? "" : "s") + ".";
+          s += tr("monthly.workouts.quietest", { month: m.quietest.label, workouts: countOf("workouts", m.quietest.workouts) });
         }
-        if (a.isCurrentYear) s += " The chart shows elapsed months only; the current month may be incomplete.";
+        if (a.isCurrentYear) s += tr("monthly.workouts.currentNote");
         return s;
       })();
       nodes.push(L.chartCard({
-        title: "Workouts per month",
-        subtitle: a.isCurrentYear ? "Elapsed months through " + fmtDate(meta.generatedISO) : "Full calendar year " + year,
+        title: tr("monthly.workouts.title"),
+        subtitle: a.isCurrentYear
+          ? tr("monthly.workouts.subtitleCurrent", { date: fmtDate(meta.generatedISO) })
+          : tr("monthly.workouts.subtitleFull", { year }),
         svg: G.barChart({
           width: CW, height: 172, labels,
-          series: [{ name: "Workouts", values: elapsedMonths.map((x) => x.workouts), color: CH.workouts }],
+          series: [{ name: tr("cover.workouts.label"), values: elapsedMonths.map((x) => x.workouts), color: CH.workouts }],
           valueFormatter: (v) => String(Math.round(v)), showValues: true
         }),
         caption: workoutCaption,
@@ -271,43 +323,49 @@
 
       if (a.duration.recorded > 0) {
         const topDur = elapsedMonths.filter((x) => x.duration.total != null).sort((x, y) => y.duration.total - x.duration.total)[0];
-        const cap = "Duration was recorded for **" + a.duration.recorded + " of " + a.workouts + " workouts** (" + Math.round(a.duration.coveragePct) + "%). Months without a valid duration are left empty, not treated as zero." +
-          (topDur ? " Highest recorded training time: **" + topDur.label + "** (" + S.fmtDuration(topDur.duration.total) + ")." : "");
+        const cap = tr("monthly.duration.caption", {
+          recorded: a.duration.recorded,
+          workouts: a.workouts,
+          pct: fmtPctInt(Math.round(a.duration.coveragePct))
+        }) + (topDur ? tr("monthly.duration.captionTop", { month: topDur.label, duration: S.fmtDuration(topDur.duration.total) }) : "");
         nodes.push(L.chartCard({
-          title: "Training time per month",
-          subtitle: "Minutes from workouts with a valid duration · months with no recorded duration appear as gaps",
+          title: tr("monthly.duration.title"),
+          subtitle: tr("monthly.duration.subtitle"),
           svg: G.barChart({
             width: CW, height: 160, labels,
-            series: [{ name: "Minutes", values: elapsedMonths.map((x) => x.duration.total), color: CH.duration }],
+            series: [{ name: tr("monthly.duration.series"), values: elapsedMonths.map((x) => x.duration.total), color: CH.duration }],
             valueFormatter: (v) => S.fmtDuration(v)
           }),
           caption: cap,
           after: 10
         }));
       } else {
-        nodes.push(L.callout("Training time unavailable",
-          "No workout in **" + year + "** has a valid recorded duration, so a duration chart is omitted. Missing duration is not treated as zero.",
+        nodes.push(L.callout(tr("monthly.duration.unavailable.title"),
+          tr("monthly.duration.unavailable.body", { year }),
           { tone: "warning" }));
       }
 
       if (a.calories.recorded > 0) {
         const topCal = elapsedMonths.filter((x) => x.calories.total != null).sort((x, y) => y.calories.total - x.calories.total)[0];
-        const cap = "Calories were recorded for **" + a.calories.recorded + " of " + a.workouts + " workouts** (" + Math.round(a.calories.coveragePct) + "%). Months without valid calories are left empty, not treated as zero." +
-          (topCal ? " Highest recorded calories: **" + topCal.label + "** (" + S.fmtNum(topCal.calories.total) + " kcal)." : "");
+        const cap = tr("monthly.calories.caption", {
+          recorded: a.calories.recorded,
+          workouts: a.workouts,
+          pct: fmtPctInt(Math.round(a.calories.coveragePct))
+        }) + (topCal ? tr("monthly.calories.captionTop", { month: topCal.label, calories: S.fmtNum(topCal.calories.total) }) : "");
         nodes.push(L.chartCard({
-          title: "Calories per month",
-          subtitle: "kcal from workouts with a valid calorie value · months without valid values appear as gaps",
+          title: tr("monthly.calories.title"),
+          subtitle: tr("monthly.calories.subtitle"),
           svg: G.barChart({
             width: CW, height: 160, labels,
-            series: [{ name: "kcal", values: elapsedMonths.map((x) => x.calories.total), color: CH.calories }],
+            series: [{ name: tr("unit.kcal"), values: elapsedMonths.map((x) => x.calories.total), color: CH.calories }],
             valueFormatter: (v) => S.fmtNum(v)
           }),
           caption: cap,
           after: 10
         }));
       } else {
-        nodes.push(L.callout("Calories unavailable",
-          "No workout in **" + year + "** has a valid recorded calorie value, so a calorie chart is omitted. Missing calories are not treated as zero.",
+        nodes.push(L.callout(tr("monthly.calories.unavailable.title"),
+          tr("monthly.calories.unavailable.body", { year }),
           { tone: "warning" }));
       }
 
@@ -318,24 +376,31 @@
         return [
           x.label,
           { text: String(x.activeDays), alignment: "right" },
-          { text: x.consistencyPct == null ? "—" : Math.round(x.consistencyPct) + "%", alignment: "right" },
+          { text: x.consistencyPct == null ? "—" : fmtPctInt(Math.round(x.consistencyPct)), alignment: "right" },
           { text: x.calories.total == null ? "—" : S.fmtNum(x.calories.total), alignment: "right" },
           { text: x.duration.total == null ? "—" : S.fmtDuration(x.duration.total), alignment: "right" },
           { text: x.duration.avg == null ? "—" : S.fmtDuration(x.duration.avg), alignment: "right" }
         ];
       });
       const footer = [
-        "Total / overall",
+        tr("monthly.table.total"),
         { text: String(a.activeDays), alignment: "right" },
-        { text: a.activeRate == null ? "—" : Math.round(a.activeRate) + "%", alignment: "right" },
+        { text: a.activeRate == null ? "—" : fmtPctInt(Math.round(a.activeRate)), alignment: "right" },
         { text: a.calories.total == null ? "—" : S.fmtNum(a.calories.total), alignment: "right" },
         { text: a.duration.total == null ? "—" : S.fmtDuration(a.duration.total), alignment: "right" },
         { text: a.duration.avg == null ? "—" : S.fmtDuration(a.duration.avg), alignment: "right" }
       ];
       nodes.push(L.dataTable({
-        title: "Monthly performance",
-        subtitle: "Months are chronological. 0 active days means recorded zero activity; — means outside the elapsed period or no valid recorded value.",
-        headers: ["Month", "Active days", "Consistency", "Calories", "Duration", "Avg duration"],
+        title: tr("monthly.table.title"),
+        subtitle: tr("monthly.table.subtitle"),
+        headers: [
+          tr("monthly.table.headers.month"),
+          tr("monthly.table.headers.activeDays"),
+          tr("monthly.table.headers.consistency"),
+          tr("monthly.table.headers.calories"),
+          tr("monthly.table.headers.duration"),
+          tr("monthly.table.headers.avgDuration")
+        ],
         rows,
         footer,
         widths: [80, 80, 86, 86, 86, 85],
@@ -345,13 +410,21 @@
       }));
 
       const hls = [];
-      if (m.busiest) hls.push({ label: "Busiest month", value: m.busiest.label + " · " + m.busiest.workouts + " workouts", tone: "positive" });
-      if (m.quietest) hls.push({ label: "Quietest completed month", value: m.quietest.label + " · " + m.quietest.workouts + " workouts", tone: "warning" });
-      if (m.biggestClimb) hls.push({ label: "Largest month-to-month climb", value: m.biggestClimb.prev.label + " → " + m.biggestClimb.cur.label + " · +" + m.biggestClimb.delta + " sessions", tone: "accent" });
+      if (m.busiest) hls.push({ label: tr("monthly.highlight.busiest"), value: m.busiest.label + " · " + countOf("workouts", m.busiest.workouts), tone: "positive" });
+      if (m.quietest) hls.push({ label: tr("monthly.highlight.quietest"), value: m.quietest.label + " · " + countOf("workouts", m.quietest.workouts), tone: "warning" });
+      if (m.biggestClimb) hls.push({
+        label: tr("monthly.highlight.climb"),
+        value: tr("monthly.highlight.climbValue", {
+          from: m.biggestClimb.prev.label,
+          to: m.biggestClimb.cur.label,
+          sessions: "+" + countOf("sessions", m.biggestClimb.delta)
+        }),
+        tone: "accent"
+      });
       if (hls.length) nodes.push(L.statStrip(hls.map((h) => ({ label: h.label, value: h.value })), { perRow: Math.min(3, hls.length), valueSize: 9.8 }));
 
       if (a.isCurrentYear) {
-        nodes.push(L.note("This is the current year, so the report compares elapsed months through " + fmtDate(meta.generatedISO) + " and does not treat future months as zero activity.", { after: 0 }));
+        nodes.push(L.note(tr("monthly.currentNote", { date: fmtDate(meta.generatedISO) }), { after: 0 }));
       }
       return nodes;
     }
@@ -361,28 +434,29 @@
       const con = report.consistency;
       const a = con.analytics;
       const nodes = [L.sectionHeader(sec)];
+      const weekStartLabel = report.methodology.weekStartsOn;
 
       nodes.push(L.kpiGrid([
-        { label: "Active days", value: String(a.activeDays), unit: "of " + a.elapsedDays + " elapsed", detail: a.activeRate == null ? "—" : (a.activeRate < 1 ? "less than 1%" : Math.round(a.activeRate) + "%") + " of elapsed days", tone: "accent" },
-        { label: "Inactive elapsed days", value: String(a.inactiveDays), unit: "days", detail: "elapsed days without workouts", tone: "info" },
-        { label: "Avg sessions / week", value: a.avgSessionsPerWeek != null ? a.avgSessionsPerWeek.toFixed(1) : "—", unit: "/ week", detail: "over the elapsed period", tone: "accent2" },
-        { label: "Longest streak", value: String(a.longestStreak), unit: a.longestStreak === 1 ? "day" : "days", detail: "consecutive workout days", tone: "positive" }
+        { label: tr("consistency.activeDays.label"), value: String(a.activeDays), unit: tr("consistency.activeDays.unit", { elapsed: countOf("elapsedDays", a.elapsedDays) }), detail: tr("consistency.activeDays.detail", { rate: rateText(a.activeRate) }), tone: "accent" },
+        { label: tr("consistency.inactiveDays.label"), value: String(a.inactiveDays), unit: tr("unit.days", { count: a.inactiveDays }), detail: tr("consistency.inactiveDays.detail"), tone: "info" },
+        { label: tr("kpi.avgSessions.label"), value: a.avgSessionsPerWeek != null ? num1(a.avgSessionsPerWeek) : "—", unit: tr("unit.week"), detail: tr("kpi.avgSessions.detail"), tone: "accent2" },
+        { label: tr("cover.longestStreak.label"), value: String(a.longestStreak), unit: tr("unit.days", { count: a.longestStreak }), detail: tr("kpi.longestStreak.detail"), tone: "positive" }
       ], { perRow: 4, gap: 9 }));
 
       if (con.grid) {
         nodes.push(L.chartCard({
-          title: "Annual activity calendar",
-          subtitle: "Weeks start on " + (con.weekStartsOn === "sunday" ? "Sunday" : "Monday") + " · each square is one calendar day",
+          title: tr("consistency.calendar.title"),
+          subtitle: tr("consistency.calendar.subtitle", { weekStart: weekStartLabel }),
           svg: G.heatmap({ width: CW, height: 132, grid: con.grid, weekStartsOn: con.weekStartsOn }),
-          caption: "Every workout day is shown; days with recorded workouts but no valid calorie value use the lightest active shade. The legend separates no activity from recorded activity intensity.",
+          caption: tr("consistency.calendar.caption"),
           after: 10
         }));
       }
 
       const elapsedMonths = a.months.filter((x) => x.elapsedDays > 0 && x.consistencyPct != null);
       if (con.grid) {
-        nodes.push(L.callout("How consistency is measured",
-          "**Active day:** a calendar day with at least one workout. **Consistency:** active days ÷ elapsed days; the current month counts only elapsed days. **Longest streak:** the longest run of consecutive active calendar days inside the year. **Avg sessions / week:** workouts ÷ (elapsed days ÷ 7), not complete calendar weeks.",
+        nodes.push(L.callout(tr("consistency.defined.title"),
+          tr("consistency.defined.body"),
           { tone: "info" }));
       }
       if (con.grid && ((a.weekdayDistribution && a.weekdayDistribution.some((d) => d.workouts > 0)) || elapsedMonths.length)) {
@@ -391,40 +465,44 @@
 
       if (a.weekdayDistribution && a.weekdayDistribution.some((d) => d.workouts > 0)) {
         nodes.push(L.chartCard({
-          title: "Weekday activity distribution",
-          subtitle: "Sessions and active days by weekday in the configured week order",
+          title: tr("consistency.weekday.title"),
+          subtitle: tr("consistency.weekday.subtitle"),
           svg: G.barChart({
             width: CW,
             height: 164,
             labels: a.weekdayDistribution.map((d) => d.short),
-            series: [{ name: "Sessions", values: a.weekdayDistribution.map((d) => d.workouts), color: CH.workouts }],
+            series: [{ name: tr("chart.sessions"), values: a.weekdayDistribution.map((d) => d.workouts), color: CH.workouts }],
             valueFormatter: (v) => String(Math.round(v)),
             showValues: true
           }),
           caption: a.mostActiveWeekday
-            ? "**" + a.mostActiveWeekday.day + "** leads by session count (**" + a.mostActiveWeekday.workouts + " sessions** across **" + a.mostActiveWeekday.activeDays + " active days**)."
-            : "No weekday activity is recorded.",
+            ? tr("consistency.weekday.caption", {
+                day: a.mostActiveWeekday.day,
+                sessions: countOf("sessions", a.mostActiveWeekday.workouts),
+                activeDays: countOf("activeDays", a.mostActiveWeekday.activeDays)
+              })
+            : tr("consistency.weekday.none"),
           after: 10
         }));
       }
 
       if (elapsedMonths.length) {
         nodes.push(L.chartCard({
-          title: "Monthly consistency",
-          subtitle: "Active days as a percentage of elapsed days in each month",
+          title: tr("consistency.monthly.title"),
+          subtitle: tr("consistency.monthly.subtitle"),
           svg: G.barChart({
             width: CW,
             height: 150,
             labels: elapsedMonths.map((x) => x.label),
-            series: [{ name: "Consistency", values: elapsedMonths.map((x) => Math.round(x.consistencyPct)), color: CH.colors[2] }],
-            valueFormatter: (v) => Math.round(v) + "%",
+            series: [{ name: tr("consistency.monthly.series"), values: elapsedMonths.map((x) => Math.round(x.consistencyPct)), color: CH.colors[2] }],
+            valueFormatter: (v) => fmtPctInt(Math.round(v)),
             showValues: true
           }),
-          caption: "Consistency uses **active days ÷ elapsed days** for each month. The current month only counts days elapsed so far; future months are omitted.",
+          caption: tr("consistency.monthly.caption"),
           after: 8
         }));
       }
-      nodes.push(L.note("A workout day is a calendar day with at least one workout. Multiple workouts on the same day count as one active day.", { after: 0 }));
+      nodes.push(L.note(tr("consistency.workoutDayNote"), { after: 0 }));
       return nodes;
     }
 
@@ -434,46 +512,62 @@
       const nodes = [L.sectionHeader(sec)];
 
       if (!b.allStats.length) {
-        nodes.push(L.note("No valid body measurements were found for " + year + ".", { after: 0 }));
+        nodes.push(L.note(tr("body.noMeasurements", { year }), { after: 0 }));
         return nodes;
       }
 
       b.series.forEach((s, idx) => {
+        const typeName = measLabel(s.type);
         const unit = s.unit ? " " + s.unit : "";
         const fmt = (v) => S.fmtNum(v, 1) + (s.unit ? " " + s.unit : "");
         const delta = Number(s.latest.value) - Number(s.first.value);
-        const dirWord = delta < -0.0001 ? "decreased" : delta > 0.0001 ? "increased" : "held steady";
-        const pctText = s.pctChange == null ? "—" : (s.pctChange > 0 ? "+" : "") + Math.round(s.pctChange * 10) / 10 + "%";
+        const dirWord = delta < -0.0001 ? tr("body.trend.decreased") : delta > 0.0001 ? tr("body.trend.increased") : tr("body.trend.steady");
+        const pctNum = s.pctChange == null ? null : Math.round(s.pctChange * 10) / 10;
+        const pctText = pctNum == null ? "—" : fmtPctNum(pctNum, 1);
         const stats = [
-          { label: "First reading", value: fmt(s.first.value) },
-          { label: "Latest reading", value: fmt(s.latest.value) },
-          { label: "Absolute change", value: (delta < -0.0001 ? "-" : delta > 0.0001 ? "+" : "") + S.fmtNum(Math.abs(Math.round(delta * 100) / 100), 2) + unit },
-          { label: "Percentage change", value: pctText },
-          { label: "Lowest", value: fmt(s.min) },
-          { label: "Highest", value: fmt(s.max) },
-          { label: "Readings", value: String(s.count) },
-          { label: "Unit", value: s.unit || "—" }
+          { label: tr("body.stat.firstReading"), value: fmt(s.first.value) },
+          { label: tr("body.stat.latestReading"), value: fmt(s.latest.value) },
+          { label: tr("body.stat.absoluteChange"), value: (delta < -0.0001 ? "-" : delta > 0.0001 ? "+" : "") + S.fmtNum(Math.abs(Math.round(delta * 100) / 100), 2) + unit },
+          { label: tr("body.stat.percentageChange"), value: pctText },
+          { label: tr("body.stat.lowest"), value: fmt(s.min) },
+          { label: tr("body.stat.highest"), value: fmt(s.max) },
+          { label: tr("body.stat.readings"), value: String(s.count) },
+          { label: tr("body.stat.unit"), value: s.unit || "—" }
         ];
         const labelsM = s.records.map((r) => fmtShort(r.date));
         const svg = G.lineChart({
           width: CW,
           height: 146,
           labels: labelsM,
-          series: [{ name: s.type, values: s.records.map((r) => r.value), color: CH.colors[idx % CH.colors.length] }],
+          series: [{ name: typeName, values: s.records.map((r) => r.value), color: CH.colors[idx % CH.colors.length] }],
           valueFormatter: (v) => S.fmtNum(v, 1),
           showPoints: true
         });
         const block = {
           stack: [
-            L.subsectionTitle(s.type, { outline: true, outlineParentId: "sec-body", outlineText: s.type + " trend", id: "measurement-" + idx }),
+            L.subsectionTitle(typeName, { outline: true, outlineParentId: "sec-body", outlineText: tr("body.outline.trend", { type: typeName }), id: "measurement-" + idx }),
             L.statStrip(stats, { perRow: 4, valueSize: 10 }),
             L.chartCard({
-              title: s.type + " over time",
-              subtitle: "Unit: " + (s.unit || "not specified") + " · " + s.count + " valid readings · " + fmtDate(s.first.date) + " to " + fmtDate(s.latest.date),
+              title: tr("body.chart.title", { type: typeName }),
+              subtitle: tr("body.chart.subtitle", {
+                unit: s.unit || tr("body.chart.noUnit"),
+                readings: s.count,
+                from: fmtDate(s.first.date),
+                to: fmtDate(s.latest.date)
+              }),
               svg,
-              caption: "**" + s.type + "** " + dirWord + " from **" + fmt(s.first.value) + "** (" + fmtShort(s.first.date) + ") to **" + fmt(s.latest.value) + "** (" + fmtShort(s.latest.date) + ")" +
-                (s.pctChange != null && Math.abs(delta) > 0.0001 ? ", a **" + pctText + "** change" : "") +
-                ". Range across the year: **" + fmt(s.min) + " to " + fmt(s.max) + "**. Values are normalized to **" + (s.unit || "the recorded unit") + "** before comparison.",
+              caption: tr("body.chart.caption", {
+                type: typeName,
+                dir: dirWord,
+                first: fmt(s.first.value),
+                firstDate: fmtShort(s.first.date),
+                latest: fmt(s.latest.value),
+                latestDate: fmtShort(s.latest.date),
+                pctSuffix: s.pctChange != null && Math.abs(delta) > 0.0001 ? tr("body.chart.pctSuffix", { pct: pctText }) : "",
+                min: fmt(s.min),
+                max: fmt(s.max),
+                unit: s.unit || tr("body.chart.recordedUnit")
+              }),
               after: 0
             })
           ],
@@ -485,14 +579,19 @@
 
       if (b.singles.length) {
         nodes.push({ text: "", margin: [0, 0, 0, 4] });
-        nodes.push(L.subsectionTitle("Single readings — not enough history for a trend", { margin: [0, 4, 0, 6] }));
+        nodes.push(L.subsectionTitle(tr("body.singles.title"), { margin: [0, 4, 0, 6] }));
         nodes.push(L.dataTable({
-          headers: ["Measurement", "Latest value", "Date", "Status"],
+          headers: [
+            tr("body.singles.headers.measurement"),
+            tr("body.singles.headers.latestValue"),
+            tr("body.singles.headers.date"),
+            tr("body.singles.headers.status")
+          ],
           rows: b.singles.map((s) => [
-            s.type,
+            measLabel(s.type),
             { text: S.fmtNum(s.latest.value, 1) + (s.unit ? " " + s.unit : ""), alignment: "right" },
             fmtDate(s.latest.date),
-            "One valid reading; trend not charted"
+            tr("body.singles.status")
           ]),
           widths: [122, 96, 108, 177],
           align: ["left", "right", "left", "left"],
@@ -501,45 +600,64 @@
       }
 
       if (b.excludedReadings > 0) {
-        nodes.push(L.callout("Excluded measurement readings",
-          "**" + b.excludedReadings + "** reading" + (b.excludedReadings === 1 ? " was" : "s were") + " excluded because the value was invalid or its unit could not be converted to the measurement's display unit. Incompatible units are never compared directly.",
+        nodes.push(L.callout(tr("body.excluded.title"),
+          tr("body.excluded.body", { count: b.excludedReadings }),
           { tone: "warning" }));
       }
 
       // Body-composition snapshot (dated, estimated, non-diagnostic).
       const comp = b.composition;
       nodes.push({ text: "", margin: [0, 0, 0, 4] });
-      nodes.push(L.subsectionTitle("Body composition snapshot (estimate)", { outline: true, outlineParentId: "sec-body", outlineText: "Body composition snapshot" }));
+      nodes.push(L.subsectionTitle(tr("body.comp.title"), { outline: true, outlineParentId: "sec-body", outlineText: tr("body.comp.outline") }));
       const compCards = [];
       if (comp && comp.bmi != null) {
-        compCards.push({ label: "BMI", value: S.fmtNum(comp.bmi, 1), unit: "kg/m²", detail: comp.bmiCategory || "WHO category unavailable", tone: "accent" });
+        compCards.push({ label: tr("body.comp.bmi.label"), value: S.fmtNum(comp.bmi, 1), unit: "kg/m²", detail: comp.bmiCategory || tr("body.comp.bmiUnavailable"), tone: "accent" });
       }
       if (comp && comp.bodyFat != null) {
-        compCards.push({ label: "Estimated body fat", value: S.fmtNum(comp.bodyFat, 1), unit: "%", detail: (comp.bodyFatCategory || "estimate") + " · U.S. Navy estimate", tone: "accent2" });
+        compCards.push({ label: tr("body.comp.bodyFat.label"), value: S.fmtNum(comp.bodyFat, 1), unit: "%", detail: (comp.bodyFatCategory || tr("body.comp.estimate")) + " · " + tr("body.comp.navy"), tone: "accent2" });
       }
       if (comp && comp.leanMassKg != null) {
-        compCards.push({ label: "Estimated lean mass", value: S.fmtNum(comp.leanMassKg, 1), unit: "kg", detail: "derived from weight and body-fat estimate", tone: "accent2" });
+        compCards.push({ label: tr("body.comp.leanMass.label"), value: S.fmtNum(comp.leanMassKg, 1), unit: "kg", detail: tr("body.comp.derived"), tone: "accent2" });
       }
       if (comp && comp.fatMassKg != null) {
-        compCards.push({ label: "Estimated fat mass", value: S.fmtNum(comp.fatMassKg, 1), unit: "kg", detail: "derived from weight and body-fat estimate", tone: "accent2" });
+        compCards.push({ label: tr("body.comp.fatMass.label"), value: S.fmtNum(comp.fatMassKg, 1), unit: "kg", detail: tr("body.comp.derived"), tone: "accent2" });
       }
       if (comp && comp.waistToHeight != null) {
-        compCards.push({ label: "Waist-to-height ratio", value: S.fmtNum(comp.waistToHeight, 2), unit: "", detail: "waist ÷ height, both in cm", tone: "info" });
+        compCards.push({ label: tr("body.comp.waistHeight.label"), value: S.fmtNum(comp.waistToHeight, 2), unit: "", detail: tr("body.comp.waistHeight.detail"), tone: "info" });
       }
       if (compCards.length) nodes.push(L.kpiGrid(compCards, { perRow: Math.min(3, compCards.length), gap: 9 }));
 
+      const missingFor = (codes) => {
+        if (!comp) return [];
+        const codeList = Array.isArray(comp.missingCodes) ? comp.missingCodes : [];
+        const list = Array.isArray(comp.missing) ? comp.missing : [];
+        if (codeList.length) {
+          return codes.filter((c) => codeList.indexOf(c) !== -1).map((c) => {
+            const idx = codeList.indexOf(c);
+            return list[idx] != null ? list[idx] : c;
+          });
+        }
+        if (codes.indexOf("weight") !== -1) return list.filter((x) => x === "weight" || x === "height");
+        return list.filter((x) => /neck|waist|hips|height/.test(x));
+      };
+
       const compNotes = [];
       if (comp && !comp.sexProvided) {
-        compNotes.push("Sex was not supplied in the profile, so a body-fat estimate and body-fat classification are omitted rather than assuming a category.");
+        compNotes.push(tr("body.comp.notes.noSex"));
       } else if (comp && comp.sexProvided && comp.bodyFat == null) {
-        const needed = comp.missing.filter((x) => /neck|waist|hips|height/.test(x));
-        compNotes.push("A body-fat estimate needs height, neck and waist (plus hips when sex is female). Missing: " + (needed.length ? needed.join(", ") : "required circumference readings") + ".");
+        const needed = missingFor(["neck", "waist", "hips", "height"]);
+        compNotes.push(tr("body.comp.notes.missingCirc", {
+          needed: needed.length ? needed.join(", ") : tr("body.comp.notes.requiredCirc")
+        }));
       }
       if (comp && comp.missing.length && comp.bmi == null) {
-        compNotes.push("BMI needs a valid weight in kg/lb and a height in cm/in. Missing: " + comp.missing.filter((x) => x === "weight" || x === "height").join(", ") + ".");
+        const missingBmi = missingFor(["weight", "height"]);
+        compNotes.push(tr("body.comp.notes.missingBmi", {
+          missing: missingBmi.length ? missingBmi.join(", ") : tr("body.comp.notes.missingBmiFallback")
+        }));
       }
-      compNotes.push("BMI uses weight converted to kg and height converted to metres; the WHO category is applied to the displayed value. Body-fat, lean-mass, fat-mass and waist-to-height values are estimates from dated readings, not a medical assessment.");
-      nodes.push(L.callout("How to read these estimates", compNotes.map((n) => "• " + n).join("\n"), { tone: "info", fill: C.surface }));
+      compNotes.push(tr("body.comp.notes.general"));
+      nodes.push(L.callout(tr("body.comp.notes.title"), compNotes.map((n) => "• " + n).join("\n"), { tone: "info", fill: C.surface }));
       return nodes;
     }
 
@@ -549,35 +667,35 @@
       const nodes = [L.sectionHeader(sec)];
 
       const rangeNote = cmp.equivalentPeriod
-        ? "Equivalent elapsed periods are compared: **" + cmp.rangeLabelA + "** for " + cmp.yearA + " and **" + cmp.rangeLabelB + "** for " + cmp.yearB + ". The in-progress year is not compared with a full previous year."
-        : "Complete calendar-year periods are compared: **" + cmp.rangeLabelA + "** (" + cmp.yearA + ") and **" + cmp.rangeLabelB + "** (" + cmp.yearB + ").";
-      nodes.push(L.callout("Comparison periods", rangeNote + " Percent changes are omitted when the earlier baseline is zero; absolute differences are shown instead.", { tone: "info" }));
+        ? tr("comparison.range.equivalent", { rangeA: cmp.rangeLabelA, yearA: cmp.yearA, rangeB: cmp.rangeLabelB, yearB: cmp.yearB })
+        : tr("comparison.range.complete", { rangeA: cmp.rangeLabelA, yearA: cmp.yearA, rangeB: cmp.rangeLabelB, yearB: cmp.yearB });
+      nodes.push(L.callout(tr("comparison.range.title"), rangeNote + tr("comparison.range.suffix"), { tone: "info" }));
 
       const pctText = (r) => {
         if (!r || r.a == null || r.b == null) return "—";
-        if (r.diff === 0) return "unchanged";
-        if (r.pct == null) return (r.diff > 0 ? "+" : "") + r.diff + " absolute";
-        return (r.pct > 0 ? "+" : "") + Math.round(r.pct) + "% vs " + cmp.yearB;
+        if (r.diff === 0) return tr("comparison.pct.unchanged");
+        if (r.pct == null) return tr("comparison.pct.absolute", { value: (r.diff > 0 ? "+" : "") + S.fmtNum(r.diff) });
+        return tr("comparison.pct.vs", { value: (r.pct > 0 ? "+" : "") + fmtPctInt(Math.round(r.pct)), year: cmp.yearB });
       };
       // Comparison changes are descriptive, not good/bad judgments: keep the
       // delta text neutral for every metric.
       const deltaTone = () => "flat";
       const cmpCards = [
-        { label: "Workouts", value: S.fmtNum(cmp.totals.workouts.a), unit: "vs " + S.fmtNum(cmp.totals.workouts.b), delta: { text: pctText(cmp.totals.workouts), tone: deltaTone(cmp.totals.workouts) }, detail: "sessions", tone: "accent" },
-        { label: "Active days", value: S.fmtNum(cmp.totals.days.a), unit: "vs " + S.fmtNum(cmp.totals.days.b), delta: { text: pctText(cmp.totals.days), tone: deltaTone(cmp.totals.days) }, detail: "days with workouts", tone: "info" }
+        { label: tr("cover.workouts.label"), value: S.fmtNum(cmp.totals.workouts.a), unit: tr("comparison.vs", { value: S.fmtNum(cmp.totals.workouts.b) }), delta: { text: pctText(cmp.totals.workouts), tone: deltaTone(cmp.totals.workouts) }, detail: tr("comparison.detail.sessions"), tone: "accent" },
+        { label: tr("cover.activeDays.label"), value: S.fmtNum(cmp.totals.days.a), unit: tr("comparison.vs", { value: S.fmtNum(cmp.totals.days.b) }), delta: { text: pctText(cmp.totals.days), tone: deltaTone(cmp.totals.days) }, detail: tr("comparison.detail.activeDays"), tone: "info" }
       ];
       if (cmp.totals.duration.a != null && cmp.totals.duration.b != null) {
-        cmpCards.push({ label: "Training duration", value: S.fmtDuration(cmp.totals.duration.a), unit: "vs " + S.fmtDuration(cmp.totals.duration.b), delta: { text: pctText(cmp.totals.duration), tone: deltaTone(cmp.totals.duration) }, detail: "recorded duration", tone: "accent2" });
+        cmpCards.push({ label: tr("comparison.trainingDuration.label"), value: S.fmtDuration(cmp.totals.duration.a), unit: tr("comparison.vs", { value: S.fmtDuration(cmp.totals.duration.b) }), delta: { text: pctText(cmp.totals.duration), tone: deltaTone(cmp.totals.duration) }, detail: tr("comparison.detail.recordedDuration"), tone: "accent2" });
       }
       if (cmp.totals.calories.a != null && cmp.totals.calories.b != null) {
-        cmpCards.push({ label: "Recorded calories", value: S.fmtNum(cmp.totals.calories.a), unit: "vs " + S.fmtNum(cmp.totals.calories.b), delta: { text: pctText(cmp.totals.calories), tone: deltaTone(cmp.totals.calories) }, detail: "valid calorie values", tone: "warning" });
+        cmpCards.push({ label: tr("cover.calories.label"), value: S.fmtNum(cmp.totals.calories.a), unit: tr("comparison.vs", { value: S.fmtNum(cmp.totals.calories.b) }), delta: { text: pctText(cmp.totals.calories), tone: deltaTone(cmp.totals.calories) }, detail: tr("comparison.detail.validCalories"), tone: "warning" });
       }
       nodes.push(L.kpiGrid(cmpCards, { perRow: Math.min(4, cmpCards.length), gap: 9, valueSize: 15 }));
 
       const labels = cmp.months.map((m) => m.label);
       nodes.push(L.chartCard({
-        title: "Workouts per month — side by side",
-        subtitle: cmp.yearA + " vs " + cmp.yearB + " over the equivalent months",
+        title: tr("comparison.monthly.title"),
+        subtitle: tr("comparison.monthly.subtitle", { yearA: cmp.yearA, yearB: cmp.yearB }),
         svg: G.barChart({
           width: CW,
           height: 176,
@@ -588,13 +706,13 @@
           ],
           valueFormatter: (v) => String(Math.round(v))
         }),
-        caption: "Monthly workout counts include only the months in the equivalent period. Both series use the same scale.",
+        caption: tr("comparison.monthly.caption"),
         after: 10
       }));
 
       nodes.push(L.chartCard({
-        title: "Cumulative workouts",
-        subtitle: "Running total through the equivalent period",
+        title: tr("comparison.cumulative.title"),
+        subtitle: tr("comparison.cumulative.subtitle"),
         svg: G.lineChart({
           width: CW,
           height: 160,
@@ -605,7 +723,7 @@
           ],
           valueFormatter: (v) => S.fmtNum(v)
         }),
-        caption: "Cumulative workout volume is always based on valid workout records and does not depend on optional duration or calorie fields.",
+        caption: tr("comparison.cumulative.caption"),
         after: 10
       }));
 
@@ -621,16 +739,16 @@
           { text: pctText(r), alignment: "right" }
         ]);
       };
-      addCmpRow("Workouts", "workouts", (v) => S.fmtNum(v));
-      addCmpRow("Active days", "days", (v) => S.fmtNum(v));
-      addCmpRow("Recorded duration", "duration", (v) => S.fmtDuration(v));
-      addCmpRow("Recorded calories", "calories", (v) => S.fmtNum(v));
-      addCmpRow("Avg duration / recorded session", "avgDuration", (v) => S.fmtDuration(v));
-      addCmpRow("Avg calories / recorded workout", "avgCalories", (v) => S.fmtNum(v));
+      addCmpRow(tr("comparison.row.workouts"), "workouts", (v) => S.fmtNum(v));
+      addCmpRow(tr("comparison.row.activeDays"), "days", (v) => S.fmtNum(v));
+      addCmpRow(tr("comparison.row.recordedDuration"), "duration", (v) => S.fmtDuration(v));
+      addCmpRow(tr("comparison.row.recordedCalories"), "calories", (v) => S.fmtNum(v));
+      addCmpRow(tr("comparison.row.avgDuration"), "avgDuration", (v) => S.fmtDuration(v));
+      addCmpRow(tr("comparison.row.avgCalories"), "avgCalories", (v) => S.fmtNum(v));
       if (rows.length) {
         nodes.push(L.dataTable({
-          title: "Year-over-year totals",
-          headers: ["Metric", year, cmp.yearB, "Difference", "Change"],
+          title: tr("comparison.table.title"),
+          headers: [tr("comparison.table.headers.metric"), String(year), String(cmp.yearB), tr("comparison.table.headers.difference"), tr("comparison.table.headers.change")],
           rows,
           widths: [152, 82, 82, 82, 105],
           align: ["left", "right", "right", "right", "right"],
@@ -639,24 +757,24 @@
       }
 
       const coverageNote = [];
-      if (cmp.totals.duration.a == null || cmp.totals.duration.b == null) coverageNote.push("Duration comparison is unavailable because at least one period has no valid duration records.");
-      if (cmp.totals.calories.a == null || cmp.totals.calories.b == null) coverageNote.push("Calorie comparison is unavailable because at least one period has no valid calorie records.");
-      if (coverageNote.length) nodes.push(L.callout("Comparison data coverage", coverageNote.join(" "), { tone: "warning" }));
+      if (cmp.totals.duration.a == null || cmp.totals.duration.b == null) coverageNote.push(tr("comparison.coverage.duration"));
+      if (cmp.totals.calories.a == null || cmp.totals.calories.b == null) coverageNote.push(tr("comparison.coverage.calories"));
+      if (coverageNote.length) nodes.push(L.callout(tr("comparison.coverage.title"), coverageNote.join(" "), { tone: "warning" }));
 
       const dirs = [];
-      ["workouts", "days", "duration", "calories"].forEach((key, i) => {
-        const noun = ["workouts", "active days", "training duration", "recorded calories"][i];
+      ["workouts", "days", "duration", "calories"].forEach((key) => {
+        const noun = tr("comparison.noun." + key);
         const r = cmp.totals[key];
         if (r && r.a != null && r.b != null && r.diff != null && r.diff !== 0) dirs.push({ noun, up: r.diff > 0 });
       });
       if (dirs.length) {
         const up = dirs.filter((d) => d.up).map((d) => d.noun);
         const down = dirs.filter((d) => !d.up).map((d) => d.noun);
-        const list = (arr) => arr.length > 1 ? arr.slice(0, -1).join(", ") + " and " + arr[arr.length - 1] : arr[0];
+        const list = (arr) => arr.length > 1 ? arr.slice(0, -1).join(", ") + tr("common.and") + arr[arr.length - 1] : arr[0];
         let text;
-        if (up.length && !down.length) text = "Every comparable headline metric rose in **" + year + "**: **" + list(up) + "**.";
-        else if (!up.length && down.length) text = "Every comparable headline metric declined in **" + year + "**: **" + list(down) + "**.";
-        else text = "**" + year + "** was higher on **" + list(up) + "** and lower on **" + list(down) + "** versus " + cmp.yearB + " over the equivalent period.";
+        if (up.length && !down.length) text = tr("comparison.summary.allUp", { year, list: list(up) });
+        else if (!up.length && down.length) text = tr("comparison.summary.allDown", { year, list: list(down) });
+        else text = tr("comparison.summary.mixed", { year, up: list(up), down: list(down), yearB: cmp.yearB });
         nodes.push(L.body(text, { size: 9, color: C.inkSoft, after: 0 }));
       }
       return nodes;
@@ -665,7 +783,7 @@
     function sectionInsights() {
       const sec = sectionByKey("insights");
       const nodes = [L.sectionHeader(sec)];
-      nodes.push(L.body("Every observation below is computed from the selected period's records. Each card shows the evidence and the period it applies to.", { size: 8.5, after: 6 }));
+      nodes.push(L.body(tr("insights.intro"), { size: 8.5, after: 6 }));
       report.insights.forEach((ins) => nodes.push(L.insightCard(ins)));
       return nodes;
     }
@@ -674,25 +792,25 @@
       const sec = sectionByKey("log");
       const log = report.workoutLog || [];
       const nodes = [L.sectionHeader(sec)];
-      nodes.push(L.callout("Privacy note",
-        "This log includes **date, workout type, duration and calories only**. Personal workout notes are never included, even when the detailed log option is enabled.",
+      nodes.push(L.callout(tr("log.privacy.title"),
+        tr("log.privacy.body"),
         { tone: "info" }));
       nodes.push(L.dataTable({
-        title: "Chronological workout log",
-        subtitle: log.length + " session" + (log.length === 1 ? "" : "s") + " in " + year,
-        headers: ["Date", "Workout type", "Duration", "Calories"],
+        title: tr("log.table.title"),
+        subtitle: tr("log.table.subtitle", { sessions: countOf("sessions", log.length), year }),
+        headers: [tr("log.table.headers.date"), tr("log.table.headers.type"), tr("log.table.headers.duration"), tr("log.table.headers.calories")],
         rows: log.map((w) => [
           fmtDate(w.date),
-          w.types,
+          typesLabel(w.types),
           { text: w.duration == null ? "—" : S.fmtDuration(w.duration), alignment: "right" },
-          { text: w.calories == null ? "—" : S.fmtNum(w.calories) + " kcal", alignment: "right" }
+          { text: w.calories == null ? "—" : S.fmtNum(w.calories) + " " + tr("unit.kcal"), alignment: "right" }
         ]),
         widths: [108, 221, 84, 90],
         align: ["left", "left", "right", "right"],
-        note: "— means the optional field was not recorded. Rows are in chronological order; table headers repeat when the log spans multiple pages.",
+        note: tr("log.table.note"),
         after: 0
       }));
-      if (!log.length) nodes.push(L.note("No workouts were recorded in this period, so the detailed log is empty.", { after: 0 }));
+      if (!log.length) nodes.push(L.note(tr("log.empty"), { after: 0 }));
       return nodes;
     }
 
@@ -701,88 +819,92 @@
       const m = report.methodology;
       const a = report.overview.analytics;
       const nodes = [L.sectionHeader(sec)];
-      const definition = "This report is a data summary, not a medical assessment. Health or training decisions should consider context that recorded workout fields cannot capture.";
+      const definition = tr("method.definition");
       const periodLines = [
-        "Reporting window: **" + m.periodLabel + "**. " + (meta.isCurrentYear ? "The year is in progress; calculations use elapsed days only and future months are excluded from charts." : "The selected year is complete; full calendar-year periods are used."),
-        "Actual data coverage: **" + (meta.actualCoverageLabel || "no records") + "**. Generated locally on **" + m.generatedLabel + "**.",
-        "Weekday alignment: weeks start on **" + m.weekStartsOn + "**.",
-        "Elapsed days used for consistency: **" + m.elapsedDays + "**; workouts: **" + m.workouts + "**."
+        tr("method.period.window", { period: m.periodLabel, progress: meta.isCurrentYear ? tr("method.period.current") : tr("method.period.complete") }),
+        tr("method.coverage.actual", { coverage: meta.actualCoverageLabel || tr("method.coverage.none"), generated: m.generatedLabel }),
+        tr("method.weekday", { day: m.weekStartsOn }),
+        tr("method.elapsed", { elapsed: S.fmtNum(m.elapsedDays), workouts: S.fmtNum(m.workouts) })
       ];
 
       if (!meta.hasData) {
-        nodes.push(L.callout("No records for " + year,
-          "This report is generated entirely from local Focus records and never estimates or invents missing data. No workouts or body measurements were found for the selected reporting period, so the analytical sections were omitted.",
+        nodes.push(L.callout(tr("method.empty.title", { year }),
+          tr("method.empty.body"),
           { tone: "info" }));
-        nodes.push(L.body("A populated report includes an executive overview, training performance, monthly analysis, consistency, body progress, year-over-year comparison when available, key insights, an optional detailed workout log, and this methodology section.", { size: 9, after: 10 }));
-        nodes.push(L.subsectionTitle("Reporting period and data coverage", { margin: [0, 0, 0, 5] }));
+        nodes.push(L.body(tr("method.empty.populatedNote"), { size: 9, after: 10 }));
+        nodes.push(L.subsectionTitle(tr("method.sub.period"), { margin: [0, 0, 0, 5] }));
         nodes.push(L.bulletList(periodLines));
-        nodes.push(L.subsectionTitle("Data quality and privacy", { margin: [0, 2, 0, 5] }));
+        nodes.push(L.subsectionTitle(tr("method.sub.quality"), { margin: [0, 2, 0, 5] }));
         nodes.push(L.bulletList([
-          "Duration recorded for **0 of 0** workouts; calories recorded for **0 of 0** workouts.",
-          "Incompatible or invalid measurement readings excluded: **0**.",
-          "Personal workout notes are **never** included in any report or detailed workout log.",
-          "The report is generated locally with the bundled **" + m.engine + "** runtime. No data is uploaded and no remote service is used."
+          tr("method.empty.bullet.duration"),
+          tr("method.empty.bullet.excluded"),
+          tr("method.empty.bullet.privacy"),
+          tr("method.bullet.engine", { engine: m.engine })
         ]));
         nodes.push(L.note(definition, { after: 0 }));
         return nodes;
       }
 
-      nodes.push(L.subsectionTitle("Reporting period and data coverage", { margin: [0, 0, 0, 5] }));
+      nodes.push(L.subsectionTitle(tr("method.sub.period"), { margin: [0, 0, 0, 5] }));
       nodes.push(L.bulletList(periodLines));
 
-      nodes.push(L.subsectionTitle("Metric definitions", { margin: [0, 2, 0, 5] }));
+      nodes.push(L.subsectionTitle(tr("method.sub.definitions"), { margin: [0, 2, 0, 5] }));
       nodes.push(L.bulletList([
-        "A **workout** is one logged session. A **workout day** is a calendar day with at least one workout; multiple sessions on one day count once for active-day and streak calculations.",
-        "**Type mentions** count each selected type on a multi-type workout separately. A workout tagged Back, Biceps counts as one workout but two type mentions.",
-        "**Average duration** divides total recorded duration by the number of workouts with a valid duration; missing, non-numeric or negative values are excluded, never treated as zero. **Average calories** uses the same rule.",
-        "**Totals** for duration and calories include only workouts with valid recorded values. Coverage is disclosed wherever missing values affect a metric.",
-        "**Consistency** is active days divided by elapsed days (for the year or for each month). The current month only counts days elapsed so far; future months are not shown as zero.",
-        "**Longest streak** is the longest run of consecutive calendar days with at least one workout inside the selected year. **Current streak** appears only when the report covers the current year.",
-        "**Avg sessions / week** divides total workouts by elapsed weeks (elapsed days ÷ 7). It is not a count of complete calendar weeks.",
-        "**Most active weekday** is the weekday with the highest workout session count within the selected period; active days are disclosed alongside it.",
-        "**Most active / quietest month** highlights use completed months only when the current year is in progress, so a partial month is not ranked against complete months."
+        tr("method.def.workout"),
+        tr("method.def.typeMentions"),
+        tr("method.def.avgDuration"),
+        tr("method.def.totals"),
+        tr("method.def.consistency"),
+        tr("method.def.streaks"),
+        tr("method.def.avgSessions"),
+        tr("method.def.weekday"),
+        tr("method.def.month")
       ]));
 
       // Page 2 starts with measurement normalization so both methodology
       // pages carry substantial content and no heading is left alone.
       nodes.push({ text: "", pageBreak: "before" });
-      nodes.push(L.subsectionTitle("Measurement normalization and estimates", { margin: [0, 0, 0, 5] }));
+      nodes.push(L.subsectionTitle(tr("method.sub.normalization"), { margin: [0, 0, 0, 5] }));
+      const compMissing = report.body.composition && report.body.composition.missing.length
+        ? report.body.composition.missing.join(", ") : null;
+      const missingSuffix = compMissing ? tr("method.meas.estimates.missing", { missing: compMissing }) : "";
       nodes.push(L.bulletList([
-        "Measurements are grouped by type and normalized to the latest valid reading's display unit before any difference, percentage, minimum, maximum, chart or comparison is calculated.",
-        "Compatible mass units (kg/lb/g) and length units (cm/in/mm/m) are converted with the app's conversion rules. Readings with incompatible or invalid units/values are excluded and disclosed.",
-        "**Percentage change** is shown only when the first valid reading is a non-zero baseline; otherwise it is omitted instead of showing a misleading percentage.",
-        "**BMI** is weight in kilograms divided by height in metres squared. A recorded Height measurement is preferred; the profile height is a fallback. The WHO category is applied to the displayed value.",
-        "**Body-fat** uses the U.S. Navy circumference estimate only when the profile explicitly supplies sex and all required readings exist: height, neck, waist and (for female) hips. Missing sex is never replaced by a default, and classifications are omitted without the required estimate.",
-        "Lean mass, fat mass, waist-to-height and body-composition categories are **estimates from dated readings**, not a medical diagnosis or a historical year-end reconstruction." +
-          (report.body.composition && report.body.composition.missing.length ? " Current missing inputs: " + report.body.composition.missing.join(", ") + "." : "")
+        tr("method.meas.grouped"),
+        tr("method.meas.units"),
+        tr("method.meas.pct"),
+        tr("method.meas.bmi"),
+        tr("method.meas.bodyFat"),
+        tr("method.meas.estimates") + missingSuffix
       ]));
 
-      nodes.push(L.subsectionTitle("Year-over-year comparisons", { margin: [0, 2, 0, 5] }));
+      nodes.push(L.subsectionTitle(tr("method.sub.comparisons"), { margin: [0, 2, 0, 5] }));
       if (report.comparison) {
         nodes.push(L.bulletList([
-          "**" + year + "** and **" + report.comparison.yearB + "** are compared over equivalent elapsed periods: " + report.comparison.rangeLabelA + " vs " + report.comparison.rangeLabelB + ".",
-          "An in-progress current year is compared with the same elapsed window in the previous year, not with the previous year's full totals.",
-          "Percentage change is omitted when the baseline is zero; the absolute difference is shown instead. Metrics with no valid recorded values on either side are marked unavailable rather than filled with zero."
+          tr("method.comparison.periods", { year, yearB: report.comparison.yearB, rangeA: report.comparison.rangeLabelA, rangeB: report.comparison.rangeLabelB }),
+          tr("method.comparison.current"),
+          tr("method.comparison.percent")
         ]));
       } else {
-        nodes.push(L.note("No valid previous year with workout data was selected, so a year-over-year comparison was not generated. No historical data is fabricated.", { after: 8 }));
+        nodes.push(L.note(tr("method.comparison.none"), { after: 8 }));
       }
 
-      nodes.push(L.subsectionTitle("Data quality and privacy", { margin: [0, 2, 0, 6] }));
+      nodes.push(L.subsectionTitle(tr("method.sub.quality"), { margin: [0, 2, 0, 6] }));
       const dq = [];
       if (a.workouts > 0) {
-        dq.push({ label: "Sessions with duration", value: a.duration.recorded + " / " + a.workouts, detail: a.duration.coveragePct == null ? "coverage unavailable" : Math.round(a.duration.coveragePct) + "% coverage" });
-        dq.push({ label: "Sessions with calories", value: a.calories.recorded + " / " + a.workouts, detail: a.calories.coveragePct == null ? "coverage unavailable" : Math.round(a.calories.coveragePct) + "% coverage" });
+        const coverageDetail = (pct) => pct == null ? tr("method.dq.unavailable") : tr("method.dq.coverage", { pct: fmtPctInt(Math.round(pct)) });
+        dq.push({ label: tr("method.dq.sessionsDuration"), value: S.fmtNum(a.duration.recorded) + " / " + S.fmtNum(a.workouts), detail: coverageDetail(a.duration.coveragePct) });
+        dq.push({ label: tr("method.dq.sessionsCalories"), value: S.fmtNum(a.calories.recorded) + " / " + S.fmtNum(a.workouts), detail: coverageDetail(a.calories.coveragePct) });
       }
-      dq.push({ label: "Excluded measurement readings", value: String(report.body.excludedReadings), detail: "invalid or incompatible unit/value" });
-      dq.push({ label: "External requests", value: "0", detail: "generated locally on this device" });
+      dq.push({ label: tr("method.dq.excluded"), value: S.fmtNum(report.body.excludedReadings), detail: tr("method.dq.excludedDetail") });
+      dq.push({ label: tr("method.dq.external"), value: "0", detail: tr("method.dq.externalDetail") });
       nodes.push(L.statStrip(dq, { perRow: Math.min(4, dq.length), valueSize: 11 }));
+      const pctSuffix = (pct) => pct == null ? "" : tr("method.pctSuffix", { pct: fmtPctInt(Math.round(pct)) });
       nodes.push(L.bulletList([
-        "Duration recorded for **" + a.duration.recorded + " of " + a.workouts + "** workouts" + (a.duration.coveragePct != null ? " (" + Math.round(a.duration.coveragePct) + "%)" : "") + ".",
-        "Calories recorded for **" + a.calories.recorded + " of " + a.workouts + "** workouts" + (a.calories.coveragePct != null ? " (" + Math.round(a.calories.coveragePct) + "%)" : "") + ".",
-        "Incompatible or invalid measurement readings excluded: **" + report.body.excludedReadings + "**.",
-        "Personal workout notes are **never** included in the report or the optional detailed workout log.",
-        "The report is generated locally with the bundled **" + m.engine + "** runtime. No data is uploaded and no remote service is used."
+        tr("method.bullet.duration", { recorded: S.fmtNum(a.duration.recorded), workouts: S.fmtNum(a.workouts), pct: pctSuffix(a.duration.coveragePct) }),
+        tr("method.bullet.calories", { recorded: S.fmtNum(a.calories.recorded), workouts: S.fmtNum(a.workouts), pct: pctSuffix(a.calories.coveragePct) }),
+        tr("method.bullet.excluded", { count: S.fmtNum(report.body.excludedReadings) }),
+        tr("method.empty.bullet.privacy"),
+        tr("method.bullet.engine", { engine: m.engine })
       ]));
       nodes.push(L.note(definition, { after: 0 }));
       return nodes;
@@ -797,8 +919,8 @@
     if (includeToc) {
       content.push({
         stack: [
-          { text: "Contents", font: TY.displayFont, fontSize: 24, bold: true, color: C.ink, margin: [0, 8, 0, 4] },
-          { text: "Annual Performance Report · " + year, fontSize: 9.5, color: C.muted, margin: [0, 0, 0, 16] },
+          { text: tr("toc.title"), font: TY.displayFont, fontSize: 24, bold: true, color: C.ink, margin: [0, 8, 0, 4] },
+          { text: tr("toc.subtitle", { year }), fontSize: 9.5, color: C.muted, margin: [0, 0, 0, 16] },
           {
             toc: {
               id: "reportToc",
@@ -809,7 +931,7 @@
             }
           },
           { text: "", margin: [0, 0, 0, 10] },
-          L.note("Page numbers are generated automatically. Bookmarks in the PDF viewer mirror these sections.", { after: 0 })
+          L.note(tr("toc.note"), { after: 0 })
         ],
         pageBreak: "after"
       });
@@ -839,11 +961,11 @@
 
     const docDefinition = {
       info: {
-        title: "Focus Annual Performance Report — " + year,
-        author: "Focus — Workout & Fitness Tracker",
-        subject: "Annual fitness performance report generated locally",
-        keywords: "Focus, fitness, workout report, annual report, " + year,
-        creator: "Focus (pdfmake " + Focus.PdfLoader.VERSION + ")"
+        title: tr("info.title", { year }),
+        author: tr("info.author"),
+        subject: tr("info.subject"),
+        keywords: tr("info.keywords", { year }),
+        creator: tr("info.creator", { version: Focus.PdfLoader.VERSION })
       },
       pageSize: "A4",
       pageOrientation: "portrait",
@@ -865,8 +987,8 @@
             {
               columns: [
                 { text: "FOCUS", font: TY.displayFont, fontSize: 8, bold: true, color: C.accent, characterSpacing: 1.1 },
-                { text: "Annual Performance Report · " + year, fontSize: 7.5, color: C.muted, alignment: "center" },
-                { text: "Local report", fontSize: 7.5, color: C.faint, alignment: "right" }
+                { text: tr("header.reportTitle", { year }), fontSize: 7.5, color: C.muted, alignment: "center" },
+                { text: tr("header.local"), fontSize: 7.5, color: C.faint, alignment: "right" }
               ]
             },
             { canvas: [{ type: "line", x1: 0, y1: 0, x2: CW, y2: 0, lineWidth: 0.5, lineColor: C.border }], margin: [0, 6, 0, 0] }
@@ -881,8 +1003,8 @@
             { canvas: [{ type: "line", x1: 0, y1: 0, x2: CW, y2: 0, lineWidth: 0.5, lineColor: C.border }] },
             {
               columns: [
-                { text: "Focus - generated locally on this device", fontSize: TY.footer, color: C.muted },
-                { text: "Page " + currentPage + " of " + pageCount, fontSize: TY.footer, color: C.muted, alignment: "right" }
+                { text: tr("footer.generated"), fontSize: TY.footer, color: C.muted },
+                { text: tr("footer.page", { page: currentPage, total: pageCount }), fontSize: TY.footer, color: C.muted, alignment: "right" }
               ],
               margin: [0, 5, 0, 0]
             }
