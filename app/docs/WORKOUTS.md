@@ -76,6 +76,9 @@ anywhere.
   panel can convert one into the other with confirmation. Deleting or moving a
   workout that would invalidate a later Rest Day asks to remove that rest day
   too.
+- The weekly rest-day allowance is linked to the **Weekly workouts** goal
+  (7 days = weekly workouts + rest days): saving 5 weekly workouts allows 2
+  rest days, and choosing 2 rest days sets the weekly goal to 5.
 - Recovery appears in the Dashboard (Rest days, Missed days, Missed days
   streak, weekly rest allowance), the Calendar (planned recovery legend and
   day panel) and Analytics (Active / Rest / Missed chart).
@@ -88,7 +91,12 @@ Configure goals in **Settings → Goals**; leave a field empty to skip it.
 - **Daily calories** and **daily duration** — progress shows on the Dashboard
   for today, lights up on Calendar days that hit the goal (flame / stopwatch
   markers), and feeds Analytics goal hit rates.
-- **Weekly workouts** — shown on the Dashboard Goals card.
+- **Weekly workouts** — shown on the Dashboard Goals card. It is linked with
+  the Recovery rest-day allowance: **rest days = 7 − weekly workouts** (5
+  weekly workouts → 2 rest days). Saving goals sets the allowance for the
+  current and future weeks; changing **Settings → Recovery → Allowed Rest Days
+  per Week** updates the weekly workouts goal to 7 − allowance. Leaving weekly
+  workouts empty keeps the allowance as it is.
 - **Target weight** — used by Body Progress for the projected arrival date.
 
 ## Measurements and Body Progress

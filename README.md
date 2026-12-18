@@ -33,8 +33,8 @@
 - 📏 **Body Progress** — any measurement, any frequency, with trend charts (1M / 3M / 6M / 1Y), projections, insights, body composition (BMI, estimated body fat, lean/fat mass, waist-to-height) and full reading history.
 - 📈 **Analytics** — monthly workouts, duration and calories, averages, day-of-week mix, workout types, Active / Rest / Missed chart, daily goal hit rates and year-over-year comparison for any two years.
 - 💪 **My Workouts** — a 71-exercise starter library, reusable workout groups with sets, reps or duration, weight and notes, favorites and archive, and weekly plans with expandable days, pickers, day copy and temporary week tweaks.
-- 🛌 **Weekly Recovery** — planned rest days with a weekly allowance (0–6), derived missed days and a missed-days streak that only a workout resets.
-- 🎯 **Goals** — daily calories, daily duration, weekly workouts and target weight.
+- 🛌 **Weekly Recovery** — planned rest days with a weekly allowance (0–6) linked to your weekly workouts goal, derived missed days and a missed-days streak that only a workout resets.
+- 🎯 **Goals** — daily calories, daily duration, weekly workouts (linked to rest days: 5 workout days = 2 rest days) and target weight.
 - 🧰 **Tools** — BMI + body-fat estimator, TDEE calculator (Mifflin-St Jeor) and weight converter.
 - 📝 **Rich notes** — `**bold**`, `*italic*` and `==highlight==` in exercise, group, plan and calendar notes; formatting renders automatically everywhere notes appear.
 - ⚙️ **Settings** — dark / light / system mode, six color themes, animations, week start, units, profile, goals, recovery, reminders, storage protection, about and tour replay.
@@ -77,7 +77,7 @@ app, and keep working offline after the first visit. Updates will wait for
 - **Multiple workouts per day** are allowed. **A workout can have several types** (for example **Back + Biceps**); each type gets its own colored badge and Analytics counts it separately. Preset types cover Back, Chest, Legs, Biceps, Triceps, Shoulders, Forearms, Abs, Walk, Bike, Cardio, HIIT and Other, plus **custom types** with an emoji you choose.
 - **Only date + type are required.** Duration, calories and notes are optional. A **workout day** is a day with at least one workout; the **current streak** counts consecutive workout days ending today (or yesterday if today has none yet).
 - Use **⚡ Quick add** on the Dashboard (Workout, Rest or Measurement — measurements support several rows on one date), **+ Add Workout** anywhere, or click a day in the Calendar.
-- **Planned Rest Days** pause training without breaking consistency. Only a workout resets a missed-day run; a Rest Day never hides one.
+- **Planned Rest Days** pause training without breaking consistency. Only a workout resets a missed-day run; a Rest Day never hides one. The weekly rest-day allowance is linked to your **Weekly workouts** goal: 5 weekly workouts = 2 rest days, and changing the allowance updates the goal.
 - Notes accept `**bold**`, `*italic*` and `==highlight==` and display with that formatting in every view and table. Notes are always yours and are never translated.
 
 📖 **Full guide:** [`app/docs/WORKOUTS.md`](app/docs/WORKOUTS.md) — workout

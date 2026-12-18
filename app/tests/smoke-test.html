@@ -15,12 +15,12 @@
 <script src="../js/i18n/es/terms.js?v=1"></script>
 <script src="../js/i18n/en/core.js?v=1"></script>
 <script src="../js/i18n/es/core.js?v=1"></script>
-<script src="../js/i18n/en/shell.js?v=1"></script>
-<script src="../js/i18n/es/shell.js?v=1"></script>
+  <script src="../js/i18n/en/shell.js?v=2"></script>
+  <script src="../js/i18n/es/shell.js?v=2"></script>
 <script src="../js/i18n/en/views1.js?v=1"></script>
 <script src="../js/i18n/es/views1.js?v=1"></script>
-<script src="../js/i18n/en/views2.js?v=1"></script>
-<script src="../js/i18n/es/views2.js?v=1"></script>
+  <script src="../js/i18n/en/views2.js?v=2"></script>
+  <script src="../js/i18n/es/views2.js?v=2"></script>
 <script src="../js/i18n/en/myworkouts.js?v=1"></script>
 <script src="../js/i18n/es/myworkouts.js?v=1"></script>
 <script src="../js/i18n/en/domain1.js?v=1"></script>
@@ -40,7 +40,7 @@
 <script src="../js/myWorkouts/dateUtils.js?v=2"></script>
   <script src="../js/myWorkouts/validation.js?v=5"></script>
   <script src="../js/myWorkouts/models.js?v=5"></script>
-  <script src="../js/store.js?v=37"></script>
+  <script src="../js/store.js?v=38"></script>
   <script src="../js/myWorkouts/service.js?v=6"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=21"></script>
@@ -64,7 +64,7 @@
 <script src="../js/ui/views/dashboard.js?v=13"></script>
 <script src="../js/ui/views/calendar.js?v=17"></script>
 <script src="../js/ui/views/tools.js?v=6"></script>
-<script src="../js/ui/views/settings.js?v=9"></script>
+<script src="../js/ui/views/settings.js?v=10"></script>
 <script src="../js/ui/views/progress.js?v=7"></script>
 <script src="../js/ui/views/data.js?v=11"></script>
   <script src="../js/ui/views/analytics.js?v=6"></script>
@@ -2692,6 +2692,7 @@ function dump() {
     Focus.UI.state.settingsTab = "goals";
     Focus.UI.renderSettings();
     ok("settings has goal inputs", !!document.getElementById("goalCal") && !!document.getElementById("goalDur") && !!document.getElementById("goalWk"));
+    ok("goals tab includes the read-only linked rest-days field", !!document.getElementById("goalRest") && document.getElementById("goalRest").readOnly);
     await Focus.Store.setSettings({ goals: { calPerDay: 400, durPerDay: 60, workoutsPerWeek: 5 } });
     Focus.UI.renderDashboard();
     const goalCard = document.getElementById("dashGrid").querySelector(".stat");
@@ -3792,6 +3793,7 @@ function dump() {
     ok("weekday breakdown leaves pending today out", R.classifyDay("2026-08-12", yctx) === "PENDING", R.classifyDay("2026-08-12", yctx));
     await Focus.Store.setAllowedRest(2);
     ok("store setAllowedRest(2) persists", Focus.Store.getRecovery().allowedPerWeek === 2);
+    ok("setAllowedRest(2) also sets the weekly workouts goal to 5", Focus.Store.settings.goals.workoutsPerWeek === 5);
     const addR = await Focus.Store.addRest({ date: "2026-08-12", notes: "recovery test" });
     ok("store addRest validates and saves", addR.ok === true && Focus.Store.restDateSet().has("2026-08-12"), JSON.stringify(addR.code));
     await Focus.Store.setAllowedRest(1);
@@ -3799,6 +3801,30 @@ function dump() {
     await Focus.Store.deleteRest("2026-08-12");
     await Focus.Store.setAllowedRest(1);
     ok("store rest cleanup + limit back to 1", !Focus.Store.restDateSet().has("2026-08-12") && Focus.Store.getRecovery().allowedPerWeek === 1);
+    // Weekly workouts goal and rest-day allowance stay linked: 7 days total.
+    const linkedLimitBefore = Focus.Store.getRecovery().allowedPerWeek;
+    const linkedGoalsBefore = JSON.parse(JSON.stringify(Focus.Store.settings.goals));
+    Focus.UI.state.settingsTab = "goals";
+    Focus.UI.renderSettings();
+    const goalWkInp = document.getElementById("goalWk");
+    const goalRestInp = document.getElementById("goalRest");
+    goalWkInp.value = "5";
+    goalWkInp.dispatchEvent(new Event("input", { bubbles: true }));
+    ok("goals tab previews rest days = 7 - weekly workouts", !!goalRestInp && goalRestInp.readOnly && goalRestInp.value === "2", "rest=" + (goalRestInp && goalRestInp.value));
+    await Focus.Store.saveGoals({ calPerDay: null, durPerDay: null, workoutsPerWeek: 5, weight: null, goalWeightUnit: null });
+    const recLink = Focus.Store.getRecovery();
+    const linkToday = Focus.Store.recoveryCtx().today;
+    ok("saving 5 weekly workouts sets the rest-day allowance to 2", recLink.allowedPerWeek === 2 && Focus.Recovery.getPolicyForWeek(linkToday, recLink, Focus.Store.settings.weekStartsOn || "monday") === 2 && Focus.Store.settings.goals.workoutsPerWeek === 5);
+    await Focus.Store.setAllowedRest(4);
+    ok("setting 4 rest days sets the weekly workouts goal to 3", Focus.Store.getRecovery().allowedPerWeek === 4 && Focus.Store.settings.goals.workoutsPerWeek === 3);
+    Focus.UI.state.settingsTab = "goals";
+    Focus.UI.renderSettings();
+    ok("goals tab shows the synced rest days after a recovery change", document.getElementById("goalWk").value === "3" && document.getElementById("goalRest").value === "4");
+    Focus.UI.state.settingsTab = "recovery";
+    Focus.UI.renderSettings();
+    ok("recovery tab shows the linked weekly workouts balance", [...document.querySelectorAll("#settingsBody .stat-pill")].some((p) => p.textContent.trim() === "🏋️ 3"));
+    await Focus.Store.setAllowedRest(linkedLimitBefore);
+    await Focus.Store.setSettings({ goals: linkedGoalsBefore });
     // --- Quick Add REST + Settings recovery tab (UI) ---
     Focus.UI.state.settingsTab = "recovery";
     Focus.UI.renderSettings();
