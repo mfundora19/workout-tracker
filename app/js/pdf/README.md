@@ -12,6 +12,7 @@ This folder contains the local, offline annual report generator for **Focus — 
 - **Runtime files:** `pdfmake.min.js` and `fonts_barlow.js` only. No CDN, npm, build step, remote font, or runtime download.
 - **Loading:** lazy and cached. `index.html` does not load pdfmake; `Focus.PdfLoader.ensureRuntime()` loads the two local vendor scripts the first time the user confirms a PDF export.
 - **Public API:** `Focus.Pdf.exportPdf(options)` returns `Promise<{ blob, filename, debug? }>`. It never downloads, never mutates stored records, and never includes personal workout notes.
+- **Localization:** report text, labels, tables, chart titles, insights and methodology come from `Focus.I18n` (`pdf.*` keys) and follow the selected language. Filenames, section order, calculations and units stay identical. The bundled Barlow fonts cover Spanish characters (`á`, `é`, `í`, `ó`, `ú`, `ñ`, `¿`, `¡`). See `app/docs/LOCALIZATION.md`.
 
 ## Architecture
 
@@ -86,9 +87,13 @@ An empty reporting period produces a compact 2-page report: cover + **About This
 Run the repository checks from the project root:
 
 ```bash
+"$FREEBUFF_BUN" app/scripts/check-i18n.mjs
 "$FREEBUFF_BUN" app/scripts/quick-check.mjs
 "$FREEBUFF_BUN" app/scripts/run-smoke.mjs
 ```
+
+Smoke tests cover both English and Spanish report models/exports and verify
+the same calculations and privacy rules in each language.
 
 `app/tests/smoke-test.html` covers:
 

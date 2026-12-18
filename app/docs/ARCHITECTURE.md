@@ -7,13 +7,15 @@ no dependencies, offline-first. Private file rules live in `AGENTS.md`.
 
 1. `index.html` — shell, sidebar, sections (`section.view`, all but one `hidden`).
    Head links: favicon, `manifest.webmanifest`, apple-touch icon, theme-color.
-   Head snippet reads `localStorage["focus:prefs"]` and sets theme attrs pre-paint.
-   One CSS link: `app/css/app.css?v=N`. Then blocking classic scripts (including
-   `app/js/pwa.js` before `app.js`), then `app.js` calls `boot()`.
+   Head snippet reads `localStorage["focus:prefs"]` and sets theme attrs and
+   `<html lang>` pre-paint. One CSS link: `app/css/app.css?v=N`. Then blocking
+   classic scripts: i18n engine + `en/` and `es/` dictionaries + catalog,
+   domain/UI modules, `pwa.js` before `app.js`; `app.js` calls `boot()`.
 2. `app/js/app.js` → `boot()` (line ~136): `Focus.Store.init()` →
-   `seedIfNeeded()` → `initTheme/initNav/initYearControl/initQuickAdd/
-   initGlobalDelegation` → `showView(dashboard)` → reminder timer →
-   `Focus.Pwa.init()` (non-blocking SW registration; skipped on `file://`) →
+   restore and apply `Focus.I18n` language (persist handler + `onChange`
+   refresh hook) → `seedIfNeeded()` → `initTheme/initNav/initYearControl/
+   initQuickAdd/initGlobalDelegation` → `showView(dashboard)` → reminder timer
+   → `Focus.Pwa.init()` (non-blocking SW registration; skipped on `file://`) →
    onboarding `setTimeout(600)`. Storage-blocked tabs get a notice, not a hang.
    Offline/PWA architecture, cache rules and update lifecycle live in
    `app/docs/PWA-OFFLINE.md`; `sw.js` at the repo root owns the app-shell cache.
@@ -41,6 +43,7 @@ no dependencies, offline-first. Private file rules live in `AGENTS.md`.
 | `MyWorkouts`, `MyWorkoutsModels`, `MyWorkoutsValidation`, `MyWorkoutsDates` | `app/js/myWorkouts/*`, `app/js/ui/views/myworkouts.js` |
 | `Excel`, `Pdf` (+ `PdfOptions`, `PdfTheme`, `PdfLoader`, `PdfReportData`, `PdfCharts`, `PdfLayout`, `PdfDocument`), `Onboarding` | `excel.js`, `pdf.js`, `pdf/*`, `onboarding.js` (Driver.js vendored) |
 | `Pwa` | `app/js/pwa.js` (SW registration, update notice, optional storage protection) + root `sw.js` (app-shell cache) |
+| `I18n` | `app/js/i18n/i18n.js` (engine + `Intl` formatting + missing-key diagnostics), `app/js/i18n/catalog.js` (built-in content/display resolver), `app/js/i18n/{en,es}/*.js` dictionaries. See `app/docs/LOCALIZATION.md`. |
 
 Heavy vendor libs (`app/lib/xlsx*`, `app/vendor/pdfmake/0.3.16/*`, `seed-data.js`) load lazily via `Focus.App.ensureLibs()` / `Focus.PdfLoader` — never add them to `index.html`. PDF modules are lazy-loaded by `data.js` when the Data view opens; pdfmake itself loads only on export confirmation. Every lazy URL used offline must stay in `sw.js` `PRECACHE` with its exact `?v=`; bump `CACHE_VERSION` when any cached file changes.
 
@@ -49,6 +52,10 @@ Heavy vendor libs (`app/lib/xlsx*`, `app/vendor/pdfmake/0.3.16/*`, `seed-data.js
 - `Store.init()` loads everything once; views read `Store.workouts`,
   `Store.measurements`, `Store.rests`, `Store.mw*`, `Store.settings`
   synchronously. Never query IndexedDB from a view.
+- `settings.language` is a validated enum (`en`/`es`, default `en`);
+  `setSetting("language")` mirrors it to `focus:prefs`. Stored records keep
+  canonical English values/types and stable IDs; localization happens at
+  display time through `Focus.I18n.t()` and `Focus.I18n.catalog`.
 - Mutations (`add/update/delete*`, `mwSave*`, `setSetting(s)`) persist first
   (single `put`, batched `bulkPut` for imports), then update memory, then
   `notify()`. `setSetting/setSettings` do NOT notify (discrete UI refresh).
@@ -62,7 +69,12 @@ Heavy vendor libs (`app/lib/xlsx*`, `app/vendor/pdfmake/0.3.16/*`, `seed-data.js
 
 ## Rendering and events
 
-- `showView(name)` toggles sections, sets title, calls `renderCurrent()`.
+- `showView(name)` toggles sections, sets localized titles, calls
+  `renderCurrent()`. `I18n.onChange` re-renders the current view/modal in place
+  and restores unsaved form input; it does not change units or calculations.
+- All application-owned UI strings come from dictionaries; never add
+  hardcoded user-facing text. Built-in content uses `Focus.I18n.catalog`;
+  user-created content is shown verbatim.
 - Views rebuild their own `innerHTML`; per-render listeners die with old
   nodes. Persistent-node listeners must be bound-once guarded
   (see `prevTipBound` in dashboard).
@@ -76,14 +88,20 @@ Heavy vendor libs (`app/lib/xlsx*`, `app/vendor/pdfmake/0.3.16/*`, `seed-data.js
 
 `index.html` script tags and `app/css/app.css` `@import`s carry `?v=N`.
 When you edit a file, bump ONLY that file's `?v`, update the matching
-`PRECACHE` entry in `sw.js`, and bump `sw.js` `CACHE_VERSION`. Run
-`quick-check.mjs` to catch stale refs and precache omissions.
+`PRECACHE` entry in `sw.js` (and lazy `DATA_WRAPPER_URLS` in
+`app/js/ui/views/data.js` for PDF modules), keep `smoke-test.html` refs in
+sync, and bump `sw.js` `CACHE_VERSION`. Run `quick-check.mjs` to catch stale
+refs and precache omissions. Dictionary files are versioned the same way;
+see `app/docs/LOCALIZATION.md` for adding keys or languages.
 
 ## Checks
 
+- Standalone localization check: `"$FREEBUFF_BUN" app/scripts/check-i18n.mjs`
+  Validates dictionary loading, key parity, plurals, catalog coverage and
+  static key references; `quick-check.mjs` runs it automatically.
 - Fast pre-check (seconds, no browser): `"$FREEBUFF_BUN" app/scripts/quick-check.mjs`
   Builds changed JS, verifies every `?v` ref resolves to a real file, and
-  validates the manifest, icons and `sw.js` `PRECACHE` coverage.
+  validates the manifest, icons, `sw.js` `PRECACHE` coverage and i18n.
 - Full suite (Windows + Chrome, ~1-2 min): `"$FREEBUFF_BUN" app/scripts/run-smoke.mjs`
   Must be green (`fail=0`) before each commit.
 - PWA browser check (Windows + Chrome): `"$FREEBUFF_BUN" app/scripts/run-pwa-test.mjs`
