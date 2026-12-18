@@ -135,10 +135,12 @@ html[data-theme="dark"][data-ctheme="pulse"] .heat .day.has-workout.lvl-4 { colo
 .goal-chip.time { color: var(--info); background: var(--info-soft); }
 /* Current month in the year heat-grid gets a colored border + glow only. */
 .month-card.is-current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 8px 22px -10px var(--accent); }
-.goal-summary { margin: 4px 0 10px; font-size: 12.5px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.goal-summary { margin: 4px 0 10px; font-size: 12.5px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .goal-hit-count { color: var(--warn); font-weight: 700; }
 .goal-hit-count.time { color: var(--info); }
-.goal-summary-sep { color: var(--text-faint); }
+.month-training-highlight { margin-bottom: 8px; line-height: 1.5; }
+.month-training-highlight b { color: var(--text); }
+.month-training-highlight span { color: var(--text-dim); }
 .goal-miss { color: var(--text-faint); }
 /* Analytics: daily-goal hit-rate rows live in their own card (paired with
    Workout types); the header reuses .card-title. */
