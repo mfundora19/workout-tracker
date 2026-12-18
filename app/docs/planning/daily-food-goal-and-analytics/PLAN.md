@@ -8,7 +8,7 @@
 
 **Tech Stack:** Offline HTML/CSS/vanilla JavaScript, IndexedDB, existing `Focus.Store` / `Focus.Stats` / `Focus.UI` globals, SVG charts, browser-based `app/tests/smoke-test.html`.
 
-**Spec:** [Detailed implementation prompt](../../request-prompts/daily-food-goal-and-analytics.md)
+**Spec:** [Detailed implementation prompt](PROMPT.md)
 
 ## Global Constraints
 
