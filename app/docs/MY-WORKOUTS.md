@@ -31,7 +31,7 @@ instructions and personal notes are optional.
 - **Deleting** a referenced exercise is blocked with the list of places that
   use it; archiving keeps all references working.
 - **Starter package:** a fresh install starts with a prebuilt My Workouts
-  setup from `app/js/exercise-library.js`: all **71 curated exercises** (incl.
+  setup from `app/js/myWorkouts/exercise-library.js`: all **71 curated exercises** (incl.
   outdoor walk, outdoor cycling, elliptical, rowing machine and full body
   HIIT), **9 workout groups** (Cindy Challenge, Abs - A, Abs - B, Abs - C,
   Back - A, Biceps - 3/7 Method, Chest - A, Legs - A, Triceps - A) and the

@@ -1384,9 +1384,10 @@
             weight,
             goalWeightUnit: wUnit
           };
-          Focus.Store.setSettings({ goals }).then(() => {
+          Focus.Store.saveGoals(goals).then(() => {
             UI.clearSettingsErrors();
-            UI.toast(t("shell.goals.saved"));
+            if (workoutsPerWeek != null) UI.toast(t("shell.goals.savedLinked", { count: 7 - workoutsPerWeek }));
+            else UI.toast(t("shell.goals.saved"));
             renderCurrent();
           });
           break;
@@ -1394,7 +1395,7 @@
         case "set-allowed-rest": {
           const n = Number(target.dataset.limit);
           Focus.Store.setAllowedRest(n).then(() => {
-            Focus.UI.toast(t("shell.recovery.limitToast", { count: n }));
+            Focus.UI.toast(t("shell.recovery.limitToast", { count: n, workouts: 7 - n }));
             renderCurrent();
           }).catch((e) => Focus.UI.toast(e.message || t("shell.recovery.invalidLimit"), "warn"));
           break;

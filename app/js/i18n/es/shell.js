@@ -115,9 +115,11 @@
     "shell.goals.wholeNumber": "Introduce un número entero entre {min} y {max} para {label}. {why}",
     "shell.goals.targetWeight": "El peso objetivo debe estar entre {min} y {max} {unit} ({altMin}–{altMax} {altUnit}). Ese es un rango de peso corporal realista.",
     "shell.goals.saved": "Objetivos guardados 🎯: consulta tu panel y tu calendario",
+    "shell.goals.savedLinked.one": "Objetivos guardados 🎯: día de descanso fijado en {count} por semana 🛌",
+    "shell.goals.savedLinked.other": "Objetivos guardados 🎯: días de descanso fijados en {count} por semana 🛌",
 
-    "shell.recovery.limitToast.one": "Recuperación: {count} día de descanso por semana 🛌",
-    "shell.recovery.limitToast.other": "Recuperación: {count} días de descanso por semana 🛌",
+    "shell.recovery.limitToast.one": "Recuperación: {count} día de descanso por semana · objetivo semanal: {workouts} entrenamientos 🛌",
+    "shell.recovery.limitToast.other": "Recuperación: {count} días de descanso por semana · objetivo semanal: {workouts} entrenamientos 🛌",
     "shell.recovery.invalidLimit": "Límite no válido",
 
     "shell.delete.restTitle": "¿Quitar el día de descanso?",

@@ -115,9 +115,11 @@
     "shell.goals.wholeNumber": "{label} must be a whole number between {min} and {max}. {why}",
     "shell.goals.targetWeight": "Target weight must be between {min} and {max} {unit} ({altMin}–{altMax} {altUnit}). That is a realistic body weight range.",
     "shell.goals.saved": "Goals saved 🎯 — check your dashboard and calendar",
+    "shell.goals.savedLinked.one": "Goals saved 🎯 — rest day set to {count} per week 🛌",
+    "shell.goals.savedLinked.other": "Goals saved 🎯 — rest days set to {count} per week 🛌",
 
-    "shell.recovery.limitToast.one": "Recovery: {count} rest day per week 🛌",
-    "shell.recovery.limitToast.other": "Recovery: {count} rest days per week 🛌",
+    "shell.recovery.limitToast.one": "Recovery: {count} rest day per week · weekly goal: {workouts} workouts 🛌",
+    "shell.recovery.limitToast.other": "Recovery: {count} rest days per week · weekly goal: {workouts} workouts 🛌",
     "shell.recovery.invalidLimit": "Invalid limit",
 
     "shell.delete.restTitle": "Remove rest day?",

@@ -85,7 +85,7 @@ Rules for keys and values:
 
 ## 3. Built-in content and user data
 
-Built-in My Workouts content ships in `app/js/exercise-library.js` with stable
+Built-in My Workouts content ships in `app/js/myWorkouts/exercise-library.js` with stable
 IDs and English source values. `content.js` mirrors those values under keys
 derived from the stable IDs:
 
@@ -124,7 +124,7 @@ application-owned text and catalog-backed display labels.
 
 ### Adding or changing built-in content
 
-1. Add/update the source item in `app/js/exercise-library.js` with a **new
+1. Add/update the source item in `app/js/myWorkouts/exercise-library.js` with a **new
    stable ID** (never reuse an old ID for different content).
 2. Add the matching `content.exercise.*` / `content.group.*` /
    `content.plan.*` keys to every language's `content.js`. English must match
