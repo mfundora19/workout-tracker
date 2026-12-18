@@ -89,6 +89,7 @@ html:not(.no-anim) .mw-plan-options[open] > .mw-plan-menu {
 .mw-addrow.is-selected .mw-add, .mw-addrow.is-added .mw-add { color: var(--accent); font-weight: 800; }
 .mw-addrow:disabled { opacity: .65; cursor: default; border-style: dashed; }
 .mw-today-badge { background: var(--accent-soft); color: var(--accent); }
+.mw-nick-badge { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 
 /* Daily Plans: seven horizontal day cards, collapsed until opened. */
 .mw-week { display: flex; flex-direction: column; gap: 8px; }
