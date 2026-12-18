@@ -236,6 +236,8 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
 .rest-note-preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .day-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .day-actions .btn { flex: 1; min-width: 0; }
+.month-summary .day-actions { flex-direction: column; gap: 8px; }
+.month-summary .day-actions .btn { flex: none; width: 100%; }
 /* Day-panel actions: Add workout and its rest variant share one equal row,
    while Add measurement spans the full combined width below them. */
 .day-actions-trio { flex-direction: column; }
