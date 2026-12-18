@@ -9,6 +9,18 @@
 (function () {
   "use strict";
 
+  function I18n() {
+    if (typeof window !== "undefined" && window.Focus && window.Focus.I18n) return window.Focus.I18n;
+    if (typeof globalThis !== "undefined" && globalThis.Focus && globalThis.Focus.I18n) return globalThis.Focus.I18n;
+    return null;
+  }
+  function tr(key, params, fallback) {
+    var i = I18n();
+    if (!i || typeof i.t !== "function") return fallback;
+    var value = i.t(key, params);
+    return value === key ? fallback : value;
+  }
+
   var D = function () {
     if (typeof window !== "undefined" && window.Focus && window.Focus.MyWorkoutsDates) {
       return window.Focus.MyWorkoutsDates;
@@ -44,7 +56,7 @@
     if (v == null || v === "") return pass(null);
     var n = Number(v);
     if (!isFinite(n) || Math.floor(n) !== n || n < 1 || n > 5) {
-      return fail("INVALID_DIFFICULTY", "Difficulty must be a whole number from 1 to 5.", "difficulty");
+      return fail("INVALID_DIFFICULTY", tr("domain1.validation.invalidDifficulty", null, "Difficulty must be a whole number from 1 to 5."), "difficulty");
     }
     return pass(n);
   }
@@ -64,7 +76,7 @@
     if (v == null || v === "") return pass(null);
     var n = Number(v);
     if (!isFinite(n) || Math.floor(n) !== n || n < 1 || n > 100) {
-      return fail("INVALID_SET_COUNT", "Sets must be a whole number from 1 to 100.", "sets");
+      return fail("INVALID_SET_COUNT", tr("domain1.validation.invalidSetCount", null, "Sets must be a whole number from 1 to 100."), "sets");
     }
     return pass(n);
   }
@@ -73,7 +85,7 @@
     if (v == null || v === "") return pass(null);
     var n = Number(v);
     if (!isFinite(n) || Math.floor(n) !== n || n < 1 || n > 10000) {
-      return fail("INVALID_REPETITION_COUNT", "Reps must be a whole number from 1 to 10000.", "reps");
+      return fail("INVALID_REPETITION_COUNT", tr("domain1.validation.invalidReps", null, "Reps must be a whole number from 1 to 10000."), "reps");
     }
     return pass(n);
   }
@@ -82,7 +94,7 @@
     if (v == null || v === "") return pass(null);
     var n = Number(v);
     if (!isFinite(n) || n <= 0 || n > 24 * 3600) {
-      return fail("INVALID_DURATION", "Duration must be a positive number of seconds (max 24h).", "durationSec");
+      return fail("INVALID_DURATION", tr("domain1.validation.invalidDuration", null, "Duration must be a positive number of seconds (max 24h)."), "durationSec");
     }
     return pass(Math.round(n));
   }
@@ -91,10 +103,10 @@
     var s = String(v == null ? "" : v).trim();
     if (!s) return pass("");
     if (s.length > 2000) {
-      return fail("INVALID_VIDEO_URL", "Video link is too long (max 2000 characters).", "videoUrl");
+      return fail("INVALID_VIDEO_URL", tr("domain1.validation.invalidVideoUrlTooLong", null, "Video link is too long (max 2000 characters)."), "videoUrl");
     }
     if (!/^https?:\/\//i.test(s)) {
-      return fail("INVALID_VIDEO_URL", "Video link must start with http:// or https://.", "videoUrl");
+      return fail("INVALID_VIDEO_URL", tr("domain1.validation.invalidVideoUrlScheme", null, "Video link must start with http:// or https://."), "videoUrl");
     }
     return pass(s);
   }
@@ -103,7 +115,7 @@
     if (v == null || v === "") return pass(null);
     var n = Number(v);
     if (!isFinite(n) || n <= 0 || n > 5000) {
-      return fail("INVALID_WEIGHT", "Weight must be a positive number up to 5000.", "weight");
+      return fail("INVALID_WEIGHT", tr("domain1.validation.invalidWeight", null, "Weight must be a positive number up to 5000."), "weight");
     }
     return pass(Math.round(n * 100) / 100);
   }
@@ -112,7 +124,7 @@
     if (v == null || v === "") return pass(null);
     var s = String(v).toLowerCase();
     if (s !== "kg" && s !== "lb") {
-      return fail("INVALID_WEIGHT_UNIT", "Weight unit must be kg or lb.", "weightUnit");
+      return fail("INVALID_WEIGHT_UNIT", tr("domain1.validation.invalidWeightUnit", null, "Weight unit must be kg or lb."), "weightUnit");
     }
     return pass(s);
   }
@@ -126,12 +138,12 @@
   function validateExercise(input, opts) {
     opts = opts || {};
     var name = String((input && input.name) == null ? "" : input.name).trim().replace(/\s+/g, " ");
-    if (!name) return fail("EXERCISE_NAME_REQUIRED", "Give the exercise a name.", "name");
-    if (name.length > 120) return fail("EXERCISE_NAME_TOO_LONG", "Exercise names are limited to 120 characters.", "name");
+    if (!name) return fail("EXERCISE_NAME_REQUIRED", tr("domain1.validation.exerciseNameRequired", null, "Give the exercise a name."), "name");
+    if (name.length > 120) return fail("EXERCISE_NAME_TOO_LONG", tr("domain1.validation.exerciseNameTooLong", null, "Exercise names are limited to 120 characters."), "name");
     var norm = normalizeExerciseName(name);
-    if (!norm) return fail("EXERCISE_NAME_REQUIRED", "Give the exercise a name.", "name");
+    if (!norm) return fail("EXERCISE_NAME_REQUIRED", tr("domain1.validation.exerciseNameRequired", null, "Give the exercise a name."), "name");
     if (typeof opts.isDuplicate === "function" && opts.isDuplicate(norm, input && input.id)) {
-      return fail("EXERCISE_NAME_DUPLICATE", "An exercise with this name already exists.", "name");
+      return fail("EXERCISE_NAME_DUPLICATE", tr("domain1.validation.exerciseNameDuplicate", null, "An exercise with this name already exists."), "name");
     }
     var diff = checkDifficulty(input && input.difficulty);
     if (!diff.ok) return diff;
@@ -161,34 +173,34 @@
    */
   function validateGroupEntry(input) {
     if (!input || typeof input.exerciseId !== "string" || !input.exerciseId) {
-      return fail("GROUP_EXERCISE_REFERENCE_INVALID", "Each group entry must reference an existing exercise.", "exerciseId");
+      return fail("GROUP_EXERCISE_REFERENCE_INVALID", tr("domain1.validation.groupEntryExerciseInvalid", null, "Each group entry must reference an existing exercise."), "exerciseId");
     }
     var sets = checkSets(input.sets);
     if (!sets.ok) return sets;
     var mode = input.mode == null || input.mode === "" ? null : String(input.mode);
     if (mode !== null && mode !== "reps" && mode !== "duration") {
-      return fail("INVALID_MEASUREMENT_MODE", "Measurement mode must be repetitions or duration.", "mode");
+      return fail("INVALID_MEASUREMENT_MODE", tr("domain1.validation.invalidMeasurementMode", null, "Measurement mode must be repetitions or duration."), "mode");
     }
     var reps = pass(null), durationSec = pass(null);
     if (mode === "reps") {
       reps = checkReps(input.reps);
       if (!reps.ok) return reps;
       if (input.durationSec != null && input.durationSec !== "") {
-        return fail("REPS_AND_DURATION_CONFLICT", "Use repetitions or duration — not both — for one exercise.", "durationSec");
+        return fail("REPS_AND_DURATION_CONFLICT", tr("domain1.validation.repsAndDurationConflict", null, "Use repetitions or duration — not both — for one exercise."), "durationSec");
       }
     } else if (mode === "duration") {
       durationSec = checkDurationSec(input.durationSec);
       if (!durationSec.ok) return durationSec;
       if (input.reps != null && input.reps !== "") {
-        return fail("REPS_AND_DURATION_CONFLICT", "Use repetitions or duration — not both — for one exercise.", "reps");
+        return fail("REPS_AND_DURATION_CONFLICT", tr("domain1.validation.repsAndDurationConflict", null, "Use repetitions or duration — not both — for one exercise."), "reps");
       }
     } else {
       // No mode: neither target may be set silently.
       if (input.reps != null && input.reps !== "") {
-        return fail("REPS_WITHOUT_MODE", "Choose the repetitions mode to set a rep target.", "reps");
+        return fail("REPS_WITHOUT_MODE", tr("domain1.validation.repsWithoutMode", null, "Choose the repetitions mode to set a rep target."), "reps");
       }
       if (input.durationSec != null && input.durationSec !== "") {
-        return fail("DURATION_WITHOUT_MODE", "Choose the duration mode to set a time target.", "durationSec");
+        return fail("DURATION_WITHOUT_MODE", tr("domain1.validation.durationWithoutMode", null, "Choose the duration mode to set a time target."), "durationSec");
       }
     }
     var weight = checkWeight(input.weight);
@@ -211,8 +223,8 @@
   function validateGroup(input, opts) {
     opts = opts || {};
     var name = String((input && input.name) == null ? "" : input.name).trim().replace(/\s+/g, " ");
-    if (!name) return fail("GROUP_NAME_REQUIRED", "Give the group a name.", "name");
-    if (name.length > 120) return fail("GROUP_NAME_TOO_LONG", "Group names are limited to 120 characters.", "name");
+    if (!name) return fail("GROUP_NAME_REQUIRED", tr("domain1.validation.groupNameRequired", null, "Give the group a name."), "name");
+    if (name.length > 120) return fail("GROUP_NAME_TOO_LONG", tr("domain1.validation.groupNameTooLong", null, "Group names are limited to 120 characters."), "name");
     var diff = checkDifficulty(input && input.difficulty);
     if (!diff.ok) return diff;
     var muscles = checkMuscles(input && input.muscles);
@@ -222,11 +234,11 @@
       var r = validateGroupEntry(items[i]);
       if (!r.ok) return r;
       if (seen[r.value.exerciseId]) {
-        return fail("GROUP_EXERCISE_DUPLICATE", "An exercise can appear only once in a group.", "items");
+        return fail("GROUP_EXERCISE_DUPLICATE", tr("domain1.validation.groupExerciseDuplicate", null, "An exercise can appear only once in a group."), "items");
       }
       seen[r.value.exerciseId] = true;
       if (typeof opts.exerciseExists === "function" && !opts.exerciseExists(r.value.exerciseId)) {
-        return fail("GROUP_EXERCISE_REFERENCE_INVALID", "One entry references an exercise that no longer exists.", "items");
+        return fail("GROUP_EXERCISE_REFERENCE_INVALID", tr("domain1.validation.groupExerciseMissing", null, "One entry references an exercise that no longer exists."), "items");
       }
     }
     return {
@@ -244,8 +256,8 @@
 
   function validatePlan(input) {
     var name = String((input && input.name) == null ? "" : input.name).trim().replace(/\s+/g, " ");
-    if (!name) return fail("PLAN_NAME_REQUIRED", "Give the weekly plan a name.", "name");
-    if (name.length > 120) return fail("PLAN_NAME_TOO_LONG", "Plan names are limited to 120 characters.", "name");
+    if (!name) return fail("PLAN_NAME_REQUIRED", tr("domain1.validation.planNameRequired", null, "Give the weekly plan a name."), "name");
+    if (name.length > 120) return fail("PLAN_NAME_TOO_LONG", tr("domain1.validation.planNameTooLong", null, "Plan names are limited to 120 characters."), "name");
     var diff = checkDifficulty(input && input.difficulty);
     if (!diff.ok) return diff;
     return {
@@ -268,7 +280,7 @@
     var notes = String(d.notes || "").trim().slice(0, 1000);
     var items = Array.isArray(d.items) ? d.items : [];
     if (rest && items.length) {
-      return fail("PLANNED_REST_CONFLICT", "A planned rest day cannot hold groups or exercises. Remove them first, or switch the day back to training.", "rest");
+      return fail("PLANNED_REST_CONFLICT", tr("domain1.validation.plannedRestConflict", null, "A planned rest day cannot hold groups or exercises. Remove them first, or switch the day back to training."), "rest");
     }
     return { ok: true, code: "OK", value: { rest: rest, notes: notes, items: items } };
   }
@@ -284,28 +296,28 @@
 
   function validateOverride(input, weekStartsOn) {
     if (!input || typeof input.planId !== "string" || !input.planId) {
-      return fail("WEEKLY_OVERRIDE_INVALID", "An override must belong to a weekly plan.", "planId");
+      return fail("WEEKLY_OVERRIDE_INVALID", tr("domain1.validation.weeklyOverridePlanRequired", null, "An override must belong to a weekly plan."), "planId");
     }
     var dd = D();
     var weekId = String(input.weekId || "");
     if (!dd || !dd.validISO(weekId)) {
-      return fail("WEEKLY_OVERRIDE_INVALID", "An override needs a valid local week identifier.", "weekId");
+      return fail("WEEKLY_OVERRIDE_INVALID", tr("domain1.validation.weeklyOverrideWeekInvalid", null, "An override needs a valid local week identifier."), "weekId");
     }
     var dayIndex = Number(input.dayIndex);
     if (!isFinite(dayIndex) || Math.floor(dayIndex) !== dayIndex || dayIndex < 0 || dayIndex > 6) {
-      return fail("WEEKLY_OVERRIDE_INVALID", "An override must target one of the seven weekdays.", "dayIndex");
+      return fail("WEEKLY_OVERRIDE_INVALID", tr("domain1.validation.weeklyOverrideDayInvalid", null, "An override must target one of the seven weekdays."), "dayIndex");
     }
     if (OVERRIDE_OPS.indexOf(input.op) === -1) {
-      return fail("WEEKLY_OVERRIDE_INVALID", "Unknown override operation.", "op");
+      return fail("WEEKLY_OVERRIDE_INVALID", tr("domain1.validation.weeklyOverrideUnknownOp", null, "Unknown override operation."), "op");
     }
     if (input.op === "set-rest") {
       var v = input.payload && input.payload.rest;
-      if (v !== true && v !== false) return fail("PLANNED_REST_CONFLICT", "A rest change must be true or false.", "rest");
+      if (v !== true && v !== false) return fail("PLANNED_REST_CONFLICT", tr("domain1.validation.weeklyOverrideRestBool", null, "A rest change must be true or false."), "rest");
     }
     if (input.op === "copy-day") {
       var src = input.payload && input.payload.day;
       if (!src || typeof src !== "object" || typeof src.rest !== "boolean" || !Array.isArray(src.items)) {
-        return fail("WEEKLY_OVERRIDE_INVALID", "Copy day needs a valid source day.", "day");
+        return fail("WEEKLY_OVERRIDE_INVALID", tr("domain1.validation.weeklyOverrideCopyDayInvalid", null, "Copy day needs a valid source day."), "day");
       }
     }
     return pass(true);

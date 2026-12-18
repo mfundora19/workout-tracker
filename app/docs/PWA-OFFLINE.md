@@ -29,11 +29,19 @@ offline behavior safely.
   warning interrupts normal use.
 - **Installation is optional:** Focus works fully in a normal browser tab.
   No aggressive install prompt is shown.
-- **Updates:** when a newer version is published, a small "New version
-  ready" notice appears in the app style with **Later** and **Reload**.
-  The open session is not interrupted; the new version is applied only when
-  the user chooses **Reload** (or the next normal launch). Saved records are
-  never touched by an update.
+- **Language (English / Español):** switch in **Settings → Profile**. The
+  choice applies immediately, survives closing/reopening the app offline and
+  survives app updates. All 22 dictionary files and the catalog resolver are
+  precached, so switching languages offline works without a network or
+  translation API. Built-in content and exports follow the selected language;
+  user notes and custom content stay unchanged. See
+  `app/docs/LOCALIZATION.md`.
+- **Updates:** when a newer version is published, a small notice appears in
+  the app style and in the selected language, with **Later** and **Reload**
+  (for example `Más tarde` / `Recargar` in Spanish). The open session is not
+  interrupted; the new version is applied only when the user chooses
+  **Reload** (or the next normal launch). Saved records are never touched by
+  an update.
 - **Internet returns:** Focus checks only for a newer application version.
   It never re-sends, re-inserts or uploads personal records.
 
@@ -73,7 +81,7 @@ offline behavior safely.
 
 | File | Purpose |
 |---|---|
-| `manifest.webmanifest` | Web App Manifest: name, short name, description, relative `start_url`/`scope`, `standalone` display, theme/background colors and local icons. |
+| `manifest.webmanifest` | Web App Manifest: name, short name, description, relative `start_url`/`scope`, `standalone` display, theme/background colors and local icons. The manifest is one static file: brand name `Focus` and its description stay static metadata; runtime app/PWA UI is localized. |
 | `sw.js` | Root Service Worker: precache install, versioned cache cleanup, navigation fallback and cache-first serving for known shell assets. Never touches IndexedDB. |
 | `app/js/pwa.js` | `Focus.Pwa`: secure-context registration guard, update detection/notice, optional Storage Manager helpers, offline status label. |
 | `app/css/pwa.css` | Update notice and Storage protection row styling using existing design tokens. |
@@ -139,11 +147,14 @@ When changing the app:
      file (for example a new PDF module),
    - remove deleted assets.
    The precache covers `index.html`, the manifest, icons, `app.css` and all
-   its CSS imports, every blocking script in `index.html`, and the lazy
+   its CSS imports, every blocking script in `index.html` (including the
+   `app/js/i18n/` engine, catalog and every language dictionary), and the lazy
    loaders used by `app.js` (`xlsx.full.min.js`, `seed-data.js`), `data.js`
    (`excel.js`, PDF modules), `pdf-loader.js` (`pdfmake.min.js`,
    `fonts_barlow.js`) and `onboarding.js` (`driver.js.iife.js`, `driver.css`).
-   Do not add docs, source maps, development scripts or unused vendor files.
+   When adding a language, add its dictionary scripts to `index.html` and this
+   list. Do not add docs, source maps, development scripts or unused vendor
+   files.
 3. Bump `CACHE_VERSION` in `sw.js` whenever any precached file or URL
    changes. Never reuse an old version name. `sw.js` itself must change so
    browsers detect the new worker.

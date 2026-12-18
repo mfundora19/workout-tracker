@@ -5,6 +5,12 @@
 (function () {
   "use strict";
 
+  const I = () => (typeof window !== "undefined" && window.Focus && window.Focus.I18n) || null;
+  function tr(key, params) {
+    const i = I();
+    return i ? i.t("pdf." + key, params) : key;
+  }
+
   const VERSION = "0.3.16";
   // Resolve from this module's location so the loader works both from the
   // app root (index.html) and from nested pages (tests, docs previews).
@@ -50,7 +56,7 @@
       if (existing) {
         if (existing.dataset.loaded === "1") { resolve(); return; }
         existing.addEventListener("load", () => resolve(), { once: true });
-        existing.addEventListener("error", () => reject(new Error("Could not load " + src)), { once: true });
+        existing.addEventListener("error", () => reject(new Error(tr("loader.loadFailed", { src }))), { once: true });
         return;
       }
       const el = document.createElement("script");
@@ -63,7 +69,7 @@
       };
       el.onerror = () => {
         el.remove();
-        reject(new Error("Could not load " + src));
+        reject(new Error(tr("loader.loadFailed", { src })));
       };
       document.head.appendChild(el);
     });
@@ -75,12 +81,12 @@
     loading = (async () => {
       await loadScript(PDFMAKE_URL, "pdfmake");
       if (!window.pdfMake || typeof window.pdfMake.createPdf !== "function") {
-        throw new Error("pdfmake runtime did not initialize");
+        throw new Error(tr("loader.runtimeInit"));
       }
       await loadScript(FONTS_URL, "pdfmake-fonts");
       if (!isReady()) {
         const keys = vfsKeys();
-        throw new Error("pdfmake fonts did not initialize" + (keys.length ? " (missing Barlow fonts)" : " (empty font VFS)"));
+        throw new Error(tr("loader.fontsInit") + (keys.length ? tr("loader.fontsMissing") : tr("loader.fontsEmpty")));
       }
       return window.pdfMake;
     })().catch((e) => {

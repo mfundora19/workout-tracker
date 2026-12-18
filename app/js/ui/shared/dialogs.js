@@ -9,6 +9,17 @@
   if (!Focus.UI) throw new Error("Focus.UI core must load before ui/shared/dialogs.js.");
   const Store = () => Focus.Store;
   const St = () => Focus.Stats;
+  const t = (key, params) => {
+    const tr = window.Focus && window.Focus.I18n;
+    return tr ? tr.t(key, params) : key;
+  };
+  const fmtNum = (n) => {
+    const tr = window.Focus && window.Focus.I18n;
+    if (tr && typeof tr.formatNumber === "function") {
+      try { return tr.formatNumber(n); } catch (e) { /* fall back */ }
+    }
+    return String(n);
+  };
   const esc = Focus.UI.esc;
   const ICONS = Focus.UI.ICONS;
 
@@ -76,13 +87,14 @@
     }, ms);
   }
 
-  function confirmDialog({ title, message, confirmLabel = "Delete", danger = true, onConfirm }) {
+  function confirmDialog({ title, message, confirmLabel, danger = true, onConfirm }) {
+    const label = confirmLabel || t("shell.common.delete");
     openModal(`
       <h2>${esc(title)}</h2>
       <p class="modal-sub">${esc(message)}</p>
       <div class="modal-actions">
-        <button class="btn btn-ghost" data-close>Cancel</button>
-        <button class="btn ${danger ? "btn-danger" : "btn-primary"}" id="confirmBtn">${esc(confirmLabel)}</button>
+        <button class="btn btn-ghost" data-close>${esc(t("shell.common.cancel"))}</button>
+        <button class="btn ${danger ? "btn-danger" : "btn-primary"}" id="confirmBtn">${esc(label)}</button>
       </div>`, {
       onOpen: (m) => {
         m.querySelector("#confirmBtn").addEventListener("click", () => {
@@ -102,24 +114,24 @@
     const el = document.getElementById("backupBanner");
     if (!el) return;
     const last = s.lastBackupAt;
-    let age = "You haven't created a backup yet.";
+    let age = t("shell.backup.ageNone");
     if (last) {
-      const days = Math.floor((St().parse(St().todayISO()) - St().parse(last.slice(0, 10))) / 86400000);
-      age = `It's been <b>${Math.max(0, days)} days</b> since your last backup.`;
+      const days = Math.max(0, Math.floor((St().parse(St().todayISO()) - St().parse(last.slice(0, 10))) / 86400000));
+      age = t("shell.backup.ageDays", { count: days, days: fmtNum(days) });
     }
     el.innerHTML = `
-      <div class="backup-banner" role="status" aria-label="Backup reminder">
+      <div class="backup-banner" role="status" aria-label="${esc(t("shell.backup.aria"))}">
         <span class="backup-banner-icon">${ICONS.database}</span>
         <div class="backup-banner-body">
-          <b>Time for a backup 💾</b>
-          <span>${age} Everything lives only in this browser — a JSON backup is the best way to keep it safe.</span>
+          <b>${esc(t("shell.backup.title"))}</b>
+          <span>${age} ${esc(t("shell.backup.privacy"))}</span>
         </div>
         <div class="backup-banner-actions">
-          <button class="btn btn-ghost btn-sm" data-action="set-backup-reminder" data-set-backup-reminder="off">Turn off</button>
-          <button class="btn btn-ghost btn-sm" data-action="dismiss-backup-banner">Not now</button>
-          <button class="btn btn-primary btn-sm" data-action="export-backup">${ICONS.database} Back up now</button>
+          <button class="btn btn-ghost btn-sm" data-action="set-backup-reminder" data-set-backup-reminder="off">${esc(t("shell.backup.turnOff"))}</button>
+          <button class="btn btn-ghost btn-sm" data-action="dismiss-backup-banner">${esc(t("shell.backup.notNow"))}</button>
+          <button class="btn btn-primary btn-sm" data-action="export-backup">${ICONS.database} ${esc(t("shell.backup.backUpNow"))}</button>
         </div>
-        <button class="backup-banner-close" data-action="dismiss-backup-banner" aria-label="Dismiss">✕</button>
+        <button class="backup-banner-close" data-action="dismiss-backup-banner" aria-label="${esc(t("shell.backup.dismiss"))}">✕</button>
       </div>`;
   }
 

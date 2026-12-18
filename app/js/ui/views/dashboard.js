@@ -22,26 +22,49 @@
   const measurementTypes = Focus.UI.measurementTypes;
   const unitDefault = Focus.UI.unitDefault;
   const unitOptsHTML = Focus.UI.unitOptsHTML;
+  const I = () => window.Focus && window.Focus.I18n;
+  const tr = (key, params) => { const i = I(); return i ? i.t(key, params) : key; };
+  const num = (v, dp) => St().fmtNum(v, dp);
+  const measLabel = (type) => {
+    const i = I();
+    return i && i.measurementTypeLabel ? i.measurementTypeLabel(type) : type;
+  };
+  const fmtPctInt = (pct) => {
+    const i = I();
+    return i && i.formatPercent ? i.formatPercent((Number(pct) || 0) / 100, 0) : (Math.round(Number(pct) || 0) + "%");
+  };
+  const daysText = (v) => tr("views1.daysCount", { count: Number(v), n: St().fmtNum(v) });
+  const activeDaysPhrase = (count, n) => tr("views1.activeDaysInline", { count: Number(count), n: n != null ? n : St().fmtNum(count) });
 
   /* =====================================================================
    * DASHBOARD
    * =================================================================== */
 
   function formatWeekRange(start, end) {
-    // Same month: "Jun 8–14, 2026". Cross-month: "Jun 28 – Jul 4, 2026".
+    const i = I();
     const sY = St().yearOf(start);
     const sM = St().monthOf(start);
     const eM = St().monthOf(end);
+    const locale = i && i.getLocale ? i.getLocale() : undefined;
+    const shortMonth = (month) => i && i.monthShort ? i.monthShort(month - 1).replace(/\.$/, "") : new Date(2000, month - 1, 1).toLocaleDateString(locale, { month: "short" }).replace(/\.$/, "");
+    const longMonth = (month) => (i && i.monthLong ? i.monthLong(month - 1) : new Date(2000, month - 1, 1).toLocaleDateString(locale, { month: "long" })).toLocaleLowerCase(locale);
     if (sM === eM) {
-      return St().shortDate(start).replace(/ \d+$/, "") + " " + St().dayOf(start) + "–" + St().dayOf(end) + ", " + sY;
+      return tr("views1.date.range.same", {
+        monthShort: shortMonth(sM), monthLongLower: longMonth(sM),
+        startDay: String(St().dayOf(start)), endDay: String(St().dayOf(end)), year: String(sY)
+      });
     }
-    return St().shortDate(start) + " – " + St().shortDate(end) + ", " + St().yearOf(end);
+    return tr("views1.date.range.cross", {
+      startMonthShort: shortMonth(sM), startMonthLongLower: longMonth(sM),
+      endMonthShort: shortMonth(eM), endMonthLongLower: longMonth(eM),
+      startDay: String(St().dayOf(start)), endDay: String(St().dayOf(end)), year: String(St().yearOf(end))
+    });
   }
 
   function fmtHours(h) {
     if (h == null || !isFinite(h)) return "—";
     const r = Math.round(h * 10) / 10;
-    return (Number.isInteger(r) ? String(r) : r.toFixed(1)) + (r === 1 ? " hour" : " hours");
+    return tr("views1.hoursCount", { count: r, n: St().fmtNum(r, Number.isInteger(r) ? 0 : 1) });
   }
 
   function fmtRate(r) {
@@ -83,48 +106,52 @@
     const recItem = (label, value, sub) => `
       <div class="rec-item">
         <div class="rec-label">${esc(label)}</div>
-        <div class="rec-value">${value != null ? esc(value) : "<span class=\"rec-empty\">Not available</span>"}</div>
+        <div class="rec-value">${value != null ? esc(value) : `<span class="rec-empty">${esc(tr("views1.records.unavailable"))}</span>`}</div>
         <div class="rec-sub">${sub != null ? esc(sub) : ""}</div>
       </div>`;
     const recordsHTML = [
       rec.longest
-        ? recItem("Longest session", St().fmtDuration(rec.longest.duration), St().prettyDate(rec.longest.date))
-        : recItem("Longest session", null, "No duration recorded yet."),
+        ? recItem(tr("views1.records.longest"), St().fmtDuration(rec.longest.duration), St().prettyDate(rec.longest.date))
+        : recItem(tr("views1.records.longest"), null, tr("views1.records.noDuration")),
       rec.bestWeekDur
-        ? recItem("Best week · time", St().fmtDuration(rec.bestWeekDur.duration), formatWeekRange(rec.bestWeekDur.start, rec.bestWeekDur.end))
-        : recItem("Best week · time", null, "No duration recorded yet."),
+        ? recItem(tr("views1.records.bestWeekTime"), St().fmtDuration(rec.bestWeekDur.duration), formatWeekRange(rec.bestWeekDur.start, rec.bestWeekDur.end))
+        : recItem(tr("views1.records.bestWeekTime"), null, tr("views1.records.noDuration")),
       rec.bestIntensity
-        ? recItem("Peak intensity", fmtRate(rec.bestIntensity.rate) + " kcal/min", St().prettyDate(rec.bestIntensity.date) + " · " + St().fmtNum(rec.bestIntensity.calories) + " kcal / " + St().fmtDuration(rec.bestIntensity.duration))
-        : recItem("Peak intensity", null, "Needs calories + duration."),
+        ? recItem(tr("views1.records.peakIntensity"), tr("views1.records.rateUnit", { rate: fmtRate(rec.bestIntensity.rate) }), tr("views1.records.peakIntensitySub", {
+          date: St().prettyDate(rec.bestIntensity.date), calories: St().fmtNum(rec.bestIntensity.calories), duration: St().fmtDuration(rec.bestIntensity.duration)
+        }))
+        : recItem(tr("views1.records.peakIntensity"), null, tr("views1.records.needsCalDur")),
       rec.bestCal
-        ? recItem("Best session · calories", St().fmtNum(rec.bestCal.calories) + " kcal", St().prettyDate(rec.bestCal.date))
-        : recItem("Best session · calories", null, "No calorie data recorded yet.")
+        ? recItem(tr("views1.records.bestCalories"), St().fmtNum(rec.bestCal.calories) + " kcal", St().prettyDate(rec.bestCal.date))
+        : recItem(tr("views1.records.bestCalories"), null, tr("views1.records.noCalories"))
     ].join("");
+    const unitText = (unit, value) => tr("views1.units." + unit, { count: Number(value), n: St().fmtNum(value) });
     const mileItem = (key, label, m, unit) => {
       const pct = Math.max(0, Math.min(100, m.pct || 0));
-      const curFmt = label === "Training hours" ? fmtHours(m.current) : St().fmtNum(m.current) + " " + unit;
+      const isHours = key === "hours";
+      const curFmt = isHours ? fmtHours(m.current) : unitText(unit, m.current);
       const tgtFmt = m.target != null
-        ? (label === "Training hours" ? fmtHours(m.target) : St().fmtNum(m.target) + " " + unit)
+        ? (isHours ? fmtHours(m.target) : unitText(unit, m.target))
         : "—";
       const remFmt = m.completed
-        ? (m.target != null && m.current >= m.target ? "Completed" : "Year complete")
-        : (m.remaining != null ? St().fmtNum(Math.round(m.remaining * 10) / 10) + " " + unit + " to go" : "");
+        ? (m.target != null && m.current >= m.target ? tr("views1.milestones.completed") : tr("views1.milestones.yearComplete"))
+        : (m.remaining != null ? tr("views1.milestones.toGo", { count: Number(m.remaining), n: St().fmtNum(Math.round(m.remaining * 10) / 10), unit: tr("views1.units." + unit, { count: Number(m.remaining), n: St().fmtNum(Math.round(m.remaining * 10) / 10) }) }) : "");
       const delay = hits[key];
       return `
       <div class="mile-item${delay != null ? " mile-hit" : ""}" data-milestone="${key}"${delay != null ? ` style="--mile-delay:${delay}ms"` : ""}>
         <div class="mile-head"><span class="mile-label">${esc(label)}</span><span class="mile-nums">${esc(curFmt)} / ${esc(tgtFmt)}</span></div>
-        <div class="mile-bar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(label)} progress"><span class="mile-fill${m.completed ? " done" : ""}" style="width:${pct}%"></span></div>
-        <div class="mile-sub">${esc(remFmt)}${m.adapted ? " · adapted" : ""}${m.capped && !m.completed ? " · capped" : ""}</div>
+        <div class="mile-bar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(tr("views1.milestones.progressAria", { label }))}"><span class="mile-fill${m.completed ? " done" : ""}" style="width:${pct}%"></span></div>
+        <div class="mile-sub">${esc(remFmt)}${m.adapted ? " · " + esc(tr("views1.milestones.adapted")) : ""}${m.capped && !m.completed ? " · " + esc(tr("views1.milestones.capped")) : ""}</div>
       </div>`;
     };
     return `
       <div class="card big-card records-card">
-        <div class="card-title"><h3>Personal Records &amp; Milestones</h3><span class="sub">${year} · records use full history</span></div>
-        <div class="rec-section"><div class="rec-section-title">Personal Records</div><div class="rec-grid">${recordsHTML}</div></div>
-        <div class="mile-section"><div class="rec-section-title">Annual Milestones · ${year}</div><div class="mile-grid">
-          ${mileItem("days", "Active days", ms.days, ms.days.current === 1 ? "day" : "days")}
-          ${mileItem("hours", "Training hours", ms.hours, "hours")}
-          ${mileItem("weeks", "Active weeks", ms.weeks, ms.weeks.current === 1 ? "week" : "weeks")}
+        <div class="card-title"><h3>${esc(tr("views1.records.title"))}</h3><span class="sub">${esc(tr("views1.records.sub", { year }))}</span></div>
+        <div class="rec-section"><div class="rec-section-title">${esc(tr("views1.records.section"))}</div><div class="rec-grid">${recordsHTML}</div></div>
+        <div class="mile-section"><div class="rec-section-title">${esc(tr("views1.milestones.section", { year }))}</div><div class="mile-grid">
+          ${mileItem("days", tr("views1.milestones.activeDays"), ms.days, "days")}
+          ${mileItem("hours", tr("views1.milestones.trainingHours"), ms.hours, "hours")}
+          ${mileItem("weeks", tr("views1.milestones.activeWeeks"), ms.weeks, "weeks")}
         </div></div>
       </div>`;
   }
@@ -139,10 +166,10 @@
     const settings = Store().settings;
     const all = meas || Store().measurements;
     const rows = [
-      measTrendRow("Weight", "\u2696\uFE0F", all, "Weight", settings.weightUnit || "lb"),
-      measTrendRow("Waist", "\uD83D\uDC4F", all, "Waist", "cm")
+      measTrendRow(measLabel("Weight"), "\u2696\uFE0F", all, "Weight", settings.weightUnit || "lb"),
+      measTrendRow(measLabel("Waist"), "\uD83D\uDC4F", all, "Waist", "cm")
     ];
-    return { sub: "last 3 readings", rows };
+    return { sub: tr("views1.dashboard.bodyMeas.sub"), rows };
   }
 
   /** One dumbbell row: last 3 valid readings of one type, oldest left and
@@ -153,7 +180,7 @@
     const fmtV = (r) => `${St().fmtNum(r.value, 1)}${r.unit ? " " + r.unit : ""}`;
     const note = (r) => `${St().shortDate(r.date)} \u00B7 ${fmtV(r)}`;
     if (!newest.length) {
-      return { label, icon, points: [], delta: null, current: null, currentDate: null, empty: `No ${type.toLowerCase()} readings yet.` };
+      return { label, icon, points: [], delta: null, current: null, currentDate: null, empty: tr("views1.dashboard.bodyMeas.empty", { type: label.toLocaleLowerCase((I() && I().getLocale()) || undefined) }) };
     }
     const points = newest.slice().reverse().map((r) => ({ value: r.value, note: note(r) }));
     let delta = null;
@@ -189,13 +216,17 @@
 
     const greeting = document.getElementById("dashGreeting");
     const h = new Date().getHours();
-    const greet = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+    const greet = h < 12 ? tr("views1.dashboard.greeting.morning") : h < 18 ? tr("views1.dashboard.greeting.afternoon") : tr("views1.dashboard.greeting.evening");
     const hasData = yStats.workouts > 0;
+    const activeDays = tr("views1.activeDays", { count: Number(yStats.days), n: St().fmtNum(yStats.days) });
+    const caloriesTxt = yStats.workouts
+      ? tr("views1.dashboard.greeting.caloriesBurned", { kcal: St().fmtNum(yStats.calories) })
+      : tr("views1.dashboard.greeting.noCalories");
     greeting.innerHTML = `
-      <h2>${greet} 👋</h2>
+      <h2>${esc(greet)} 👋</h2>
       <p>${hasData
-        ? `You've logged <strong>${St().fmtNum(yStats.days)} active days</strong> in ${year} — ${yStats.workouts ? yStats.calories.toLocaleString() + " kcal burned" : "no calories yet"} so far.`
-        : `No workouts recorded in ${year} yet. Start by adding your first one.`}</p>`;
+        ? tr("views1.dashboard.greeting.logged", { activeDays, year, calories: caloriesTxt })
+        : esc(tr("views1.dashboard.greeting.noData", { year }))}</p>`;
 
     const grid = document.getElementById("dashGrid");
     const parts = [];
@@ -220,33 +251,33 @@
 
     parts.push(`<div class="dash-stats${hasPrev ? "" : " cols-3"}">
       ${statCard({
-        title: year + " totals", icon: "trophy", cls: "",
+        title: tr("views1.dashboard.totals.title", { year }), icon: "trophy", cls: "",
         rows: [
-          { label: "Active days", value: St().fmtNum(yStats.days), tip: "Distinct calendar dates with a workout this year. One day counts once, no matter how many exercises or types it holds." },
-          { label: "Avg session duration", value: avgDur ? St().fmtDuration(Math.round(avgDur.minutes / avgDur.days)) : "—", tip: "Average time spent training per active training day during the selected year." },
-          { label: "Duration", value: yStats.duration ? St().fmtDuration(yStats.duration) : "—" },
-          { label: "Avg active days / month", value: St().fmtNum(yStats.days / 12, 1) },
-          { label: "Best month", value: best ? best.label + " (" + St().fmtNum(best.days) + "d)" : "—" },
-                    { label: "Rest days", value: St().fmtNum(yearRec.restDays), tip: `Valid rest days in ${year}.` },
-          { label: "Missed days", value: St().fmtNum(yearRec.missedDays), tip: `Completed days in ${year} with no workout or rest. Today never counts as missed.` },
+          { label: tr("views1.dashboard.activeDays"), value: St().fmtNum(yStats.days), tip: tr("views1.dashboard.totals.activeDaysTip") },
+          { label: tr("views1.dashboard.avgSession"), value: avgDur ? St().fmtDuration(Math.round(avgDur.minutes / avgDur.days)) : "—", tip: tr("views1.dashboard.totals.avgSessionTip") },
+          { label: tr("views1.dashboard.duration"), value: yStats.duration ? St().fmtDuration(yStats.duration) : "—" },
+          { label: tr("views1.dashboard.avgActiveDaysMonth"), value: St().fmtNum(yStats.days / 12, 1) },
+          { label: tr("views1.dashboard.bestMonth"), value: best ? tr("views1.dashboard.bestMonthValue", { month: best.label, days: St().fmtNum(best.days) }) : "—" },
+          { label: tr("views1.dashboard.restDays"), value: St().fmtNum(yearRec.restDays), tip: tr("views1.dashboard.totals.restDaysTip", { year }) },
+          { label: tr("views1.dashboard.missedDays"), value: St().fmtNum(yearRec.missedDays), tip: tr("views1.dashboard.totals.missedDaysTip", { year }) },
         ]
       })}
       ${statCard({
-        title: "Streaks", icon: "flame", cls: "",
+        title: tr("views1.dashboard.streaks.title"), icon: "flame", cls: "",
         rows: [
-          { label: "Current streak", value: streak ? streak + " days" : "0 days", emoji: streak ? "🔥" : "", tip: "Consecutive training days up to today. The streak stays alive when today has no workout yet." },
-          { label: "Longest streak", value: longest ? longest + " days" : "—", tip: "Longest run of consecutive training days in your whole history." },
-          { label: "Consistency rate", value: (yStats.days || yearRec.restDays) && consistency ? consistency.pct + "%" : "—", tip: "Percentage of elapsed weeks in the selected year with at least one workout or valid rest day." },
-          { label: "Frequency (YTD)", value: freq != null ? freq + "% of days" : "—", tip: "Share of elapsed days this year with training or planned recovery: activity days (workout + rest) divided by elapsed days." }
+          { label: tr("views1.dashboard.currentStreak"), value: streak ? daysText(streak) : daysText(0), emoji: streak ? "🔥" : "", tip: tr("views1.dashboard.streaks.currentTip") },
+          { label: tr("views1.dashboard.longestStreak"), value: longest ? daysText(longest) : "—", tip: tr("views1.dashboard.streaks.longestTip") },
+          { label: tr("views1.dashboard.consistencyRate"), value: (yStats.days || yearRec.restDays) && consistency ? fmtPctInt(consistency.pct) : "—", tip: tr("views1.dashboard.streaks.consistencyTip") },
+          { label: tr("views1.dashboard.frequency"), value: freq != null ? tr("views1.dashboard.pctOfDays", { pct: fmtPctInt(freq) }) : "—", tip: tr("views1.dashboard.streaks.frequencyTip") }
         ]
       })}
       ${hasPrev ? statCard({
-        title: year + " vs " + prevYear, icon: "activity", cls: "",
+        title: tr("views1.dashboard.yearVs", { year, prevYear }), icon: "activity", cls: "",
         rows: [
-          { label: "Active days", value: St().fmtNum(yStats.days) + " vs " + St().fmtNum(prev.days), delta: cmpDelta },
-          { label: "Calories", value: St().fmtNum(yStats.calories) + " vs " + St().fmtNum(prev.calories), delta: yStats.calories - prev.calories },
-          { label: "Duration", value: (yStats.duration ? St().fmtDuration(yStats.duration) : "—") + " vs " + (prev.duration ? St().fmtDuration(prev.duration) : "—") },
-          { label: "Longest streak", value: yStats.longestStreak + " vs " + prev.longestStreak },
+          { label: tr("views1.dashboard.activeDays"), value: tr("views1.dashboard.compareValue", { a: St().fmtNum(yStats.days), b: St().fmtNum(prev.days) }), delta: cmpDelta },
+          { label: tr("views1.dashboard.calories"), value: tr("views1.dashboard.compareValue", { a: St().fmtNum(yStats.calories), b: St().fmtNum(prev.calories) }), delta: yStats.calories - prev.calories },
+          { label: tr("views1.dashboard.duration"), value: tr("views1.dashboard.compareValue", { a: yStats.duration ? St().fmtDuration(yStats.duration) : "—", b: prev.duration ? St().fmtDuration(prev.duration) : "—" }) },
+          { label: tr("views1.dashboard.longestStreak"), value: tr("views1.dashboard.compareValue", { a: St().fmtNum(yStats.longestStreak), b: St().fmtNum(prev.longestStreak) }) },
         ]
       }) : ""}
       ${goalsCardHTML()}
@@ -256,7 +287,7 @@
     // "This week" is scoped to the selected year, matching "This month".
     const yearWk = all.filter((w) => St().yearOf(w.date) === year);
     const wk = St().weeklyStats(yearWk, today, weekStartsOn);
-    const weekEndLabel = weekStartsOn === "sunday" ? "Saturday" : "Sunday";
+    const weekEndLabel = (I() && I().weekdayLong) ? I().weekdayLong(weekStartsOn === "sunday" ? 6 : 0) : (weekStartsOn === "sunday" ? "Saturday" : "Sunday");
     // Longest run of consecutive workout days inside each week window.
     const wkStreak = (start, end) => St().longestStreakInSet(new Set(yearWk.filter((w) => w.date >= start && w.date <= end).map((w) => w.date)));
     const wkStreaks = {
@@ -285,25 +316,26 @@
       prev: bestDayOf(all.filter((w) => St().yearOf(w.date) === prevMonthYear && St().monthOf(w.date) === prevMonthNum))
     };
 
-        parts.push(`<div class="dash-compare">
+        const monthName = (I() && I().monthLong) ? I().monthLong(month - 1) : St().MONTHS_LONG[month - 1];
+    parts.push(`<div class="dash-compare">
       ${periodCard({
-        title: "This week",
-        sub: St().shortDate(wk.start) + " – " + St().shortDate(wk.end) + " · ends " + weekEndLabel,
+        title: tr("views1.dashboard.thisWeek"),
+        sub: tr("views1.dashboard.period.weekSub", { start: St().shortDate(wk.start), end: St().shortDate(wk.end), day: weekEndLabel }),
         value: wk.cur.days,
         pct: St().pctVsPrev(wk.cur.days, wk.prev.days),
-        vs: "last week",
+        vs: tr("views1.dashboard.vs.lastWeek"),
         period: "week",
         cur: periodMetrics(wk.cur, { daysInPeriod: 7, bestStreak: wkStreaks.cur, bestDay: wkBest.cur, currentStreak: wkStreaks.cur }),
-        streakLabel: "Week streak",
+        streakLabel: tr("views1.dashboard.weekStreak"),
         missedStreak: missedNow.streak,
         prev: periodMetrics(wk.prev, { daysInPeriod: 7, bestStreak: wkStreaks.prev, bestDay: wkBest.prev })
       })}
       ${periodCard({
-        title: "This month",
-        sub: St().MONTHS_LONG[month - 1] + " " + year,
+        title: tr("views1.dashboard.thisMonth"),
+        sub: monthName + " " + year,
         value: mStats.days,
         pct: St().pctVsPrev(mStats.days, prevMonth.days),
-        vs: "last month",
+        vs: tr("views1.dashboard.vs.lastMonth"),
         period: "month",
         cur: periodMetrics(mStats, { daysInPeriod: curDaysInPeriod, bestDay: moBest.cur, currentStreak: streak }),
         missedStreak: missedNow.streak,
@@ -319,17 +351,17 @@
     parts.push(`
       <div class="dash-charts">
         <div class="card dash-month">
-          <div class="card-title"><h3>${St().MONTHS_LONG[month - 1]} ${year}</h3><button class="btn btn-ghost btn-sm" data-action="openmonth" data-month="${month}">Open in Calendar</button></div>
-          <div class="weekdays">${St().weekdayLabels(weekStartsOn).map((d) => `<span>${d}</span>`).join("")}</div>
+          <div class="card-title"><h3>${esc(monthName)} ${esc(String(year))}</h3><button class="btn btn-ghost btn-sm" data-action="openmonth" data-month="${month}">${esc(tr("views1.dashboard.openInCalendar"))}</button></div>
+          <div class="weekdays">${St().weekdayLabels(weekStartsOn).map((d) => `<span>${esc(d)}</span>`).join("")}</div>
           <div class="days-grid" id="dashMonthGrid">${UI().monthCellsHTML(year, month, { linkDays: true })}</div>
         </div>
         <div class="card">
-          <div class="card-title"><h3>Body Measurements</h3><span class="sub">${esc(bodyMeas.sub)}</span></div>
+          <div class="card-title"><h3>${esc(tr("views1.dashboard.bodyMeas.title"))}</h3><span class="sub">${esc(bodyMeas.sub)}</span></div>
           <div class="meas-summary">
             ${bodyMeas.rows.map((r) => `<div class="meas-sum">
               <span class="ms-label">${r.icon} ${esc(r.label)}</span>
               <span class="ms-value">${r.current ? esc(r.current) : "—"}</span>
-              <span class="ms-foot">${r.delta != null ? `<span class="delta flat">${esc(r.delta)}</span>` : ""}<span class="ms-date">${r.currentDate ? esc(r.currentDate) : "no readings"}</span></span>
+              <span class="ms-foot">${r.delta != null ? `<span class="delta flat">${esc(r.delta)}</span>` : ""}<span class="ms-date">${r.currentDate ? esc(r.currentDate) : esc(tr("views1.dashboard.bodyMeas.noReadings"))}</span></span>
             </div>`).join("")}
           </div>
           <div class="chart-wrap" id="dashBodyMeas"></div>
@@ -340,8 +372,8 @@
     const recent = recentDays(all, 3);
     parts.push(`
       <div class="card big-card">
-        <div class="card-title"><h3>Recent activity</h3><span class="sub">last 3 days</span></div>
-        <div id="dashRecent">${recent.length ? recentRows(recent) : `<div class="chart-empty">No workouts yet.</div>`}</div>
+        <div class="card-title"><h3>${esc(tr("views1.dashboard.recent.title"))}</h3><span class="sub">${esc(tr("views1.dashboard.recent.sub"))}</span></div>
+        <div id="dashRecent">${recent.length ? recentRows(recent) : `<div class="chart-empty">${esc(tr("views1.dashboard.recent.empty"))}</div>`}</div>
       </div>`);
 
     grid.innerHTML = parts.join("");
@@ -377,7 +409,7 @@
 
   /** Label of the nth quick-add measurement row: "Measurement", "Measurement 2", … */
   function qaMeasRowLabel(index) {
-    return index === 0 ? "Measurement" : "Measurement " + (index + 1);
+    return index === 0 ? tr("views1.quick.measurement") : tr("views1.quick.measurementN", { n: index + 1 });
   }
 
   /** Keep the submit button plural in sync with the number of measurement rows. */
@@ -385,7 +417,7 @@
     const submit = document.querySelector('#quickMeasForm button[type="submit"]');
     const count = rowsEl ? rowsEl.children.length : 1;
     if (submit && submit.lastChild && submit.lastChild.nodeType === 3) {
-      submit.lastChild.textContent = " Add measurement" + (count > 1 ? "s" : "");
+      submit.lastChild.textContent = tr("views1.quick.addMeasurementBtn", { count });
     }
   }
 
@@ -393,17 +425,20 @@
    *  Remaining quota never overrides the missed-streak block. */
   function quickRestInfoHTML() {
     const R = window.Focus && window.Focus.Recovery;
-    if (!R) return "Rest days pause training without breaking consistency.";
+    const fallback = () => tr("views1.quick.restInfo.fallback");
+    if (!R) return fallback();
     try {
       const today = St().todayISO();
       const ctx = Store().recoveryCtx ? Store().recoveryCtx() : null;
-      if (!ctx) return "Rest days pause training without breaking consistency.";
+      if (!ctx) return fallback();
       const verdict = R.canRegisterRest(today, ctx);
-      if (verdict.ok) return `Allowance: ${verdict.used} of ${verdict.limit} rest days used · ${verdict.remaining + 1} available for today.`;
-      if (verdict.code === "WEEKLY_LIMIT_REACHED") return `Weekly rest limit reached — ${verdict.used} of ${verdict.limit} used. Change it in Settings › Recovery.`;
+      if (verdict.ok) return tr("views1.quick.restInfo.allowance", {
+        used: St().fmtNum(verdict.used), limit: St().fmtNum(verdict.limit), available: St().fmtNum(verdict.remaining + 1)
+      });
+      if (verdict.code === "WEEKLY_LIMIT_REACHED") return tr("views1.quick.restInfo.weeklyLimit", { used: St().fmtNum(verdict.used), limit: St().fmtNum(verdict.limit) });
       return verdict.message;
     } catch (e) {
-      return "Rest days pause training without breaking consistency.";
+      return fallback();
     }
   }
 
@@ -411,25 +446,25 @@
    *  The date is shared above the rows, so every row defaults to it. */
   function quickMeasRowHTML(index, selectedType) {
     const types = measurementTypes();
-    const opts = types.map((t) => `<option value="${esc(t)}" ${t === selectedType ? "selected" : ""}>${t}</option>`).join("");
+    const opts = types.map((t) => `<option value="${esc(t)}" ${t === selectedType ? "selected" : ""}>${esc(measLabel(t))}</option>`).join("");
     const id = "qm" + (index === 0 ? "" : index + 1);
     return `<div class="qa-meas-row" data-qa-row="${index}">
       <div class="field">
-        <label for="${id}Type">${qaMeasRowLabel(index)}</label>
+        <label for="${id}Type">${esc(qaMeasRowLabel(index))}</label>
         <select class="select qm-type" id="${id}Type">${opts}
-          <option value="__custom__">➕ Custom…</option>
+          <option value="__custom__">➕ ${esc(tr("views1.quick.customOption"))}</option>
         </select>
-        <input class="input qm-custom" id="${id}CustomType" type="text" placeholder="Custom type" style="margin-top:8px;display:none">
+        <input class="input qm-custom" id="${id}CustomType" type="text" placeholder="${esc(tr("views1.quick.customTypePlaceholder"))}" style="margin-top:8px;display:none">
       </div>
       <div class="field">
-        <label for="${id}Value">Value</label>
-        <input class="input qm-value" id="${id}Value" type="number" step="any" min="0" placeholder="e.g. 149.2">
+        <label for="${id}Value">${esc(tr("views1.quick.value"))}</label>
+        <input class="input qm-value" id="${id}Value" type="number" step="any" min="0" placeholder="${esc(tr("views1.quick.valuePlaceholder"))}">
       </div>
       <div class="field">
-        <label for="${id}Unit">Unit</label>
+        <label for="${id}Unit">${esc(tr("views1.quick.unit"))}</label>
         <select class="select qm-unit" id="${id}Unit">${unitOptsHTML(unitDefault(selectedType))}</select>
       </div>
-      <button type="button" class="mini-btn danger qa-meas-remove" data-action="remove-meas-row" aria-label="Remove this measurement" title="Remove this measurement">✕</button>
+      <button type="button" class="mini-btn danger qa-meas-remove" data-action="remove-meas-row" aria-label="${esc(tr("views1.quick.removeMeasurement"))}" title="${esc(tr("views1.quick.removeMeasurement"))}">✕</button>
     </div>`;
   }
 
@@ -440,71 +475,71 @@
     return `
       <div class="card quick-add big-card">
         <div class="card-title">
-          <h3>⚡ Quick add</h3>
-          <div class="seg" role="group" aria-label="Quick add type">
-            <button type="button" class="seg-btn ${mode === "rest" ? "is-active" : ""}" data-qamode="rest">🛌 Rest</button>
-            <button type="button" class="seg-btn ${mode === "workout" ? "is-active" : ""}" data-qamode="workout">💪 Workout</button>
-            <button type="button" class="seg-btn ${mode === "measurement" ? "is-active" : ""}" data-qamode="measurement">📏 Measurement</button>
+          <h3>⚡ ${esc(tr("views1.quick.title"))}</h3>
+          <div class="seg" role="group" aria-label="${esc(tr("views1.quick.typeAria"))}">
+            <button type="button" class="seg-btn ${mode === "rest" ? "is-active" : ""}" data-qamode="rest">🛌 ${esc(tr("views1.quick.rest"))}</button>
+            <button type="button" class="seg-btn ${mode === "workout" ? "is-active" : ""}" data-qamode="workout">💪 ${esc(tr("views1.quick.workout"))}</button>
+            <button type="button" class="seg-btn ${mode === "measurement" ? "is-active" : ""}" data-qamode="measurement">📏 ${esc(tr("views1.quick.measurementTab"))}</button>
           </div>
         </div>
         <form id="quickRestForm" ${mode === "rest" ? "" : "hidden"}>
           <div class="form-grid">
             <div class="field">
-              <label for="qaRestDate">Date</label>
+              <label for="qaRestDate">${esc(tr("views1.quick.date"))}</label>
               <input class="input" id="qaRestDate" name="date" type="date" max="${St().todayISO()}" value="${St().todayISO()}">
             </div>
             <div class="field">
-              <label for="qaRestNotes">Notes</label>
-              <input class="input" id="qaRestNotes" name="notes" type="text" maxlength="500" placeholder="Optional — e.g. recovery walk day">
+              <label for="qaRestNotes">${esc(tr("views1.quick.notes"))}</label>
+              <input class="input" id="qaRestNotes" name="notes" type="text" maxlength="500" placeholder="${esc(tr("views1.quick.restNotesPlaceholder"))}">
             </div>
           </div>
           <p class="modal-sub" id="qaRestInfo">${restInfo}</p>
           <div class="quick-actions">
-            <button type="submit" class="btn btn-primary">${ICONS.plus} Add rest day</button>
+            <button type="submit" class="btn btn-primary">${ICONS.plus} ${esc(tr("views1.quick.addRestDay"))}</button>
           </div>
         </form>
         <form id="quickAddForm" ${mode === "workout" ? "" : "hidden"}>
           <div class="form-grid">
             <div class="field">
-              <label for="qaDate">Date</label>
+              <label for="qaDate">${esc(tr("views1.quick.date"))}</label>
               <input class="input" id="qaDate" name="date" type="date" max="${St().todayISO()}" value="${St().todayISO()}">
             </div>
             <div class="field" style="grid-column:1/-1">
-              <label for="qaPickerToggle">Type</label>
+              <label for="qaPickerToggle">${esc(tr("views1.quick.type"))}</label>
               ${typePickerHTML("qa", [])}
               <input type="hidden" id="qaType" name="type" value="">
             </div>
             <div class="field">
-              <label for="qaDuration">Duration (min)</label>
-              <input class="input" id="qaDuration" name="duration" type="number" min="0" step="1" placeholder="e.g. 45">
+              <label for="qaDuration">${esc(tr("views1.quick.duration"))}</label>
+              <input class="input" id="qaDuration" name="duration" type="number" min="0" step="1" placeholder="${esc(tr("views1.quick.durationPlaceholder"))}">
             </div>
             <div class="field">
-              <label for="qaCalories">Calories</label>
+              <label for="qaCalories">${esc(tr("views1.quick.calories"))}</label>
               <div style="display:flex;gap:8px;align-items:stretch">
-                <input class="input" id="qaCalories" name="calories" type="number" min="0" step="1" placeholder="e.g. 420" style="flex:1;min-width:0">
-                <button type="button" class="mini-btn" data-action="toggle-qa-notes" title="Add notes" aria-label="Add notes" style="flex:0 0 auto;width:auto;white-space:nowrap;padding:0 12px;height:auto;align-self:stretch;font-size:13px;font-weight:600;gap:6px">Notes 📝</button>
+                <input class="input" id="qaCalories" name="calories" type="number" min="0" step="1" placeholder="${esc(tr("views1.quick.caloriesPlaceholder"))}" style="flex:1;min-width:0">
+                <button type="button" class="mini-btn" data-action="toggle-qa-notes" title="${esc(tr("views1.quick.addNotes"))}" aria-label="${esc(tr("views1.quick.addNotes"))}" style="flex:0 0 auto;width:auto;white-space:nowrap;padding:0 12px;height:auto;align-self:stretch;font-size:13px;font-weight:600;gap:6px">${esc(tr("views1.quick.notesBtn"))}</button>
               </div>
             </div>
             <div class="field" id="qaNotesWrap" hidden style="grid-column:1/-1">
-              <label for="qaNotes">Notes</label>
-              <input class="input" id="qaNotes" name="notes" type="text" maxlength="500" placeholder="Optional — how did it feel?">
+              <label for="qaNotes">${esc(tr("views1.quick.notes"))}</label>
+              <input class="input" id="qaNotes" name="notes" type="text" maxlength="500" placeholder="${esc(tr("views1.quick.workoutNotesPlaceholder"))}">
             </div>
           </div>
           <div class="quick-actions">
-            <button type="submit" class="btn btn-primary">${ICONS.plus} Add workout</button>
+            <button type="submit" class="btn btn-primary">${ICONS.plus} ${esc(tr("views1.quick.addWorkout"))}</button>
           </div>
         </form>
         <form id="quickMeasForm" ${mode === "measurement" ? "" : "hidden"}>
           <div class="field">
-            <label for="qmDate">Date</label>
+            <label for="qmDate">${esc(tr("views1.quick.date"))}</label>
             <input class="input" id="qmDate" name="date" type="date" max="${St().todayISO()}" value="${St().todayISO()}">
           </div>
           <div class="qa-meas-rows" id="qaMeasRows">
             ${measTypes.map((t, i) => quickMeasRowHTML(i, t)).join("")}
           </div>
           <div class="quick-actions">
-            <button type="button" class="btn btn-ghost" data-action="add-meas-row">${ICONS.plus} Add another</button>
-            <button type="submit" class="btn btn-primary">${ICONS.plus} Add measurement${measTypes.length > 1 ? "s" : ""}</button>
+            <button type="button" class="btn btn-ghost" data-action="add-meas-row">${ICONS.plus} ${esc(tr("views1.quick.addAnother"))}</button>
+            <button type="submit" class="btn btn-primary">${ICONS.plus}${esc(tr("views1.quick.addMeasurementBtn", { count: measTypes.length }))}</button>
           </div>
         </form>
       </div>`;
@@ -519,7 +554,7 @@
         </div>
         ${rows.map((r) => `
           <div class="stat-row">
-            <span class="l">${r.emoji || ""} ${esc(r.label)}${r.tip ? ` <button type="button" class="info-btn" data-stat-tip data-stat-title="${esc(r.label)}" data-stat-text="${esc(r.tip)}" aria-label="About ${esc(r.label)}">${ICONS.info}</button>` : ""}</span>
+            <span class="l">${r.emoji || ""} ${esc(r.label)}${r.tip ? ` <button type="button" class="info-btn" data-stat-tip data-stat-title="${esc(r.label)}" data-stat-text="${esc(r.tip)}" aria-label="${esc(tr("views1.info.about", { label: r.label }))}">${ICONS.info}</button>` : ""}</span>
             <span class="v">${esc(r.value)} ${r.delta != null ? deltaPill(r.delta) : ""}</span>
           </div>`).join("")}
       </div>`;
@@ -532,7 +567,7 @@
   function bindStatTips(root) {
     let hoverOpen = false;
     root.querySelectorAll("[data-stat-tip]").forEach((btn) => {
-      const html = `<b>${esc(btn.dataset.statTitle || "About this metric")}</b><p>${esc(btn.dataset.statText || "")}</p>`;
+      const html = `<b>${esc(btn.dataset.statTitle || tr("views1.info.aboutMetric"))}</b><p>${esc(btn.dataset.statText || "")}</p>`;
       btn.addEventListener("click", (e) => { e.stopPropagation(); hoverOpen = false; UI().openInfoPop(btn, html); });
       btn.addEventListener("mouseenter", () => { hoverOpen = true; UI().openInfoPop(btn, html); });
       btn.addEventListener("mouseleave", () => { if (hoverOpen) { UI().closeInfoPopover(); hoverOpen = false; } });
@@ -557,7 +592,7 @@
   function periodCard({ title, sub, value, pct, vs, period, cur, prev, streakLabel, missedStreak }) {
     // Hover tip (revealed after 2s on a pill): the previous period's actual value.
     const tip = prev.days
-      ? { label: "Last " + period + ":", value: St().fmtNum(prev.days) + (prev.days === 1 ? " active day" : " active days") }
+      ? { label: tr("views1.dashboard.last." + period), value: activeDaysPhrase(prev.days) }
       : null;
     return `
       <div class="card period-card">
@@ -567,19 +602,19 @@
         </div>
         <div class="period-body">
           <div class="period-hero">
-            <div class="period-value">${St().fmtNum(value)}<span>${value === 1 ? "active day" : "active days"}</span></div>
+            <div class="period-value">${St().fmtNum(value)}<span>${esc(tr("views1.activeDaysWord", { count: Number(value) }))}</span></div>
             ${pctPill(pct, vs, tip)}
           </div>
           <div class="stat-mini-grid">
-            ${metricTile("Missed days streak", missedStreak != null ? missedStreak : cur.missedStreak, null, (v) => v + " days", period, "", { emptyWhenZero: false, tip: "Consecutive completed days classified as Missed since the most recent workout. Only a workout resets it; rest days do not count as missed." })}
-            ${metricTile("Calories", cur.calories, prev.calories, (v) => St().fmtNum(v), period, "kcal")}
-            ${metricTile("Duration", cur.duration, prev.duration, (v) => St().fmtDuration(v), period)}
-            ${metricTile("Avg kcal / active day", cur.avgCal, prev.avgCal, (v) => St().fmtNum(v), period, "kcal")}
-            ${metricTile("Avg time / active day", cur.avgDur, prev.avgDur, (v) => St().fmtDuration(v), period)}
-            ${metricTile("Calories / day", cur.calPerDay, prev.calPerDay, (v) => St().fmtNum(v), period, "kcal")}
-            ${metricTile(streakLabel || "Current streak", cur.curStreak, null, (v) => v + " days", period, "", { emptyWhenZero: false })}
+            ${metricTile(tr("views1.dashboard.missedDaysStreak"), missedStreak != null ? missedStreak : cur.missedStreak, null, (v) => daysText(v), period, "", { emptyWhenZero: false, tip: tr("views1.dashboard.missedDaysStreakTip") })}
+            ${metricTile(tr("views1.dashboard.calories"), cur.calories, prev.calories, (v) => St().fmtNum(v), period, "kcal")}
+            ${metricTile(tr("views1.dashboard.duration"), cur.duration, prev.duration, (v) => St().fmtDuration(v), period)}
+            ${metricTile(tr("views1.dashboard.avgKcalActiveDay"), cur.avgCal, prev.avgCal, (v) => St().fmtNum(v), period, "kcal")}
+            ${metricTile(tr("views1.dashboard.avgTimeActiveDay"), cur.avgDur, prev.avgDur, (v) => St().fmtDuration(v), period)}
+            ${metricTile(tr("views1.dashboard.caloriesPerDay"), cur.calPerDay, prev.calPerDay, (v) => St().fmtNum(v), period, "kcal")}
+            ${metricTile(streakLabel || tr("views1.dashboard.currentStreak"), cur.curStreak, null, (v) => daysText(v), period, "", { emptyWhenZero: false })}
             ${bestDayTile(cur.bestDay, prev.bestDay, period)}
-            ${metricTile("Best streak", cur.bestStreak, prev.bestStreak, (v) => v + " days", period)}
+            ${metricTile(tr("views1.dashboard.bestStreak"), cur.bestStreak, prev.bestStreak, (v) => daysText(v), period)}
           </div>
         </div>
       </div>`;
@@ -624,7 +659,7 @@
     // Zero stays visible only when the caller says it is a real value.
     if (cur == null || (cur <= 0 && !hasPrev && o.emptyWhenZero !== false)) return `<div class="stat-mini"><div class="l">${esc(label)}</div><div class="v">—</div></div>`;
     const val = cur > 0 ? fmt(cur) : (o.emptyWhenZero === false ? fmt(cur) : "0");
-    const tip = hasPrev ? { label: "Last " + period + ":", value: fmt(prev) + (unit ? " " + unit : "") } : null;
+    const tip = hasPrev ? { label: tr("views1.dashboard.last." + period), value: fmt(prev) + (unit ? " " + unit : "") } : null;
     const pill = hasPrev ? pctPill(St().pctVsPrev(cur > 0 ? cur : 0, prev), "", tip, o.lowerIsBetter) : "";
     const title = o.tip ? ` title="${esc(o.tip)}"` : "";
     return `<div class="stat-mini"${title}><div class="l">${esc(label)}</div><div class="v">${val} ${pill}</div></div>`;
@@ -633,30 +668,36 @@
   /** Best-day tile: shows only the best day's date; the kcal metrics of both periods
    *  appear on the % pill's hover tooltip vs the previous period's best day. */
   function bestDayTile(cur, prev, period) {
-    if (!cur) return `<div class="stat-mini"><div class="l">Best day</div><div class="v">—</div></div>`;
+    const bestLabel = tr("views1.dashboard.bestDay");
+    if (!cur) return `<div class="stat-mini"><div class="l">${esc(bestLabel)}</div><div class="v">—</div></div>`;
     const val = esc(St().shortDate(cur.date));
     let pill = "";
     if (prev) {
       const tip = {
-        label: "This " + period + ":",
-        value: esc(St().shortDate(cur.date)) + " · " + St().fmtNum(cur.calories) + " kcal · last " + period + ": " + esc(St().shortDate(prev.date)) + " · " + St().fmtNum(prev.calories) + " kcal"
+        label: tr("views1.dashboard.this." + period),
+        value: tr("views1.dashboard.bestDayTip", {
+          thisLabel: tr("views1.dashboard.this." + period), lastLabel: tr("views1.dashboard.lastInline." + period),
+          curDate: St().shortDate(cur.date), curKcal: St().fmtNum(cur.calories),
+          prevDate: St().shortDate(prev.date), prevKcal: St().fmtNum(prev.calories)
+        })
       };
       pill = pctPill(St().pctVsPrev(cur.calories, prev.calories), "", tip);
     }
-    return `<div class="stat-mini"><div class="l">Best day</div><div class="v">${val} ${pill}</div></div>`;
+    return `<div class="stat-mini"><div class="l">${esc(bestLabel)}</div><div class="v">${val} ${pill}</div></div>`;
   }
 
   /** Delta pill in the "2026 vs 2025" style — signed percentage, optional period label, and an optional hover tip revealing the previous period's actual value. With lowerIsBetter, colors flip so a decrease reads green (e.g. rest days). */
   function pctPill(pct, vs, tip, lowerIsBetter) {
-    const suffix = vs ? " vs " + vs : "";
+    const suffix = vs ? " " + tr("views1.dashboard.vsLabel", { label: vs }) : "";
     const attrs = tip ? ` data-prev="${esc(tip.value)}" data-prev-label="${esc(tip.label)}"` : "";
-    if (pct === 0) return `<span class="delta flat"${attrs}>±0%${suffix}</span>`;
+    const pctSuffix = tr("views1.percentSuffix");
+    if (pct === 0) return `<span class="delta flat"${attrs}>±0${esc(pctSuffix)}${esc(suffix)}</span>`;
     const up = pct > 0;
     // Base class follows the raw direction; with lowerIsBetter the good-down /
     // bad-up marker overrides its colors (a falling rest streak reads green).
     const cls = up ? "up" : "down";
     const inv = lowerIsBetter ? (up ? " bad-up" : " good-down") : "";
-    return `<span class="delta ${cls}${inv}"${attrs}>${up ? "▲" : "▼"} ${St().fmtDelta(pct)}%${suffix}</span>`;
+    return `<span class="delta ${cls}${inv}"${attrs}>${up ? "▲" : "▼"} ${St().fmtDelta(pct)}${esc(pctSuffix)}${esc(suffix)}</span>`;
   }
 
   /* --- hover-to-reveal: previous period's value after a 0.3s hover on a pill --- */
@@ -707,11 +748,14 @@
       const limit = R.getPolicyForWeek(today, ctx.recovery, ctx.weekStartsOn);
       const used = R.getWeeklyRestUsed(ctx.restSet, R.weekIdOf(today, ctx.weekStartsOn), ctx.weekStartsOn);
       const remaining = Math.max(0, limit - used);
+      const tip = limit === 0
+        ? tr("views1.dashboard.restRow.tipDisabled", { limit: St().fmtNum(limit), remaining: St().fmtNum(remaining) })
+        : tr("views1.dashboard.restRow.tip", { limit: St().fmtNum(limit), remaining: St().fmtNum(remaining) });
       return {
-        label: "Rest days (this week)",
+        label: tr("views1.dashboard.restRow.label"),
         value: `${St().fmtNum(used)} / ${St().fmtNum(limit)}`,
         emoji: "🛌",
-        tip: `Planned rest days used this week of ${limit} allowed · ${remaining} remaining. Unused days are fine — this is an allowance, not a requirement.${limit === 0 ? " Rest days are disabled (limit 0)." : ""}`
+        tip
       };
     } catch (e) { return null; }
   }
@@ -722,8 +766,8 @@
     const has = g.calPerDay != null || g.durPerDay != null || g.workoutsPerWeek != null;
     if (!has && !weeklyRestRow()) {
       return statCard({
-        title: "Goals", icon: "target", cls: "",
-        rows: [{ label: "No goals set — add them in Settings", value: "🎯", emoji: "" }]
+        title: tr("views1.dashboard.goals.title"), icon: "target", cls: "",
+        rows: [{ label: tr("views1.dashboard.goals.empty"), value: "🎯", emoji: "" }]
       });
     }
     const today = St().todayISO();
@@ -743,11 +787,11 @@
     // Shown even when no training goals are set.
     const restRow = weeklyRestRow();
     return statCard({
-      title: "Goals", icon: "target", cls: "",
+      title: tr("views1.dashboard.goals.title"), icon: "target", cls: "",
       rows: [
-        row("Calories (today)", "🔥", cal, g.calPerDay, "kcal", !!(hits && hits.calHit)),
-        row("Duration (today)", "⏱️", dur, g.durPerDay, "min", !!(hits && hits.timeHit)),
-        row("Active days (this week)", "🎯", wk, g.workoutsPerWeek, "", wk >= g.workoutsPerWeek),
+        row(tr("views1.dashboard.goals.caloriesToday"), "🔥", cal, g.calPerDay, "kcal", !!(hits && hits.calHit)),
+        row(tr("views1.dashboard.goals.durationToday"), "⏱️", dur, g.durPerDay, "min", !!(hits && hits.timeHit)),
+        row(tr("views1.dashboard.goals.activeDaysWeek"), "🎯", wk, g.workoutsPerWeek, "", wk >= g.workoutsPerWeek),
         restRow
       ].filter(Boolean)
     });
@@ -795,12 +839,12 @@
   function recentRows(list) {
     return list.map((w) => {
       return `
-        <div class="wk-row" data-day="${w.date}" data-calinfo="1" role="button" tabindex="0" title="Open ${w.date}">
+        <div class="wk-row" data-day="${w.date}" data-calinfo="1" role="button" tabindex="0" title="${esc(tr("views1.calendar.openDayTitle", { date: w.date, suffix: "" }))}">
           <div class="wk-date"><b>${St().shortDate(w.date)}</b><span>${St().weekdayName(w.date)}</span></div>
           <span class="type-badges">${typeBadgesHTML(w.type)}</span>
           <div class="wk-meta">
             ${w.calories != null ? `<div class="m"><b>${St().fmtNum(w.calories)}</b><span>kcal</span></div>` : ""}
-            ${w.duration != null ? `<div class="m"><b>${w.duration}</b><span>min</span></div>` : ""}
+            ${w.duration != null ? `<div class="m"><b>${St().fmtNum(w.duration)}</b><span>min</span></div>` : ""}
           </div>
         </div>`;
     }).join("");

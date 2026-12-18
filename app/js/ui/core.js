@@ -14,6 +14,12 @@
   "use strict";
   const Store = () => window.Focus.Store;
   const St = () => window.Focus.Stats;
+  const I = () => window.Focus && window.Focus.I18n;
+  const t = (key, params) => {
+    const tr = I();
+    return tr ? tr.t(key, params) : key;
+  };
+  const locale = () => (I() ? I().locale() : "en-US");
 
   /* ---------------- shared state ---------------- */
 
@@ -83,8 +89,16 @@
    *  decimal (or "<0.1%" when even that would round to zero). */
   function fmtTypePct(pct, count) {
     const rounded = Math.round(pct);
-    if (rounded === 0 && count > 0) return pct < 0.05 ? "<0.1%" : pct.toFixed(1) + "%";
-    return rounded + "%";
+    if (rounded === 0 && count > 0) {
+      if (pct < 0.05) {
+        try { return "<" + new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(0.1) + "%"; }
+        catch (e) { return "<0.1%"; }
+      }
+      try { return new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(pct) + "%"; }
+      catch (e) { return pct.toFixed(1) + "%"; }
+    }
+    try { return new Intl.NumberFormat(locale(), { maximumFractionDigits: 0 }).format(rounded) + "%"; }
+    catch (e) { return rounded + "%"; }
   }
 
   /** Split a stored type string ("Back, Biceps") into individual types. */
@@ -180,10 +194,11 @@
     return src.replace(/\*\*\*|\*\*|\*|==/g, "");
   }
   function richToolbarHTML() {
-    return '<div class="rt-toolbar" role="toolbar" aria-label="Text formatting">' +
-      '<button type="button" class="rt-btn" data-rt="bold" title="Bold (Ctrl+B)" aria-label="Bold"><b>B</b></button>' +
-      '<button type="button" class="rt-btn" data-rt="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i>I</i></button>' +
-      '<button type="button" class="rt-btn rt-btn-accent" data-rt="accent" title="Accent highlight (Ctrl+E)" aria-label="Accent highlight"><span>A</span></button>' +
+    const escAttr = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    return '<div class="rt-toolbar" role="toolbar" aria-label="' + escAttr(t("shell.rich.toolbarAria")) + '">' +
+      '<button type="button" class="rt-btn" data-rt="bold" title="' + escAttr(t("shell.rich.boldTitle")) + '" aria-label="' + escAttr(t("shell.rich.boldAria")) + '"><b>B</b></button>' +
+      '<button type="button" class="rt-btn" data-rt="italic" title="' + escAttr(t("shell.rich.italicTitle")) + '" aria-label="' + escAttr(t("shell.rich.italicAria")) + '"><i>I</i></button>' +
+      '<button type="button" class="rt-btn rt-btn-accent" data-rt="accent" title="' + escAttr(t("shell.rich.accentTitle")) + '" aria-label="' + escAttr(t("shell.rich.accentAria")) + '"><span>A</span></button>' +
       '</div>';
   }
   function enhanceRichTextareas(root, selector, opts) {
@@ -220,7 +235,7 @@
       ta.selectionStart = start - marks.length;
       ta.selectionEnd = end - marks.length;
     } else {
-      const text = sel || "text";
+      const text = sel || t("shell.rich.placeholder");
       ta.value = val.slice(0, start) + marks + text + marks + val.slice(end);
       ta.selectionStart = start + marks.length;
       ta.selectionEnd = start + marks.length + text.length;
@@ -284,12 +299,12 @@
   /* Curated color themes (Settings > Appearance). `preview` colors paint the
    * mini mock inside each theme card; the live palette comes from CSS tokens. */
   const COLOR_THEMES = [
-    { id: "ember", name: "Ember", tag: "Warm · Default", preview: { bg: "#171411", surface: "#29231D", text: "#F4EBDD", accent: "#E6A04B", accent2: "#C8753D" } },
-    { id: "focus-classic", name: "Focus Classic", tag: "Balanced · Original", preview: { bg: "#0F1720", surface: "#182535", text: "#F3F6FA", accent: "#5B8DEF", accent2: "#7CB7D9" } },
-    { id: "monokai", name: "Monokai", tag: "Green · Classic", preview: { bg: "#272822", surface: "#414339", text: "#F8F8F2", accent: "#A6E22E", accent2: "#AE81FF" } },
-    { id: "pulse", name: "Pulse", tag: "Bold · Rose", preview: { bg: "#201318", surface: "#352028", text: "#FCEBF2", accent: "#CE3372", accent2: "#F783AC" } },
-    { id: "forest", name: "Forest", tag: "Natural · Green", preview: { bg: "#101A16", surface: "#1F3027", text: "#E8F1EA", accent: "#78B889", accent2: "#A3BE8C" } },
-    { id: "cyan", name: "Cyan", tag: "Cool · Fresh", preview: { bg: "#0B1D25", surface: "#14313B", text: "#E9F6FA", accent: "#22D3EE", accent2: "#2DD4BF" } }
+    { id: "ember", name: "Ember", get tag() { return t("shell.theme.tag.ember"); }, preview: { bg: "#171411", surface: "#29231D", text: "#F4EBDD", accent: "#E6A04B", accent2: "#C8753D" } },
+    { id: "focus-classic", name: "Focus Classic", get tag() { return t("shell.theme.tag.focus-classic"); }, preview: { bg: "#0F1720", surface: "#182535", text: "#F3F6FA", accent: "#5B8DEF", accent2: "#7CB7D9" } },
+    { id: "monokai", name: "Monokai", get tag() { return t("shell.theme.tag.monokai"); }, preview: { bg: "#272822", surface: "#414339", text: "#F8F8F2", accent: "#A6E22E", accent2: "#AE81FF" } },
+    { id: "pulse", name: "Pulse", get tag() { return t("shell.theme.tag.pulse"); }, preview: { bg: "#201318", surface: "#352028", text: "#FCEBF2", accent: "#CE3372", accent2: "#F783AC" } },
+    { id: "forest", name: "Forest", get tag() { return t("shell.theme.tag.forest"); }, preview: { bg: "#101A16", surface: "#1F3027", text: "#E8F1EA", accent: "#78B889", accent2: "#A3BE8C" } },
+    { id: "cyan", name: "Cyan", get tag() { return t("shell.theme.tag.cyan"); }, preview: { bg: "#0B1D25", surface: "#14313B", text: "#E9F6FA", accent: "#22D3EE", accent2: "#2DD4BF" } }
   ];
 
   /** Stored theme id, falling back to Ember (the default) when missing.

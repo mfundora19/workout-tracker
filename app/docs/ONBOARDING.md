@@ -44,9 +44,10 @@ text — the highlight already shows which section it is.
   `fallback`) to `buildSteps()` in `app/js/onboarding.js`. Use a stable
   selector (ID or `.nav-item[data-view="..."]`), visible from the dashboard.
 - **Remove a step:** delete its entry from `buildSteps()`.
-- **Change a description:** edit `title`/`text` in place. Keep it to 1–2
-  short sentences, plain English, no technical internals, no "Focus", and
-  never repeat the highlighted section's name in its own text.
+- **Change a description:** edit the corresponding localized key(s) in all
+  enabled dictionaries. Keep it to 1–2 short sentences, plain language, no
+  technical internals, no "Focus", and never repeat the highlighted
+  section's name in its own text.
 - **Change a target selector:** edit `element` (and `fallback` if set).
   Prefer IDs; never use styling-only classes or element positions.
 - **Layout changed:** update the affected `element` selector, reload, and
@@ -91,3 +92,8 @@ text — the highlight already shows which section it is.
 **Whenever a new app section, major feature, or significant navigation
 change is introduced, review this tour and update its steps, selectors and
 descriptions.** Read this README before modifying the onboarding.
+
+Tour titles, body copy and Driver.js button labels come from the localization
+engine (English and Spanish dictionaries); changing visible tour copy means
+updating both languages and running `check-i18n.mjs`. See
+`app/docs/LOCALIZATION.md`.

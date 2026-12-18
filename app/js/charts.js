@@ -10,6 +10,9 @@
 
   const NS = "http://www.w3.org/2000/svg";
 
+  const I = () => window.Focus && window.Focus.I18n;
+  const tr = (key, params) => { const i = I(); return i ? i.t(key, params) : key; };
+
   /* ---------------- helpers ---------------- */
 
   function el(tag, attrs, children) {
@@ -56,10 +59,23 @@
   function compact(n) {
     if (n == null || !isFinite(n)) return "—";
     const abs = Math.abs(n);
-    if (abs >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
-    if (abs >= 1e4) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "k";
-    if (abs >= 1e3) return (n / 1e3).toFixed(2).replace(/\.0+$/, "").replace(/\.$/, "") + "k";
-    return String(Math.round(n));
+    const i = I();
+    const num = (value, maxDp) => (i && i.formatNumber)
+      ? i.formatNumber(value, { maximumFractionDigits: maxDp })
+      : null;
+    if (abs >= 1e6) {
+      const s = num ? num(n / 1e6, 1) : (n / 1e6).toFixed(1).replace(/\.0$/, "");
+      return s + "M";
+    }
+    if (abs >= 1e4) {
+      const s = num ? num(n / 1e3, 1) : (n / 1e3).toFixed(1).replace(/\.0$/, "");
+      return s + "k";
+    }
+    if (abs >= 1e3) {
+      const s = num ? num(n / 1e3, 2) : (n / 1e3).toFixed(2).replace(/\.0+$/, "").replace(/\.$/, "");
+      return s + "k";
+    }
+    return num ? num(Math.round(n), 0) : String(Math.round(n));
   }
 
   const tooltipEl = () => document.getElementById("chartTooltip");
@@ -90,7 +106,8 @@
   }
 
   function emptyChart(container, msg) {
-    container.innerHTML = '<div class="chart-empty"><span>📭</span><div>' + (msg || "Not enough data to chart yet.") + "</div></div>";
+    const text = msg || tr("views1.chart.empty");
+    container.innerHTML = '<div class="chart-empty"><span>📭</span><div>' + text + "</div></div>";
   }
 
   /* Faint minor grid: splits every major y-interval in four so small changes
@@ -148,7 +165,7 @@
     const anim = animsOn();
 
     const colors = series.map((s, i) => s.color || palette[i % palette.length]);
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": series.map((s) => s.name).join(" vs ") });
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": series.map((s) => s.name).join(tr("views1.chart.vs")) });
 
     // grid + y labels (a caller-supplied yFmt renders converted units —
     // e.g. hours — while the bars keep their own scale)
@@ -291,7 +308,7 @@
     const palette = [t.chart1, t.chart2, t.chart3, t.chart4, t.chart5];
 
     const colors = series.map((s, i) => s.color || palette[i % palette.length]);
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": series.map((s) => s.name).join(tr("views1.chart.vs")) });
 
     for (let i = 0; i <= 4; i++) {
       const y = pad.t + plotH - (plotH * i) / 4;

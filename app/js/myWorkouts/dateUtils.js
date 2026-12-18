@@ -72,8 +72,40 @@
     return (parse(iso).getDay() + 6) % 7;
   }
 
-  var DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-  var DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  var EN_DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  var EN_DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  function activeI18n() {
+    if (typeof window !== "undefined" && window.Focus && window.Focus.I18n) return window.Focus.I18n;
+    if (typeof globalThis !== "undefined" && globalThis.Focus && globalThis.Focus.I18n) return globalThis.Focus.I18n;
+    return null;
+  }
+  /** Localized full weekday name for Monday-first index (0 = Monday). */
+  function dayName(dayIndex) {
+    var idx = Number(dayIndex);
+    if (!(idx >= 0 && idx <= 6)) return "";
+    var i = activeI18n();
+    if (i && typeof i.weekdayLong === "function") {
+      var label = i.weekdayLong((idx + 1) % 7);
+      if (label) return label;
+    }
+    return EN_DAY_NAMES[idx];
+  }
+  /** Localized short weekday label for Monday-first index (0 = Monday). */
+  function dayShort(dayIndex) {
+    var idx = Number(dayIndex);
+    if (!(idx >= 0 && idx <= 6)) return "";
+    var i = activeI18n();
+    if (i && typeof i.weekdayShort === "function") {
+      var label = i.weekdayShort((idx + 1) % 7);
+      if (label) return label;
+    }
+    return EN_DAY_SHORT[idx];
+  }
+  function allDayNames(short) {
+    var out = [];
+    for (var d = 0; d < 7; d++) out.push(short ? dayShort(d) : dayName(d));
+    return out;
+  }
 
   /** Monday-first index of "today" in local time. */
   function todayDayIndex() {
@@ -97,8 +129,11 @@
     weekRangeOf: weekRangeOf, isSameWeek: isSameWeek,
     mondayIndexOf: mondayIndexOf, todayDayIndex: todayDayIndex,
     dayDateISO: dayDateISO,
-    DAY_NAMES: DAY_NAMES, DAY_SHORT: DAY_SHORT
+    dayName: dayName, dayShort: dayShort
   };
+  // Localized at access time so the seven day labels follow the active language.
+  Object.defineProperty(api, "DAY_NAMES", { enumerable: true, get: function () { return allDayNames(false); } });
+  Object.defineProperty(api, "DAY_SHORT", { enumerable: true, get: function () { return allDayNames(true); } });
 
   window.Focus = window.Focus || {};
   window.Focus.MyWorkoutsDates = api;

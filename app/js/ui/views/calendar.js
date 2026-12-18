@@ -15,6 +15,10 @@
   const richPlain = Focus.UI.richPlain;
   const ICONS = Focus.UI.ICONS;
   const typeBadgesHTML = Focus.UI.typeBadgesHTML;
+  const I = () => window.Focus && window.Focus.I18n;
+  const tr = (key, params) => { const i = I(); return i ? i.t(key, params) : key; };
+  const monthName = (month) => (I() && I().monthLong) ? I().monthLong(month - 1) : St().MONTHS_LONG[month - 1];
+  const workoutCountText = (n) => tr("views1.workoutCount", { count: Number(n), n: St().fmtNum(n) });
 
   /* =====================================================================
    * CALENDAR
@@ -26,11 +30,11 @@
     const seg = document.querySelectorAll("#calModeSeg .seg-btn");
     seg.forEach((b) => b.classList.toggle("is-active", b.dataset.calMode === state.calMode));
     document.getElementById("calLegend").innerHTML = `
-      <span>No workout</span>
+      <span>${esc(tr("views1.calendar.legend.noWorkout"))}</span>
       ${[1, 2, 3, 4].map((l) => `<span class="lvl lvl-${l}"></span>`).join("")}
-      <span>More intense →</span>
-      <span class="lvl lvl-rest" title="Planned recovery"></span><span>Rest</span>
-      <span class="lvl lvl-missed" title="Ended with no workout or rest"></span><span>Missed</span>`;
+      <span>${esc(tr("views1.calendar.legend.moreIntense"))}</span>
+      <span class="lvl lvl-rest" title="${esc(tr("views1.calendar.legend.plannedRecovery"))}"></span><span>${esc(tr("views1.calendar.legend.rest"))}</span>
+      <span class="lvl lvl-missed" title="${esc(tr("views1.calendar.legend.endedNoWorkout"))}"></span><span>${esc(tr("views1.calendar.legend.missed"))}</span>`;
 
     const body = document.getElementById("calendarBody");
     if (state.calMode === "year") {
@@ -45,9 +49,9 @@
   function emptyYearHTML(year) {
     return `<div class="empty-state card big-card">
       <div class="es-icon">${ICONS.calendar}</div>
-      <h3>No workouts in ${year}</h3>
-      <p>Your calendar is empty for this year. Add a workout and it will light up here.</p>
-      <button class="btn btn-primary" data-action="quick-add">${ICONS.plus} Add your first workout</button>
+      <h3>${esc(tr("views1.calendar.empty.title", { year }))}</h3>
+      <p>${esc(tr("views1.calendar.empty.body"))}</p>
+      <button class="btn btn-primary" data-action="quick-add">${ICONS.plus} ${esc(tr("views1.calendar.empty.cta"))}</button>
     </div>`;
   }
 
@@ -121,8 +125,11 @@
         if (hits) { if (hits.calHit) calCnt++; if (hits.timeHit) durCnt++; }
         const isTodayCell = year === curYear && i + 1 === curMonth && d === curDay;
         const stateCls = dayState === "REST" ? "has-rest" : dayState === "MISSED" ? "is-missed" : "";
-        const stateTitle = dayState === "REST" ? " · rest day" : dayState === "MISSED" ? " · missed" : "";
-        cells.push(`<div class="day ${lvl ? "has-workout lvl-" + lvl : ""} ${stateCls} ${isTodayCell ? "today" : ""} ${info && interactive && iso === bestDayISO ? "best-day" : ""}" ${info || dayState === "REST" || dayState === "MISSED" ? `data-day="${iso}" data-calinfo="1"` : ""} title="${info ? `${d} · ${St().fmtNum(info.calories)} kcal · ${info.count} workout${info.count > 1 ? "s" : ""}` : `${d}${stateTitle}`}">${d}</div>`);
+        const stateTitle = dayState === "REST" ? " · " + tr("views1.calendar.dayState.rest") : dayState === "MISSED" ? " · " + tr("views1.calendar.dayState.missed") : "";
+        const dayTitle = info
+          ? tr("views1.calendar.dayTitle.workout", { day: d, kcal: St().fmtNum(info.calories), workouts: workoutCountText(info.count) })
+          : `${d}${stateTitle}`;
+        cells.push(`<div class="day ${lvl ? "has-workout lvl-" + lvl : ""} ${stateCls} ${isTodayCell ? "today" : ""} ${info && interactive && iso === bestDayISO ? "best-day" : ""}" ${info || dayState === "REST" || dayState === "MISSED" ? `data-day="${iso}" data-calinfo="1"` : ""} title="${esc(dayTitle)}">${d}</div>`);
       }
       // Interactive grids (the real calendar) highlight the current month with
       // a colored border only; the analytics heatmap reuses this renderer.
@@ -132,13 +139,13 @@
       // (calories 🔥 / time ⏱️) count days that hit each goal separately.
       const isBest = m.days > 0 && i === bestIdx;
       const foot = [
-        isBest ? `<span class="best-chip" title="Most consistent month">🏆 Best</span>` : "",
-        g.calPerDay != null && calCnt ? `<span class="goal-chip cal" title="Days that hit your calorie goal">🔥 ${calCnt}</span>` : "",
-        g.durPerDay != null && durCnt ? `<span class="goal-chip time" title="Days that hit your duration goal">⏱️ ${durCnt}</span>` : ""
+        isBest ? `<span class="best-chip" title="${esc(tr("views1.calendar.month.bestTitle"))}">🏆 ${esc(tr("views1.calendar.month.best"))}</span>` : "",
+        g.calPerDay != null && calCnt ? `<span class="goal-chip cal" title="${esc(tr("views1.calendar.month.calGoalTitle"))}">🔥 ${St().fmtNum(calCnt)}</span>` : "",
+        g.durPerDay != null && durCnt ? `<span class="goal-chip time" title="${esc(tr("views1.calendar.month.durGoalTitle"))}">⏱️ ${St().fmtNum(durCnt)}</span>` : ""
       ].filter(Boolean).join("");
       return `
         <div class="card month-card ${isCur ? "is-current" : ""}" data-action="openmonth" data-month="${i + 1}">
-          <div class="month-head"><strong>${m.label}</strong><span class="${m.days ? "" : "rest"}">${m.days ? m.days + "d · " + St().fmtNum(m.calories) + " kcal" : "rest"}</span></div>
+          <div class="month-head"><strong>${esc(m.label)}</strong><span class="${m.days ? "" : "rest"}">${m.days ? esc(tr("views1.calendar.month.summary", { days: St().fmtNum(m.days), kcal: St().fmtNum(m.calories) })) : esc(tr("views1.calendar.month.rest"))}</span></div>
           <div class="heat">${cells.join("")}</div>
           <div class="month-foot">${foot}</div>
         </div>`;
@@ -198,14 +205,20 @@
       // an empty day has nothing to evaluate against its goals.
       const badges = [];
       if (hits) {
-        if (g.calPerDay != null) badges.push(`<span class="goal-badge cal ${calHit ? "met" : ""}" title="${calHit ? "Calorie goal met" : "Calorie goal not met"}">🔥</span>`);
-        if (g.durPerDay != null) badges.push(`<span class="goal-badge time ${durHit ? "met" : ""}" title="${durHit ? "Duration goal met" : "Duration goal not met"}">⏱️</span>`);
+        if (g.calPerDay != null) badges.push(`<span class="goal-badge cal ${calHit ? "met" : ""}" title="${esc(calHit ? tr("views1.calendar.goal.calMet") : tr("views1.calendar.goal.calNotMet"))}">🔥</span>`);
+        if (g.durPerDay != null) badges.push(`<span class="goal-badge time ${durHit ? "met" : ""}" title="${esc(durHit ? tr("views1.calendar.goal.durMet") : tr("views1.calendar.goal.durNotMet"))}">⏱️</span>`);
       }
       const badgesHTML = badges.length ? `<span class="goal-badges">${badges.join("")}</span>` : "";
+      const daySuffix = info
+        ? ", " + workoutCountText(info.count)
+        : isRest ? ", " + tr("views1.calendar.dayState.rest")
+          : isMissed ? ", " + tr("views1.calendar.dayState.missed") : "";
+      const linkTitleSuffix = isRest ? " · " + tr("views1.calendar.dayState.rest")
+        : isMissed ? " · " + tr("views1.calendar.dayState.missedLog") : "";
       const hooks = selectable
-        ? ` data-day="${iso}" data-calday="1" role="button" tabindex="0" aria-label="${iso}${info ? ", " + info.count + " workouts" : isRest ? ", rest day" : isMissed ? ", missed" : ""}"`
+        ? ` data-day="${iso}" data-calday="1" role="button" tabindex="0" aria-label="${esc(iso + daySuffix)}"`
         : linkDays
-          ? ` data-day="${iso}" data-calinfo="1" role="button" tabindex="0" aria-label="Open ${iso}${info ? ", " + info.count + " workouts" : isRest ? ", rest day" : isMissed ? ", missed" : ""}" title="Open ${iso}${isRest ? " · rest day" : isMissed ? " · missed — log a workout or rest day" : ""}"`
+          ? ` data-day="${iso}" data-calinfo="1" role="button" tabindex="0" aria-label="${esc(tr("views1.calendar.openDayTitle", { date: iso, suffix: daySuffix }))}" title="${esc(tr("views1.calendar.openDayTitle", { date: iso, suffix: linkTitleSuffix }))}"`
           : "";
       const restMark = isRest ? `<span class="rest-mark" aria-hidden="true">🛌</span>` : "";
       cells += `
@@ -254,44 +267,46 @@
     const nextY = month === 12 ? year + 1 : year;
 
     const gParts = [];
-    if (g.calPerDay != null) gParts.push(`<b class="goal-hit-count cal">🔥 ${calHits} day${calHits === 1 ? "" : "s"} hit your calorie goal</b>`);
-    if (g.durPerDay != null) gParts.push(`<b class="goal-hit-count time">⏱️ ${durHits} day${durHits === 1 ? "" : "s"} hit your duration goal</b>`);
+    if (g.calPerDay != null) gParts.push(`<b class="goal-hit-count cal">🔥 ${esc(tr("views1.calendar.goalSummary.cal", { count: calHits, n: St().fmtNum(calHits) }))}</b>`);
+    if (g.durPerDay != null) gParts.push(`<b class="goal-hit-count time">⏱️ ${esc(tr("views1.calendar.goalSummary.dur", { count: durHits, n: St().fmtNum(durHits) }))}</b>`);
     const gLine = gParts.length
       ? `<div class="goal-summary">${gParts.join(`<span class="goal-summary-sep">·</span>`)}</div>`
       : "";
     const dayPanel = sel ? dayPanelHTML(sel) : `
       <div class="card month-summary">
-        <h3 style="margin-top:0">${St().MONTHS_LONG[month - 1]} ${year}</h3>
+        <h3 style="margin-top:0">${esc(monthName(month))} ${esc(String(year))}</h3>
         <div class="day-total" style="margin:12px 0">
-          <div class="t"><b>${St().fmtNum(mStats.workouts)}</b><span>workouts</span></div>
-          <div class="t"><b>${St().fmtNum(mStats.days)}</b><span>workout days</span></div>
-          <div class="t"><b>${monthRecoveryCounts(year, month)}</b><span>rest · missed</span></div>
+          <div class="t"><b>${St().fmtNum(mStats.workouts)}</b><span>${esc(tr("views1.calendar.summary.workouts"))}</span></div>
+          <div class="t"><b>${St().fmtNum(mStats.days)}</b><span>${esc(tr("views1.calendar.summary.workoutDays"))}</span></div>
+          <div class="t"><b>${monthRecoveryCounts(year, month)}</b><span>${esc(tr("views1.calendar.summary.restMissed"))}</span></div>
         </div>
         <div class="day-total">
           <div class="t"><b>${St().fmtNum(mStats.calories)}</b><span>kcal</span></div>
-          <div class="t"><b>${mStats.duration ? St().fmtDuration(mStats.duration) : "—"}</b><span>duration</span></div>
-          <div class="t"><b>${mStats.bestStreak ? mStats.bestStreak + "d" : "—"}</b><span>best workout streak</span></div>
+          <div class="t"><b>${mStats.duration ? St().fmtDuration(mStats.duration) : "—"}</b><span>${esc(tr("views1.calendar.summary.duration"))}</span></div>
+          <div class="t"><b>${mStats.bestStreak ? esc(tr("views1.daysShort", { days: St().fmtNum(mStats.bestStreak) })) : "—"}</b><span>${esc(tr("views1.calendar.summary.bestStreak"))}</span></div>
         </div>
-        ${gLine}        ${(() => { const range = St().monthRange(year, month); const top = St().bestTrainingDay(all, range.start, range.end); return `<div class="month-training-highlight"><div><b>🏅 Best training day:</b> <span>${top ? St().prettyDate(top.date) + " · " + St().plural(top.workouts, "workout") + " · " + St().fmtNum(top.calories) + " kcal" : "No workout recorded this month."}</span></div></div>`; })()}
-        <div style="font-size:13px;color:var(--text-dim)">Click a day to see its workouts.</div>
+        ${gLine}        ${(() => { const range = St().monthRange(year, month); const top = St().bestTrainingDay(all, range.start, range.end); const topTxt = top
+          ? tr("views1.calendar.bestTrainingDay.value", { date: St().prettyDate(top.date), workouts: tr("views1.calendar.bestTrainingDay.workouts", { count: Number(top.workouts), n: St().fmtNum(top.workouts) }), kcal: St().fmtNum(top.calories) })
+          : tr("views1.calendar.bestTrainingDay.none"); return `<div class="month-training-highlight"><div><b>🏅 ${esc(tr("views1.calendar.bestTrainingDay.label"))}</b> <span>${esc(topTxt)}</span></div></div>`; })()}
+        <div style="font-size:13px;color:var(--text-dim)">${esc(tr("views1.calendar.clickDayHint"))}</div>
         <div class="day-actions">
-          <button class="btn btn-primary" data-action="quick-add">${ICONS.plus} Add workout</button>
-          <button class="btn btn-ghost" data-action="add-measurement">${ICONS.scale} Add measurement</button>
+          <button class="btn btn-primary" data-action="quick-add">${ICONS.plus} ${esc(tr("views1.calendar.actions.addWorkout"))}</button>
+          <button class="btn btn-ghost" data-action="add-measurement">${ICONS.scale} ${esc(tr("views1.calendar.actions.addMeasurement"))}</button>
         </div>
       </div>`;
 
     body.innerHTML = `
       <div class="cal-toolbar" style="justify-content:space-between;margin-top:0">
         <div class="year-picker" style="padding:3px">
-          <button class="icon-btn" id="calMonthPrev">${ICONS.back}</button>
-          <span class="cal-month-label" style="font-weight:700;min-width:130px;text-align:center">${St().MONTHS_LONG[month - 1]} ${year}</span>
-          <button class="icon-btn" id="calMonthNext">${ICONS.back.replace('M15 18l-6-6 6-6', 'M9 6l6 6-6 6')}</button>
+          <button class="icon-btn" id="calMonthPrev" title="${esc(tr("views1.calendar.prevMonth"))}" aria-label="${esc(tr("views1.calendar.prevMonth"))}">${ICONS.back}</button>
+          <span class="cal-month-label" style="font-weight:700;min-width:130px;text-align:center">${esc(monthName(month))} ${esc(String(year))}</span>
+          <button class="icon-btn" id="calMonthNext" title="${esc(tr("views1.calendar.nextMonth"))}" aria-label="${esc(tr("views1.calendar.nextMonth"))}">${ICONS.back.replace('M15 18l-6-6 6-6', 'M9 6l6 6-6 6')}</button>
         </div>
-        <button class="btn btn-ghost btn-sm" data-action="cal-year">Back to year view</button>
+        <button class="btn btn-ghost btn-sm" data-action="cal-year">${esc(tr("views1.calendar.backToYear"))}</button>
       </div>
       <div class="month-detail">
         <div>
-          <div class="weekdays">${St().weekdayLabels(weekStartsOn).map((d) => `<span>${d}</span>`).join("")}</div>
+          <div class="weekdays">${St().weekdayLabels(weekStartsOn).map((d) => `<span>${esc(d)}</span>`).join("")}</div>
           <div class="days-grid">${cells}</div>
         </div>
         <div id="dayPanel">${dayPanel}</div>
@@ -331,11 +346,11 @@
     const rows = [];
     if (g.calPerDay != null) {
       const met = !!(hits && hits.calHit);
-      rows.push(`<div class="goal-row ${met ? "ok" : ""}"><span>🔥 Calories</span><b>${St().fmtNum(calories)} / ${St().fmtNum(g.calPerDay)} kcal ${met ? "✅" : "⏳"}</b></div>`);
+      rows.push(`<div class="goal-row ${met ? "ok" : ""}"><span>🔥 ${esc(tr("views1.calendar.calories"))}</span><b>${St().fmtNum(calories)} / ${St().fmtNum(g.calPerDay)} kcal ${met ? "✅" : "⏳"}</b></div>`);
     }
     if (g.durPerDay != null) {
       const met = !!(hits && hits.timeHit);
-      rows.push(`<div class="goal-row ${met ? "ok" : ""}"><span>⏱️ Duration</span><b>${St().fmtNum(duration)} / ${St().fmtNum(g.durPerDay)} min ${met ? "✅" : "⏳"}</b></div>`);
+      rows.push(`<div class="goal-row ${met ? "ok" : ""}"><span>⏱️ ${esc(tr("views1.calendar.duration"))}</span><b>${St().fmtNum(duration)} / ${St().fmtNum(g.durPerDay)} min ${met ? "✅" : "⏳"}</b></div>`);
     }
     return rows.length ? `<div class="goal-block">${rows.join("")}</div>` : "";
   }
@@ -357,15 +372,15 @@
     // rest entry stays stored but inactive until the workout is removed.
     const restBlock = rest ? `
       <div class="goal-block" style="margin-top:8px">
-        <div class="goal-row ok"><span>🛌 Rest Day</span><b>${all.length ? "inactive — workout wins" : "planned recovery"}</b></div>
-        ${rest.notes ? `<div class="goal-row"><span>Notes</span><b class="rest-note-preview" title="${esc(richPlain(rest.notes))}">${richText(notePreview(rest.notes))}</b></div>` : ""}
+        <div class="goal-row ok"><span>🛌 ${esc(tr("views1.calendar.restDay.title"))}</span><b>${esc(all.length ? tr("views1.calendar.restDay.inactive") : tr("views1.calendar.restDay.planned"))}</b></div>
+        ${rest.notes ? `<div class="goal-row"><span>${esc(tr("views1.calendar.notes"))}</span><b class="rest-note-preview" title="${esc(richPlain(rest.notes))}">${richText(notePreview(rest.notes))}</b></div>` : ""}
       </div>` : "";
     // One path to train on a rest day: "Add workout" opens the workout form
     // and saving converts the rest (notes kept) — no duplicate button.
     const restActions = rest
-      ? `<button class="btn btn-ghost" data-action="delete-rest" data-date="${iso}">Remove rest</button>`
-      : (!all.length ? `<button class="btn btn-ghost" data-action="quick-rest" data-date="${iso}">🛌 Add rest day</button>` : "");
-    const convertAction = all.length ? `<button class="btn btn-ghost" data-action="convert-workout-rest" data-date="${iso}">🛌 Convert to rest</button>` : "";
+      ? `<button class="btn btn-ghost" data-action="delete-rest" data-date="${iso}">${esc(tr("views1.calendar.removeRest"))}</button>`
+      : (!all.length ? `<button class="btn btn-ghost" data-action="quick-rest" data-date="${iso}">🛌 ${esc(tr("views1.calendar.addRestDay"))}</button>` : "");
+    const convertAction = all.length ? `<button class="btn btn-ghost" data-action="convert-workout-rest" data-date="${iso}">🛌 ${esc(tr("views1.calendar.convertToRest"))}</button>` : "";
     const dayNote = Store().getDayNote ? Store().getDayNote(iso) : "";
     const future = iso > St().todayISO();
     return `
@@ -375,9 +390,9 @@
           <span style="font-size:13px;color:var(--text-dim)">${St().prettyDate(iso)}</span>
         </div>
         <div class="day-total">
-          <div class="t"><b>${all.length}</b><span>workouts</span></div>
+          <div class="t"><b>${St().fmtNum(all.length)}</b><span>${esc(tr("views1.calendar.dayPanel.workouts"))}</span></div>
           <div class="t"><b>${cal.calories ? St().fmtNum(cal.calories) : "—"}</b><span>kcal</span></div>
-          <div class="t"><b>${cal.duration ? St().fmtDuration(cal.duration) : "—"}</b><span>time</span></div>
+          <div class="t"><b>${cal.duration ? St().fmtDuration(cal.duration) : "—"}</b><span>${esc(tr("views1.calendar.dayPanel.time"))}</span></div>
         </div>
         ${dayGoalsHTML(cal.calories, cal.duration, hits)}
         ${restBlock}
@@ -391,24 +406,24 @@
                 ${note ? `<span class="wk-note-preview" title="${esc(richPlain(note))}">${richText(notePreview(note))}</span>` : ""}
               </div>
               <div class="wk-actions">
-                <button class="mini-btn" data-action="edit-workout" data-id="${w.id}" title="Edit">${ICONS.pencil}</button>
-                <button class="mini-btn danger" data-action="delete-workout" data-id="${w.id}" title="Delete">${ICONS.trash}</button>
+                <button class="mini-btn" data-action="edit-workout" data-id="${w.id}" title="${esc(tr("views1.calendar.edit"))}" aria-label="${esc(tr("views1.calendar.editWorkoutAria"))}">${ICONS.pencil}</button>
+                <button class="mini-btn danger" data-action="delete-workout" data-id="${w.id}" title="${esc(tr("views1.calendar.delete"))}" aria-label="${esc(tr("views1.calendar.deleteWorkoutAria"))}">${ICONS.trash}</button>
               </div>
             </div>`;
-          }).join("") || (rest ? "" : `<div class="chart-empty">No workouts on this day.</div>`)}
+          }).join("") || (rest ? "" : `<div class="chart-empty">${esc(tr("views1.calendar.dayPanel.empty"))}</div>`)}
         </div>
-        ${future ? `<div class="chart-empty">Future day — workouts, rest days and measurements can only be logged for today or earlier.</div>` : `
+        ${future ? `<div class="chart-empty">${esc(tr("views1.calendar.dayPanel.future"))}</div>` : `
         <div class="day-note-row">
           ${dayNote ? `<span class="day-note-preview" title="${esc(richPlain(dayNote))}">${richText(notePreview(dayNote))}</span>` : ""}
-          <button class="btn btn-ghost btn-sm day-note-btn" data-action="open-day-note" data-date="${iso}">📝 ${dayNote ? "Notes" : "Add note"}</button>
+          <button class="btn btn-ghost btn-sm day-note-btn" data-action="open-day-note" data-date="${iso}">📝 ${esc(dayNote ? tr("views1.calendar.notes") : tr("views1.calendar.addNote"))}</button>
         </div>
         <div class="day-actions day-actions-trio">
           <div class="day-actions-pair">
-            <button class="btn btn-primary" data-action="quick-add" data-date="${iso}">${ICONS.plus} Add workout</button>
+            <button class="btn btn-primary" data-action="quick-add" data-date="${iso}">${ICONS.plus} ${esc(tr("views1.calendar.actions.addWorkout"))}</button>
             ${restActions}
             ${convertAction}
           </div>
-          <button class="btn btn-ghost day-actions-full" data-action="add-measurement" data-date="${iso}">${ICONS.scale} Add measurement</button>
+          <button class="btn btn-ghost day-actions-full" data-action="add-measurement" data-date="${iso}">${ICONS.scale} ${esc(tr("views1.calendar.actions.addMeasurement"))}</button>
         </div>`}
       </div>`;
   }
@@ -418,23 +433,23 @@
   function openDayNote(iso) {
     const note = Store().getDayNote ? Store().getDayNote(iso) : "";
     Focus.UI.openModal(`
-      <h2>📝 Day notes</h2>
-      <p class="modal-sub">${esc(St().prettyDate(iso))} · saved on this device</p>
+      <h2>📝 ${esc(tr("views1.calendar.dayNotes.title"))}</h2>
+      <p class="modal-sub">${esc(St().prettyDate(iso))} · ${esc(tr("views1.calendar.dayNotes.sub"))}</p>
       <form id="dayNoteForm">
         <div class="field">
-          <label for="dayNoteFull">Notes</label>
-          <textarea class="textarea" id="dayNoteFull" data-rich="1" name="note" rows="6" maxlength="1000" placeholder="Add a note for this day…">${esc(note)}</textarea>
+          <label for="dayNoteFull">${esc(tr("views1.calendar.notes"))}</label>
+          <textarea class="textarea" id="dayNoteFull" data-rich="1" name="note" rows="6" maxlength="1000" placeholder="${esc(tr("views1.calendar.dayNotes.placeholder"))}">${esc(note)}</textarea>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn btn-ghost" data-close>Cancel</button>
-          <button type="submit" class="btn btn-primary">Save note</button>
+          <button type="button" class="btn btn-ghost" data-close>${esc(tr("views1.calendar.dayNotes.cancel"))}</button>
+          <button type="submit" class="btn btn-primary">${esc(tr("views1.calendar.dayNotes.save"))}</button>
         </div>
       </form>`, {
       onOpen: (m) => Focus.UI.wireRichText(m),
       onSubmit: (f, { close }) => {
         Store().setDayNote(iso, f.querySelector("#dayNoteFull").value).then((saved) => {
           close();
-          Focus.UI.toast(saved ? "Day note saved 📝" : "Day note removed");
+          Focus.UI.toast(saved ? tr("views1.calendar.dayNotes.saved") : tr("views1.calendar.dayNotes.removed"));
           if (Focus.App && Focus.App.currentView === "calendar") Focus.UI.renderCalendar();
         });
       }

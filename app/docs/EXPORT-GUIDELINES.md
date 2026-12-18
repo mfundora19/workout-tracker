@@ -7,6 +7,21 @@ styling, or test. Keep it in sync with the implementation.
 Scope: JSON Backup, My Workouts JSON, Excel Workbook, PDF Annual Report,
 Workouts CSV, Measurements CSV. Offline only — no network, no server.
 
+### Localization contract
+
+- Human-visible Excel sheet names/headers, CSV headers, import/export
+  feedback and PDF text follow the active language (`en` or `es`). The
+  English names in this document are the English labels; Spanish uses its
+  localized equivalents (for example `Resumen`, `Entrenamientos`,
+  `Mediciones`, `Resumen mensual`, `Resumen anual`, `Analítica`).
+- Never localize machine contracts: export filenames, the `_AppData` sheet
+  name or contents, API options/fields, stored canonical values/types and JSON
+  backup payloads stay stable. Import accepts English **and** Spanish human
+  sheets/headers and maps them back to canonical internal types.
+- Localization never changes calculations, units, column order, dates/numbers
+  storage, privacy rules or report section order. See
+  `app/docs/LOCALIZATION.md` for dictionaries, catalog rules and validation.
+
 ## 1. Architecture
 
 | Piece | File | Role |
@@ -51,8 +66,9 @@ compare suffix only when compare year is valid (different, in
   Set only after Blob validated + download initiated.
 - CSV updates no timestamp (simple file, no reminder logic).
 - My Workouts JSON updates no timestamp (it is not a full backup).
-- Success toast only on success; error toast `"<Export> failed: <msg>"`,
-  never a success toast on failure, never raw stack to users.
+- Success toast only on success; localized error toast
+  `"<Export> failed: <msg>"` pattern, never a success toast on failure,
+  never raw stack to users.
 - Duplicate-click guard: `App._exportBusy` flag per action; disable the
   triggering button while busy; always release in `finally`.
 - PDF loading state is honest: confirm button disabled + `aria-busy` +
@@ -91,15 +107,21 @@ rests and settings untouched.
 
 ## 5. Excel Workbook
 
-Sheets in order, `_AppData` always last:
+Sheets in order, `_AppData` always last. English labels:
 `Overview | Workouts | Measurements | Monthly Summary | Yearly Summary |
-Analytics | _AppData`. `SCHEMA_VERSION = "1.0"`.
+Analytics | _AppData`; Spanish labels follow the active language (see §1).
+`SCHEMA_VERSION = "1.0"` and `_AppData` stay fixed.
 
-- Overview: title + `Year: Y · Exported <prettyDate>`, Metric|Value KPIs,
-  By-Year block, About block (editable vs generated vs internal).
-- Workouts: `Date|Workout Type|Duration (min)|Calories|Notes`. Real Excel
-  dates (`t:"d"`, `mmm d, yyyy`), freeze 1, autofilter.
-- Measurements: `Date|Measurement|Value|Unit|Notes`. `Value 0.0`.
+- Overview: localized title, `Year: Y · Exported <prettyDate>` labels,
+  Metric|Value KPIs, By-Year block, About block (editable vs generated vs
+  internal).
+- Workouts: localized headers for `Date|Workout Type|Duration (min)|Calories|
+  Notes`. Real Excel dates (`t:"d"`, `mmm d, yyyy`), freeze 1, autofilter.
+- Measurements: localized headers for `Date|Measurement|Value|Unit|Notes`.
+  `Value 0.0`.
+- Month names, analytics titles and human-sheet strings come from the
+  active language dictionary; canonical raw values remain stored in
+  `_AppData`.
 - Monthly: `Year|Month|Workouts|Workout Days|Rest Days|Calories|Duration…`.
 - Yearly: one row per year ascending.
 - Analytics: titled blocks (Calories/Workouts/Duration by month, Cumulative,
@@ -113,15 +135,16 @@ Analytics | _AppData`. `SCHEMA_VERSION = "1.0"`.
   no formulas. Only SheetJS features actually bundled.
 
 Import: `_AppData` valid → `source:"appdata"` exact; else human sheets with
-tolerant header aliases (EN/ES), date normalization, `errors[]` per bad row.
-Blank rows never close a block.
+tolerant localized sheet names and header aliases (EN/ES), date
+normalization, `errors[]` per bad row. Blank rows never close a block.
 
 ## 6. CSV
 
-UTF-8 + BOM `\ufeff`, CRLF `\r\n`, header first row, ISO dates `YYYY-MM-DD`,
-raw numbers (no thousands separators), `""` for missing, quote fields
-containing `,` `"` `\r` `\n`, `""` escapes quotes. Same column order as Excel
-human sheets. Header-only file on empty store is valid. Document any safety
+UTF-8 + BOM `\ufeff`, CRLF `\r\n`, header first row (localized column labels
+from the active language), ISO dates `YYYY-MM-DD`, raw numbers (no thousands
+separators), `""` for missing, quote fields containing `,` `"` `\r` `\n`,
+`""` escapes quotes. Same column order as Excel human sheets; filenames stay
+stable. Header-only file on empty store is valid. Document any safety
 transform; never alter canonical data silently.
 
 ## 7. PDF Report — Design and Quality Standard
