@@ -18,6 +18,21 @@
   const existingMeasTypes = Focus.UI.existingMeasTypes;
   const openModal = Focus.UI.openModal;
   const bindCompInfoButtons = Focus.UI.bindCompInfoButtons;
+  const I = () => window.Focus && window.Focus.I18n;
+  const tr = (key, params) => { const i = I(); return i ? i.t(key, params) : key; };
+  const measLabel = (type) => {
+    const i = I();
+    return i && i.measurementTypeLabel ? i.measurementTypeLabel(type) : type;
+  };
+  const measLower = (type) => measLabel(type).toLocaleLowerCase((I() && I().getLocale()) || undefined);
+  const fmtPct = (value, digits) => {
+    const i = I();
+    return i && i.formatPercent ? i.formatPercent(value, digits || 0) : Math.round(value * 100) + "%";
+  };
+  const pctSuffix = () => tr("views1.percentSuffix");
+  const horizonLabel = (code) => tr("views1.progress.horizon." + code);
+  const horizonShort = (code) => code ? tr("views1.progress.horizonShort." + code) : tr("views1.progress.viewFallback");
+  const relLower = (level) => tr("views1.progress.reliability.lower." + level);
 
   /* =====================================================================
    * PROGRESS (measurements)
@@ -48,11 +63,11 @@
     if (!state.progType || !types.includes(state.progType)) state.progType = types.includes("Weight") ? "Weight" : types[0] || null;
 
     document.getElementById("progressHead").innerHTML = `
-      <div class="chip-row" role="tablist" aria-label="Measurement type">
-        ${types.map((t) => `<button class="chip ${state.progType === t ? "is-active" : ""}" role="tab" aria-selected="${state.progType === t}" data-action="prog-type" data-type="${esc(t)}">${esc(t)}</button>`).join("")}
-        ${types.length === 0 ? '<span style="color:var(--text-faint);font-size:13px">No measurements yet</span>' : ""}
+      <div class="chip-row" role="tablist" aria-label="${esc(tr("views1.progress.typeAria"))}">
+        ${types.map((t) => `<button class="chip ${state.progType === t ? "is-active" : ""}" role="tab" aria-selected="${state.progType === t}" data-action="prog-type" data-type="${esc(t)}">${esc(measLabel(t))}</button>`).join("")}
+        ${types.length === 0 ? `<span style="color:var(--text-faint);font-size:13px">${esc(tr("views1.progress.noMeasurements"))}</span>` : ""}
       </div>
-      <button class="btn btn-primary" data-action="add-measurement">${ICONS.plus} Add measurement</button>`;
+      <button class="btn btn-primary" data-action="add-measurement">${ICONS.plus} ${esc(tr("views1.progress.addMeasurement"))}</button>`;
 
     renderProgressComposition(engine.composition);
     if (!state.progType) {
@@ -61,9 +76,9 @@
       document.getElementById("progressTable").innerHTML = `
         <div class="empty-state card">
           <div class="es-icon">${ICONS.scale}</div>
-          <h3>Track your body measurements</h3>
-          <p>Add weight, waist, or other measurements to begin your journey.</p>
-          <button class="btn btn-primary" data-action="add-measurement">${ICONS.plus} Add first measurement</button>
+          <h3>${esc(tr("views1.progress.empty.title"))}</h3>
+          <p>${esc(tr("views1.progress.empty.body"))}</p>
+          <button class="btn btn-primary" data-action="add-measurement">${ICONS.plus} ${esc(tr("views1.progress.empty.cta"))}</button>
         </div>`;
       return;
     }
@@ -72,25 +87,26 @@
     const statsCard = document.getElementById("progressStatsCard");
     renderProgressChart(analysis);
     if (!analysis.count) {
-      statsCard.innerHTML = `<div class="card"><div class="chart-empty">No ${esc(state.progType.toLowerCase())} records yet. Add a measurement to start tracking.</div></div>`;
+      statsCard.innerHTML = `<div class="card"><div class="chart-empty">${esc(tr("views1.progress.noRecords", { type: measLower(state.progType) }))}</div></div>`;
       document.getElementById("progressTable").innerHTML = "";
       return;
     }
 
     const unit = analysis.unit || "";
     const typeName = state.progType;
-    const typeLower = state.progType.toLowerCase();
+    const typeLabel = measLabel(typeName);
+    const typeLower = measLower(typeName);
     const fmt = (v, dp = 1) => v == null ? "—" : `${St().fmtNum(v, dp)}${unit ? " " + esc(unit) : ""}`;
     const signed = (v, dp = 1) => `${v > 0 ? "+" : ""}${fmt(v, dp)}`;
-    const pctTxt = analysis.pctChange == null ? "" : ` (${analysis.pctChange > 0 ? "+" : ""}${St().fmtNum(analysis.pctChange, 1)}%)`;
+    const pctTxt = analysis.pctChange == null ? "" : ` (${analysis.pctChange > 0 ? "+" : ""}${St().fmtNum(analysis.pctChange, 1)}${pctSuffix()})`;
     const hasHistory = analysis.count > 1;
 
     // One concise sentence: start → current → total change. No metric repetition.
     const headline = hasHistory
       ? (analysis.change === 0
-        ? `You started at <b>${fmt(analysis.first.value)}</b> and are currently at <b>${fmt(analysis.latest.value)}</b> — no net change so far.`
-        : `You started at <b>${fmt(analysis.first.value)}</b> and are currently at <b>${fmt(analysis.latest.value)}</b> — a total change of <b>${signed(analysis.change)}${pctTxt}</b>.`)
-      : `Your first ${esc(typeLower)} reading is <b>${fmt(analysis.first.value)}</b> from ${esc(St().prettyDate(analysis.first.date))}.`;
+        ? tr("views1.progress.headline.noChange", { first: fmt(analysis.first.value), latest: fmt(analysis.latest.value) })
+        : tr("views1.progress.headline.changed", { first: fmt(analysis.first.value), latest: fmt(analysis.latest.value), change: signed(analysis.change) + pctTxt }))
+      : tr("views1.progress.headline.first", { type: esc(typeLower), first: fmt(analysis.first.value), date: esc(St().prettyDate(analysis.first.date)) });
 
     // Structured insights: built ONLY from engine outputs (no duplicate math).
     // Each card = { key, title, main (safe HTML with <b>/hl), details groups }.
@@ -105,38 +121,38 @@
     // own reliability (reported separately when it differs).
     const detailRows = [];
     if (hasHistory) {
-      detailRows.push(["Average", fmt(analysis.average)]);
-      if (analysis.lastChange != null) detailRows.push(["Last change", `${signed(analysis.lastChange)} · ${esc(St().shortDate(analysis.lastChangeDate))} · previous reading`]);
-      if (analysis.reliability) detailRows.push(["Trend reliability (" + esc(analysis.view || horizon) + ")", `${esc(analysis.reliability.level)} (${St().fmtNum((analysis.reliability.score ?? 0) * 100, 0)}%)`]);
-      if (analysis.projectionReliability && analysis.projectionReliability.level !== (analysis.reliability && analysis.reliability.level)) detailRows.push(["Projection reliability", `${esc(analysis.projectionReliability.level)} (${St().fmtNum((analysis.projectionReliability.score ?? 0) * 100, 0)}%)`]);
-      if (analysis.r2 != null) detailRows.push(["Trend fit", `${St().fmtNum(Math.max(0, analysis.r2) * 100, 0)}% of view variation explained`]);
-      if (analysis.backtest && analysis.backtest.folds > 0) detailRows.push(["Past projection accuracy", `±${fmt(analysis.backtest.mae)} avg error · ${analysis.backtest.folds} check${analysis.backtest.folds === 1 ? "" : "s"} vs past readings`]);
-      if (analysis.recordsPerMonth != null) detailRows.push(["Logging pace", `≈${St().fmtNum(analysis.recordsPerMonth, 1)} readings/month`]);
-      if (analysis.projection && analysis.projection.nextMonth) detailRows.push(["Next-month estimate", `≈${fmt(analysis.projection.nextMonth.value)} by ${esc(St().prettyDate(analysis.projection.nextMonth.date))} · estimate`]);
-      else if (analysis.projections.endOfYear != null) detailRows.push(["Year end", `${fmt(analysis.projections.endOfYear)} · Jan 31 ${fmt(analysis.projections.endOfNextJanuary)}`]);
+      detailRows.push([tr("views1.progress.details.average"), fmt(analysis.average)]);
+      if (analysis.lastChange != null) detailRows.push([tr("views1.progress.details.lastChange"), tr("views1.progress.details.lastChangeValue", { change: signed(analysis.lastChange), date: esc(St().shortDate(analysis.lastChangeDate)) })]);
+      if (analysis.reliability) detailRows.push([tr("views1.progress.details.trendReliability", { view: esc(horizonShort(analysis.view || horizon)) }), tr("views1.progress.details.reliabilityValue", { level: esc(relLower(analysis.reliability.level)), pct: fmtPct(analysis.reliability.score ?? 0, 0) })]);
+      if (analysis.projectionReliability && analysis.projectionReliability.level !== (analysis.reliability && analysis.reliability.level)) detailRows.push([tr("views1.progress.details.projectionReliability"), tr("views1.progress.details.reliabilityValue", { level: esc(relLower(analysis.projectionReliability.level)), pct: fmtPct(analysis.projectionReliability.score ?? 0, 0) })]);
+      if (analysis.r2 != null) detailRows.push([tr("views1.progress.details.trendFit"), tr("views1.progress.details.trendFitValue", { pct: fmtPct(Math.max(0, analysis.r2), 0) })]);
+      if (analysis.backtest && analysis.backtest.folds > 0) detailRows.push([tr("views1.progress.details.backtest"), tr("views1.progress.details.backtestValue", { mae: fmt(analysis.backtest.mae), count: analysis.backtest.folds, checks: tr("views1.progress.details.checks", { count: analysis.backtest.folds, n: St().fmtNum(analysis.backtest.folds) }) })]);
+      if (analysis.recordsPerMonth != null) detailRows.push([tr("views1.progress.details.loggingPace"), tr("views1.progress.details.loggingPaceValue", { n: St().fmtNum(analysis.recordsPerMonth, 1) })]);
+      if (analysis.projection && analysis.projection.nextMonth) detailRows.push([tr("views1.progress.details.nextMonth"), tr("views1.progress.details.nextMonthValue", { value: fmt(analysis.projection.nextMonth.value), date: esc(St().prettyDate(analysis.projection.nextMonth.date)) })]);
+      else if (analysis.projections.endOfYear != null) detailRows.push([tr("views1.progress.details.yearEnd"), tr("views1.progress.details.yearEndValue", { endOfYear: fmt(analysis.projections.endOfYear), jan31: tr("views1.progress.details.jan31", { date: fmt(analysis.projections.endOfNextJanuary) }) })]);
     }
 
     const rangeHTML = hasHistory ? `
         <div class="jh-side">
-          <div class="jh-row"><span>Lowest</span><b>${fmt(analysis.lowest.value)}</b><em>${esc(St().shortDate(analysis.lowest.date))}</em></div>
-          <div class="jh-row"><span>Highest</span><b>${fmt(analysis.highest.value)}</b><em>${esc(St().shortDate(analysis.highest.date))}</em></div>
-          <div class="jh-row"><span>Total change</span><b>${signed(analysis.change)}${pctTxt}</b></div>
+          <div class="jh-row"><span>${esc(tr("views1.progress.range.lowest"))}</span><b>${fmt(analysis.lowest.value)}</b><em>${esc(St().shortDate(analysis.lowest.date))}</em></div>
+          <div class="jh-row"><span>${esc(tr("views1.progress.range.highest"))}</span><b>${fmt(analysis.highest.value)}</b><em>${esc(St().shortDate(analysis.highest.date))}</em></div>
+          <div class="jh-row"><span>${esc(tr("views1.progress.range.totalChange"))}</span><b>${signed(analysis.change)}${pctTxt}</b></div>
         </div>` : `
-        <div class="jh-side"><div class="jh-note">Range and change appear with a second reading.</div></div>`;
+        <div class="jh-side"><div class="jh-note">${esc(tr("views1.progress.range.secondReading"))}</div></div>`;
 
     statsCard.innerHTML = `
       <div class="progress-story">
       <div class="card progress-journey">
-        <div class="card-title"><h3>Your ${esc(typeName)} Journey</h3><span class="sub">${analysis.count} reading${analysis.count === 1 ? "" : "s"} · ${esc(St().prettyDate(analysis.first.date))} → ${esc(St().prettyDate(analysis.latest.date))}</span></div>
+        <div class="card-title"><h3>${esc(tr("views1.progress.journey.title", { type: typeLabel }))}</h3><span class="sub">${esc(tr("views1.progress.journey.sub", { count: analysis.count, readings: tr("views1.progress.readings", { count: analysis.count, n: St().fmtNum(analysis.count) }), first: St().prettyDate(analysis.first.date), latest: St().prettyDate(analysis.latest.date) }))}</span></div>
         <p class="progress-narrative">${headline}</p>
         <div class="journey-hero">
-          <div class="jh-current"><span>Current</span><b>${St().fmtNum(analysis.latest.value, 1)}${unit ? ` <small>${esc(unit)}</small>` : ""}</b><em>${esc(St().prettyDate(analysis.latest.date))}</em></div>
+          <div class="jh-current"><span>${esc(tr("views1.progress.current"))}</span><b>${St().fmtNum(analysis.latest.value, 1)}${unit ? ` <small>${esc(unit)}</small>` : ""}</b><em>${esc(St().prettyDate(analysis.latest.date))}</em></div>
           ${rangeHTML}
         </div>
-        ${detailRows.length ? `<details class="progress-more"><summary>Details</summary><dl>${detailRows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join("")}</dl></details>` : ""}
+        ${detailRows.length ? `<details class="progress-more"><summary>${esc(tr("views1.progress.details.summary"))}</summary><dl>${detailRows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join("")}</dl></details>` : ""}
       </div>
       <div class="card progress-insights">
-        <div class="card-title"><h3>Insights</h3><span class="sub">${insights.length} finding${insights.length === 1 ? "" : "s"} · from your readings</span></div>
+        <div class="card-title"><h3>${esc(tr("views1.progress.insights.title"))}</h3><span class="sub">${esc(tr("views1.progress.insights.sub", { count: insights.length, findings: tr("views1.progress.findings", { count: insights.length, n: St().fmtNum(insights.length) }) }))}</span></div>
         <div class="ins-cards">
           ${insights.map(insightCardHTML).join("")}
         </div>
@@ -157,6 +173,7 @@
    */
   function buildProgressInsights(a, ctx) {
     const { typeName, typeLower, unit, fmt, signed, hasHistory, targetGoal } = ctx;
+    const typeLabel = measLabel(typeName);
     const u = unit ? esc(unit) : "";
     const cards = [];
     const hl = (txt) => `<span class="ins-hl">${txt}</span>`;
@@ -169,68 +186,68 @@
     const rel = a.reliability || { level: "limited", score: 0, limitations: [] };
     const fitN = a.rateBasis || a.recentCount || a.count;
     const r2 = a.r2;
-    const relLabel = { insufficient: "Insufficient", limited: "Limited", moderate: "Moderate", good: "Good", strong: "Strong" }[rel.level] || rel.level;
+    const relLabel = tr("views1.progress.reliability.label." + rel.level) || rel.level;
     const relDetail = (rel.limitations && rel.limitations.length ? rel.limitations[0] + " " : "") +
-      (rel.factors ? `${rel.factors.totalReadings} readings · ${rel.factors.distinctDays} days · ${rel.factors.coverageDays} days covered` : "");
+      (rel.factors ? tr("views1.progress.relFactors", { readings: num(rel.factors.totalReadings, 0), days: num(rel.factors.distinctDays, 0), covered: num(rel.factors.coverageDays, 0) }) : "");
     const fitNote = rel.level === "insufficient"
-      ? `Not enough information yet — ${relDetail} Add more readings spread over time to establish a trend.`
+      ? tr("views1.progress.fit.insufficient", { detail: relDetail })
       : rel.level === "limited"
-        ? `Preliminary direction only — ${relDetail} Treat the pace as tentative until more readings fill in the pattern.`
+        ? tr("views1.progress.fit.limited", { detail: relDetail })
         : rel.level === "moderate"
-          ? `A useful pattern is emerging — ${relDetail}.` + (r2 != null && r2 < 0.6 ? " Readings fluctuate around the trend line, so the pace may shift as you log more." : "")
-          : `Readings follow the trend line ${rel.level === "strong" ? "closely" : "fairly closely"} — ${relDetail}.`;
+          ? tr("views1.progress.fit.moderate", { detail: relDetail }) + (r2 != null && r2 < 0.6 ? " " + tr("views1.progress.fit.fluctuate") : "")
+          : tr("views1.progress.fit." + (rel.level === "strong" ? "strong" : "good"), { detail: relDetail });
 
     const trendCls = a.trend === "down" ? "is-down" : a.trend === "up" ? "is-up" : "is-steady";
     const spanTxt = a.spanMonths != null && a.spanMonths >= 1
-      ? `over ${num(a.spanMonths, a.spanMonths < 2 ? 1 : 0)} months` : null;
+      ? tr("views1.progress.overMonths", { count: a.spanMonths, months: num(a.spanMonths, a.spanMonths < 2 ? 1 : 0) }) : null;
 
     // 1) Trend — view-dependent. Answers: direction + pace inside this View.
     // Reliability shown is the Trend (view) reliability, not the Projection.
     if (!hasHistory) {
       cards.push({
-        key: "baseline", title: "Baseline",
-        main: `Your first ${esc(typeLower)} reading is ${b(fmt(a.first.value))} — log one more to reveal a trend.`,
+        key: "baseline", title: tr("views1.progress.insight.baseline"),
+        main: tr("views1.progress.insight.baselineMain", { type: esc(typeLower), value: b(fmt(a.first.value)) }),
         details: [{
-          heading: "What this means",
+          heading: tr("views1.progress.details.whatMeans"),
           rows: [
-            ["Recorded", `${b(fmt(a.first.value))} · ${esc(St().prettyDate(a.first.date))}`],
-            ["Next step", "Add a second reading; pace and projections unlock then."]
+            [tr("views1.progress.details.recorded"), `${b(fmt(a.first.value))} · ${esc(St().prettyDate(a.first.date))}`],
+            [tr("views1.progress.details.nextStep"), tr("views1.progress.details.nextStepValue")]
           ]
         }]
       });
     } else if (a.trend === "stable" || a.ratePerMonth == null || !a.trendAvailable) {
-      const why = a.trendAvailable ? "" : (a.trendReason === "no-data-in-view" ? ` No ${esc(a.view || "")} readings in this period — widen the view.` : " Not enough spread readings in this view yet.");
+      const why = a.trendAvailable ? "" : (a.trendReason === "no-data-in-view" ? " " + tr("views1.progress.insight.noDataInView", { view: esc(horizonShort(a.view)) }) : " " + tr("views1.progress.insight.notEnoughSpread"));
       cards.push({
-        key: "trend", title: "Trend (" + esc(a.view || "view") + ")",
-        main: `${esc(typeName)} is holding ${hl("steady")} in this view.${why}`,
+        key: "trend", title: tr("views1.progress.insight.trendTitle", { view: esc(horizonShort(a.view)) }),
+        main: tr("views1.progress.insight.holding", { type: esc(typeLabel), steady: hl(esc(tr("views1.progress.steady"))), why: esc(why) }),
         details: [{
-          heading: "Supporting evidence",
+          heading: tr("views1.progress.details.supporting"),
           rows: [
-            ["Readings analysed", `${b(esc(String(fitN)))}${a.recentWindowStart ? ` · since ${esc(St().shortDate(a.recentWindowStart))}` : ""}`],
-            ["Recent average", b(fmt(a.recentAverage))],
-            ["All-time average", b(fmt(a.average))],
-            ...(a.consistency && a.consistency.standardDeviation != null ? [["Typical variation", `±${num(a.consistency.standardDeviation)} ${u}`]] : []),
-            ["Reliability", `<b>${esc(relLabel)}</b> · ${esc(fitNote)}`]
+            [tr("views1.progress.details.readingsAnalysed"), `${b(num(fitN, 0))}${a.recentWindowStart ? " · " + esc(tr("views1.progress.details.since", { date: St().shortDate(a.recentWindowStart) })) : ""}`],
+            [tr("views1.progress.details.recentAverage"), b(fmt(a.recentAverage))],
+            [tr("views1.progress.details.allTimeAverage"), b(fmt(a.average))],
+            ...(a.consistency && a.consistency.standardDeviation != null ? [[tr("views1.progress.details.typicalVariation"), tr("views1.progress.details.variationValue", { value: num(a.consistency.standardDeviation), unit: u })]] : []),
+            [tr("views1.progress.details.reliability"), `<b>${esc(relLabel)}</b> · ${esc(fitNote)}`]
           ]
         }]
       });
     } else {
-      const dir = a.trend === "down" ? "downward" : "upward";
-      const pace = `${a.ratePerMonth > 0 ? "+" : ""}${num(a.ratePerMonth, 2)} ${u}/month`;
+      const dir = a.trend === "down" ? tr("views1.progress.direction.downward") : tr("views1.progress.direction.upward");
+      const pace = tr("views1.progress.pacePerMonth", { pace: `${a.ratePerMonth > 0 ? "+" : ""}${num(a.ratePerMonth, 2)}${u ? " " + u : ""}` });
       cards.push({
-        key: "trend", title: "Trend (" + esc(a.view || "view") + ")",
-        main: `${esc(typeName)} is trending ${hl(`<span class="ins-trend ${trendCls}">${dir}</span>`)} at ${b(esc(pace))} in this view.` ,
+        key: "trend", title: tr("views1.progress.insight.trendTitle", { view: esc(horizonShort(a.view)) }),
+        main: tr("views1.progress.insight.trending", { type: esc(typeLabel), direction: hl(`<span class="ins-trend ${trendCls}">${esc(dir)}</span>`), pace: b(esc(pace)) }),
         details: [{
-          heading: "Supporting evidence",
+          heading: tr("views1.progress.details.supporting"),
           rows: [
-            ["Analysis window", `${b(esc(String(fitN)))} readings${a.recentWindowStart ? ` since ${esc(St().shortDate(a.recentWindowStart))}` : ""}`],
-            ["Estimated pace", b(esc(pace))],
-            ["Recent average", b(fmt(a.recentAverage))],
-            ["All-time average", b(fmt(a.average))],
-            ...(r2 != null ? [["Trend fit", `${b(num(Math.max(0, r2) * 100, 0) + "%")} <span class="ins-muted">— how closely the trend follows your readings; lower means more fluctuation.</span>`]] : []),
-            ...(a.consistency && a.consistency.standardDeviation != null ? [["Typical variation", `±${num(a.consistency.standardDeviation)} ${u}`]] : []),
-            ["Reliability", `<b>${esc(relLabel)}</b> · ${esc(fitNote)}`],
-            ...(a.rateBasis != null && a.rateBasis < a.count ? [["Note", "Older readings set the context; the pace comes from your most recent window."]] : [])
+            [tr("views1.progress.details.analysisWindow"), `${b(num(fitN, 0))} ${esc(tr("views1.progress.readings", { count: fitN, n: num(fitN, 0) }))}${a.recentWindowStart ? " " + esc(tr("views1.progress.details.since", { date: St().shortDate(a.recentWindowStart) })) : ""}`],
+            [tr("views1.progress.details.estimatedPace"), b(esc(pace))],
+            [tr("views1.progress.details.recentAverage"), b(fmt(a.recentAverage))],
+            [tr("views1.progress.details.allTimeAverage"), b(fmt(a.average))],
+            ...(r2 != null ? [[tr("views1.progress.details.trendFit"), `${b(esc(tr("views1.progress.details.trendFitValuePct", { pct: fmtPct(Math.max(0, r2), 0) })))} <span class="ins-muted">${esc(tr("views1.progress.details.trendFitNote"))}</span>`]] : []),
+            ...(a.consistency && a.consistency.standardDeviation != null ? [[tr("views1.progress.details.typicalVariation"), tr("views1.progress.details.variationValue", { value: num(a.consistency.standardDeviation), unit: u })]] : []),
+            [tr("views1.progress.details.reliability"), `<b>${esc(relLabel)}</b> · ${esc(fitNote)}`],
+            ...(a.rateBasis != null && a.rateBasis < a.count ? [[tr("views1.progress.details.note"), tr("views1.progress.details.olderContext")]] : [])
           ]
         }]
       });
@@ -253,41 +270,47 @@
       const disagrees = overallDir !== "stable" && a.trend !== "stable" && overallDir !== a.trend;
       if (divergent || disagrees || stableReadings || streak) {
         let main;
+        const diffVal = (diff > 0 ? "+" : "") + num(diff) + (u ? " " + u : "");
         if (disagrees) {
-          main = `Lately ${hl("steady or turning")} while the longer history points ${overallDir === "down" ? "down" : "up"} — recent readings average ${b(fmt(a.recentAverage))} vs ${b(fmt(a.average))} all-time.`;
+          main = tr("views1.progress.recent.disagrees", { steady: hl(esc(tr("views1.progress.recent.steadyTurning"))), dir: esc(tr("views1.progress.direction." + (overallDir === "down" ? "down" : "up"))), recent: b(fmt(a.recentAverage)), allTime: b(fmt(a.average)) });
         } else if (stableReadings && a.trend === "stable") {
-          main = `Recent readings look ${hl("stable")} around ${b(fmt(a.recentAverage))}${cv != null ? ` <span class="ins-muted">· varies ≈${num(cv, 1)}%</span>` : ""}.`;
+          main = tr("views1.progress.recent.stable", { stable: hl(esc(tr("views1.progress.recent.stableWord"))), recent: b(fmt(a.recentAverage)), varies: cv != null ? ` <span class="ins-muted">· ${esc(tr("views1.progress.recent.varies", { pct: fmtPct(cv / 100, 1) }))}</span>` : "" });
         } else if (divergent) {
-          main = `Recent readings average ${b(fmt(a.recentAverage))} — ${b((diff > 0 ? "+" : "") + num(diff) + (u ? " " + esc(unit) : ""))} ${diff > 0 ? "above" : "below"} your all-time average of ${b(fmt(a.average))}.`;
+          main = tr("views1.progress.recent.divergent", { recent: b(fmt(a.recentAverage)), diff: b(esc(diffVal)), direction: esc(tr("views1.progress.recent." + (diff > 0 ? "above" : "below"))), allTime: b(fmt(a.average)) });
         } else {
-          main = `${b(esc(String(streak)))} consecutive readings moving ${a.trend === "down" ? "down" : "up"} — latest change ${b(ctx.signed(a.lastChange))}.`;
+          main = tr("views1.progress.recent.streak", { count: b(num(streak, 0)), direction: esc(tr("views1.progress.direction." + (a.trend === "down" ? "down" : a.trend === "up" ? "up" : "same"))), change: b(ctx.signed(a.lastChange)) });
         }
+        const diffWithPct = `${b(esc(diffVal))} (${b(esc((diffPct > 0 ? "+" : "") + num(diffPct, 1) + pctSuffix()))})`;
         const rows = [
-          ["Recent average", b(fmt(a.recentAverage))],
-          ["All-time average", b(fmt(a.average))],
-          ["Difference", `${b((diff > 0 ? "+" : "") + num(diff) + (u ? " " + esc(unit) : ""))} (${b((diffPct > 0 ? "+" : "") + num(diffPct, 1) + "%")})`],
+          [tr("views1.progress.details.recentAverage"), b(fmt(a.recentAverage))],
+          [tr("views1.progress.details.allTimeAverage"), b(fmt(a.average))],
+          [tr("views1.progress.details.difference"), diffWithPct],
         ];
-        if (a.lastChange != null) rows.push(["Latest change", `${b(ctx.signed(a.lastChange))} · ${esc(St().shortDate(a.lastChangeDate))}`]);
-        if (a.consistency && a.consistency.standardDeviation != null) rows.push(["Typical variation", `±${num(a.consistency.standardDeviation)} ${u}${cv != null ? ` · ≈${num(cv, 1)}% of average` : ""}`]);
-        if (a.recordsPerMonth != null) rows.push(["Logging pace", `≈${num(a.recordsPerMonth, 1)} readings/month`]);
-        if (streak) rows.push(["Streak", `${b(esc(String(streak)))} in a row ${a.trend === "down" ? "down" : a.trend === "up" ? "up" : "same direction"}`]);
-        cards.push({ key: "recent", title: "Recent", main, details: [{ heading: "Recent vs history", rows }] });
+        if (a.lastChange != null) rows.push([tr("views1.progress.details.latestChange"), `${b(ctx.signed(a.lastChange))} · ${esc(St().shortDate(a.lastChangeDate))}`]);
+        if (a.consistency && a.consistency.standardDeviation != null) rows.push([tr("views1.progress.details.typicalVariation"), tr("views1.progress.details.variationValue", { value: num(a.consistency.standardDeviation), unit: u }) + (cv != null ? " · " + esc(tr("views1.progress.recent.ofAverage", { pct: fmtPct(cv / 100, 1) })) : "")]);
+        if (a.recordsPerMonth != null) rows.push([tr("views1.progress.details.loggingPace"), tr("views1.progress.details.loggingPaceValue", { n: num(a.recordsPerMonth, 1) })]);
+        if (streak) rows.push([tr("views1.progress.details.streak"), `${b(num(streak, 0))} ${esc(tr("views1.progress.recent.inARow", { direction: tr("views1.progress.direction." + (a.trend === "down" ? "down" : a.trend === "up" ? "up" : "same")) }))}`]);
+        cards.push({ key: "recent", title: tr("views1.progress.recent.title"), main, details: [{ heading: tr("views1.progress.recent.heading"), rows }] });
       }
     }
 
     // 3) Monthly comparison — only for distinct calendar months with both values.
     const mc = a.monthComparison;
     if (mc && mc.change != null && mc.currentMonth !== mc.previousMonth && mc.change !== 0 && mc.current != null && mc.previous != null) {
-      const dirWord = mc.change < 0 ? "lower" : "higher";
+      const dirWord = tr("views1.progress.monthly." + (mc.change < 0 ? "lower" : "higher"));
       cards.push({
-        key: "monthly", title: "This month",
-        main: `${esc(insMonthLabel(mc.currentMonth))} sits ${b(Math.abs(mc.change) != null ? num(Math.abs(mc.change)) + (u ? " " + esc(unit) : "") : "—")} ${hl(dirWord)} than last month.`,
+        key: "monthly", title: tr("views1.progress.monthly.title"),
+        main: tr("views1.progress.monthly.main", {
+          month: esc(insMonthLabel(mc.currentMonth)),
+          change: b(Math.abs(mc.change) != null ? esc(num(Math.abs(mc.change)) + (u ? " " + u : "")) : "—"),
+          direction: hl(esc(dirWord))
+        }),
         details: [{
-          heading: "Month over month",
+          heading: tr("views1.progress.monthly.heading"),
           rows: [
             [esc(insMonthLabel(mc.currentMonth)), b(fmt(mc.current))],
             [esc(insMonthLabel(mc.previousMonth)), b(fmt(mc.previous))],
-            ["Change", b(ctx.signed(mc.change))]
+            [tr("views1.progress.details.change"), b(ctx.signed(mc.change))]
           ]
         }]
       });
@@ -298,31 +321,32 @@
     const p = a.projections || {};
     const projRate = a.projectionRate != null ? a.projectionRate : a.ratePerMonth;
     if (targetGoal != null && a.goalETA) {
+      const rateVal = projRate != null ? (projRate > 0 ? "+" : "") + num(projRate, 2) + (u ? " " + u : "") : "";
       const rows = [
-        ["Goal", b(fmt(targetGoal))],
-        ["Estimated arrival", b(esc(a.goalETA.label))],
-        ["Pace behind it", projRate != null ? `${b((projRate > 0 ? "+" : "") + num(projRate, 2) + (u ? " " + esc(unit) : "") + "/mo")}` : "—"],
+        [tr("views1.progress.details.goal"), b(fmt(targetGoal))],
+        [tr("views1.progress.details.estimatedArrival"), b(esc(a.goalETA.label))],
+        [tr("views1.progress.details.paceBehind"), projRate != null ? b(esc(tr("views1.progress.perMonthShort", { pace: rateVal }))) : "—"],
       ];
-      if (p.threeMonths != null) rows.push(["At 3 months", fmt(p.threeMonths)]);
-      if (p.endOfYear != null) rows.push(["Year end", fmt(p.endOfYear)]);
-      rows.push(["Note", "Estimated from your current pace — it moves as new readings arrive."]);
+      if (p.threeMonths != null) rows.push([tr("views1.progress.details.at3Months"), fmt(p.threeMonths)]);
+      if (p.endOfYear != null) rows.push([tr("views1.progress.details.yearEnd"), fmt(p.endOfYear)]);
+      rows.push([tr("views1.progress.details.note"), esc(tr("views1.progress.outlook.goalNote"))]);
       cards.push({
-        key: "outlook", title: "Outlook",
-        main: `At this pace, around ${b(fmt(targetGoal))} by ${b(esc(a.goalETA.label))}.`,
-        details: [{ heading: "Forecast detail", rows }]
+        key: "outlook", title: tr("views1.progress.outlook.title"),
+        main: tr("views1.progress.outlook.goalMain", { target: b(fmt(targetGoal)), date: b(esc(a.goalETA.label)) }),
+        details: [{ heading: tr("views1.progress.outlook.heading"), rows }]
       });
     } else if (p.threeMonths != null) {
       const rows = [
-        ["In 1 month", p.oneMonth != null ? `≈${b(fmt(p.oneMonth))}` : "—"],
-        ["In 3 months", `≈${b(fmt(p.threeMonths))}`],
-        ["In 6 months", p.sixMonths != null ? `≈${b(fmt(p.sixMonths))}` : "—"],
+        [tr("views1.progress.details.in1Month"), p.oneMonth != null ? `≈${b(fmt(p.oneMonth))}` : "—"],
+        [tr("views1.progress.details.in3Months"), `≈${b(fmt(p.threeMonths))}`],
+        [tr("views1.progress.details.in6Months"), p.sixMonths != null ? `≈${b(fmt(p.sixMonths))}` : "—"],
       ];
-      if (p.endOfYear != null) rows.push(["Year end", fmt(p.endOfYear)]);
-      rows.push(["Note", "Projection, not a promise — based on the current pattern."]);
+      if (p.endOfYear != null) rows.push([tr("views1.progress.details.yearEnd"), fmt(p.endOfYear)]);
+      rows.push([tr("views1.progress.details.note"), esc(tr("views1.progress.outlook.projectionNote"))]);
       cards.push({
-        key: "outlook", title: "Outlook",
-        main: `Estimated ${b("≈" + fmt(p.threeMonths))} in 3 months at the current pace.`,
-        details: [{ heading: "Forecast detail", rows }]
+        key: "outlook", title: tr("views1.progress.outlook.title"),
+        main: tr("views1.progress.outlook.main", { value: b("≈" + fmt(p.threeMonths)) }),
+        details: [{ heading: tr("views1.progress.outlook.heading"), rows }]
       });
     }
 
@@ -331,7 +355,8 @@
 
   function insMonthLabel(ym) {
     const d = new Date(ym + "-01T12:00:00");
-    return Number.isNaN(d.getTime()) ? ym : d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    const loc = (I() && I().getLocale && I().getLocale()) || undefined;
+    return Number.isNaN(d.getTime()) ? ym : d.toLocaleDateString(loc, { month: "long", year: "numeric" });
   }
 
   function insightCardHTML(card) {
@@ -340,7 +365,7 @@
     return `<article class="ins-card" data-insight="${esc(card.key)}">
       <div class="ins-head"><h4>${esc(card.title)}</h4></div>
       <p class="ins-main">${card.main}</p>
-      <details class="ins-details"><summary>View details</summary><div class="ins-detail-body">${groupsHTML}</div></details>
+      <details class="ins-details"><summary>${esc(tr("views1.progress.insight.viewDetails"))}</summary><div class="ins-detail-body">${groupsHTML}</div></details>
     </article>`;
   }
 
@@ -356,14 +381,19 @@
     let win = PE.chartWindow
       ? PE.chartWindow(nowISO, latestISO, horizon)
       : { startISO: nowISO.slice(0, 8) + "01", histEndISO: nowISO, projEndISO: nowISO, endISO: nowISO, horizon };
-    const title = `${esc(analysis.type)} over time`;
-    const horizonOpts = [["1M", "Month"], ["3M", "3 Months"], ["6M", "6 Months"], ["1Y", "1 Year"]];
-    card.innerHTML = `<div class="card"><div class="card-title"><h3>${title}</h3><span class="sub">${analysis.count} readings${analysis.count > 1 ? " · trend + projection" : ""}</span></div><div class="chart-wrap prog-chart-wrap"><div id="progChart"></div></div><div class="prog-bottom-row"><div class="progress-chart-legend" aria-label="Chart legend"><span><i class="actual"></i>Reading</span>${analysis.count > 1 ? '<span><i class="fit"></i>Trend</span><span><i class="forecast"></i>Projection</span>' : ""}</div><label class="prog-horizon">View <select id="progHorizon" aria-label="Chart history and projection horizon">${horizonOpts.map(([v, l]) => `<option value="${v}"${horizon === v ? " selected" : ""}>${l}</option>`).join("")}</select></label></div><p class="prog-window-note" id="progWindowNote"></p></div>`;
+    const typeLabel = measLabel(analysis.type);
+    const typeLower = measLower(analysis.type);
+    const title = tr("views1.progress.chart.title", { type: typeLabel });
+    const horizonOpts = [["1M", horizonLabel("1M")], ["3M", horizonLabel("3M")], ["6M", horizonLabel("6M")], ["1Y", horizonLabel("1Y")]];
+    const seriesReading = tr("views1.progress.series.reading");
+    const seriesTrend = tr("views1.progress.series.trend");
+    const seriesProjection = tr("views1.progress.series.projection");
+    card.innerHTML = `<div class="card"><div class="card-title"><h3>${esc(title)}</h3><span class="sub">${esc(tr("views1.progress.chart.sub", { count: analysis.count, readings: tr("views1.progress.readings", { count: analysis.count, n: St().fmtNum(analysis.count) }), trendProjection: analysis.count > 1 ? " · " + tr("views1.progress.chart.trendPlusProjection") : "" }))}</span></div><div class="chart-wrap prog-chart-wrap"><div id="progChart"></div></div><div class="prog-bottom-row"><div class="progress-chart-legend" aria-label="${esc(tr("views1.progress.chart.legendAria"))}"><span><i class="actual"></i>${esc(seriesReading)}</span>${analysis.count > 1 ? `<span><i class="fit"></i>${esc(seriesTrend)}</span><span><i class="forecast"></i>${esc(seriesProjection)}</span>` : ""}</div><label class="prog-horizon">${esc(tr("views1.progress.chart.view"))} <select id="progHorizon" aria-label="${esc(tr("views1.progress.chart.horizonAria"))}">${horizonOpts.map(([v, l]) => `<option value="${v}"${horizon === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label></div><p class="prog-window-note" id="progWindowNote"></p></div>`;
     const sel = document.getElementById("progHorizon");
     if (sel) sel.addEventListener("change", () => { Focus.UI.state.progHorizon = sel.value; renderProgress(); });
     const plot = document.getElementById("progChart");
     const note = document.getElementById("progWindowNote");
-    if (!analysis.count) { plot.innerHTML = `<div class="chart-empty">Add a ${esc(analysis.type.toLowerCase())} reading to start your trend.</div>`; return; }
+    if (!analysis.count) { plot.innerHTML = `<div class="chart-empty">${esc(tr("views1.progress.chart.addReading", { type: esc(typeLower) }))}</div>`; return; }
     const firstOf = (iso) => iso.slice(0, 8) + "01";
     const dim = (iso) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), 0).getDate();
     const addMonths = (iso, n) => {
@@ -405,7 +435,7 @@
       ...futureProjections.map((point) => ({ date: point.date, actual: null, trend: null, projection: point.value, lower: point.lower ?? null, upper: point.upper ?? null }))
     ].sort((a, b) => a.date.localeCompare(b.date) || (a.actual == null ? 1 : -1));
     if (!points.some((point) => point.actual != null)) {
-      plot.innerHTML = `<div class="chart-empty">No ${esc(analysis.type.toLowerCase())} readings in this period. Add a measurement or choose a wider view.</div>`;
+      plot.innerHTML = `<div class="chart-empty">${esc(tr("views1.progress.chart.noPeriodReadings", { type: esc(typeLower) }))}</div>`;
       if (note) note.textContent = "";
       return;
     }
@@ -414,16 +444,21 @@
     const projAvailable = analysis.projection && analysis.projection.available && futureProjections.length > 0;
     const chartLabels = points.map((point) => St().prettyDate(point.date));
     const series = [
-      { name: "Reading", values: points.map((point) => point.actual), color: "var(--accent)", points: true, width: 3.5, pointR: 4 },
+      { name: seriesReading, values: points.map((point) => point.actual), color: "var(--accent)", points: true, width: 3.5, pointR: 4 },
       ...(hasTrend ? [
-        { name: "Trend", values: points.map((point) => point.trend), color: "var(--success)", opacity: 0.35 },
-        ...(projAvailable ? [{ name: "Projection", values: points.map((point) => point.projection), color: "var(--warn)", opacity: 0.3 }] : [])
+        { name: seriesTrend, values: points.map((point) => point.trend), color: "var(--success)", opacity: 0.35 },
+        ...(projAvailable ? [{ name: seriesProjection, values: points.map((point) => point.projection), color: "var(--warn)", opacity: 0.3 }] : [])
       ] : [])
     ];
     // X axis: real calendar positions (fractional months). Month view gets
     // weekly labeled divisions; 3M gets monthly labels + weekly minor grid;
     // 6M/1Y keep readable monthly labels with subtle minor divisions.
-    const monthName = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(undefined, { month: "short" });
+    const monthName = (iso) => {
+      const d = new Date(iso + "T12:00:00");
+      const i = I();
+      if (i && i.monthShort) return i.monthShort(d.getMonth());
+      return d.toLocaleDateString((i && i.getLocale && i.getLocale()) || undefined, { month: "short" });
+    };
     const xTicks = [];
     const xMinor = [];
     const histMonths = [];
@@ -493,8 +528,8 @@
       tipFmt: (i, label, sers, cols, fmt) => sers.map((ss, ssI) => {
         const vv = ss.values[i];
         if (vv == null) return "";
-        const tag = ss.name === "Projection" ? " (estimate)" : "";
-        return `<div class="row"><span class="sw" style="background:${cols[ssI]}"></span>${ss.name}${tag}: <strong>${fmt(vv)}</strong></div>`;
+        const tag = ss.name === seriesProjection ? tr("views1.progress.series.estimateTag") : "";
+        return `<div class="row"><span class="sw" style="background:${cols[ssI]}"></span>${esc(ss.name)}${esc(tag)}: <strong>${fmt(vv)}</strong></div>`;
       }).join(""),
       hoverSlot: true,
       dashedSeries: hasTrend && projAvailable ? [2] : [], currentX: currentX >= 0 && currentX <= xMax ? currentX : null,
@@ -513,20 +548,20 @@
         svg.insertBefore(mk("rect", { x: lx, y: 14, width: Math.max(0, rx - lx), height: 195, fill: "var(--warn)", opacity: 0.04, class: "prog-future-shade" }), svg.firstChild);
         svg.appendChild(mk("line", { x1: lx, y1: 14, x2: lx, y2: 209, stroke: "var(--warn)", "stroke-width": 1.2, "stroke-dasharray": "4 3", opacity: 0.8, class: "prog-divider" }));
         const label = mk("text", { x: Math.min(lx + 5, rx - 52), y: 26, "font-size": 10, fill: "var(--warn)", class: "prog-divider-label" });
-        label.textContent = "Projection";
+        label.textContent = seriesProjection;
         svg.appendChild(label);
       }
     } catch (e) { /* decoration only */ }
     if (note) {
       const fmtD = (iso) => St().shortDate(iso);
       const rel = analysis.reliability;
-      const relTxt = rel ? ` · ${rel.level} reliability` : "";
+      const relTxt = rel ? " · " + tr("views1.progress.note.reliability", { level: relLower(rel.level) }) : "";
       const futTxt = horizon === "1M"
-        ? `projection 14 days to ${fmtD(projEnd)}`
-        : `extra month shows projection to ${fmtD(projEnd)}`;
-      note.textContent = `${fmtD(win.startISO)} → ${fmtD(win.histEndISO)} · ${futTxt}${relTxt}. Values after ${fmtD(analysis.latest.date)} are estimates, not readings.`;
-      if (analysis.count === 1) note.textContent = `One reading so far — no trend or projection yet. ${fmtD(win.startISO)} → ${fmtD(win.histEndISO)}.`;
-      else if (analysis.count === 2 || !analysis.projection.available) note.textContent = `Two readings show a numerical difference only — no projection yet. ${fmtD(win.startISO)} → ${fmtD(win.histEndISO)}.`;
+        ? tr("views1.progress.note.projection14", { date: fmtD(projEnd) })
+        : tr("views1.progress.note.extraMonth", { date: fmtD(projEnd) });
+      note.textContent = tr("views1.progress.note.window", { start: fmtD(win.startISO), end: fmtD(win.histEndISO), future: futTxt, reliability: relTxt, latest: fmtD(analysis.latest.date) });
+      if (analysis.count === 1) note.textContent = tr("views1.progress.note.oneReading", { start: fmtD(win.startISO), end: fmtD(win.histEndISO) });
+      else if (analysis.count === 2 || !analysis.projection.available) note.textContent = tr("views1.progress.note.twoReadings", { start: fmtD(win.startISO), end: fmtD(win.histEndISO) });
     }
   }
 
@@ -534,16 +569,19 @@
     const el = document.getElementById("progressCompCard");
     if (!el) return;
     if (composition.bmi == null && composition.bodyFat == null) {
-      el.innerHTML = `<div class="card data-card comp-card"><div class="card-title"><h3>Body composition</h3><span class="sub">Estimates from your profile and measurements</span></div><p class="chart-empty">${esc(composition.interpretation)}</p></div>`;
+      el.innerHTML = `<div class="card data-card comp-card"><div class="card-title"><h3>${esc(tr("views1.progress.comp.title"))}</h3><span class="sub">${esc(tr("views1.progress.comp.subEmpty"))}</span></div><p class="chart-empty">${esc(composition.interpretation)}</p></div>`;
       return;
     }
     const meter = (value, max, color) => `<div class="composition-meter" role="meter" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}"><span style="width:${Math.max(0, Math.min(100, value / max * 100))}%;background:${color}"></span></div>`;
-    const bmi = composition.bmi == null ? `<div class="comp-tile comp-missing"><b>BMI</b><p>Height and weight are needed.</p></div>` : `<div class="comp-tile composition-metric"><div class="comp-val"><b>${St().fmtNum(composition.bmi, 1)}</b><span>BMI <button type="button" class="info-btn" data-comp-info="bmi" aria-label="About BMI ranges">${ICONS.info}</button></span></div><div class="bmi-cat ${esc(composition.bmiCategory.cls)}">${esc(composition.bmiCategory.label)}</div>${meter(composition.bmi, 40, "var(--accent)")}</div>`;
-    const bf = composition.bodyFat == null ? `<div class="comp-tile comp-missing"><b>Estimated body fat</b><p>Add Neck + Waist${profileSex() === "female" ? " + Hips" : ""} measurements/profile values.</p></div>` : `<div class="comp-tile composition-metric"><div class="comp-val"><b>${St().fmtNum(composition.bodyFat, 1)}%</b><span>U.S. Navy estimate <button type="button" class="info-btn" data-comp-info="bf" aria-label="About body-fat ranges">${ICONS.info}</button></span></div><div class="bmi-cat ${esc(composition.bodyFatCategory.cls)}">${esc(composition.bodyFatCategory.label)}</div>${meter(composition.bodyFat, 50, "var(--success)")}</div>`;
-    const massInfo = (key, label, value) => `<div class="stat-mini"><div class="l">${label} <button type="button" class="info-btn" data-comp-info="${key}" aria-label="About ${label.toLowerCase()} ranges">${ICONS.info}</button></div><div class="v">${St().fmtNum(value, 1)} <small>${esc(composition.massUnit)}</small></div></div>`;
-    const mass = composition.leanMass == null ? "" : `${massInfo("lean", "Lean mass", composition.leanMass)}${massInfo("fat", "Fat mass", composition.fatMass)}`;
-    const waistRatio = composition.waistHeightRatio == null ? "" : `<div class="stat-mini"><div class="l">Waist / height <button type="button" class="info-btn" data-comp-info="waist" aria-label="About waist-to-height ranges">${ICONS.info}</button></div><div class="v">${St().fmtNum(composition.waistHeightRatio, 2)} <small>${composition.waistHeightRatio < 0.5 ? "below 0.5" : "0.5 or higher"}</small></div></div>`;
-    el.innerHTML = `<div class="card data-card comp-card"><div class="card-title"><h3>Body composition</h3><span class="sub">Latest valid measurements · estimates only</span></div><div class="comp-grid">${bmi}${bf}</div><div class="composition-extras">${mass}${waistRatio}</div><p class="comp-note">${esc(composition.interpretation)}</p></div>`;
+    const bmi = composition.bmi == null ? `<div class="comp-tile comp-missing"><b>BMI</b><p>${esc(tr("views1.progress.comp.bmiMissing"))}</p></div>` : `<div class="comp-tile composition-metric"><div class="comp-val"><b>${St().fmtNum(composition.bmi, 1)}</b><span>BMI <button type="button" class="info-btn" data-comp-info="bmi" aria-label="${esc(tr("views1.progress.comp.aboutBmi"))}">${ICONS.info}</button></span></div><div class="bmi-cat ${esc(composition.bmiCategory.cls)}">${esc(composition.bmiCategory.label)}</div>${meter(composition.bmi, 40, "var(--accent)")}</div>`;
+    const bfParts = [measLabel("Neck"), measLabel("Waist")];
+    if (profileSex() === "female") bfParts.push(measLabel("Hips"));
+    const bf = composition.bodyFat == null ? `<div class="comp-tile comp-missing"><b>${esc(tr("views1.progress.comp.bodyFat"))}</b><p>${esc(tr("views1.progress.comp.addBf", { measurements: bfParts.join(" + ") }))}</p></div>` : `<div class="comp-tile composition-metric"><div class="comp-val"><b>${St().fmtNum(composition.bodyFat, 1)}%</b><span>${esc(tr("views1.progress.comp.navy"))} <button type="button" class="info-btn" data-comp-info="bf" aria-label="${esc(tr("views1.progress.comp.aboutBf"))}">${ICONS.info}</button></span></div><div class="bmi-cat ${esc(composition.bodyFatCategory.cls)}">${esc(composition.bodyFatCategory.label)}</div>${meter(composition.bodyFat, 50, "var(--success)")}</div>`;
+    const massInfo = (key, label, value) => `<div class="stat-mini"><div class="l">${esc(label)} <button type="button" class="info-btn" data-comp-info="${key}" aria-label="${esc(tr("views1.progress.comp.aboutRanges", { label: label.toLocaleLowerCase((I() && I().getLocale()) || undefined) }))}">${ICONS.info}</button></div><div class="v">${St().fmtNum(value, 1)} <small>${esc(composition.massUnit)}</small></div></div>`;
+    const mass = composition.leanMass == null ? "" : `${massInfo("lean", tr("views1.progress.comp.leanMass"), composition.leanMass)}${massInfo("fat", tr("views1.progress.comp.fatMass"), composition.fatMass)}`;
+    const threshold = (I() && I().formatNumber) ? I().formatNumber(0.5, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "0.5";
+    const waistRatio = composition.waistHeightRatio == null ? "" : `<div class="stat-mini"><div class="l">${esc(tr("views1.progress.comp.waistHeight"))} <button type="button" class="info-btn" data-comp-info="waist" aria-label="${esc(tr("views1.progress.comp.aboutWaist"))}">${ICONS.info}</button></div><div class="v">${St().fmtNum(composition.waistHeightRatio, 2)} <small>${esc(tr(composition.waistHeightRatio < 0.5 ? "views1.progress.comp.belowThreshold" : "views1.progress.comp.atOrAboveThreshold", { threshold }))}</small></div></div>`;
+    el.innerHTML = `<div class="card data-card comp-card"><div class="card-title"><h3>${esc(tr("views1.progress.comp.title"))}</h3><span class="sub">${esc(tr("views1.progress.comp.sub"))}</span></div><div class="comp-grid">${bmi}${bf}</div><div class="composition-extras">${mass}${waistRatio}</div><p class="comp-note">${esc(composition.interpretation)}</p></div>`;
     bindCompInfoButtons(el, () => ({ sex: profileSex(), bmi: composition.bmi, composition }));
   }
 
@@ -553,8 +591,9 @@
   /** One record row, shared by the Progress table and the "all records" modal.
    *  `type` adds the edit/delete aria-labels used in the in-page table. */
   function measurementRowHTML(r, type) {
-    const editLabel = type ? ` aria-label="Edit ${esc(type)} from ${esc(r.date)}"` : "";
-    const delLabel = type ? ` aria-label="Delete ${esc(type)} from ${esc(r.date)}"` : "";
+    const typeLabel = type ? measLabel(type) : "";
+    const editLabel = type ? ` aria-label="${esc(tr("views1.progress.row.editAria", { type: typeLabel, date: r.date }))}"` : "";
+    const delLabel = type ? ` aria-label="${esc(tr("views1.progress.row.deleteAria", { type: typeLabel, date: r.date }))}"` : "";
     return `<tr><td><b>${St().prettyDate(r.date)}</b></td><td><b>${St().fmtNum(r.value, 1)}</b> ${esc(r.unit)}</td><td class="meas-note">${r.notes ? richText(r.notes) : "—"}</td><td><div class="wk-actions"><button class="mini-btn" data-action="edit-measurement" data-id="${esc(r.id)}"${editLabel}>${ICONS.pencil}</button><button class="mini-btn danger" data-action="delete-measurement" data-id="${esc(r.id)}"${delLabel}>${ICONS.trash}</button></div></td></tr>`;
   }
 
@@ -562,23 +601,25 @@
     const allRecs = analysis.records.slice().reverse();
     const recent = allRecs.slice(0, 4);
     const rowHTML = (r) => measurementRowHTML(r, analysis.type);
-    document.getElementById("progressTable").innerHTML = `<div class="card"><div class="card-title"><h3>${esc(analysis.type)} records</h3><button class="btn btn-sm btn-ghost" data-action="view-all-measurements" data-type="${esc(analysis.type)}">${ICONS.eye} View all (${allRecs.length})</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Value</th><th>Notes</th><th style="width:110px"></th></tr></thead><tbody>${recent.map(rowHTML).join("")}</tbody></table></div>${allRecs.length > 4 ? `<p class="progress-table-note">Showing 4 of ${allRecs.length} readings. “View all” opens the full history.</p>` : ""}</div>`;
+    const typeLabel = measLabel(analysis.type);
+    document.getElementById("progressTable").innerHTML = `<div class="card"><div class="card-title"><h3>${esc(tr("views1.progress.table.title", { type: typeLabel }))}</h3><button class="btn btn-sm btn-ghost" data-action="view-all-measurements" data-type="${esc(analysis.type)}">${ICONS.eye} ${esc(tr("views1.progress.table.viewAll", { count: allRecs.length, n: St().fmtNum(allRecs.length) }))}</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>${esc(tr("views1.progress.table.date"))}</th><th>${esc(tr("views1.progress.table.value"))}</th><th>${esc(tr("views1.progress.table.notes"))}</th><th style="width:110px"></th></tr></thead><tbody>${recent.map(rowHTML).join("")}</tbody></table></div>${allRecs.length > 4 ? `<p class="progress-table-note">${esc(tr("views1.progress.table.showing", { count: allRecs.length, shown: St().fmtNum(4), total: St().fmtNum(allRecs.length) }))}</p>` : ""}</div>`;
   }
 
   function openMeasurementList(type) {
     const recs = Store().measurements.filter((m) => m.type === type).sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+    const typeLabel = measLabel(type);
     openModal(`
-      <h2>All ${esc(type)} records</h2>
-      <p class="modal-sub">${recs.length} record${recs.length === 1 ? "" : "s"} · newest first</p>
+      <h2>${esc(tr("views1.progress.modal.title", { type: typeLabel }))}</h2>
+      <p class="modal-sub">${esc(tr("views1.progress.modal.sub", { count: recs.length, records: tr("views1.progress.records", { count: recs.length, n: St().fmtNum(recs.length) }) }))}</p>
       <div class="preview-scroll">
         <table class="data-table">
-          <thead><tr><th>Date</th><th>Value</th><th>Notes</th><th style="width:110px"></th></tr></thead>
+          <thead><tr><th>${esc(tr("views1.progress.table.date"))}</th><th>${esc(tr("views1.progress.table.value"))}</th><th>${esc(tr("views1.progress.table.notes"))}</th><th style="width:110px"></th></tr></thead>
           <tbody>
             ${recs.map((r) => measurementRowHTML(r)).join("")}
           </tbody>
         </table>
       </div>
-      <div class="modal-actions"><button class="btn btn-ghost" data-close>Close</button></div>`, { wide: true });
+      <div class="modal-actions"><button class="btn btn-ghost" data-close>${esc(tr("views1.progress.modal.close"))}</button></div>`, { wide: true });
   }
 
   /* ---------------- public ---------------- */

@@ -17,6 +17,35 @@
   var V = function () { return window.Focus.MyWorkoutsValidation; };
   var M = function () { return window.Focus.MyWorkoutsModels; };
   var DD = function () { return window.Focus.MyWorkoutsDates; };
+  var I18n = function () { return (window.Focus && window.Focus.I18n) || null; };
+  function tr(key, params, fallback) {
+    var i = I18n();
+    if (!i || typeof i.t !== "function") return fallback;
+    var value = i.t(key, params);
+    return value === key ? fallback : value;
+  }
+  function displayExerciseName(e) {
+    var i = I18n();
+    if (e && i && i.catalog && typeof i.catalog.exerciseName === "function") return i.catalog.exerciseName(e);
+    return e ? e.name : "";
+  }
+  function displayMuscleLabel(m) {
+    var i = I18n();
+    if (i && typeof i.muscleLabel === "function") return i.muscleLabel(m);
+    return m;
+  }
+  function displayGroupNameById(id, fallback) {
+    var g = id ? getGroup(id) : null;
+    var i = I18n();
+    if (g && i && i.catalog && typeof i.catalog.groupName === "function") return i.catalog.groupName(g);
+    return fallback;
+  }
+  function displayPlanNameById(id, fallback) {
+    var p = id ? getPlan(id) : null;
+    var i = I18n();
+    if (p && i && i.catalog && typeof i.catalog.planName === "function") return i.catalog.planName(p);
+    return fallback;
+  }
 
   function fail(code, message, extra) {
     return Object.assign({ ok: false, code: code, message: message }, extra || {});
@@ -55,8 +84,12 @@
     var list = exercises(opts && opts.includeArchived);
     if (q) {
       list = list.filter(function (e) {
-        return e.name.toLowerCase().indexOf(q) !== -1 ||
-          (e.muscles || []).some(function (m) { return String(m).toLowerCase().indexOf(q) !== -1; });
+        return String(e.name || "").toLowerCase().indexOf(q) !== -1 ||
+          String(displayExerciseName(e) || "").toLowerCase().indexOf(q) !== -1 ||
+          (e.muscles || []).some(function (m) {
+            return String(m).toLowerCase().indexOf(q) !== -1 ||
+              String(displayMuscleLabel(m) || "").toLowerCase().indexOf(q) !== -1;
+          });
       });
     }
     if (opts && opts.muscle) {
@@ -69,7 +102,11 @@
       list = list.filter(function (e) { return e.favorite === true; });
     }
     var dir = (opts && opts.sort === "za") ? -1 : 1;
-    return list.sort(function (a, b) { return a.name.localeCompare(b.name) * dir; });
+    var i18n = I18n();
+    var locale = (i18n && typeof i18n.getLanguage === "function" && i18n.getLanguage() !== "en" && typeof i18n.locale === "function") ? i18n.locale() : undefined;
+    return list.sort(function (a, b) {
+      return String(displayExerciseName(a)).localeCompare(String(displayExerciseName(b)), locale) * dir;
+    });
   }
 
   function muscleFacets() {
@@ -93,7 +130,7 @@
 
   async function updateExercise(id, patch) {
     var cur = getExercise(id);
-    if (!cur) return fail("EXERCISE_NOT_FOUND", "This exercise no longer exists.");
+    if (!cur) return fail("EXERCISE_NOT_FOUND", tr("domain1.service.exerciseNotFound", null, "This exercise no longer exists."));
     var merged = Object.assign({}, cur, patch, { id: cur.id });
     var r = V().validateExercise(merged, { isDuplicate: exerciseNameTaken });
     if (!r.ok) return r;
@@ -129,7 +166,7 @@
 
   async function archiveExercise(id, archived) {
     var cur = getExercise(id);
-    if (!cur) return fail("EXERCISE_NOT_FOUND", "This exercise no longer exists.");
+    if (!cur) return fail("EXERCISE_NOT_FOUND", tr("domain1.service.exerciseNotFound", null, "This exercise no longer exists."));
     var rec = stamp(Object.assign({}, cur, { archived: archived !== false }));
     await S().mwSaveExercise(rec);
     return pass({ exercise: rec });
@@ -137,7 +174,7 @@
 
   async function setExerciseFavorite(id, favorite) {
     var cur = getExercise(id);
-    if (!cur) return fail("EXERCISE_NOT_FOUND", "This exercise no longer exists.");
+    if (!cur) return fail("EXERCISE_NOT_FOUND", tr("domain1.service.exerciseNotFound", null, "This exercise no longer exists."));
     var rec = stamp(Object.assign({}, cur, { favorite: favorite === true }));
     await S().mwSaveExercise(rec);
     return pass({ exercise: rec });
@@ -145,10 +182,10 @@
 
   async function deleteExercise(id) {
     var cur = getExercise(id);
-    if (!cur) return fail("EXERCISE_NOT_FOUND", "This exercise no longer exists.");
+    if (!cur) return fail("EXERCISE_NOT_FOUND", tr("domain1.service.exerciseNotFound", null, "This exercise no longer exists."));
     var use = exerciseUsage(id);
     if (use.groups.length || use.plans.length) {
-      return fail("EXERCISE_IN_USE", "This exercise is still used and cannot be deleted.", { usage: use });
+      return fail("EXERCISE_IN_USE", tr("domain1.service.exerciseInUse", null, "This exercise is still used and cannot be deleted."), { usage: use });
     }
     await S().mwDeleteExercise(id);
     return pass({});
@@ -166,7 +203,7 @@
 
   async function updateGroup(id, patch) {
     var cur = getGroup(id);
-    if (!cur) return fail("GROUP_NOT_FOUND", "This group no longer exists.");
+    if (!cur) return fail("GROUP_NOT_FOUND", tr("domain1.service.groupNotFound", null, "This group no longer exists."));
     var merged = Object.assign({}, cur, patch, { id: cur.id });
     if (!patch || patch.items === undefined) merged.items = entryInputs(cur.items);
     var r = V().validateGroup(merged, { exerciseExists: function (eid) { return !!getExercise(eid); } });
@@ -200,10 +237,10 @@
 
   async function moveGroupEntry(groupId, refId, toIndex, opts) {
     var cur = getGroup(groupId);
-    if (!cur) return fail("GROUP_NOT_FOUND", "This group no longer exists.");
+    if (!cur) return fail("GROUP_NOT_FOUND", tr("domain1.service.groupNotFound", null, "This group no longer exists."));
     var items = (cur.items || []).slice().sort(function (a, b) { return a.order - b.order; });
     var from = items.findIndex(function (it) { return it.refId === refId; });
-    if (from === -1) return fail("GROUP_EXERCISE_REFERENCE_INVALID", "This entry is not in the group.");
+    if (from === -1) return fail("GROUP_EXERCISE_REFERENCE_INVALID", tr("domain1.service.entryNotInGroup", null, "This entry is not in the group."));
     var bounded = Math.max(0, Math.min(items.length - 1, Number(toIndex)));
     var moved = items.splice(from, 1)[0];
     items.splice(bounded, 0, moved);
@@ -215,9 +252,9 @@
 
   async function removeGroupEntry(groupId, refId) {
     var cur = getGroup(groupId);
-    if (!cur) return fail("GROUP_NOT_FOUND", "This group no longer exists.");
+    if (!cur) return fail("GROUP_NOT_FOUND", tr("domain1.service.groupNotFound", null, "This group no longer exists."));
     if (!(cur.items || []).some(function (it) { return it.refId === refId; })) {
-      return fail("GROUP_EXERCISE_REFERENCE_INVALID", "This entry is not in the group.");
+      return fail("GROUP_EXERCISE_REFERENCE_INVALID", tr("domain1.service.entryNotInGroup", null, "This entry is not in the group."));
     }
     var items = (cur.items || []).filter(function (it) { return it.refId !== refId; })
       .map(function (it, i) { it.order = i; return it; });
@@ -242,7 +279,7 @@
 
   async function archiveGroup(id, archived) {
     var cur = getGroup(id);
-    if (!cur) return fail("GROUP_NOT_FOUND", "This group no longer exists.");
+    if (!cur) return fail("GROUP_NOT_FOUND", tr("domain1.service.groupNotFound", null, "This group no longer exists."));
     var rec = stamp(Object.assign({}, cur, { archived: archived !== false }));
     await S().mwSaveGroup(rec);
     return pass({ group: rec });
@@ -250,7 +287,7 @@
 
   async function setGroupFavorite(id, favorite) {
     var cur = getGroup(id);
-    if (!cur) return fail("GROUP_NOT_FOUND", "This group no longer exists.");
+    if (!cur) return fail("GROUP_NOT_FOUND", tr("domain1.service.groupNotFound", null, "This group no longer exists."));
     var rec = stamp(Object.assign({}, cur, { favorite: favorite === true }));
     await S().mwSaveGroup(rec);
     return pass({ group: rec });
@@ -258,10 +295,10 @@
 
   async function deleteGroup(id) {
     var cur = getGroup(id);
-    if (!cur) return fail("GROUP_NOT_FOUND", "This group no longer exists.");
+    if (!cur) return fail("GROUP_NOT_FOUND", tr("domain1.service.groupNotFound", null, "This group no longer exists."));
     var use = groupUsage(id);
     if (use.plans.length) {
-      return fail("GROUP_IN_USE", "This group is still used by weekly plans.", { usage: use });
+      return fail("GROUP_IN_USE", tr("domain1.service.groupInUse", null, "This group is still used by weekly plans."), { usage: use });
     }
     await S().mwDeleteGroup(id);
     return pass({});
@@ -282,7 +319,7 @@
 
   async function updatePlan(id, patch) {
     var cur = getPlan(id);
-    if (!cur) return fail("PLAN_NOT_FOUND", "This weekly plan no longer exists.");
+    if (!cur) return fail("PLAN_NOT_FOUND", tr("domain1.service.planNotFound", null, "This weekly plan no longer exists."));
     var merged = Object.assign({}, cur, patch, { id: cur.id });
     var r = V().validatePlan(merged);
     if (!r.ok) return r;
@@ -293,10 +330,10 @@
 
   async function duplicatePlan(id) {
     var cur = getPlan(id);
-    if (!cur) return fail("PLAN_NOT_FOUND", "This weekly plan no longer exists.");
+    if (!cur) return fail("PLAN_NOT_FOUND", tr("domain1.service.planNotFound", null, "This weekly plan no longer exists."));
     var copy = JSON.parse(JSON.stringify(cur));
     copy.id = M().uid();
-    copy.name = uniquePlanName(cur.name + " (copy)");
+    copy.name = uniquePlanName(cur.name + tr("domain1.service.copySuffix", null, " (copy)"));
     var t = new Date().toISOString();
     copy.createdAt = t; copy.updatedAt = t;
     // Fresh ids for every nested item so the copy never shares mutable state.
@@ -324,14 +361,14 @@
 
   async function deletePlan(id, opts) {
     var cur = getPlan(id);
-    if (!cur) return fail("PLAN_NOT_FOUND", "This weekly plan no longer exists.");
+    if (!cur) return fail("PLAN_NOT_FOUND", tr("domain1.service.planNotFound", null, "This weekly plan no longer exists."));
     var remaining = (S().mwPlans || []).filter(function (p) { return p.id !== id; });
     var isDefault = getDefaultPlanId() === id;
     if (isDefault && remaining.length) {
       var next = (opts && opts.newDefaultId) || null;
       if (!next || !remaining.some(function (p) { return p.id === next; })) {
         return fail("PLAN_DEFAULT_REQUIRED",
-          "Choose which plan becomes the default before deleting the current default.",
+          tr("domain1.service.planDefaultRequired", null, "Choose which plan becomes the default before deleting the current default."),
           { candidates: remaining.map(function (p) { return { id: p.id, name: p.name }; }) });
       }
       await S().setMwDefaultPlanId(next);
@@ -355,7 +392,7 @@
 
   async function setDefaultPlan(id) {
     var cur = getPlan(id);
-    if (!cur) return fail("PLAN_NOT_FOUND", "This weekly plan no longer exists.");
+    if (!cur) return fail("PLAN_NOT_FOUND", tr("domain1.service.planNotFound", null, "This weekly plan no longer exists."));
     await S().setMwDefaultPlanId(id);
     return pass({ plan: cur });
   }
@@ -557,8 +594,8 @@
    */
   async function saveDayMutation(planId, dayIndex, mut, permanent) {
     var plan = getPlan(planId);
-    if (!plan) return fail("PLAN_NOT_FOUND", "This weekly plan no longer exists.");
-    if (dayIndex < 0 || dayIndex > 6) return fail("WEEKLY_OVERRIDE_INVALID", "Pick one of the seven weekdays.");
+    if (!plan) return fail("PLAN_NOT_FOUND", tr("domain1.service.planNotFound", null, "This weekly plan no longer exists."));
+    if (dayIndex < 0 || dayIndex > 6) return fail("WEEKLY_OVERRIDE_INVALID", tr("domain1.service.weekdaysInvalid", null, "Pick one of the seven weekdays."));
     // Store canonical numbers, not form strings, for plan exercise configs.
     if (mut && mut.op === "update-item" && mut.payload && mut.payload.patch && mut.payload.patch.config) {
       mut = Object.assign({}, mut, {
@@ -625,9 +662,11 @@
       case "set-rest": {
         if (p.rest === true && (eff.items || []).length) {
           if (!mut.confirmed) {
+            var restScope = tr(permanent ? "domain1.service.scopePlan" : "domain1.service.scopeWeek", null, permanent ? "this plan" : "this week");
             return fail("PLANNED_REST_CONFLICT",
-              "This day already holds planned training. Switching to planned rest removes those entries for " +
-              (permanent ? "this plan." : "this week."),
+              tr("domain1.service.restSwitchConflict", { scope: restScope },
+                "This day already holds planned training. Switching to planned rest removes those entries for " +
+                (permanent ? "this plan." : "this week.")),
               { needsConfirm: true });
           }
         }
@@ -636,24 +675,26 @@
       }
       case "copy-day": {
         if (!p.day || !Array.isArray(p.day.items)) {
-          return fail("WEEKLY_OVERRIDE_INVALID", "Pick a day to copy.", "day");
+          return fail("WEEKLY_OVERRIDE_INVALID", tr("domain1.service.copyDayPick", null, "Pick a day to copy."), "day");
         }
         for (var ci = 0; ci < p.day.items.length; ci++) {
           var cit = p.day.items[ci];
           if (!cit || (cit.kind !== "group" && cit.kind !== "exercise")) {
-            return fail("PLAN_ITEM_REFERENCE_INVALID", "The copied day holds an invalid entry.");
+            return fail("PLAN_ITEM_REFERENCE_INVALID", tr("domain1.service.copiedDayInvalid", null, "The copied day holds an invalid entry."));
           }
           if (cit.kind === "group" && !getGroup(cit.refId)) {
-            return fail("PLAN_ITEM_REFERENCE_INVALID", "A group in the copied day no longer exists.");
+            return fail("PLAN_ITEM_REFERENCE_INVALID", tr("domain1.service.copiedDayGroupMissing", null, "A group in the copied day no longer exists."));
           }
           if (cit.kind === "exercise" && !getExercise(cit.refId)) {
-            return fail("PLAN_ITEM_REFERENCE_INVALID", "An exercise in the copied day no longer exists.");
+            return fail("PLAN_ITEM_REFERENCE_INVALID", tr("domain1.service.copiedDayExerciseMissing", null, "An exercise in the copied day no longer exists."));
           }
         }
         if ((eff.items || []).length && !mut.confirmed) {
+          var copyScope = tr(permanent ? "domain1.service.scopePlan" : "domain1.service.scopeWeek", null, permanent ? "this plan" : "this week");
           return fail("PLAN_DAY_COPY_CONFLICT",
-            "This day already holds planned training. Copying another day replaces those entries for " +
-            (permanent ? "this plan." : "this week."),
+            tr("domain1.service.copyDayConflict", { scope: copyScope },
+              "This day already holds planned training. Copying another day replaces those entries for " +
+              (permanent ? "this plan." : "this week.")),
             { needsConfirm: true });
         }
         return pass({});
@@ -661,9 +702,11 @@
       case "clear-day": {
         if ((eff.items || []).length || eff.rest === true || String(eff.notes || "").trim()) {
           if (!mut.confirmed) {
+            var clearScope = tr(permanent ? "domain1.service.scopePlan" : "domain1.service.scopeWeek", null, permanent ? "this plan" : "this week");
             return fail("PLAN_DAY_CLEAR_CONFLICT",
-              "This day has planned training, planned rest or notes. Clearing removes them for " +
-              (permanent ? "this plan." : "this week."),
+              tr("domain1.service.clearDayConflict", { scope: clearScope },
+                "This day has planned training, planned rest or notes. Clearing removes them for " +
+                (permanent ? "this plan." : "this week.")),
               { needsConfirm: true });
           }
         }
@@ -672,14 +715,14 @@
       case "add-item": {
         if (eff.rest && !mut.confirmed) {
           return fail("PLANNED_REST_CONFLICT",
-            "This day is a planned rest day. Adding training switches it back to a training day.",
+            tr("domain1.service.addOnRestConflict", null, "This day is a planned rest day. Adding training switches it back to a training day."),
             { needsConfirm: true });
         }
         if (!p.item || (p.item.kind !== "group" && p.item.kind !== "exercise")) {
-          return fail("PLAN_ITEM_REFERENCE_INVALID", "Pick a workout group or an individual exercise.");
+          return fail("PLAN_ITEM_REFERENCE_INVALID", tr("domain1.service.pickGroupOrExercise", null, "Pick a workout group or an individual exercise."));
         }
         if (p.item.kind === "group" && !getGroup(p.item.refId)) {
-          return fail("PLAN_ITEM_REFERENCE_INVALID", "This group no longer exists.");
+          return fail("PLAN_ITEM_REFERENCE_INVALID", tr("domain1.service.groupNotFound", null, "This group no longer exists."));
         }
         if (p.item.kind === "group") {
           var gid = p.item.refId || (p.item.instance && p.item.instance.groupId);
@@ -687,11 +730,11 @@
             return it.kind === "group" && (it.refId === gid || !!(it.instance && it.instance.groupId === gid));
           });
           if (duplicate) {
-            return fail("PLAN_GROUP_DUPLICATE", "This group is already in this day.");
+            return fail("PLAN_GROUP_DUPLICATE", tr("domain1.service.groupAlreadyInDay", null, "This group is already in this day."));
           }
         }
         if (p.item.kind === "exercise" && !getExercise(p.item.refId)) {
-          return fail("PLAN_ITEM_REFERENCE_INVALID", "This exercise no longer exists.");
+          return fail("PLAN_ITEM_REFERENCE_INVALID", tr("domain1.service.exerciseNotFound", null, "This exercise no longer exists."));
         }
         return pass({});
       }
@@ -708,22 +751,22 @@
           if (!chk.ok) return chk;
         }
         if (cfg.mode === "reps" && cfg.durationSec != null) {
-          return fail("REPS_AND_DURATION_CONFLICT", "Use repetitions or duration — not both — for one exercise.");
+          return fail("REPS_AND_DURATION_CONFLICT", tr("domain1.validation.repsAndDurationConflict", null, "Use repetitions or duration — not both — for one exercise."));
         }
         if (cfg.mode === "duration" && cfg.reps != null) {
-          return fail("REPS_AND_DURATION_CONFLICT", "Use repetitions or duration — not both — for one exercise.");
+          return fail("REPS_AND_DURATION_CONFLICT", tr("domain1.validation.repsAndDurationConflict", null, "Use repetitions or duration — not both — for one exercise."));
         }
         return pass({});
       }
       case "replace-instance-item": {
         if (!getExercise(p.newExerciseId)) {
-          return fail("PLAN_ITEM_REFERENCE_INVALID", "The replacement exercise no longer exists.");
+          return fail("PLAN_ITEM_REFERENCE_INVALID", tr("domain1.service.replacementExerciseMissing", null, "The replacement exercise no longer exists."));
         }
         return pass({});
       }
       case "add-instance-item": {
         if (!p.entry || !getExercise(p.entry.exerciseId)) {
-          return fail("PLAN_ITEM_REFERENCE_INVALID", "Pick an existing exercise from the library.");
+          return fail("PLAN_ITEM_REFERENCE_INVALID", tr("domain1.service.pickExistingExercise", null, "Pick an existing exercise from the library."));
         }
         return pass({});
       }
@@ -801,10 +844,18 @@
 
   function describeUsage(usage) {
     var bits = [];
-    (usage.groups || []).forEach(function (g) { bits.push("group “" + g.name + "”"); });
+    (usage.groups || []).forEach(function (g) {
+      var gn = displayGroupNameById(g.id, g.name);
+      bits.push(tr("domain1.service.usageGroup", { name: gn }, "group “" + g.name + "”"));
+    });
     var planNames = {};
-    (usage.plans || []).forEach(function (u) { planNames[u.planName] = true; });
-    Object.keys(planNames).forEach(function (n) { bits.push("plan “" + n + "”"); });
+    (usage.plans || []).forEach(function (u) {
+      var pn = displayPlanNameById(u.planId, u.planName);
+      if (!planNames[pn]) {
+        planNames[pn] = true;
+        bits.push(tr("domain1.service.usagePlan", { name: pn }, "plan “" + pn + "”"));
+      }
+    });
     return bits;
   }
 

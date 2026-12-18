@@ -40,6 +40,14 @@ instructions and personal notes are optional.
   edits are never overwritten. Entries are matched by normalized name and
   stable ids. If the user deletes starter content, the marker stays set so it
   never returns on reload or after app updates. Covered by smoke tests.
+- **Built-in content localization:** starter exercises, groups, group item
+  notes and the default plan keep canonical English values in storage and
+  stable IDs, and localize at display time from `app/js/i18n/<lang>/content.js`
+  through `Focus.I18n.catalog`. Edited starter fields and all custom exercises,
+  groups, plans and notes are shown exactly as stored. Editing a built-in
+  record in another language remaps unchanged localized values back to the
+  canonical English stored value before saving. See
+  `app/docs/LOCALIZATION.md`.
 
 ## 2. Workout Groups — reusable combinations
 

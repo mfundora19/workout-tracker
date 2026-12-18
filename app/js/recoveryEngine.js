@@ -18,6 +18,20 @@
 (function () {
   "use strict";
 
+  var I = function () { return typeof window !== "undefined" && window.Focus && window.Focus.I18n || null; };
+  function tr(key, params, fallback) {
+    var i = I();
+    if (i && typeof i.t === "function") {
+      var out = i.t(key, params);
+      if (out !== key) return out;
+    }
+    return fallback != null ? fallback : key;
+  }
+  var EN_WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  function weekdayLongName(dayIndex) {
+    return tr("domain2.weekday.long." + dayIndex, null, EN_WEEKDAYS[dayIndex]);
+  }
+
   var DEFAULT_ALLOWED = 3;
   var MIN_ALLOWED = 0;
   var MAX_ALLOWED = 6;
@@ -214,16 +228,16 @@
     var today = validISO(c.today) ? c.today : todayISO();
     var activation = c.activationDate;
     var weekStartsOn = c.weekStartsOn || "monday";
-    if (!validISO(iso)) return { ok: false, code: "INVALID_DATE", message: "Pick a valid date." };
+    if (!validISO(iso)) return { ok: false, code: "INVALID_DATE", message: tr("domain2.recovery.invalidDate", null, "Pick a valid date.") };
     if (validISO(activation) && iso < activation) {
-      return { ok: false, code: "BEFORE_ACTIVATION", message: "Dates before recovery tracking began cannot be Rest Days." };
+      return { ok: false, code: "BEFORE_ACTIVATION", message: tr("domain2.recovery.beforeActivation", null, "Dates before recovery tracking began cannot be Rest Days.") };
     }
-    if (iso > today) return { ok: false, code: "FUTURE_DATE", message: "Future dates cannot be Rest Days." };
+    if (iso > today) return { ok: false, code: "FUTURE_DATE", message: tr("domain2.recovery.futureDate", null, "Future dates cannot be Rest Days.") };
     if (c.restSet && c.restSet.has(iso)) {
-      return { ok: false, code: "REST_ALREADY_EXISTS", message: "This date is already a Rest Day." };
+      return { ok: false, code: "REST_ALREADY_EXISTS", message: tr("domain2.recovery.restExists", null, "This date is already a Rest Day.") };
     }
     if (c.workoutSet && c.workoutSet.has(iso) && !c.allowConvert) {
-      return { ok: false, code: "WORKOUT_ALREADY_EXISTS", message: "This date already has a workout. Confirm conversion to replace it with a Rest Day." };
+      return { ok: false, code: "WORKOUT_ALREADY_EXISTS", message: tr("domain2.recovery.workoutExists", null, "This date already has a workout. Confirm conversion to replace it with a Rest Day.") };
     }
     var limit = getPolicyForWeek(iso, c.recovery, weekStartsOn);
     var wid = weekIdOf(iso, weekStartsOn);
@@ -234,14 +248,15 @@
     var dayBefore = addDays(iso, -1);
     var st = missedStreakUntil(dayBefore, { workoutSet: c.workoutSet, restSet: c.restSet, activationDate: activation });
     if (st.streak > 0) {
-      return { ok: false, code: "MISSED_STREAK_ACTIVE", message: "You have an ongoing Missed Days Streak. Log a workout first to reset your streak before registering another Rest Day.", limit: limit, used: used, remaining: getRemaining(limit, used) };
+      return { ok: false, code: "MISSED_STREAK_ACTIVE", message: tr("domain2.recovery.missedStreak", null, "You have an ongoing Missed Days Streak. Log a workout first to reset your streak before registering another Rest Day."), limit: limit, used: used, remaining: getRemaining(limit, used) };
     }
     // When converting a workout date that is not yet REST, `used` is current
     // usage; a same-date REST does not exist so no adjustment needed.
     if (used >= limit) {
-      return { ok: false, code: "WEEKLY_LIMIT_REACHED", message: "You have already used your " + limit + " permitted Rest Day" + (limit === 1 ? "" : "s") + " this week.", limit: limit, used: used, remaining: 0 };
+      var limitMsg = tr("domain2.recovery.weeklyLimit", { count: limit, limit: limit }, "You have already used your " + limit + " permitted Rest Day" + (limit === 1 ? "" : "s") + " this week.");
+      return { ok: false, code: "WEEKLY_LIMIT_REACHED", message: limitMsg, limit: limit, used: used, remaining: 0 };
     }
-    return { ok: true, code: "REST_ALLOWED", message: "Rest Day allowed.", limit: limit, used: used, remaining: getRemaining(limit, used) - 1 };
+    return { ok: true, code: "REST_ALLOWED", message: tr("domain2.recovery.restAllowed", null, "Rest Day allowed."), limit: limit, used: used, remaining: getRemaining(limit, used) - 1 };
   }
 
   /**
@@ -270,7 +285,7 @@
       if (missedStreakUntil(before, { workoutSet: next, restSet: without, activationDate: c.activationDate }).streak > 0) affected.push(r);
     }
     if (affected.length) {
-      return { ok: false, code: "LATER_REST_INVALID", message: "Removing this workout would invalidate Rest Day(s) on " + affected.join(", ") + ".", affected: affected };
+      return { ok: false, code: "LATER_REST_INVALID", message: tr("domain2.recovery.invalidateRest", { dates: affected.join(", ") }, "Removing this workout would invalidate Rest Day(s) on " + affected.join(", ") + "."), affected: affected };
     }
     return { ok: true, affected: [] };
   }
@@ -330,7 +345,7 @@
     // today is ignored by the WORKOUT/REST/MISSED filter below.
     if (end > today) end = today;
     var order = weekOrder(weekStartsOn);
-    var names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    var names = EN_WEEKDAYS.map(function (_, dow) { return weekdayLongName(dow); });
     var per = {};
     order.forEach(function (dow) {
       per[dow] = { workout: 0, rest: 0, missed: 0, eligible: 0, name: names[dow] };
@@ -357,7 +372,7 @@
 
   function emptyBreakdown(weekStartsOn) {
     var order = weekOrder(weekStartsOn);
-    var names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    var names = EN_WEEKDAYS.map(function (_, dow) { return weekdayLongName(dow); });
     var per = {};
     order.forEach(function (dow) {
       per[dow] = { workout: 0, rest: 0, missed: 0, eligible: 0, name: names[dow] };

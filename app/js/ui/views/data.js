@@ -16,6 +16,28 @@
   const openModal = Focus.UI.openModal;
   const closeModal = Focus.UI.closeModal;
   const toast = Focus.UI.toast;
+  const I = () => window.Focus && window.Focus.I18n;
+  const tr = (key, params) => {
+    const i = I();
+    return i && typeof i.t === "function" ? i.t(key, params) : key;
+  };
+  const typeLabel = (value) => {
+    const i = I();
+    return i && typeof i.measurementTypeLabel === "function" ? i.measurementTypeLabel(value) : value;
+  };
+  const workoutTypeLabel = (value) => {
+    const i = I();
+    return i && typeof i.workoutTypesLabel === "function" ? i.workoutTypesLabel(value) : value;
+  };
+  const fmtNum = (value, opts) => {
+    const i = I();
+    if (i && typeof i.formatNumber === "function") return i.formatNumber(value, opts);
+    return String(value);
+  };
+  const shortDate = (iso) => {
+    const st = St();
+    return st && typeof st.shortDate === "function" ? st.shortDate(iso) : iso;
+  };
 
   /* excel.js / pdf.js wrappers load lazily the first time the Data view
    * opens, so boots that never export skip ~95KB of parse. Same on-demand
@@ -26,12 +48,12 @@
     "app/js/excel.js",
     "app/js/pdf/pdf-options.js?v=1",
     "app/js/pdf/pdf-theme.js?v=3",
-    "app/js/pdf/pdf-loader.js?v=2",
-    "app/js/pdf/pdf-report-data.js?v=1",
-    "app/js/pdf/pdf-charts.js?v=3",
-    "app/js/pdf/pdf-layout.js?v=3",
-    "app/js/pdf/pdf-document.js?v=4",
-    "app/js/pdf.js?v=4"
+    "app/js/pdf/pdf-loader.js?v=3",
+    "app/js/pdf/pdf-report-data.js?v=2",
+    "app/js/pdf/pdf-charts.js?v=4",
+    "app/js/pdf/pdf-layout.js?v=4",
+    "app/js/pdf/pdf-document.js?v=5",
+    "app/js/pdf.js?v=5"
   ];
   var dataWrappersLoading = null;
   function dataWrappersReady() {
@@ -46,7 +68,7 @@
           var el = document.createElement("script");
           el.src = src;
           el.onload = function () { resolve(); };
-          el.onerror = function () { reject(new Error("Could not load " + src)); };
+          el.onerror = function () { reject(new Error(tr("views2.data.err.loadWrapper", { src: src }))); };
           document.head.appendChild(el);
         });
       });
@@ -77,58 +99,62 @@
       : (sortedYears.length ? sortedYears[sortedYears.length - 1] : new Date().getFullYear());
     const dataSize = Math.max(1, Math.round(JSON.stringify(Store().exportBackup()).length / 1024));
     const lastAct = Math.max(0, ...all.concat(meas).map((r) => new Date(r.updatedAt || 0).getTime()));
-    const pretty = (iso) => (iso ? St().prettyDate(iso.slice(0, 10)) : "Never");
+    const pretty = (iso) => (iso ? St().prettyDate(iso.slice(0, 10)) : tr("views2.data.never"));
+    const historyDesc = history.startDate
+      ? tr("views2.data.yourData.descRange", { start: St().prettyDate(history.startDate), end: St().prettyDate(history.endDate) })
+      : tr("views2.data.yourData.descFallback");
+    const lastUpdated = `<b>${esc(lastAct ? St().prettyDate(new Date(lastAct).toISOString().slice(0, 10)) : tr("views2.data.never"))}</b>`;
 
     document.getElementById("dataBody").innerHTML = `
       <div class="data-grid">
         <div class="card data-card">
-          <div class="data-card-head">${icon("activity")}<div><h3>Your Data</h3><p class="desc">Workout days and elapsed rest days, from ${history.startDate ? St().prettyDate(history.startDate) + " through " + St().prettyDate(history.endDate) : "your workout history"}.</p></div></div>
+          <div class="data-card-head">${icon("activity")}<div><h3>${esc(tr("views2.data.yourData.title"))}</h3><p class="desc">${esc(historyDesc)}</p></div></div>
           <div class="data-stats">
-            <div class="s"><b>${St().fmtNum(days)}</b><span>Workout days</span></div>
-            <div class="s"><b>${St().fmtNum(history.restDays)}</b><span>Resting days</span></div>
-            <div class="s"><b>${St().fmtNum(meas.length)}</b><span>Measurements</span></div>
-            <div class="s"><b>${curYear}</b><span>${curYear === new Date().getFullYear() ? "Current year" : "Year in focus"}</span></div>
+            <div class="s"><b>${St().fmtNum(days)}</b><span>${esc(tr("views2.data.yourData.workoutDays"))}</span></div>
+            <div class="s"><b>${St().fmtNum(history.restDays)}</b><span>${esc(tr("views2.data.yourData.restingDays"))}</span></div>
+            <div class="s"><b>${St().fmtNum(meas.length)}</b><span>${esc(tr("views2.data.yourData.measurements"))}</span></div>
+            <div class="s"><b>${curYear}</b><span>${esc(tr(curYear === new Date().getFullYear() ? "views2.data.yourData.currentYear" : "views2.data.yourData.yearInFocus"))}</span></div>
           </div>
-          <p class="data-foot">Last updated <b>${lastAct ? St().prettyDate(new Date(lastAct).toISOString().slice(0, 10)) : "never"}</b></p>
+          <p class="data-foot">${tr("views2.data.lastUpdated", { date: lastUpdated })}</p>
         </div>
 
         <div class="card data-card">
-          <div class="data-card-head">${icon("clock")}<div><h3>Backup Status</h3><p class="desc">When your data last moved in or out.</p></div></div>
+          <div class="data-card-head">${icon("clock")}<div><h3>${esc(tr("views2.data.backupStatus.title"))}</h3><p class="desc">${esc(tr("views2.data.backupStatus.desc"))}</p></div></div>
           <div class="data-status">
-            <div class="st"><b>${esc(pretty(set.lastBackupAt))}</b><span>Last JSON backup</span></div>
-            <div class="st"><b>${esc(pretty(set.lastImportAt))}</b><span>Last import</span></div>
-            <div class="st"><b>${St().fmtNum(all.length + meas.length)}</b><span>Records stored</span></div>
-            <div class="st"><b>${dataSize} KB</b><span>Data size</span></div>
+            <div class="st"><b>${esc(pretty(set.lastBackupAt))}</b><span>${esc(tr("views2.data.backupStatus.lastBackup"))}</span></div>
+            <div class="st"><b>${esc(pretty(set.lastImportAt))}</b><span>${esc(tr("views2.data.backupStatus.lastImport"))}</span></div>
+            <div class="st"><b>${St().fmtNum(all.length + meas.length)}</b><span>${esc(tr("views2.data.backupStatus.recordsStored"))}</span></div>
+            <div class="st"><b>${fmtNum(dataSize)} KB</b><span>${esc(tr("views2.data.backupStatus.dataSize"))}</span></div>
           </div>
         </div>
       </div>
 
-      <div class="card data-card">          <div class="data-card-head">${icon("download")}<div><h3>Export</h3><p class="desc">The JSON backup is the complete backup — it restores everything. Excel and PDF are handy copies.</p></div></div>
+      <div class="card data-card">          <div class="data-card-head">${icon("download")}<div><h3>${esc(tr("views2.data.export.title"))}</h3><p class="desc">${esc(tr("views2.data.export.desc"))}</p></div></div>
         <div class="export-btns">
-          <button class="btn btn-primary" data-action="export-backup">${ICONS.database} JSON Backup</button>
-          <button class="btn" data-action="export-excel">${ICONS.download} Excel Workbook</button>
-          <button class="btn" data-action="export-pdf">${ICONS.download} PDF Report</button>
+          <button class="btn btn-primary" data-action="export-backup">${ICONS.database} ${esc(tr("views2.data.export.jsonBackup"))}</button>
+          <button class="btn" data-action="export-excel">${ICONS.download} ${esc(tr("views2.data.export.excelWorkbook"))}</button>
+          <button class="btn" data-action="export-pdf">${ICONS.download} ${esc(tr("views2.data.export.pdfReport"))}</button>
         </div>
         <div class="export-sub">
-          <button class="btn btn-sm btn-ghost" data-action="export-myworkouts">My Workouts JSON</button>
-          <span class="export-sub-label">Simple data files</span>
-          <button class="btn btn-sm btn-ghost" data-action="export-csv">Workouts CSV</button>
-          <button class="btn btn-sm btn-ghost" data-action="export-csv-meas">Measurements CSV</button>
+          <button class="btn btn-sm btn-ghost" data-action="export-myworkouts">${esc(tr("views2.data.export.myWorkoutsJson"))}</button>
+          <span class="export-sub-label">${esc(tr("views2.data.export.simpleFiles"))}</span>
+          <button class="btn btn-sm btn-ghost" data-action="export-csv">${esc(tr("views2.data.export.workoutsCsv"))}</button>
+          <button class="btn btn-sm btn-ghost" data-action="export-csv-meas">${esc(tr("views2.data.export.measurementsCsv"))}</button>
         </div>
       </div>
 
       <div class="card data-card">
-        <div class="data-card-head">${icon("upload")}<div><h3>Import</h3><p class="desc">Bring data back in. Imports add and update records — your local data is never deleted.</p></div></div>
+        <div class="data-card-head">${icon("upload")}<div><h3>${esc(tr("views2.data.import.title"))}</h3><p class="desc">${esc(tr("views2.data.import.desc"))}</p></div></div>
         <div class="import-grid">
-          <div class="import-drop" id="dropJson" tabindex="0" role="button" aria-label="Import JSON backup">
+          <div class="import-drop" id="dropJson" tabindex="0" role="button" aria-label="${esc(tr("views2.data.import.jsonAria"))}">
             ${ICONS.database}
-            <b>Restore JSON backup</b>
-            <span>A full JSON backup or a My Workouts JSON file</span>
+            <b>${esc(tr("views2.data.import.jsonTitle"))}</b>
+            <span>${esc(tr("views2.data.import.jsonDesc"))}</span>
           </div>
-          <div class="import-drop" id="dropExcel" tabindex="0" role="button" aria-label="Import Excel file">
+          <div class="import-drop" id="dropExcel" tabindex="0" role="button" aria-label="${esc(tr("views2.data.import.excelAria"))}">
             ${ICONS.upload}
-            <b>Import Excel (.xlsx)</b>
-            <span>Workbooks exported by this app, or edited copies</span>
+            <b>${esc(tr("views2.data.import.excelTitle"))}</b>
+            <span>${esc(tr("views2.data.import.excelDesc"))}</span>
           </div>
         </div>
         <input type="file" id="fileExcel" accept=".xlsx,.xls" hidden>
@@ -136,23 +162,23 @@
       </div>
 
       <div class="card data-card safety">
-        <div class="data-card-head">${icon("check")}<div><h3>Data Safety</h3><p class="desc">Private by design — your data never leaves this device.</p></div></div>
-        <p class="desc">Your data is stored locally in this browser. Export a backup regularly if you want to move your data to another computer or protect it from browser data loss.</p>
+        <div class="data-card-head">${icon("check")}<div><h3>${esc(tr("views2.data.safety.title"))}</h3><p class="desc">${esc(tr("views2.data.safety.desc"))}</p></div></div>
+        <p class="desc">${esc(tr("views2.data.safety.body"))}</p>
       </div>
 
       <div class="card data-card advanced">
-        <div class="data-card-head">${icon("eye")}<div><h3>Advanced</h3><p class="desc">Tools most people won't need.</p></div></div>
+        <div class="data-card-head">${icon("eye")}<div><h3>${esc(tr("views2.data.advanced.title"))}</h3><p class="desc">${esc(tr("views2.data.advanced.desc"))}</p></div></div>
         <div class="adv-row">
-          <div><b>Restore built-in historical data</b><p class="desc">Re-import the records that shipped with the app. Identical records are skipped.</p></div>
-          <button class="btn btn-sm btn-ghost" data-action="restore-seed">Restore</button>
+          <div><b>${esc(tr("views2.data.advanced.restoreSeed"))}</b><p class="desc">${esc(tr("views2.data.advanced.restoreSeedDesc"))}</p></div>
+          <button class="btn btn-sm btn-ghost" data-action="restore-seed">${esc(tr("views2.data.advanced.restore"))}</button>
         </div>
         <div class="adv-row danger">
-          <div><b>Delete all local data</b><p class="desc">Erases logged workouts, measurements, rests and settings. My Workouts stays unless you also choose to delete it. Export a backup first.</p></div>
-          <button class="btn btn-sm btn-danger" data-action="reset-all">${ICONS.trash} Delete all</button>
+          <div><b>${esc(tr("views2.data.advanced.deleteAll"))}</b><p class="desc">${esc(tr("views2.data.advanced.deleteAllDesc"))}</p></div>
+          <button class="btn btn-sm btn-danger" data-action="reset-all">${ICONS.trash} ${esc(tr("views2.data.advanced.deleteAllBtn"))}</button>
         </div>
         <div class="adv-row danger">
-          <div><b>Delete all workout configuration</b><p class="desc">Permanently erases every exercise, workout group and weekly plan in My Workouts. Logged workouts, measurements and settings stay untouched.</p></div>
-          <button class="btn btn-sm btn-danger" data-action="delete-mw-config">${ICONS.trash} Delete configuration</button>
+          <div><b>${esc(tr("views2.data.advanced.deleteConfig"))}</b><p class="desc">${esc(tr("views2.data.advanced.deleteConfigDesc"))}</p></div>
+          <button class="btn btn-sm btn-danger" data-action="delete-mw-config">${ICONS.trash} ${esc(tr("views2.data.advanced.deleteConfigBtn"))}</button>
         </div>
       </div>`;
 
@@ -162,15 +188,15 @@
           try {
             const parsed = Focus.Excel.parseWorkbook(buf);
             if (!parsed.workouts.length && !parsed.measurements.length) {
-              toast(parsed.errors.length ? "This file was recognized but every row was invalid: " + parsed.errors[0] : "No recognizable workout or measurement rows found in this file.", "error", 5500);
+              toast(parsed.errors.length ? tr("views2.data.toast.allRowsInvalid", { error: parsed.errors[0] }) : tr("views2.data.toast.noRows"), "error", 5500);
               return;
             }
             showImportPreview(parsed.workouts, parsed.measurements, parsed.errors, parsed);
           } catch (e) {
-            toast(e.message || "Could not read this Excel file.", "error", 5000);
+            toast(e.message || tr("views2.data.toast.excelRead"), "error", 5000);
           }
         }).catch(() => {
-          toast("Could not load the Excel reader.", "error", 5000);
+          toast(tr("views2.data.toast.excelReader"), "error", 5000);
         });
       });
     });
@@ -185,12 +211,12 @@
             return;
           }
           if (kind !== "backup") {
-            toast("This file is not a valid Focus backup.", "error", 5000);
+            toast(tr("views2.data.toast.invalidBackup"), "error", 5000);
             return;
           }
           showImportPreview(obj.workouts, obj.measurements, [], { source: "json", meta: {}, backupData: obj });
         } catch (e) {
-          toast("Invalid JSON: " + e.message, "error", 5000);
+          toast(tr("views2.data.toast.invalidJson", { error: e.message }), "error", 5000);
         }
       };
       reader.readAsText(file, "utf-8");
@@ -200,36 +226,37 @@
   /** Modal asking which year(s) to include in the PDF report. */
   function showPdfModal() {
     const years = St().availableYears(Store().workouts, Store().measurements).slice().sort().reverse();
-    if (!years.length) { toast("No data to report yet.", "warn"); return; }
+    if (!years.length) { toast(tr("views2.data.pdf.noData"), "warn"); return; }
     const cur = Store().settings.selectedYear && years.includes(Store().settings.selectedYear) ? Store().settings.selectedYear : years[0];
+    const noComparison = esc(tr("views2.data.pdf.noComparison"));
     const rebuildCompare = (m, chosen) => {
       const others = years.filter((y) => y !== chosen);
       const sel = m.querySelector("#pdfCompare");
       const prev = Number(sel.value);
-      sel.innerHTML = `<option value="">No comparison</option>` + others.map((y) => `<option value="${y}" ${y === prev ? "selected" : ""}>${y}</option>`).join("");
+      sel.innerHTML = `<option value="">${noComparison}</option>` + others.map((y) => `<option value="${y}" ${y === prev ? "selected" : ""}>${y}</option>`).join("");
     };
     openModal(`
-      <h2>Export PDF report</h2>
-      <p class="modal-sub">A polished annual performance report — generated locally on this device.</p>
+      <h2>${esc(tr("views2.data.pdf.title"))}</h2>
+      <p class="modal-sub">${esc(tr("views2.data.pdf.subtitle"))}</p>
       <div class="pdf-opts">
-        <label>Report year
+        <label>${esc(tr("views2.data.pdf.reportYear"))}
           <select id="pdfYear" class="select">${years.map((y) => `<option value="${y}" ${y === cur ? "selected" : ""}>${y}</option>`).join("")}</select>
         </label>
-        <label>Compare with
+        <label>${esc(tr("views2.data.pdf.compareWith"))}
           <select id="pdfCompare" class="select">
-            <option value="">No comparison</option>
+            <option value="">${noComparison}</option>
             ${years.filter((y) => y !== cur).map((y) => `<option value="${y}">${y}</option>`).join("")}
           </select>
         </label>
       </div>
       <label class="pdf-opt-check" for="pdfWorkoutLog">
         <input type="checkbox" id="pdfWorkoutLog">
-        <span><b>Include detailed workout log</b><small>Chronological sessions with date, type, duration and calories. Personal notes are never included.</small></span>
+        <span><b>${esc(tr("views2.data.pdf.workoutLogTitle"))}</b><small>${esc(tr("views2.data.pdf.workoutLogDesc"))}</small></span>
       </label>
-      <p class="modal-sub" style="color:var(--text-faint)">The comparison section only appears when a previous year has workout data and is compared over an equivalent elapsed period.</p>
+      <p class="modal-sub" style="color:var(--text-faint)">${esc(tr("views2.data.pdf.comparisonNote"))}</p>
       <div class="modal-actions">
-        <button class="btn btn-ghost" data-close>Cancel</button>
-        <button class="btn btn-primary" data-action="export-pdf-confirm">${ICONS.download} Export PDF</button>
+        <button class="btn btn-ghost" data-close>${esc(tr("views2.data.cancel"))}</button>
+        <button class="btn btn-primary" data-action="export-pdf-confirm">${ICONS.download} ${esc(tr("views2.data.pdf.exportBtn"))}</button>
       </div>`, {
       onOpen: (m) => {
         m.querySelector("#pdfYear").addEventListener("change", (e) => rebuildCompare(m, Number(e.target.value)));
@@ -241,18 +268,18 @@
    *  opt in to deleting My Workouts configuration (kept by default). */
   function showDeleteAllModal(onConfirm) {
     openModal(`
-      <h2>Delete all local data?</h2>
-      <p class="modal-sub">This permanently deletes logged workouts, measurements, rest days and your settings. My Workouts (exercises, groups and plans) is kept unless you check the box below. Export a backup first if you are not sure.</p>
+      <h2>${esc(tr("views2.data.deleteAll.title"))}</h2>
+      <p class="modal-sub">${esc(tr("views2.data.deleteAll.desc"))}</p>
       <label class="danger-check" for="resetDeleteMw">
         <input type="checkbox" id="resetDeleteMw">
-        <span><b>Also delete My Workouts</b><small>Deletes every exercise, workout group and weekly plan too. Leave this unchecked to keep My Workouts.</small></span>
+        <span><b>${esc(tr("views2.data.deleteAll.alsoTitle"))}</b><small>${esc(tr("views2.data.deleteAll.alsoDesc"))}</small></span>
       </label>
-      <label class="danger-confirm-field" for="resetConfirmText">Type <b>delete</b> to confirm
+      <label class="danger-confirm-field" for="resetConfirmText">${tr("views2.data.deleteAll.confirmPrompt")}
         <input type="text" id="resetConfirmText" class="input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="delete">
       </label>
       <div class="modal-actions">
-        <button class="btn btn-ghost" data-close>Cancel</button>
-        <button class="btn btn-danger" id="resetConfirmBtn" disabled>Delete everything</button>
+        <button class="btn btn-ghost" data-close>${esc(tr("views2.data.cancel"))}</button>
+        <button class="btn btn-danger" id="resetConfirmBtn" disabled>${esc(tr("views2.data.deleteAll.confirmBtn"))}</button>
       </div>`, {
       onOpen: (m) => {
         const cb = m.querySelector("#resetDeleteMw");
@@ -298,27 +325,27 @@
     const mw = backupData.myworkouts;
     const exN = mw.exercises.length, grN = mw.groups.length, plN = mw.plans.length, ovN = mw.overrides.length;
     if (!exN && !grN && !plN && !ovN) {
-      toast("Nothing to import — this My Workouts file is empty.", "warn");
+      toast(tr("views2.data.mwPreview.empty"), "warn");
       return;
     }
     const dpId = typeof mw.defaultPlanId === "string" && mw.defaultPlanId ? mw.defaultPlanId : null;
     const dpPlan = dpId ? mw.plans.find((p) => p && p.id === dpId) : null;
     const dpLabel = dpPlan && typeof dpPlan.name === "string" && dpPlan.name.trim() ? dpPlan.name.trim() : dpId;
     openModal(`
-      <h2>Restore My Workouts</h2>
-      <p class="modal-sub">Detected: Focus My Workouts JSON — restores exercises, workout groups, weekly plans and plan overrides. Training records, measurements, rests and settings stay untouched.</p>
-      <p class="modal-sub" style="color:var(--text-faint);margin-top:2px">Nothing is changed until you confirm.</p>
+      <h2>${esc(tr("views2.data.mwPreview.title"))}</h2>
+      <p class="modal-sub">${esc(tr("views2.data.mwPreview.desc"))}</p>
+      <p class="modal-sub" style="color:var(--text-faint);margin-top:2px">${esc(tr("views2.data.nothingChanged"))}</p>
       <div class="imp-kind">
-        <div class="ik"><span>Exercises</span><b class="add">${exN}</b></div>
-        <div class="ik"><span>Workout groups</span><b class="add">${grN}</b></div>
-        <div class="ik"><span>Weekly plans</span><b class="add">${plN}</b></div>
-        <div class="ik"><span>Plan overrides</span><b class="add">${ovN}</b></div>
+        <div class="ik"><span>${esc(tr("views2.data.mwPreview.exercises"))}</span><b class="add">${exN}</b></div>
+        <div class="ik"><span>${esc(tr("views2.data.mwPreview.groups"))}</span><b class="add">${grN}</b></div>
+        <div class="ik"><span>${esc(tr("views2.data.mwPreview.plans"))}</span><b class="add">${plN}</b></div>
+        <div class="ik"><span>${esc(tr("views2.data.mwPreview.overrides"))}</span><b class="add">${ovN}</b></div>
       </div>
-      ${dpId && dpPlan ? `<p class="modal-sub" style="margin:0 0 12px">Default plan: <b>${esc(dpLabel)}</b></p>` : ""}
-      <p class="modal-sub" style="margin:0 0 14px">Matching items are updated by ID. Existing items are never deleted.</p>
+      ${dpId && dpPlan ? `<p class="modal-sub" style="margin:0 0 12px">${tr("views2.data.mwPreview.defaultPlan", { name: `<b>${esc(dpLabel)}</b>` })}</p>` : ""}
+      <p class="modal-sub" style="margin:0 0 14px">${esc(tr("views2.data.mwPreview.matchingNote"))}</p>
       <div class="modal-actions">
-        <button class="btn btn-ghost" data-close>Cancel</button>
-        <button class="btn btn-primary" id="confirmMwImport">Restore My Workouts</button>
+        <button class="btn btn-ghost" data-close>${esc(tr("views2.data.cancel"))}</button>
+        <button class="btn btn-primary" id="confirmMwImport">${esc(tr("views2.data.mwPreview.confirmBtn"))}</button>
       </div>`, {
       onOpen: (m) => {
         m.querySelector("#confirmMwImport").addEventListener("click", async () => {
@@ -328,12 +355,12 @@
             await N.setSetting("lastImportAt", new Date().toISOString());
             Focus.UI.renderData();
             const bits = [];
-            if (res.added) bits.push(res.added + " added");
-            if (res.updated) bits.push(res.updated + " updated");
-            if (res.defaultPlanRestored) bits.push("default plan restored");
-            toast("My Workouts restored — " + (bits.join(", ") || "nothing to do") + ". Training data was not changed.", "success", 5500);
+            if (res.added) bits.push(tr("views2.data.mwPreview.added", { count: res.added }));
+            if (res.updated) bits.push(tr("views2.data.mwPreview.updated", { count: res.updated }));
+            if (res.defaultPlanRestored) bits.push(tr("views2.data.mwPreview.defaultPlanRestored"));
+            toast(tr("views2.data.mwPreview.restoredToast", { summary: bits.join(", ") || tr("views2.data.nothingToDo") }), "success", 5500);
           } catch (e) {
-            toast("Import failed: " + e.message, "error", 5000);
+            toast(tr("views2.data.toast.importFailed", { error: e.message }), "error", 5000);
           }
         });
       }
@@ -350,16 +377,19 @@
       ? N.planBackupSettings(extra.backupData.settings)
       : { values: {}, changed: [] };
     if (!t.added && !t.updated && !t.invalid && !t.conflicts && !prefs.changed.length) {
-      toast("Nothing to import — all records and settings already match.", "warn");
+      toast(tr("views2.data.preview.nothingToImport"), "warn");
       return;
     }
 
     const pW = plan.workouts, pM = plan.measurements;
     const srcLabel = extra.source === "appdata"
-      ? "Detected: Focus workbook export — records restore exactly from the internal _AppData sheet."
+      ? tr("views2.data.preview.sourceAppData")
       : extra.source === "json"
-        ? "Detected: Focus JSON backup — full-fidelity restore of records and settings."
-        : "Detected: Workouts & Measurements sheets — records are matched by content (add, update, never delete).";
+        ? tr("views2.data.preview.sourceJson")
+        : tr("views2.data.preview.sourceSheets");
+    const confirmLabel = (t.added + t.updated)
+      ? tr("views2.data.preview.importBtn", { count: t.added + t.updated })
+      : (t.conflicts ? tr("views2.data.preview.close") : tr("views2.data.preview.restoreSettings"));
 
     const sample = [
       ...pW.added.slice(0, 5).map((r) => ({ ...r, kind: "workout", state: "new" })),
@@ -370,37 +400,37 @@
     ].slice(0, 12);
 
     openModal(`
-      <h2>Import preview</h2>
+      <h2>${esc(tr("views2.data.preview.title"))}</h2>
       <p class="modal-sub">${esc(srcLabel)}</p>
-      <p class="modal-sub" style="color:var(--text-faint);margin-top:2px">Nothing is changed until you confirm.</p>
+      <p class="modal-sub" style="color:var(--text-faint);margin-top:2px">${esc(tr("views2.data.nothingChanged"))}</p>
       <div class="imp-kind">
-        <div class="ik"><span>Workouts</span><b class="add">+${pW.added.length}</b><b class="upd">↻${pW.updated.length}</b><b class="same">=${pW.skipped}</b><b class="bad">⚠${pW.invalid}</b>${pW.conflicts.length ? `<b class="bad">⛔${pW.conflicts.length}</b>` : ""}</div>
-        <div class="ik"><span>Measurements</span><b class="add">+${pM.added.length}</b><b class="upd">↻${pM.updated.length}</b><b class="same">=${pM.skipped}</b><b class="bad">⚠${pM.invalid}</b></div>
+        <div class="ik"><span>${esc(tr("views2.data.preview.workouts"))}</span><b class="add">+${pW.added.length}</b><b class="upd">↻${pW.updated.length}</b><b class="same">=${pW.skipped}</b><b class="bad">⚠${pW.invalid}</b>${pW.conflicts.length ? `<b class="bad">⛔${pW.conflicts.length}</b>` : ""}</div>
+        <div class="ik"><span>${esc(tr("views2.data.preview.measurements"))}</span><b class="add">+${pM.added.length}</b><b class="upd">↻${pM.updated.length}</b><b class="same">=${pM.skipped}</b><b class="bad">⚠${pM.invalid}</b></div>
       </div>
-      ${prefs.changed.length ? `<p class="modal-sub" style="margin:0 0 14px">Settings: <b>${prefs.changed.length}</b> preference${prefs.changed.length === 1 ? "" : "s"} will be restored — profile, units, goals, appearance and custom types. This browser's selected year and reminder timestamps stay local.</p>` : ""}
+      ${prefs.changed.length ? `<p class="modal-sub" style="margin:0 0 14px">${tr("views2.data.preview.prefs", { count: prefs.changed.length })}</p>` : ""}
       ${errors.length ? `
         <div class="imp-errors">
-          <b>⚠ ${errors.length} row${errors.length === 1 ? "" : "s"} could not be imported</b>
+          <b>⚠ ${esc(tr("views2.data.preview.errors", { count: errors.length }))}</b>
           <ul>${errors.slice(0, 6).map((e) => `<li>${esc(e)}</li>`).join("")}</ul>
-          ${errors.length > 6 ? `<span>+ ${errors.length - 6} more</span>` : ""}
+          ${errors.length > 6 ? `<span>${esc(tr("views2.data.preview.moreErrors", { count: errors.length - 6 }))}</span>` : ""}
         </div>` : ""}
       ${sample.length ? `
         <div class="preview-scroll">
           <table class="data-table">
-            <thead><tr><th></th><th>Type</th><th>Date</th><th>Detail</th></tr></thead>
+            <thead><tr><th></th><th>${esc(tr("views2.data.preview.colType"))}</th><th>${esc(tr("views2.data.preview.colDate"))}</th><th>${esc(tr("views2.data.preview.colDetail"))}</th></tr></thead>
             <tbody>${sample.map((r) => `
               <tr>
                 <td>${r.state === "update" ? "↻" : r.state === "conflict" ? "⛔" : "+"}</td>
-                <td>${r.kind === "workout" ? "🏋️ Workout" : "📏 " + esc(r.type)}</td>
-                <td>${r.date}</td>
-                <td>${r.state === "conflict" ? esc(r.reason || "Rest Day conflict — skipped") : r.kind === "workout" ? esc(r.type) + (r.calories != null ? " · " + r.calories + " kcal" : "") : esc(r.value) + " " + esc(r.unit || "")}</td>
+                <td>${r.kind === "workout" ? esc(tr("views2.data.preview.kindWorkout")) : "📏 " + esc(typeLabel(r.type))}</td>
+                <td>${esc(shortDate(r.date) || r.date)}</td>
+                <td>${r.state === "conflict" ? esc(r.reason || tr("views2.data.preview.restConflict")) : r.kind === "workout" ? esc(workoutTypeLabel(r.type || "")) + (r.calories != null ? " · " + esc(fmtNum(r.calories)) + " kcal" : "") : esc(fmtNum(r.value, { maximumFractionDigits: 3 })) + " " + esc(r.unit || "")}</td>
               </tr>`).join("")}
             </tbody>
           </table>
-        </div>` : `<p class="modal-sub">(Nothing to preview)</p>`}
+        </div>` : `<p class="modal-sub">${esc(tr("views2.data.preview.nothing"))}</p>`}
       <div class="modal-actions">
-        <button class="btn btn-ghost" data-close>Cancel</button>
-        <button class="btn btn-primary" id="confirmImport">${t.added + t.updated ? `Import ${t.added + t.updated} record${t.added + t.updated === 1 ? "" : "s"}` : t.conflicts ? "Close" : "Restore settings"}</button>
+        <button class="btn btn-ghost" data-close>${esc(tr("views2.data.cancel"))}</button>
+        <button class="btn btn-primary" id="confirmImport">${esc(confirmLabel)}</button>
       </div>`, {
       onOpen: (m) => {
         m.querySelector("#confirmImport").addEventListener("click", async () => {
@@ -416,14 +446,14 @@
             }
             Focus.UI.renderData();
             const bits = [];
-            if (res.added) bits.push(res.added + " added");
-            if (res.updated) bits.push(res.updated + " updated");
-            if (res.invalid) bits.push(res.invalid + " invalid");
-            if (res.conflicts) bits.push(res.conflicts + " rest-date conflict" + (res.conflicts === 1 ? "" : "s") + " skipped");
-            if (res.settingsRestored && res.settingsRestored.length) bits.push(res.settingsRestored.length + " settings restored");
-            toast("Import complete — " + (bits.join(", ") || "nothing to do") + ". Your dashboard has been updated.", "success", 5500);
+            if (res.added) bits.push(tr("views2.data.preview.result.added", { count: res.added }));
+            if (res.updated) bits.push(tr("views2.data.preview.result.updated", { count: res.updated }));
+            if (res.invalid) bits.push(tr("views2.data.preview.result.invalid", { count: res.invalid }));
+            if (res.conflicts) bits.push(tr("views2.data.preview.result.conflicts", { count: res.conflicts }));
+            if (res.settingsRestored && res.settingsRestored.length) bits.push(tr("views2.data.preview.result.settingsRestored", { count: res.settingsRestored.length }));
+            toast(tr("views2.data.preview.importDone", { summary: bits.join(", ") || tr("views2.data.nothingToDo") }), "success", 5500);
           } catch (e) {
-            toast("Import failed: " + e.message, "error", 5000);
+            toast(tr("views2.data.toast.importFailed", { error: e.message }), "error", 5000);
           }
         });
       }

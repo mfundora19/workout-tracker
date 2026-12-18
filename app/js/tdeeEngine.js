@@ -15,16 +15,37 @@
 (function () {
   "use strict";
 
+  const I = () => (typeof window !== "undefined" && window.Focus && window.Focus.I18n) || null;
+  function tr(key, params, fallback) {
+    const i = I();
+    if (i && typeof i.t === "function") {
+      const out = i.t(key, params);
+      if (out !== key) return out;
+    }
+    return fallback != null ? fallback : key;
+  }
+  function activeLocale() {
+    const i = I();
+    return i && typeof i.getLocale === "function" ? i.getLocale() : undefined;
+  }
+
   /* ---------------- constants (spec §5, §8) ---------------- */
 
   /** The five activity levels. Multipliers are fixed — never change them. */
-  const ACTIVITY_LEVELS = [
-    { id: "sedentary", label: "Sedentary", multiplier: 1.2, freq: "Little or no exercise", desc: "Little or no exercise." },
-    { id: "lightly-active", label: "Lightly Active", multiplier: 1.375, freq: "1–3 days / week", desc: "Light exercise 1–3 days per week." },
-    { id: "moderately-active", label: "Moderately Active", multiplier: 1.55, freq: "3–5 days / week", desc: "Moderate exercise 3–5 days per week." },
-    { id: "very-active", label: "Very Active", multiplier: 1.725, freq: "6–7 days / week", desc: "Intense exercise 6–7 days per week." },
-    { id: "extremely-active", label: "Extremely Active", multiplier: 1.9, freq: "Daily intense work", desc: "Very intense training or physically demanding work." }
+  const ACTIVITY_BASE = [
+    { id: "sedentary", key: "sedentary", multiplier: 1.2, label: "Sedentary", freq: "Little or no exercise", desc: "Little or no exercise." },
+    { id: "lightly-active", key: "lightlyActive", multiplier: 1.375, label: "Lightly Active", freq: "1–3 days / week", desc: "Light exercise 1–3 days per week." },
+    { id: "moderately-active", key: "moderatelyActive", multiplier: 1.55, label: "Moderately Active", freq: "3–5 days / week", desc: "Moderate exercise 3–5 days per week." },
+    { id: "very-active", key: "veryActive", multiplier: 1.725, label: "Very Active", freq: "6–7 days / week", desc: "Intense exercise 6–7 days per week." },
+    { id: "extremely-active", key: "extremelyActive", multiplier: 1.9, label: "Extremely Active", freq: "Daily intense work", desc: "Very intense training or physically demanding work." }
   ];
+  const ACTIVITY_LEVELS = ACTIVITY_BASE.map((a) => {
+    const out = { id: a.id, multiplier: a.multiplier };
+    Object.defineProperty(out, "label", { enumerable: true, get() { return tr("domain2.tdee.activity." + a.key + ".label", null, a.label); } });
+    Object.defineProperty(out, "freq", { enumerable: true, get() { return tr("domain2.tdee.activity." + a.key + ".freq", null, a.freq); } });
+    Object.defineProperty(out, "desc", { enumerable: true, get() { return tr("domain2.tdee.activity." + a.key + ".desc", null, a.desc); } });
+    return out;
+  });
 
   /** Fixed daily adjustments (kcal) behind the named paces. */
   const GOAL_ADJUSTMENTS = {
@@ -106,15 +127,15 @@
     if (src.sex === "male" || src.sex === "female") {
       normalized.sex = src.sex;
     } else {
-      fieldErrors.sex = "Select the sex used by the metabolic formula.";
+      fieldErrors.sex = tr("domain2.tdee.err.sex", null, "Select the sex used by the metabolic formula.");
     }
 
     // Age — whole years; the app profile accepts 10–120.
     const age = Number(src.age);
     if (src.age === "" || src.age == null || !isNum(age) || Math.floor(age) !== age) {
-      fieldErrors.age = "Enter your age in whole years.";
+      fieldErrors.age = tr("domain2.tdee.err.ageWhole", null, "Enter your age in whole years.");
     } else if (age < BOUNDS.age.min || age > BOUNDS.age.max) {
-      fieldErrors.age = "Enter a realistic age (" + BOUNDS.age.min + "–" + BOUNDS.age.max + ").";
+      fieldErrors.age = tr("domain2.tdee.err.ageRange", { min: BOUNDS.age.min, max: BOUNDS.age.max }, "Enter a realistic age (" + BOUNDS.age.min + "–" + BOUNDS.age.max + ").");
     } else {
       normalized.age = age;
     }
@@ -122,11 +143,11 @@
     // Weight — metric kg, typo-bounded.
     const w = Number(src.weightKg);
     if (src.weightKg === "" || src.weightKg == null || !isNum(w)) {
-      fieldErrors.weightKg = "Enter your current weight.";
+      fieldErrors.weightKg = tr("domain2.tdee.err.weightRequired", null, "Enter your current weight.");
     } else if (w <= 0) {
-      fieldErrors.weightKg = "Weight must be greater than zero.";
+      fieldErrors.weightKg = tr("domain2.tdee.err.weightPositive", null, "Weight must be greater than zero.");
     } else if (w < BOUNDS.weightKg.min || w > BOUNDS.weightKg.max) {
-      fieldErrors.weightKg = "Enter a realistic weight (" + BOUNDS.weightKg.min + "–" + BOUNDS.weightKg.max + " kg).";
+      fieldErrors.weightKg = tr("domain2.tdee.err.weightRange", { min: BOUNDS.weightKg.min, max: BOUNDS.weightKg.max }, "Enter a realistic weight (" + BOUNDS.weightKg.min + "–" + BOUNDS.weightKg.max + " kg).");
     } else {
       normalized.weightKg = w;
     }
@@ -134,11 +155,11 @@
     // Height — metric cm, typo-bounded.
     const h = Number(src.heightCm);
     if (src.heightCm === "" || src.heightCm == null || !isNum(h)) {
-      fieldErrors.heightCm = "Height is required to calculate TDEE.";
+      fieldErrors.heightCm = tr("domain2.tdee.err.heightRequired", null, "Height is required to calculate TDEE.");
     } else if (h <= 0) {
-      fieldErrors.heightCm = "Height must be greater than zero.";
+      fieldErrors.heightCm = tr("domain2.tdee.err.heightPositive", null, "Height must be greater than zero.");
     } else if (h < BOUNDS.heightCm.min || h > BOUNDS.heightCm.max) {
-      fieldErrors.heightCm = "Enter a realistic height (" + BOUNDS.heightCm.min + "–" + BOUNDS.heightCm.max + " cm).";
+      fieldErrors.heightCm = tr("domain2.tdee.err.heightRange", { min: BOUNDS.heightCm.min, max: BOUNDS.heightCm.max }, "Enter a realistic height (" + BOUNDS.heightCm.min + "–" + BOUNDS.heightCm.max + " cm).");
     } else {
       normalized.heightCm = h;
     }
@@ -147,24 +168,24 @@
     if (activityById(src.activityLevel)) {
       normalized.activityLevel = src.activityLevel;
     } else {
-      fieldErrors.activityLevel = "Choose your activity level.";
+      fieldErrors.activityLevel = tr("domain2.tdee.err.activity", null, "Choose your activity level.");
     }
 
     // Goal + pace — default to maintain/gradual; reject unknown ids.
     if (GOALS.indexOf(src.goal) !== -1) normalized.goal = src.goal;
-    else if (src.goal != null && src.goal !== "") fieldErrors.goal = "Unknown goal.";
+    else if (src.goal != null && src.goal !== "") fieldErrors.goal = tr("domain2.tdee.err.goal", null, "Unknown goal.");
     if (PACES.indexOf(src.pace) !== -1) normalized.pace = src.pace;
-    else if (src.pace != null && src.pace !== "") fieldErrors.pace = "Unknown pace.";
+    else if (src.pace != null && src.pace !== "") fieldErrors.pace = tr("domain2.tdee.err.pace", null, "Unknown pace.");
 
     // Custom adjustment — a non-negative magnitude in kcal.
     if (normalized.pace === "custom") {
       const c = Number(src.customAdjustment);
       if (src.customAdjustment === "" || src.customAdjustment == null || !isNum(c)) {
-        fieldErrors.customAdjustment = "Enter the daily calorie adjustment.";
+        fieldErrors.customAdjustment = tr("domain2.tdee.err.customRequired", null, "Enter the daily calorie adjustment.");
       } else if (c < 0) {
-        fieldErrors.customAdjustment = "Use a positive number — the goal decides minus or plus.";
+        fieldErrors.customAdjustment = tr("domain2.tdee.err.customNegative", null, "Use a positive number — the goal decides minus or plus.");
       } else if (c > BOUNDS.customAdjustment.max) {
-        fieldErrors.customAdjustment = "That adjustment is too large (max " + BOUNDS.customAdjustment.max + " kcal/day).";
+        fieldErrors.customAdjustment = tr("domain2.tdee.err.customMax", { max: BOUNDS.customAdjustment.max }, "That adjustment is too large (max " + BOUNDS.customAdjustment.max + " kcal/day).");
       } else {
         normalized.customAdjustment = c;
       }
@@ -206,7 +227,7 @@
 
     const bmrExact = calcBMR(n.sex, n.weightKg, n.heightCm, n.age);
     if (bmrExact == null || !isNum(bmrExact)) {
-      result.errors.push("Could not calculate with these inputs.");
+      result.errors.push(tr("domain2.tdee.err.calcFailed", null, "Could not calculate with these inputs."));
       return result;
     }
     const activity = activityById(n.activityLevel);
@@ -225,7 +246,7 @@
       result.under18 = true;
       result.warnings.push({
         code: "under-18",
-        message: "This calculator is intended for adults. No weight-loss or weight-gain targets are shown — talk to a qualified professional for guidance under 18."
+        message: tr("domain2.tdee.warn.under18", null, "This calculator is intended for adults. No weight-loss or weight-gain targets are shown — talk to a qualified professional for guidance under 18.")
       });
       result.targets.maintain = tdee;
       result.valid = true;
@@ -234,8 +255,9 @@
 
     // Outside the original study range: still an estimate, say so quietly.
     if (n.age < STUDY_AGE_MIN || n.age > STUDY_AGE_MAX) {
-      result.ageNote = "Your age is outside the formula's original study range (" +
-        STUDY_AGE_MIN + "–" + STUDY_AGE_MAX + ") — treat the result as a rough estimate.";
+      result.ageNote = tr("domain2.tdee.ageNote", { min: STUDY_AGE_MIN, max: STUDY_AGE_MAX },
+        "Your age is outside the formula's original study range (" +
+        STUDY_AGE_MIN + "–" + STUDY_AGE_MAX + ") — treat the result as a rough estimate.");
     }
 
     // Fixed-pace targets, kept at full precision until the final rounding.
@@ -249,38 +271,38 @@
     t.gainAggressive = Math.round(bmrExact * activity.multiplier + GOAL_ADJUSTMENTS.gainAggressive);
 
     // Selected goal → the one highlighted target.
-    let primary = tdee, label = "Maintenance · " + fmtKcal(tdee) + " kcal/day";
+    let primary = tdee, label = tr("domain2.tdee.primary.maintain", { kcal: fmtKcal(tdee) }, "Maintenance · " + fmtKcal(tdee) + " kcal/day");
     if (n.goal === "lose") {
       if (n.pace === "custom") {
         primary = Math.round(bmrExact * activity.multiplier - n.customAdjustment);
-        label = "Weight loss · custom deficit (−" + fmtKcal(n.customAdjustment) + " kcal)";
+        label = tr("domain2.tdee.primary.loseCustom", { kcal: fmtKcal(n.customAdjustment) }, "Weight loss · custom deficit (−" + fmtKcal(n.customAdjustment) + " kcal)");
       } else if (n.pace === "moderate") {
         primary = t.loseModerate;
-        label = "Weight loss · moderate deficit (−500 kcal)";
+        label = tr("domain2.tdee.primary.loseModerate", { kcal: fmtKcal(500) }, "Weight loss · moderate deficit (−500 kcal)");
       } else if (n.pace === "aggressive") {
         primary = t.loseAggressive;
-        label = "Weight loss · aggressive deficit (−1,000 kcal)";
+        label = tr("domain2.tdee.primary.loseAggressive", { kcal: fmtKcal(1000) }, "Weight loss · aggressive deficit (−1,000 kcal)");
       } else {
         primary = t.loseGradual;
-        label = "Weight loss · gradual deficit (−250 kcal)";
+        label = tr("domain2.tdee.primary.loseGradual", { kcal: fmtKcal(250) }, "Weight loss · gradual deficit (−250 kcal)");
       }
     } else if (n.goal === "gain") {
       if (n.pace === "custom") {
         primary = Math.round(bmrExact * activity.multiplier + n.customAdjustment);
-        label = "Weight gain · custom surplus (+" + fmtKcal(n.customAdjustment) + " kcal)";
+        label = tr("domain2.tdee.primary.gainCustom", { kcal: fmtKcal(n.customAdjustment) }, "Weight gain · custom surplus (+" + fmtKcal(n.customAdjustment) + " kcal)");
       } else if (n.pace === "moderate") {
         primary = t.gainModerate;
-        label = "Weight gain · moderate surplus (+500 kcal)";
+        label = tr("domain2.tdee.primary.gainModerate", { kcal: fmtKcal(500) }, "Weight gain · moderate surplus (+500 kcal)");
       } else if (n.pace === "aggressive") {
         primary = t.gainAggressive;
-        label = "Weight gain · aggressive surplus (+1,000 kcal)";
+        label = tr("domain2.tdee.primary.gainAggressive", { kcal: fmtKcal(1000) }, "Weight gain · aggressive surplus (+1,000 kcal)");
       } else {
         primary = t.gainGradual;
-        label = "Weight gain · gradual surplus (+250 kcal)";
+        label = tr("domain2.tdee.primary.gainGradual", { kcal: fmtKcal(250) }, "Weight gain · gradual surplus (+250 kcal)");
       }
     }
     if (primary <= 0) {
-      result.errors.push("That adjustment is larger than your TDEE — pick a smaller one.");
+      result.errors.push(tr("domain2.tdee.err.adjustmentTooLarge", null, "That adjustment is larger than your TDEE — pick a smaller one."));
       result.fieldErrors.customAdjustment = result.errors[result.errors.length - 1];
       return result;
     }
@@ -292,8 +314,7 @@
     if (primary < bmr) {
       result.warnings.push({
         code: "below-bmr",
-        message: "This target is below your estimated resting needs (" + fmtKcal(bmr) +
-          " kcal). Very low intakes can be risky — consider professional guidance."
+        message: tr("domain2.tdee.warn.belowBmr", { bmr: fmtKcal(bmr) }, "This target is below your estimated resting needs (" + fmtKcal(bmr) + " kcal). Very low intakes can be risky — consider professional guidance.")
       });
     }
     result.valid = true;
@@ -301,7 +322,12 @@
   }
 
   function fmtKcal(v) {
-    return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    const n = Math.round(v);
+    try {
+      const loc = activeLocale();
+      if (loc) return new Intl.NumberFormat(loc, { maximumFractionDigits: 0 }).format(n);
+    } catch (e) { /* fall through */ }
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   }
 
   /* ---------------- public ---------------- */

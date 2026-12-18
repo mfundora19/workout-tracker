@@ -13,6 +13,12 @@
 (function () {
   "use strict";
 
+  const I = () => (typeof window !== "undefined" && window.Focus && window.Focus.I18n) || null;
+  function tr(key, params) {
+    const i = I();
+    return i ? i.t("pdf." + key, params) : key;
+  }
+
   function assertModules() {
     const F = window.Focus || {};
     const missing = [];
@@ -24,7 +30,7 @@
     if (!F.PdfCharts) missing.push("PdfCharts");
     if (!F.PdfLayout) missing.push("PdfLayout");
     if (!F.PdfDocument) missing.push("PdfDocument");
-    if (missing.length) throw new Error("PDF modules are not loaded: " + missing.join(", "));
+    if (missing.length) throw new Error(tr("errors.modulesMissing", { list: missing.join(", ") }));
   }
 
   async function analyzeBlob(blob, docDefinition, report, options, filename) {
@@ -91,9 +97,9 @@
       blob = await pdf.getBlob();
     } catch (e) {
       const msg = e && e.message ? e.message : String(e);
-      throw new Error("Could not render PDF: " + msg);
+      throw new Error(tr("errors.render", { msg }));
     }
-    if (!blob || !blob.size) throw new Error("Generated PDF is empty");
+    if (!blob || !blob.size) throw new Error(tr("errors.empty"));
     const filename = F.PdfOptions.filename(options);
     const result = { blob, filename };
     if (options.debug) {

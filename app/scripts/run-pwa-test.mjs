@@ -189,7 +189,7 @@ async function waitFor(expression, desc, timeout = 25000) {
 
 async function waitAppReady(desc) {
   await waitFor(
-    "!!(window.Focus && window.Focus.Store && window.Focus.Store.ready === true && window.Focus.UI && !document.getElementById('view-dashboard').hidden && document.getElementById('dashGrid').textContent.length > 0)",
+    "!!(window.Focus && window.Focus.Store && window.Focus.Store.ready === true && window.Focus.UI && (() => { const v = document.querySelector('.view:not([hidden])'); return v && v.textContent.trim().length > 0; })())",
     desc || "app boot"
   );
 }
@@ -350,6 +350,47 @@ try {
   check("online records write directly to IndexedDB", idbAfterOnline.workouts === online.workouts && idbAfterOnline.measurements === online.measurements, JSON.stringify({ idb: idbAfterOnline, online }));
   check("online backup includes saved records", await evalJS(`(() => { const b = Focus.Store.exportBackup(); return !!b.workouts.find(w => w.id === ${JSON.stringify(online.wid)}) && !!b.measurements.find(m => m.id === ${JSON.stringify(online.mid)}) && b.settings.weekStartsOn === 'sunday'; })()`));
 
+  /* Online localization: exact selector location, immediate switch, persistence, unsaved input preserved */
+  const langOnline = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const rec = () => Focus.Store.workouts.find(w => w.id === ${JSON.stringify(online.wid)}) || {};
+    const before = { workouts: Focus.Store.workouts.length, measurements: Focus.Store.measurements.length, note: rec().notes, type: rec().type };
+    document.querySelector('.nav-item[data-view="settings"]').click(); await sleep(80);
+    document.querySelector('[data-action="settings-tab"][data-tab="profile"]').click(); await sleep(40);
+    const h = document.getElementById("setHeight");
+    if (h) { h.value = "181"; h.dispatchEvent(new Event("input", { bubbles: true })); }
+    const esBtn = document.querySelector('#view-settings [data-action="set-language"][data-language="es"]');
+    if (!esBtn) return { error: "no selector" };
+    esBtn.click(); await sleep(150);
+    const afterEs = {
+      lang: Focus.I18n.getLanguage(), htmlLang: document.documentElement.lang, stored: Focus.Store.settings.language,
+      cached: JSON.parse(localStorage.getItem("focus:prefs") || "{}").language,
+      title: document.title, metaTitle: Focus.I18n.t("meta.title"),
+      viewSettings: !document.getElementById("view-settings").hidden,
+      profileActive: !!document.querySelector('#view-settings [data-tab="profile"].is-active'),
+      height: (document.getElementById("setHeight") || {}).value,
+      selectorCount: document.querySelectorAll('#view-settings [data-action="set-language"]').length,
+      selectorOutside: document.querySelectorAll('[data-action="set-language"]').length,
+      esActive: !!document.querySelector('#view-settings [data-action="set-language"][data-language="es"].is-active'),
+      tabs: Array.from(document.querySelectorAll('#view-settings [role="tab"]')).map((b) => b.textContent),
+      navDashboard: document.querySelector('.nav-item[data-view="dashboard"] span').textContent,
+      navWorkouts: document.querySelector('.nav-item[data-view="myworkouts"] span').textContent,
+      workouts: Focus.Store.workouts.length, measurements: Focus.Store.measurements.length,
+      note: rec().notes, type: rec().type,
+      missing: Focus.I18n.getMissingKeys().es || []
+    };
+    const enBtn = document.querySelector('#view-settings [data-action="set-language"][data-language="en"]');
+    enBtn.click(); await sleep(120);
+    const afterEn = { lang: Focus.I18n.getLanguage(), stored: Focus.Store.settings.language, navDashboard: document.querySelector('.nav-item[data-view="dashboard"] span').textContent, height: (document.getElementById("setHeight") || {}).value };
+    // Return the URL to the dashboard without entering it now, so the
+    // once-per-day backup reminder check still runs on the offline reload.
+    try { history.replaceState(null, "", "#/dashboard"); } catch (e) {}
+    return { before, afterEs, afterEn };
+  })()`);
+  check("online i18n: language selector lives in Settings > Profile with no separate Language tab", !langOnline.error && langOnline.afterEs.selectorCount === 2 && langOnline.afterEs.selectorOutside === 2 && langOnline.afterEs.tabs.length === 7 && !langOnline.afterEs.tabs.some((t) => /language|idioma/i.test(t)), JSON.stringify(langOnline.afterEs && { selectorCount: langOnline.afterEs.selectorCount, tabs: langOnline.afterEs.tabs }));
+  check("online i18n: switching to Spanish is immediate, persists, and keeps view, unsaved input and data", !langOnline.error && langOnline.afterEs.lang === "es" && langOnline.afterEs.htmlLang === "es" && langOnline.afterEs.stored === "es" && langOnline.afterEs.cached === "es" && langOnline.afterEs.title === langOnline.afterEs.metaTitle && langOnline.afterEs.title.includes("Entrenamiento") && langOnline.afterEs.viewSettings && langOnline.afterEs.profileActive && langOnline.afterEs.height === "181" && langOnline.afterEs.esActive && langOnline.afterEs.navDashboard === "Panel" && langOnline.afterEs.navWorkouts === "Mis entrenamientos" && langOnline.afterEs.missing.length === 0 && langOnline.afterEs.workouts === langOnline.before.workouts && langOnline.afterEs.measurements === langOnline.before.measurements && langOnline.afterEs.note === langOnline.before.note && langOnline.afterEs.type === langOnline.before.type, JSON.stringify(langOnline.afterEs || langOnline));
+  check("online i18n: switching back to English works and still keeps the typed value", !langOnline.error && langOnline.afterEn.lang === "en" && langOnline.afterEn.stored === "en" && langOnline.afterEn.navDashboard === "Dashboard" && langOnline.afterEn.height === "181", JSON.stringify(langOnline.afterEn));
+
   /* 2. Offline (DevTools network emulation + server stopped, so service
    * worker network requests also fail like a real outage) */
   await setOffline(true);
@@ -427,6 +468,58 @@ try {
   })()`);
   check("offline: JSON backup, Excel and PDF export work from cache", offlineReports.wrappers && offlineReports.backup && offlineReports.excelBytes > 1000 && offlineReports.pdfBytes > 1000 && /\.pdf$/.test(offlineReports.pdfName || ""), JSON.stringify(offlineReports));
 
+  /* Offline Spanish: switch via UI, render all views, localized exports, total data preservation */
+  const langOffline = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const rec = () => Focus.Store.workouts.find(w => w.notes === 'offline add') || {};
+    const before = { workouts: Focus.Store.workouts.length, measurements: Focus.Store.measurements.length, note: rec().notes, type: rec().type };
+    document.querySelector('.nav-item[data-view="settings"]').click(); await sleep(80);
+    document.querySelector('[data-action="settings-tab"][data-tab="profile"]').click(); await sleep(40);
+    const h = document.getElementById("setHeight");
+    if (h) { h.value = "181"; h.dispatchEvent(new Event("input", { bubbles: true })); }
+    document.querySelector('#view-settings [data-action="set-language"][data-language="es"]').click(); await sleep(150);
+    const afterSwitch = {
+      lang: Focus.I18n.getLanguage(), htmlLang: document.documentElement.lang, stored: Focus.Store.settings.language,
+      cached: JSON.parse(localStorage.getItem("focus:prefs") || "{}").language,
+      title: document.title, metaTitle: Focus.I18n.t("meta.title"),
+      viewSettings: !document.getElementById("view-settings").hidden,
+      profileActive: !!document.querySelector('#view-settings [data-tab="profile"].is-active'),
+      height: (document.getElementById("setHeight") || {}).value,
+      esActive: !!document.querySelector('#view-settings [data-action="set-language"][data-language="es"].is-active'),
+      tabs: Array.from(document.querySelectorAll('#view-settings [role="tab"]')).map((b) => b.textContent),
+      selectorCount: document.querySelectorAll('[data-action="set-language"]').length,
+      navDashboard: document.querySelector('.nav-item[data-view="dashboard"] span').textContent,
+      navSettings: document.querySelector('.nav-item[data-view="settings"] span').textContent
+    };
+    Focus.I18n.clearMissingKeys();
+    const emptyViews = [];
+    for (const v of ["dashboard", "progress", "calendar", "analytics", "myworkouts", "tools", "data", "settings"]) {
+      document.querySelector('.nav-item[data-view="' + v + '"]').click(); await sleep(70);
+      const sec = document.getElementById('view-' + v);
+      if (!sec || sec.hidden || !sec.textContent.trim()) emptyViews.push(v);
+    }
+    document.querySelector('.nav-item[data-view="dashboard"]').click(); await sleep(80);
+    const missViews = Focus.I18n.getMissingKeys().es || [];
+    const afterRecords = { workouts: Focus.Store.workouts.length, measurements: Focus.Store.measurements.length, note: rec().notes, type: rec().type };
+    const dashText = document.getElementById('dashGrid').textContent;
+    await Focus.UI.ensureDataWrappers(); await Focus.App.ensureLibs(['xlsx']);
+    const xlBlob = Focus.Excel.exportExcel();
+    const wb = XLSX.read(await xlBlob.arrayBuffer(), { type: 'array', cellDates: true });
+    const pdf = await Focus.Pdf.exportPdf({ year: 2026, debug: true });
+    const missExports = Focus.I18n.getMissingKeys().es || [];
+    return {
+      before, afterSwitch, afterRecords, emptyViews, missingViews: missViews, missingExports: missExports,
+      sheets: wb.SheetNames, pdfBytes: pdf.blob && pdf.blob.size,
+      pdfWarnings: pdf.debug && pdf.debug.warnings,
+      pdfSections: pdf.debug && pdf.debug.sections && pdf.debug.sections.map((s) => s.title),
+      dashHasSpanishType: dashText.includes('Espalda')
+    };
+  })()`);
+  check("offline i18n: Settings > Profile selector switches to Spanish immediately without losing view/unsaved input", langOffline.afterSwitch.lang === "es" && langOffline.afterSwitch.htmlLang === "es" && langOffline.afterSwitch.stored === "es" && langOffline.afterSwitch.cached === "es" && langOffline.afterSwitch.title === langOffline.afterSwitch.metaTitle && langOffline.afterSwitch.title.includes("Entrenamiento") && langOffline.afterSwitch.viewSettings && langOffline.afterSwitch.profileActive && langOffline.afterSwitch.height === "181" && langOffline.afterSwitch.esActive && langOffline.afterSwitch.tabs.length === 7 && langOffline.afterSwitch.selectorCount === 2 && langOffline.afterSwitch.navDashboard === "Panel" && langOffline.afterSwitch.navSettings === "Ajustes", JSON.stringify(langOffline.afterSwitch));
+  check("offline i18n: every main view renders in Spanish offline with no missing keys", langOffline.emptyViews.length === 0 && langOffline.missingViews.length === 0, JSON.stringify({ empty: langOffline.emptyViews, missing: langOffline.missingViews.slice(0, 8) }));
+  check("offline i18n: language persists offline and user notes/types stay unchanged", langOffline.afterRecords.workouts === langOffline.before.workouts && langOffline.afterRecords.measurements === langOffline.before.measurements && langOffline.afterRecords.note === langOffline.before.note && langOffline.afterRecords.note === "offline add" && langOffline.afterRecords.type === "Back" && langOffline.dashHasSpanishType, JSON.stringify({ before: langOffline.before, after: langOffline.afterRecords, spanishTypeVisible: langOffline.dashHasSpanishType }));
+  check("offline i18n: Excel/PDF exports work offline in Spanish with localized sheets/sections and no missing keys", JSON.stringify(langOffline.sheets) === JSON.stringify(["Resumen", "Entrenamientos", "Mediciones", "Resumen mensual", "Resumen anual", "Analítica", "_AppData"]) && langOffline.pdfBytes > 1000 && langOffline.pdfWarnings && langOffline.pdfWarnings.length === 0 && langOffline.pdfSections.includes("Resumen ejecutivo") && langOffline.missingExports.length === 0, JSON.stringify({ sheets: langOffline.sheets, pdfBytes: langOffline.pdfBytes, warnings: langOffline.pdfWarnings, sections: langOffline.pdfSections && langOffline.pdfSections.slice(0, 4), missing: langOffline.missingExports.slice(0, 5) }));
+
   /* Close and reopen while still offline */
   await navigate("about:blank");
   await navigate(BASE, "offline reopen");
@@ -436,10 +529,18 @@ try {
     weightUnit: Focus.Store.settings.weightUnit,
     hasOnline: !!Focus.Store.workouts.find(w => w.id === ${JSON.stringify(online.wid)}),
     hasOffline: !!Focus.Store.workouts.find(w => w.notes === 'offline add'),
-    offlineM: !!Focus.Store.measurements.find(m => m.notes === 'offline add')
+    offlineM: !!Focus.Store.measurements.find(m => m.notes === 'offline add'),
+    lang: Focus.I18n.getLanguage(),
+    storedLang: Focus.Store.settings.language,
+    htmlLang: document.documentElement.lang,
+    title: document.title,
+    titleEs: Focus.I18n.t("meta.title"),
+    navDashboard: document.querySelector('.nav-item[data-view="dashboard"] span').textContent,
+    missing: Focus.I18n.getMissingKeys().es || []
   })`);
   check("offline close/reopen keeps every record", reopen.workouts === offlineWrites.workouts && reopen.measurements === offlineWrites.measurements && reopen.weightUnit === "kg" && reopen.hasOnline && reopen.hasOffline && reopen.offlineM, JSON.stringify(reopen));
   check("offline close/reopen still has the server unavailable", server === null);
+  check("offline i18n: Spanish selection survives closing and reopening the offline app", reopen.lang === "es" && reopen.storedLang === "es" && reopen.htmlLang === "es" && reopen.title === reopen.titleEs && reopen.title.includes("Entrenamiento") && reopen.navDashboard === "Panel" && reopen.missing.length === 0, JSON.stringify({ lang: reopen.lang, stored: reopen.storedLang, html: reopen.htmlLang, title: reopen.title, nav: reopen.navDashboard, missing: reopen.missing.slice(0, 5) }));
 
   /* 3. Reconnection */
   startServer();
@@ -454,6 +555,8 @@ try {
     hasOnline: !!Focus.Store.workouts.find(w => w.id === ${JSON.stringify(online.wid)})
   })`);
   check("reconnection keeps records without duplicating them", afterReconnect.workouts === offlineWrites.workouts && afterReconnect.measurements === offlineWrites.measurements && afterReconnect.offlineCount === 1 && afterReconnect.weightUnit === "kg" && afterReconnect.hasOnline, JSON.stringify(afterReconnect));
+  const langAfterReconnect = await evalJS(`({ lang: Focus.I18n.getLanguage(), stored: Focus.Store.settings.language, htmlLang: document.documentElement.lang, title: document.title })`);
+  check("reconnection keeps the Spanish language preference", langAfterReconnect.lang === "es" && langAfterReconnect.stored === "es" && langAfterReconnect.htmlLang === "es" && langAfterReconnect.title.includes("Entrenamiento"), JSON.stringify(langAfterReconnect));
   const personalRe = /offline(%20|\+| )add|pwa(%20|\+| )online|outage(%20|\+| )add|notes=|method=POST/i;
   check("no personal data is sent to the server (static GETs only)", serverState.requests.every((r) => r.method === "GET" || r.method === "HEAD") && !serverState.requests.some((r) => personalRe.test(r.path + " " + r.method)), serverState.requests.slice(-5).map((r) => r.path).join(","));
 
@@ -494,7 +597,7 @@ try {
   })()`);
   check("update: new worker waits without interrupting the open page", waitingState.waiting && waitingState.marker !== "2" && waitingState.workouts === preUpdate.workouts && waitingState.measurements === preUpdate.measurements, JSON.stringify(waitingState));
   check("update: both old and new caches exist while waiting", waitingState.keys.includes(CACHE_V1) && waitingState.keys.includes(CACHE_V2) && waitingState.v2Entries >= 72, JSON.stringify(waitingState));
-  check("update: notice matches Focus UI with Later and Reload", waitingState.bannerText.includes("New version ready") && waitingState.bannerText.includes("Later") && waitingState.bannerText.includes("Reload") && !!(await evalJS("document.querySelector('#pwaUpdateBanner [data-pwa-action=\"later\"]') && document.querySelector('#pwaUpdateBanner [data-pwa-action=\"reload\"]')")), waitingState.bannerText);
+  check("update: notice matches Focus UI in Spanish with localized Later and Reload", waitingState.bannerText.includes("Nueva versión lista") && waitingState.bannerText.includes("Más tarde") && waitingState.bannerText.includes("Recargar") && !!(await evalJS("document.querySelector('#pwaUpdateBanner [data-pwa-action=\"later\"]') && document.querySelector('#pwaUpdateBanner [data-pwa-action=\"reload\"]')")), waitingState.bannerText);
   const dataBeforeApply = await inspectIdb();
   check("update: IndexedDB untouched before applying", dataBeforeApply.version === 3 && dataBeforeApply.workouts === preUpdate.workouts && dataBeforeApply.measurements === preUpdate.measurements, JSON.stringify(dataBeforeApply));
 
@@ -516,7 +619,13 @@ try {
       hasOutage: !!Focus.Store.workouts.find(w => w.notes === 'outage add'),
       weightUnit: Focus.Store.settings.weightUnit,
       weekStart: Focus.Store.settings.weekStartsOn,
-      active: !!reg.active
+      active: !!reg.active,
+      lang: Focus.I18n.getLanguage(),
+      storedLang: Focus.Store.settings.language,
+      htmlLang: document.documentElement.lang,
+      title: document.title,
+      noteRaw: (Focus.Store.workouts.find(w => w.notes === 'offline add') || {}).notes,
+      storedType: (Focus.Store.workouts.find(w => w.notes === 'offline add') || {}).type
     };
   })()`);
   const idbAfterUpdate = await inspectIdb();
@@ -524,6 +633,7 @@ try {
   check("update: old cache removed, only the new cache remains", afterUpdate.keys.length === 1 && afterUpdate.keys[0] === CACHE_V2, JSON.stringify(afterUpdate.keys));
   check("update: all workouts, measurements and settings survive", afterUpdate.workouts === preUpdate.workouts && afterUpdate.measurements === preUpdate.measurements && afterUpdate.hasOnline && afterUpdate.hasOffline && afterUpdate.hasOutage && afterUpdate.weightUnit === "kg" && afterUpdate.weekStart === "sunday", JSON.stringify(afterUpdate));
   check("update: IndexedDB version and stores unchanged", idbAfterUpdate.version === 3 && idbAfterUpdate.stores.join(",") === "measurements,rests,settings,workouts" && idbAfterUpdate.workouts === afterUpdate.workouts, JSON.stringify(idbAfterUpdate));
+  check("update i18n: Spanish selection and user data survive the app update", afterUpdate.lang === "es" && afterUpdate.storedLang === "es" && afterUpdate.htmlLang === "es" && afterUpdate.title.includes("Entrenamiento") && afterUpdate.noteRaw === "offline add" && afterUpdate.storedType === "Back", JSON.stringify({ lang: afterUpdate.lang, stored: afterUpdate.storedLang, title: afterUpdate.title, note: afterUpdate.noteRaw, type: afterUpdate.storedType }));
 
   /* Offline again after the update (server still marks index/sw as v2) */
   await setOffline(true);
@@ -533,9 +643,12 @@ try {
     marker: (document.querySelector('meta[name="focus-test-version"]') || {}).content || '',
     workouts: Focus.Store.workouts.length,
     measurements: Focus.Store.measurements.length,
-    hasOffline: !!Focus.Store.workouts.find(w => w.notes === 'offline add')
+    hasOffline: !!Focus.Store.workouts.find(w => w.notes === 'offline add'),
+    lang: Focus.I18n.getLanguage(),
+    storedLang: Focus.Store.settings.language,
+    title: document.title
   })`);
-  check("post-update offline reload works with v2 and all data", offlineAfterUpdate.marker === "2" && offlineAfterUpdate.workouts === afterUpdate.workouts && offlineAfterUpdate.measurements === afterUpdate.measurements && offlineAfterUpdate.hasOffline, JSON.stringify(offlineAfterUpdate));
+  check("post-update offline reload works with v2 and all data", offlineAfterUpdate.marker === "2" && offlineAfterUpdate.workouts === afterUpdate.workouts && offlineAfterUpdate.measurements === afterUpdate.measurements && offlineAfterUpdate.hasOffline && offlineAfterUpdate.lang === "es" && offlineAfterUpdate.storedLang === "es" && offlineAfterUpdate.title.includes("Entrenamiento"), JSON.stringify(offlineAfterUpdate));
   await setOffline(false);
   serverState.updated = false;
 
@@ -563,14 +676,40 @@ try {
   })()`);
   check("file://: app boots with IndexedDB working", fileState.protocol === "file:" && fileState.ready && fileState.hasFileRecord && fileState.title.includes("Focus"), JSON.stringify(fileState));
   check("file://: service worker registration is skipped", fileState.supported === false && fileState.registered === false && fileState.canReg === false && fileState.controller === false && (fileState.registrations === 0 || fileState.registrations === "unavailable"), JSON.stringify(fileState));
+  const fileLang = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    document.querySelector('.nav-item[data-view="settings"]').click(); await sleep(80);
+    document.querySelector('[data-action="settings-tab"][data-tab="profile"]').click(); await sleep(40);
+    const esBtn = document.querySelector('#view-settings [data-action="set-language"][data-language="es"]');
+    if (!esBtn) return { error: "no selector" };
+    esBtn.click(); await sleep(150);
+    return {
+      lang: Focus.I18n.getLanguage(), htmlLang: document.documentElement.lang,
+      stored: Focus.Store.settings.language,
+      cached: JSON.parse(localStorage.getItem("focus:prefs") || "{}").language,
+      title: document.title, metaTitle: Focus.I18n.t("meta.title"),
+      navDashboard: document.querySelector('.nav-item[data-view="dashboard"] span').textContent,
+      missing: Focus.I18n.getMissingKeys().es || [],
+      hasWorkout: !!Focus.Store.workouts.find(x => x.notes === 'file local'),
+      note: (Focus.Store.workouts.find(x => x.notes === 'file local') || {}).notes
+    };
+  })()`);
+  check("file://: language selector works with classic local dictionaries and preserves data", !fileLang.error && fileLang.lang === "es" && fileLang.htmlLang === "es" && fileLang.stored === "es" && fileLang.cached === "es" && fileLang.title === fileLang.metaTitle && fileLang.title.includes("Entrenamiento") && fileLang.navDashboard === "Panel" && fileLang.missing.length === 0 && fileLang.hasWorkout && fileLang.note === "file local", JSON.stringify(fileLang));
   await reload("file:// app boot reload");
   const fileReload = await evalJS(`({
     ready: Focus.Store.ready,
     hasFileRecord: !!Focus.Store.workouts.find(x => x.notes === 'file local'),
     supported: Focus.Pwa.getStatus().supported,
-    controller: !!navigator.serviceWorker.controller
+    controller: !!navigator.serviceWorker.controller,
+    lang: Focus.I18n.getLanguage(),
+    storedLang: Focus.Store.settings.language,
+    htmlLang: document.documentElement.lang,
+    title: document.title,
+    navDashboard: document.querySelector('.nav-item[data-view="dashboard"] span').textContent,
+    missing: Focus.I18n.getMissingKeys().es || []
   })`);
   check("file://: saved workout persists after reload with storage skipped", fileReload.ready && fileReload.hasFileRecord && fileReload.supported === false && fileReload.controller === false, JSON.stringify(fileReload));
+  check("file://: Spanish language persists after reload with local storage working", fileReload.lang === "es" && fileReload.storedLang === "es" && fileReload.htmlLang === "es" && fileReload.title.includes("Entrenamiento") && fileReload.navDashboard === "Panel" && fileReload.missing.length === 0, JSON.stringify({ lang: fileReload.lang, stored: fileReload.storedLang, title: fileReload.title, nav: fileReload.navDashboard, missing: fileReload.missing.slice(0, 5) }));
 
   /* Console/runtime errors */
   const realErrors = pageErrors.filter((e) => !/favicon/i.test(e));

@@ -8,6 +8,16 @@
 (function () {
   "use strict";
 
+  function I18n() {
+    return (typeof window !== "undefined" && window.Focus && window.Focus.I18n) || null;
+  }
+  function tr(key, params, fallback) {
+    const i = I18n();
+    if (!i || typeof i.t !== "function") return fallback;
+    const value = i.t(key, params);
+    return value === key ? fallback : value;
+  }
+
   const DB_NAME = "focus-tracker";
   // Schema stays at v3. My Workouts planning data lives inside the existing
   // `settings` store under its own key, so no database upgrade is needed and
@@ -44,7 +54,7 @@
   function localTodayISO() { return toISODate(new Date()); }
   function assertNotFutureDate(date) {
     if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && date > localTodayISO()) {
-      throw new Error("Future dates can't be logged. Choose today or an earlier date.");
+      throw new Error(tr("domain1.store.futureDate", null, "Future dates can't be logged. Choose today or an earlier date."));
     }
   }
 
@@ -122,11 +132,11 @@
     const raw = err.message || String(err);
     let msg = raw;
     if (name === "QuotaExceededError" || /quota/i.test(raw)) {
-      msg = "Browser storage is full. Export a backup, free some browser space, then try again. Your saved data was not changed.";
+      msg = tr("domain1.store.storageFull", null, "Browser storage is full. Export a backup, free some browser space, then try again. Your saved data was not changed.");
     } else if (name === "SecurityError") {
-      msg = "Browser storage is blocked. Allow site data for this page or leave private browsing, then reload. Your saved data was not changed.";
+      msg = tr("domain1.store.storageBlocked", null, "Browser storage is blocked. Allow site data for this page or leave private browsing, then reload. Your saved data was not changed.");
     } else if (name === "InvalidStateError" || name === "UnknownError" || name === "AbortError") {
-      msg = "Browser storage is unavailable right now. Close other Focus tabs and try again. Your saved data was not changed.";
+      msg = tr("domain1.store.storageUnavailable", null, "Browser storage is unavailable right now. Close other Focus tabs and try again. Your saved data was not changed.");
     }
     if (msg === raw) return err;
     const out = new Error(msg);
@@ -139,7 +149,7 @@
    *  storage API is missing, closed or blocked. */
   function dbTransaction(stores, mode) {
     if (!db) {
-      const err = new Error("Browser storage is not ready yet. Reload the page and try again.");
+      const err = new Error(tr("domain1.store.storageNotReady", null, "Browser storage is not ready yet. Reload the page and try again."));
       err.name = "InvalidStateError";
       throw err;
     }
@@ -153,7 +163,7 @@
   function openDB() {
     return new Promise((resolve, reject) => {
       if (typeof indexedDB === "undefined") {
-        reject(new Error("Browser storage (IndexedDB) is not available in this browser. Focus cannot save data here."));
+        reject(new Error(tr("domain1.store.indexedDbUnavailable", null, "Browser storage (IndexedDB) is not available in this browser. Focus cannot save data here.")));
         return;
       }
       const openRequest = (version) => {
@@ -250,7 +260,7 @@
       values.forEach((v) => os.put(v));
       t.oncomplete = () => resolve();
       t.onerror = () => reject(storageError(t.error));
-      t.onabort = () => reject(storageError(t.error || new Error("Storage transaction was aborted. Your saved data was not changed.")));
+      t.onabort = () => reject(storageError(t.error || new Error(tr("domain1.store.transactionAborted", null, "Storage transaction was aborted. Your saved data was not changed."))));
     });
   }
 
@@ -267,6 +277,7 @@
   function defaultSettings() {
     return {
       theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null,
+      language: "en",
       appOpenedBefore: false,
       seedVersion: 0, weightUnit: "lb", sex: "male", height: null, heightUnit: "cm",
       age: null, neck: null, neckUnit: "cm", ctheme: "ember", accent: "violet",
@@ -300,7 +311,8 @@
       localStorage.setItem("focus:prefs", JSON.stringify({
         theme: s.theme || "system",
         ctheme: s.ctheme || "ember",
-        animations: s.animations !== false
+        animations: s.animations !== false,
+        language: s.language === "es" ? "es" : "en"
       }));
     } catch (e) { /* storage unavailable: boot-time initTheme still applies */ }
   }
@@ -356,7 +368,7 @@
       records.forEach((rec) => os.put({ k: mwKey(code, rec.id), value: rec }));
       t.oncomplete = () => resolve();
       t.onerror = () => reject(storageError(t.error));
-      t.onabort = () => reject(storageError(t.error || new Error("Storage transaction was aborted. Your saved data was not changed.")));
+      t.onabort = () => reject(storageError(t.error || new Error(tr("domain1.store.transactionAborted", null, "Storage transaction was aborted. Your saved data was not changed."))));
     });
   }
 
@@ -368,7 +380,7 @@
       ids.forEach((id) => os.delete(mwKey(code, id)));
       t.oncomplete = () => resolve();
       t.onerror = () => reject(storageError(t.error));
-      t.onabort = () => reject(storageError(t.error || new Error("Storage transaction was aborted. Your saved data was not changed.")));
+      t.onabort = () => reject(storageError(t.error || new Error(tr("domain1.store.transactionAborted", null, "Storage transaction was aborted. Your saved data was not changed."))));
     });
   }
 
@@ -385,7 +397,7 @@
       };
       t.oncomplete = () => resolve();
       t.onerror = () => reject(storageError(t.error));
-      t.onabort = () => reject(storageError(t.error || new Error("Storage transaction was aborted. Your saved data was not changed.")));
+      t.onabort = () => reject(storageError(t.error || new Error(tr("domain1.store.transactionAborted", null, "Storage transaction was aborted. Your saved data was not changed."))));
     });
   }
 
@@ -429,6 +441,7 @@
       if (!CTHEMES.includes(state.settings.ctheme)) state.settings.ctheme = "ember";
       if ("customPalette" in state.settings) delete state.settings.customPalette;
       if (state.settings.weekStartsOn !== "sunday" && state.settings.weekStartsOn !== "monday") state.settings.weekStartsOn = "monday";
+      if (state.settings.language !== "es" && state.settings.language !== "en") state.settings.language = "en";
       state.settings.goals = Object.assign({}, defaults.goals, s.goals || {});
       state.settings.dayNotes = sanitizeDayNotes(state.settings.dayNotes);
       if (typeof state.settings.myWorkoutsDefaultPlanId !== "string") state.settings.myWorkoutsDefaultPlanId = null;
@@ -668,9 +681,9 @@
      *  weeks keep their historical limit. Existing rests are grandfathered. */
     async setAllowedRest(limit) {
       const R = (window.Focus && window.Focus.Recovery) || null;
-      if (!R) throw new Error("Recovery engine unavailable.");
+      if (!R) throw new Error(tr("domain1.store.recoveryUnavailable", null, "Recovery engine unavailable."));
       const n = R.sanitizeAllowed(limit);
-      if (n == null) throw new Error("Allowed Rest Days must be a whole number from 0 to 6.");
+      if (n == null) throw new Error(tr("domain1.store.allowedRestInvalid", null, "Allowed Rest Days must be a whole number from 0 to 6."));
       const rec = this.getRecovery();
       const localToday = toISODate(new Date());
       const weekStartsOn = state.settings.weekStartsOn || "monday";
@@ -688,9 +701,9 @@
     /** Validated REST creation. Returns { ok, code, message, ... }. */
     async addRest(data, opts) {
       const R = (window.Focus && window.Focus.Recovery) || null;
-      if (!R) throw new Error("Recovery engine unavailable.");
+      if (!R) throw new Error(tr("domain1.store.recoveryUnavailable", null, "Recovery engine unavailable."));
       const date = (data && data.date) || "";
-      if (!R.validISO(date)) return { ok: false, code: "INVALID_DATE", message: "Pick a valid date." };
+      if (!R.validISO(date)) return { ok: false, code: "INVALID_DATE", message: tr("domain1.store.pickValidDate", null, "Pick a valid date.") };
       const notes = data.notes != null ? String(data.notes).slice(0, 500) : "";
       const verdict = R.canRegisterRest(date, Object.assign(this.recoveryCtx(), opts || {}));
       if (!verdict.ok) return verdict;
@@ -721,7 +734,7 @@
     /** WORKOUT -> REST conversion (validated, notes preserved). */
     async convertWorkoutToRest(date, opts) {
       const R = (window.Focus && window.Focus.Recovery) || null;
-      if (!R) throw new Error("Recovery engine unavailable.");
+      if (!R) throw new Error(tr("domain1.store.recoveryUnavailable", null, "Recovery engine unavailable."));
       const verdict = R.canRegisterRest(date, Object.assign(this.recoveryCtx(), { allowConvert: true }, opts || {}));
       if (!verdict.ok) return verdict;
       const dayWorkouts = state.workouts.filter((w) => w.date === date);
@@ -730,7 +743,7 @@
       await new Promise((resolve, reject) => {
         t.oncomplete = () => resolve();
         t.onerror = () => reject(storageError(t.error));
-        t.onabort = () => reject(storageError(t.error || new Error("Storage transaction was aborted. Your saved data was not changed.")));
+        t.onabort = () => reject(storageError(t.error || new Error(tr("domain1.store.transactionAborted", null, "Storage transaction was aborted. Your saved data was not changed."))));
         const wo = t.objectStore("workouts");
         const ro = t.objectStore("rests");
         dayWorkouts.forEach((w) => wo.delete(w.id));
@@ -842,7 +855,7 @@
         overIds.forEach((oid) => os.delete(mwKey("ov", oid)));
         t.oncomplete = () => resolve();
         t.onerror = () => reject(storageError(t.error));
-        t.onabort = () => reject(storageError(t.error || new Error("Storage transaction was aborted. Your saved data was not changed.")));
+        t.onabort = () => reject(storageError(t.error || new Error(tr("domain1.store.transactionAborted", null, "Storage transaction was aborted. Your saved data was not changed."))));
       });
       state.mwPlans = state.mwPlans.filter((x) => x.id !== id);
       state.mwOverrides = state.mwOverrides.filter((o) => o.planId !== id);
@@ -1363,7 +1376,7 @@
      *  rests and settings stay untouched. */
     async importMyWorkouts(obj) {
       if (this.detectJsonKind(obj) !== "myworkouts") {
-        throw new Error("This file is not a valid My Workouts backup.");
+        throw new Error(tr("domain1.store.invalidMyWorkoutsBackup", null, "This file is not a valid My Workouts backup."));
       }
       const mw = obj.myworkouts;
       const mwRes = await this.mwRestoreBackup(mw);
@@ -1400,7 +1413,7 @@
     async importBackup(obj) {
       if (this.detectJsonKind(obj) === "myworkouts") return this.importMyWorkouts(obj);
       if (!obj || (obj.app !== "focus" && obj.app !== "pulse") || !Array.isArray(obj.workouts) || !Array.isArray(obj.measurements)) {
-        throw new Error("This file is not a valid Focus backup.");
+        throw new Error(tr("domain1.store.invalidFocusBackup", null, "This file is not a valid Focus backup."));
       }
       const prefs = this.planBackupSettings(obj.settings);
       const result = await this.importRecords(obj.workouts, obj.measurements);
@@ -1524,6 +1537,7 @@
     putEnum("heightUnit", ["cm", "in"]);
     putEnum("neckUnit", ["cm", "in"]);
     putEnum("weekStartsOn", ["monday", "sunday"]);
+    putEnum("language", ["en", "es"]);
     putEnum("backupReminderUnit", ["days", "weeks", "years"]);
     if (/^\d{2}:\d{2}$/.test(raw.workoutReminderTime || "")) put("workoutReminderTime", raw.workoutReminderTime);
     ["height", "age", "neck", "backupReminderDays"].forEach((k) => {

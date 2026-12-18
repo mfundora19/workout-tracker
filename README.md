@@ -35,7 +35,8 @@
 - 📝 **Rich notes** — `**bold**`, `*italic*` and `==highlight==` in exercise, group, plan and calendar notes; formatting renders automatically everywhere notes appear.
 - 🧰 **Tools** — BMI + body-fat estimator, TDEE calculator and unit converter.
 - 🎯 **Goals** — daily calorie and duration targets, weekly active days and a rest-day quota.
-- ⚙️ **Settings** — dark/light mode, six color themes, week start, units, reminders and more.
+- ⚙️ **Settings** — dark/light mode, six color themes, week start, units, reminders, language and more.
+- 🌐 **English & Español** — switch in **Settings → Profile**. Changes apply immediately, persist across reloads and offline installs, and never change your data, notes, units or calculations. Built-in exercises and workouts are localized; custom content stays exactly as you wrote it.
 - 💾 **Data & Backup** — full backups, Excel and PDF reports, CSV exports and safe imports.
 
 ## 🚀 Getting started
@@ -70,6 +71,8 @@ The local copy skips Service Worker registration and works as before.
 >
 > 📖 Technical details, cache rules and deployment checklist:
 > [`app/docs/PWA-OFFLINE.md`](app/docs/PWA-OFFLINE.md).
+> Localization architecture, adding a language and the Spanish glossary:
+> [`app/docs/LOCALIZATION.md`](app/docs/LOCALIZATION.md).
 
 ## 💾 Data & backups
 
@@ -81,8 +84,8 @@ profiles, so export a backup before moving or clearing browser data.
 
 - 📦 **Backup:** Data → Export JSON backup. This restores *everything*.
 - 📥 **Restore:** Data → Import JSON backup. Accepts a full JSON backup or a My Workouts JSON file and restores the matching data. Imports only add or update — they never delete.
-- 📊 **Excel** export opens cleanly in Google Sheets, and re-imports exactly.
-- 📄 **PDF annual report** with charts, comparisons and key takeaways, built locally.
+- 📊 **Excel** export opens cleanly in Google Sheets, and re-imports exactly. Human sheet names/headers and CSV headers follow the selected language; `_AppData` and import round-trips keep canonical internal values.
+- 📄 **PDF annual report** with charts, comparisons and key takeaways, built locally. Report text follows the selected language; filenames stay stable.
 - ⏰ A friendly **backup reminder** nudges you when your last backup goes stale.
 
 <details>
@@ -183,10 +186,11 @@ Each record has a stable `id` that survives edits, backups, exports and restores
 ```
 
 Years are discovered automatically from the data. The exported Excel keeps the
-human sheets clean (`Date, Workout Type, Duration (min), Calories, Notes`) and
-moves internal fields (IDs, timestamps, schema version) into the `_AppData`
-sheet, so export → import round-trips are byte-for-byte identical (verified by
-the automated smoke test).
+human sheets clean (`Date, Workout Type, Duration (min), Calories, Notes` in
+English; localized names/headers in Spanish) and moves internal fields (IDs,
+timestamps, schema version) into the unlocalized `_AppData` sheet, so
+export → import round-trips are byte-for-byte identical (verified by the
+automated smoke test). Imports accept both English and Spanish human sheets.
 
 ### Your historical data (Workout Calendar.xlsx)
 
@@ -232,9 +236,14 @@ calories by overwriting a day cell in a yearly grid, so the import assumed:
 
 A repeatable automated smoke test lives at `app/tests/smoke-test.html` — open
 it in a browser and it prints pass/fail for dozens of checks against the core
-logic, including the exact Excel round-trip. The PWA/offline browser test is
-`app/scripts/run-pwa-test.mjs` (see `app/docs/PWA-OFFLINE.md`). Exports and
-imports live in the **`app/data/`** folder — see `app/data/README.md`.
+logic, including the exact Excel round-trip and bilingual localization checks.
+The PWA/offline browser test is `app/scripts/run-pwa-test.mjs` (see
+`app/docs/PWA-OFFLINE.md`). Fast checks: `"$FREEBUFF_BUN"
+app/scripts/quick-check.mjs` (syntax, refs, precache and `check-i18n.mjs`)
+and `"$FREEBUFF_BUN" app/scripts/run-smoke.mjs`. Exports and imports live in
+the **`app/data/`** folder — see `app/data/README.md`.
+
+Localization details: [`app/docs/LOCALIZATION.md`](app/docs/LOCALIZATION.md).
 
 ### UI architecture
 
@@ -242,7 +251,8 @@ UI code lives in `app/js/ui/` as classic scripts (no modules, no bundler, so
 `file://` keeps working). Each file extends the `Focus.UI` namespace in place;
 `app/js/ui.js` loads last and only re-exports the historic API. Script order
 is explicit in `index.html` (and mirrored in
-`app/tests/smoke-test.html`): `ui/core.js` → `ui/shared/*` → `ui/views/*` →
+`app/tests/smoke-test.html`): `i18n/*` dictionaries + catalog → domain engines →
+`ui/core.js` → `ui/shared/*` → `ui/views/*` →
 `app/js/ui.js` → `app/js/app.js`.
 
 - `ui/core.js` — shared state, HTML helpers, rich-text notes renderer/helpers
@@ -284,6 +294,7 @@ WorkoutTracker/
 │   ├── js/                 ← application source
 │   │   ├── app.js          ← bootstrap & wiring
 │   │   ├── charts.js       ← SVG charts (zero dependencies)
+│   │   ├── i18n/           ← Focus.I18n engine, catalog resolver, en/ and es/ dictionaries
 │   │   ├── exercise-library.js ← starter exercises, groups and Workouts plan
 │   │   ├── myWorkouts/     ← My Workouts domain (models, validation, service, dates)
 │   │   ├── onboarding.js   ← first-run tour
@@ -316,9 +327,10 @@ WorkoutTracker/
 │   ├── scripts/            ← development scripts
 │   │   ├── run-smoke.mjs   ← headless smoke-test runner
 │   │   ├── run-pwa-test.mjs ← headless offline/update/file:// PWA check
-│   │   └── quick-check.mjs ← syntax, ?v refs, manifest + precache validation
+│   │   ├── check-i18n.mjs  ← dictionary parity, catalog + key reference checks
+│   │   └── quick-check.mjs ← syntax, ?v refs, manifest, precache + i18n validation
 │   ├── data/               ← keep your Excel/JSON exports & imports here
-│   └── docs/               ← section guides & planning notes
+│   └── docs/               ← section guides, localization guide + glossary, notes
 ```
 
 </details>
