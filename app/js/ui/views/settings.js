@@ -220,6 +220,21 @@
     });
   }
 
+  /** Goals tab: Rest days previews the complement of Weekly workouts
+   *  (7 - workouts). The Recovery tab changes the allowance directly. */
+  function bindGoalRestPreview() {
+    const wk = document.getElementById("goalWk");
+    const rest = document.getElementById("goalRest");
+    if (!wk || !rest) return;
+    const sync = () => {
+      const raw = wk.value.trim();
+      const v = Number(raw);
+      const valid = raw !== "" && Number.isInteger(v) && v >= SETTING_LIMITS.workoutsPerWeek.min && v <= SETTING_LIMITS.workoutsPerWeek.max;
+      rest.value = valid ? String(7 - v) : "";
+    };
+    wk.addEventListener("input", sync);
+  }
+
   /** Weekly Recovery card: allowance 0-6, current-week usage, activation.
    *  Completed weeks keep their historical limit; lowering the limit never
    *  invalidates existing Rest Days, it only blocks new ones. */
@@ -232,6 +247,7 @@
     const wid = R ? R.weekIdOf(today, weekStartsOn) : today;
     const used = R ? R.getWeeklyRestUsed(Store().restDateSet ? Store().restDateSet() : new Set(), wid, weekStartsOn) : 0;
     const remaining = Math.max(0, limit - used);
+    const workoutsLinked = 7 - limit;
     const weekEnd = R ? R.addDays(wid, 6) : wid;
     const activationDisplay = rec.activationDate
       ? ((I() && I().getLanguage && I().getLanguage() !== "en" && St().prettyDate) ? St().prettyDate(rec.activationDate) : rec.activationDate)
@@ -244,6 +260,10 @@
         <div class="seg" role="group" aria-label="${esc(tr("views2.settings.recovery.allowedAria"))}">
           ${[0, 1, 2, 3, 4, 5, 6].map((n) => `<button type="button" class="seg-btn ${limit === n ? "is-active" : ""}" data-action="set-allowed-rest" data-limit="${n}" aria-pressed="${limit === n}">${n}</button>`).join("")}
         </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-label"><b>${esc(tr("views2.settings.goals.weeklyLabel"))}</b><span>${esc(tr("views2.settings.recovery.linkedDesc", { workouts: workoutsLinked, limit }))}</span></div>
+        <span class="stat-pill">🏋️ ${workoutsLinked}</span>
       </div>
       <div class="setting-row">
         <div class="setting-label"><b>${esc(tr("views2.settings.recovery.allowanceTitle"))}</b><span>${esc(tr("views2.settings.recovery.allowanceDesc", { start: St().shortDate(wid), end: St().shortDate(weekEnd), used, limit, remaining }))}</span></div>
@@ -262,6 +282,7 @@
     const wt = s.weightUnit || "lb";
     const sex = s.sex || "male";
     const g = s.goals || {};
+    const linkedRest = g.workoutsPerWeek != null && g.workoutsPerWeek !== "" && Number.isInteger(Number(g.workoutsPerWeek)) && Number(g.workoutsPerWeek) >= SETTING_LIMITS.workoutsPerWeek.min && Number(g.workoutsPerWeek) <= SETTING_LIMITS.workoutsPerWeek.max ? 7 - Number(g.workoutsPerWeek) : "";
     const goalWeightUnit = g.goalWeightUnit || wt;
     const targetWeightValue = g.weight == null ? "" : (St().convertTo(g.weight, goalWeightUnit, wt) ?? "");
     // Profile lengths are always shown in their own stored unit (cm or in) —
@@ -420,6 +441,13 @@
                 <span class="suffix">${esc(tr("views2.settings.unit.days"))}</span>
               </div>
             </div>
+            <div class="goal-field">
+              <label for="goalRest">${esc(tr("views2.settings.goals.restLabel"))}</label>
+              <div class="input-with-unit">
+                <input class="input" id="goalRest" type="text" inputmode="numeric" readonly aria-readonly="true" value="${linkedRest}" placeholder="—" title="${esc(tr("views2.settings.goals.restTitle"))}">
+                <span class="suffix">${esc(tr("views2.settings.unit.days"))}</span>
+              </div>
+            </div>
             <div class="goal-field goal-field-wide">
               <label for="goalWeight">${esc(tr("views2.settings.goals.targetWeight"))}</label>
               <div class="input-with-unit">
@@ -506,6 +534,7 @@
     bindLengthUnitConversion("setHeight", "setHeightUnit", "height");
     bindLengthUnitConversion("setNeck", "setNeckUnit", "neck");
     bindGoalWeightUnit();
+    bindGoalRestPreview();
     // Privacy details live behind the ⓘ button to keep the card compact.
     const privacyBtn = document.getElementById("privacyInfoBtn");
     if (privacyBtn) {

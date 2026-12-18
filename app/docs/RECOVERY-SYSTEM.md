@@ -85,6 +85,12 @@ Definitions:
 
 - `Allowed Rest Days per Week`: integer 0–6 (default 3). Always leaves room
   for ≥1 required workout day (0→7 workouts … 6→1 workout).
+- **Linked to Weekly workouts:** the allowance is the complement of the
+  weekly workouts goal (`rest days = 7 − weekly workouts`). Saving 5 weekly
+  workouts in Settings → Goals sets a 2-rest-day allowance; changing the
+  allowance in Settings → Recovery sets `workoutsPerWeek` to `7 − allowance`.
+  On startup and backup restore, a saved weekly workouts goal reconciles the
+  current and future allowance; completed weeks keep their history.
 - The number is a **maximum allowance**, not a requirement.
 - Changing it affects the current and future weeks only. Completed weeks keep
   the limit that applied to them via the policy `history`
