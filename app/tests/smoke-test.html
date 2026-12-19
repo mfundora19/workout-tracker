@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=104">
+<link rel="stylesheet" href="../css/app.css?v=105">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -15,14 +15,14 @@
 <script src="../js/i18n/es/terms.js?v=1"></script>
 <script src="../js/i18n/en/core.js?v=1"></script>
 <script src="../js/i18n/es/core.js?v=1"></script>
-  <script src="../js/i18n/en/shell.js?v=2"></script>
-  <script src="../js/i18n/es/shell.js?v=2"></script>
+  <script src="../js/i18n/en/shell.js?v=3"></script>
+  <script src="../js/i18n/es/shell.js?v=3"></script>
   <script src="../js/i18n/en/profiles.js?v=4"></script>
   <script src="../js/i18n/es/profiles.js?v=4"></script>
 <script src="../js/i18n/en/views1.js?v=1"></script>
 <script src="../js/i18n/es/views1.js?v=1"></script>
-    <script src="../js/i18n/en/views2.js?v=4"></script>
-<script src="../js/i18n/es/views2.js?v=4"></script>
+    <script src="../js/i18n/en/views2.js?v=5"></script>
+<script src="../js/i18n/es/views2.js?v=5"></script>
 <script src="../js/i18n/en/myworkouts.js?v=3"></script>
 <script src="../js/i18n/es/myworkouts.js?v=3"></script>
 <script src="../js/i18n/en/domain1.js?v=2"></script>
@@ -71,7 +71,7 @@
   <script src="../js/ui/views/settings.js?v=11"></script>
   <script src="../js/ui/views/profiles.js?v=4"></script>
 <script src="../js/ui/views/progress.js?v=7"></script>
-  <script src="../js/ui/views/data.js?v=12"></script>
+  <script src="../js/ui/views/data.js?v=13"></script>
   <script src="../js/ui/views/analytics.js?v=6"></script>
   <script src="../js/ui/views/myworkouts.js?v=54"></script>
 <script src="../js/ui.js?v=45"></script>
@@ -2957,9 +2957,13 @@ async function initStore() {
     const delAllBtn = delAllModal.querySelector("#resetConfirmBtn");
     const delAllText = delAllModal.querySelector("#resetConfirmText");
     const delAllCb = delAllModal.querySelector("#resetDeleteMw");
+    const delAllProfCb = delAllModal.querySelector("#resetDeleteProfile");
     ok("Delete all modal starts disabled with My Workouts checkbox unchecked",
       !!delAllBtn && delAllBtn.disabled === true && !!delAllCb && delAllCb.checked === false && !!delAllText && delAllText.value === "",
       delAllModal.textContent.replace(/\s+/g, " ").slice(0, 90));
+    ok("Delete all modal offers an also-delete-my-profile checkbox, disabled for the only profile",
+      !!delAllProfCb && delAllProfCb.disabled === true && delAllProfCb.checked === false && /only profile/i.test(delAllModal.textContent),
+      delAllModal.textContent.replace(/\s+/g, " ").slice(0, 160));
     delAllText.value = "Delete";
     delAllText.dispatchEvent(new Event("input", { bubbles: true }));
     ok("wrong confirmation word keeps Delete everything disabled", delAllBtn.disabled === true);
@@ -2967,14 +2971,14 @@ async function initStore() {
     delAllText.dispatchEvent(new Event("input", { bubbles: true }));
     ok("typing delete enables Delete everything", delAllBtn.disabled === false);
     delAllBtn.click();
-    ok("Delete all default keeps My Workouts", delAllChoice && delAllChoice.deleteMyWorkouts === false && document.getElementById("modalBackdrop").hidden === true, JSON.stringify(delAllChoice));
+    ok("Delete all default keeps My Workouts and keeps the profile", delAllChoice && delAllChoice.deleteMyWorkouts === false && delAllChoice.deleteProfile === false && document.getElementById("modalBackdrop").hidden === true, JSON.stringify(delAllChoice));
     Focus.UI.showDeleteAllModal((opts) => { delAllChoice = opts; });
     const delAllModal2 = document.getElementById("modal");
     delAllModal2.querySelector("#resetDeleteMw").checked = true;
     delAllModal2.querySelector("#resetConfirmText").value = "delete";
     delAllModal2.querySelector("#resetConfirmText").dispatchEvent(new Event("input", { bubbles: true }));
     delAllModal2.querySelector("#resetConfirmBtn").click();
-    ok("Delete all with checkbox also deletes My Workouts", delAllChoice && delAllChoice.deleteMyWorkouts === true && document.getElementById("modalBackdrop").hidden === true, JSON.stringify(delAllChoice));
+    ok("Delete all with checkbox also deletes My Workouts", delAllChoice && delAllChoice.deleteMyWorkouts === true && delAllChoice.deleteProfile === false && document.getElementById("modalBackdrop").hidden === true, JSON.stringify(delAllChoice));
     await Focus.MyWorkouts.deletePlan(emwPl.plan.id);
     await Focus.MyWorkouts.deleteGroup(emwGr.group.id);
     await Focus.MyWorkouts.deleteExercise(emwEx.exercise.id);
@@ -4603,6 +4607,33 @@ async function initStore() {
       Focus.Store.mwExercises.find((e) => e.id === "beta-ex-1").profileId === profB.id && Focus.Store.mwPlans.find((pl) => pl.id === "beta-pl-1").profileId === profB.id,
       JSON.stringify({ w: bw.profileId, m: bm.profileId, rest: br.ok && br.code }));
 
+    // --- Delete all local data: optional deletion of the active profile only ---
+    let delProfChoice = null;
+    Focus.UI.showDeleteAllModal((opts) => { delProfChoice = opts; });
+    const dpModal = document.getElementById("modal");
+    const dpCb = dpModal.querySelector("#resetDeleteProfile");
+    const dpMw = dpModal.querySelector("#resetDeleteMw");
+    const dpText = dpModal.querySelector("#resetConfirmText");
+    const dpBtn = dpModal.querySelector("#resetConfirmBtn");
+    ok("Delete all modal enables the profile checkbox when other profiles exist",
+      !!dpCb && dpCb.disabled === false && dpCb.checked === false && !!dpMw && dpMw.disabled === false && /Beta/.test(dpModal.textContent),
+      dpModal.textContent.replace(/\s+/g, " ").slice(0, 160));
+    dpMw.checked = true;
+    dpCb.checked = true;
+    dpCb.dispatchEvent(new Event("change", { bubbles: true }));
+    dpText.value = "delete";
+    dpText.dispatchEvent(new Event("input", { bubbles: true }));
+    ok("Delete all with profile checked requires eliminar and disables the My Workouts checkbox",
+      dpBtn.disabled === true && dpMw.disabled === true && dpMw.checked === false && /eliminar/.test(dpModal.textContent) && dpText.placeholder === "eliminar",
+      JSON.stringify({ btn: dpBtn.disabled, mwDis: dpMw.disabled, ph: dpText.placeholder }));
+    dpText.value = "eliminar";
+    dpText.dispatchEvent(new Event("input", { bubbles: true }));
+    ok("Typing eliminar enables Delete everything with profile checked", dpBtn.disabled === false);
+    dpBtn.click();
+    ok("Delete all with profile checked returns deleteProfile true and keeps other profiles untouched",
+      delProfChoice && delProfChoice.deleteProfile === true && delProfChoice.deleteMyWorkouts === false && document.getElementById("modalBackdrop").hidden === true && P.count() === 2 && Focus.Store.activeProfileId === profB.id,
+      JSON.stringify(delProfChoice));
+
     const swA = await P.switchProfile(profA.id);
     ok("profile switch: Alpha sees only its own legacy records and settings again",
       swA.ok === true && Focus.Store.workouts.length === 2 && Focus.Store.workouts.every((w) => w.profileId === profA.id) && !Focus.Store.workouts.some((w) => w.notes === "beta unique") &&
@@ -4734,6 +4765,13 @@ async function initStore() {
       JSON.stringify({ ok: delActiveB.ok, active: Focus.Store.activeProfileId, count: P.count() }));
     const delLast = await P.deleteProfile(profA.id, "eliminar");
     ok("profile deletion: the last remaining profile is protected", delLast.ok === false && delLast.code === "LAST_PROFILE" && P.count() === 1 && Focus.Store.activeProfileId === profA.id && Focus.Store.ready === true);
+    Focus.UI.showDeleteAllModal(() => {});
+    const lastDpModal = document.getElementById("modal");
+    const lastDpCb = lastDpModal.querySelector("#resetDeleteProfile");
+    ok("Delete all modal disables the profile checkbox when only one profile remains",
+      !!lastDpCb && lastDpCb.disabled === true && lastDpCb.checked === false && /cannot be deleted|no se puede eliminar/i.test(lastDpModal.textContent),
+      lastDpModal.textContent.replace(/\s+/g, " ").slice(0, 160));
+    Focus.UI.closeModal();
     ok("profiles: app remains functional after deleting profiles", Focus.Store.workouts.length >= 1 && !!Focus.Store.getActiveProfile() && typeof Focus.UI.renderDashboard === "function");
 
   } catch (e) {

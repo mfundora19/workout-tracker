@@ -72,6 +72,9 @@
 .danger-check span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .danger-check b { font-size: 12.5px; font-weight: 700; color: var(--text); }
 .danger-check small { font-size: 11.5px; line-height: 1.35; color: var(--text-faint); }
+.danger-check:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.danger-check:has(input:disabled):hover { border-color: var(--border); background: var(--surface); }
+.danger-check input:disabled { cursor: not-allowed; }
 .danger-confirm-field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 4px; font-size: 12.5px; font-weight: 600; color: var(--text-dim); }
 .danger-confirm-field b { color: var(--danger); }
 .danger-confirm-field .input { margin-top: 0; }
