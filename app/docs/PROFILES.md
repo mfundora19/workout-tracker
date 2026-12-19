@@ -33,10 +33,17 @@ never affects another.
 
 - Profile IDs are generated once (`pf-<timestamp>-<random>`) and never change
   when a profile is renamed or its avatar changes.
-- Avatars: exactly five built-in IDs — `dumbbell`, `barbell`, `kettlebell`,
-  `shoe`, `trophy` — drawn as round sport badges with local inline SVG
-  (colored circle and white sport pictogram, one color per avatar). No
-  uploads or downloads.
+- Avatars: exactly ten built-in IDs — `dumbbell`, `barbell`, `kettlebell`,
+  `shoe`, `trophy`, `bicycle`, `stopwatch`, `heart`, `flame`, `medal` —
+  drawn as round sport badges with local inline SVG (colored circle and white
+  sport pictogram, one color per avatar). No uploads or downloads.
+- Unique avatar per profile: an avatar used by one profile is hidden from the
+  picker for other profiles. `Focus.Profiles.availableAvatars(profileId?)`
+  returns the free ones (plus the profile's own avatar when editing) and
+  `avatarTaken(avatar, exceptProfileId?)` checks usage. Creating or editing a
+  profile with an avatar owned by another profile returns `AVATAR_TAKEN`.
+  Deleting a profile frees its avatar again. With 5 profiles maximum, 10
+  avatars always leave at least 5 free.
 - Maximum 5 profiles, enforced in `Focus.Profiles` (business logic), not only
   in the UI. The sixth creation returns `{ ok: false, code: "LIMIT" }`.
 
@@ -146,8 +153,10 @@ New **Users** tab in Settings (Spanish: **Usuarios**, titled "Profiles on this d
 - List all profiles with avatar, name, active pill; Switch, Edit, Delete.
 - **Create profile**: name + avatar; empty profile with its own settings and
   starter My Workouts (never copies another profile's records). Hidden with a
-  localized limit note at 5 profiles.
-- **Edit profile**: name and avatar only; ID and records are untouched.
+  localized limit note at 5 profiles. The avatar picker only shows avatars
+  not used by another profile.
+- **Edit profile**: name and avatar only; ID and records are untouched. The
+  profile keeps its own avatar; avatars used by other profiles are rejected.
 - **Delete profile**: warning listing the deleted data types (workouts,
   measurements, rest days, recovery, My Workouts, goals, settings). Deletion
   requires typing exactly `eliminar` (case-sensitive, no trimming); anything

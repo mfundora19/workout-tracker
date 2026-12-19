@@ -6,6 +6,11 @@
     "profiles.avatar.kettlebell": "Pesa rusa",
     "profiles.avatar.shoe": "Zapatilla",
     "profiles.avatar.trophy": "Trofeo",
+    "profiles.avatar.bicycle": "Bicicleta",
+    "profiles.avatar.stopwatch": "Cronómetro",
+    "profiles.avatar.heart": "Corazón",
+    "profiles.avatar.flame": "Llama",
+    "profiles.avatar.medal": "Medalla",
 
     "profiles.switcher.title": "Perfiles",
     "profiles.switcher.manage": "Gestionar perfiles",
@@ -13,6 +18,7 @@
 
     "profiles.err.nameRequired": "Escribe un nombre de perfil.",
     "profiles.err.avatarRequired": "Selecciona un avatar.",
+    "profiles.err.avatarTaken": "Ese avatar ya lo usa otro perfil. Elige otro.",
     "profiles.err.exists": "Ya existe un perfil.",
     "profiles.err.createFailed": "No se pudo crear el perfil.",
     "profiles.err.limit": "Puedes tener hasta {max} perfiles.",
@@ -81,6 +87,7 @@
     "profiles.form.nameLabel": "Nombre del perfil",
     "profiles.form.namePlaceholder": "Nombre",
     "profiles.form.avatarLabel": "Avatar",
+    "profiles.form.avatarHint": "Los avatares que ya usa otro perfil no se muestran.",
     "profiles.form.cancel": "Cancelar",
     "profiles.form.save": "Guardar",
     "profiles.form.create": "Crear",

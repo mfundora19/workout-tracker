@@ -277,7 +277,7 @@ async function createFirstProfileViaWizard(name) {
     ready: !!(window.Focus && window.Focus.Store && window.Focus.Store.ready),
     profiles: window.Focus && window.Focus.Profiles ? window.Focus.Profiles.count() : -1
   })`);
-  check("first launch: profile setup appears before Dashboard with five avatars and no profile yet", setup.overlay && setup.avatars === 5 && setup.ready === false && setup.profiles === 0, JSON.stringify(setup));
+  check("first launch: profile setup appears before Dashboard with ten avatars and no profile yet", setup.overlay && setup.avatars === 10 && setup.ready === false && setup.profiles === 0, JSON.stringify(setup));
   await evalJS(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const setVal = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };

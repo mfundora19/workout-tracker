@@ -91,6 +91,7 @@
 .profile-limit-note { margin: 12px 0 0; }
 
 .profile-avatar-label { margin: 12px 0 6px !important; }
+.profile-avatar-hint { margin: -2px 0 10px; font-size: 12px; color: var(--text-dim); }
 .avatar-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 0 0 6px; }
 .avatar-opt { display: inline-flex; align-items: center; justify-content: center; aspect-ratio: 1 / 1; min-height: 46px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text-dim); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
 .avatar-opt:hover { background: var(--surface-3); color: var(--text); border-color: var(--border-strong); }

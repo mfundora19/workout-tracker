@@ -28,7 +28,12 @@
     barbell: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#3b82f6"/><circle cx="24" cy="24" r="22.5" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/><g fill="#fff"><rect x="11" y="22" width="26" height="4" rx="2"/><rect x="18" y="18" width="4" height="12" rx="1.5"/><rect x="26" y="18" width="4" height="12" rx="1.5"/><rect x="12" y="14" width="6" height="20" rx="2.5"/><rect x="30" y="14" width="6" height="20" rx="2.5"/><rect x="6" y="11" width="7" height="26" rx="3.5"/><rect x="35" y="11" width="7" height="26" rx="3.5"/></g></svg>',
     kettlebell: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#8b5cf6"/><circle cx="24" cy="24" r="22.5" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/><path d="M17 21c0-5.5 3-9 7-9s7 3.5 7 9" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="24" cy="29" r="12" fill="#fff"/><path d="M17 26.5a8.5 8.5 0 0 1 5.5-4.5" fill="none" stroke="#8b5cf6" stroke-opacity=".5" stroke-width="2.4" stroke-linecap="round"/></svg>',
     shoe: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#10b981"/><circle cx="24" cy="24" r="22.5" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/><path d="M6 30c4-1 7-3.5 8.5-8l2.5-6c.8-2 2.8-2.4 4.5-1.2l6.5 4.8c2.6 1.9 5.4 2.8 8.6 3.3 3 .5 5 2.4 5 5.2V30H6z" fill="#fff"/><path d="M16.5 27c3.5-.4 7.5-2.4 11-5.6l3.4 2.4c-4 4-8.6 5.2-14.4 4.6z" fill="#10b981" fill-opacity=".55"/><rect x="6" y="30.5" width="36" height="3.4" rx="1.7" fill="#d1fae5"/></svg>',
-    trophy: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#f43f5e"/><circle cx="24" cy="24" r="22.5" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/><path d="M16 11h16v8.5a8 8 0 0 1-16 0V11z" fill="#fff"/><path d="M16 13.5h-3.5a4.5 4.5 0 0 0 4.5 4.5M32 13.5h3.5a4.5 4.5 0 0 1-4.5 4.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><rect x="21.5" y="27" width="5" height="5" fill="#fff"/><rect x="16" y="32" width="16" height="5" rx="2" fill="#fff"/><path d="M24 14.5l1.3 2.6 2.9.4-2.1 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.1-2 2.9-.4z" fill="#f43f5e"/></svg>'
+    trophy: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#f43f5e"/><circle cx="24" cy="24" r="22.5" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/><path d="M16 11h16v8.5a8 8 0 0 1-16 0V11z" fill="#fff"/><path d="M16 13.5h-3.5a4.5 4.5 0 0 0 4.5 4.5M32 13.5h3.5a4.5 4.5 0 0 1-4.5 4.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><rect x="21.5" y="27" width="5" height="5" fill="#fff"/><rect x="16" y="32" width="16" height="5" rx="2" fill="#fff"/><path d="M24 14.5l1.3 2.6 2.9.4-2.1 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.1-2 2.9-.4z" fill="#f43f5e"/></svg>',
+    bicycle: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#06b6d4"/><circle cx="24" cy="24" r="22.5" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/><g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="31" r="6.5"/><circle cx="34.5" cy="31" r="6.5"/><path d="M13.5 31l7-13h10l4 13M20.5 18h-4M25 18l-4.5 13M31 18h4"/></g></svg>',
+    stopwatch: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#d946ef"/><circle cx="24" cy="24" r="22.5" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/><circle cx="24" cy="27" r="11.5" fill="none" stroke="#fff" stroke-width="4"/><rect x="21.5" y="6.5" width="5" height="6" rx="2" fill="#fff"/><rect x="17" y="5" width="14" height="4.5" rx="2.2" fill="#fff"/><path d="M24 27v-7M34 14l2.5-2.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><circle cx="24" cy="27" r="2.2" fill="#fff"/></svg>',
+    heart: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#ef4444"/><circle cx="24" cy="24" r="22.5" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/><path d="M24 38.5S10 30.5 10 20.5A7.5 7.5 0 0 1 24 16.5a7.5 7.5 0 0 1 14 4C38 30.5 24 38.5 24 38.5z" fill="#fff"/><path d="M14 25h6l2.5-5 3.5 8 2.5-3H34" fill="none" stroke="#ef4444" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    flame: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#4d7c0f"/><circle cx="24" cy="24" r="22.5" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/><path d="M25 7c5.5 7 10 11.5 10 19.5a10.5 10.5 0 0 1-21 0c0-4 2-7.5 4.5-10 .2 3.5 1.5 5.7 3.5 6.8C22 17 22.6 11.5 25 7z" fill="#fff"/><path d="M24.5 28c1.7 1.9 2.6 3.3 2.6 4.9a3.1 3.1 0 0 1-6.2 0c0-1.7 1-3.1 2.3-4 .2 1.1.6 1.8 1.3 2.3.1-1.1.1-2.1 0-3.2z" fill="#4d7c0f" fill-opacity=".6"/></svg>',
+    medal: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#64748b"/><circle cx="24" cy="24" r="22.5" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/><path d="M16 7l6 10M32 7l-6 10" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><circle cx="24" cy="29" r="11" fill="#facc15"/><circle cx="24" cy="29" r="8.2" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2.4"/><path d="M24 23.8l1.5 3.1 3.4.5-2.5 2.4.6 3.4-3-1.6-3 1.6.6-3.4-2.5-2.4 3.4-.5z" fill="#fff"/></svg>'
   };
   function avatarHTML(id) {
     const key = AVATAR_SVG[id] ? id : "dumbbell";
@@ -127,10 +132,11 @@
       "</div>";
   }
 
-  function avatarPickerHTML(selected) {
+  function avatarPickerHTML(selected, profileId) {
     const p = P();
+    const list = p.availableAvatars(profileId || null);
     return '<div class="avatar-grid" role="radiogroup" aria-label="' + esc(tr("profiles.setup.avatarLabel", null, "Avatar")) + '">' +
-      p.AVATARS.map((id) =>
+      list.map((id) =>
         '<button type="button" class="avatar-opt' + (id === selected ? " is-active" : "") + '" role="radio" aria-checked="' + (id === selected ? "true" : "false") + '" data-pavatar="' + id + '" title="' + esc(avatarName(id)) + '" aria-label="' + esc(avatarName(id)) + '">' + avatarHTML(id) + "</button>"
       ).join("") + "</div>";
   }
@@ -140,7 +146,9 @@
     const p = P();
     if (!p) return;
     const editing = !!(profile && profile.id);
-    const startAvatar = editing && p.validAvatar(profile.avatar) ? profile.avatar : p.AVATARS[0];
+    const available = p.availableAvatars(editing ? profile.id : null);
+    let startAvatar = editing && p.validAvatar(profile.avatar) ? profile.avatar : (available[0] || "");
+    if (available.indexOf(startAvatar) < 0) startAvatar = available[0] || "";
     const UI = Focus.UI;
     UI.openModal(
       "<h2>" + esc(editing ? tr("profiles.form.editTitle", null, "Edit profile") : tr("profiles.form.createTitle", null, "Create profile")) + "</h2>" +
@@ -149,7 +157,8 @@
       '<label class="danger-confirm-field" for="profileName">' + esc(tr("profiles.form.nameLabel", null, "Profile name")) +
       '<input type="text" id="profileName" class="input" maxlength="' + p.NAME_MAX + '" autocomplete="off" spellcheck="false" placeholder="' + esc(tr("profiles.form.namePlaceholder", null, "Name")) + '" value="' + esc(editing ? profile.name : "") + '"></label>' +
       '<p class="modal-sub profile-avatar-label">' + esc(tr("profiles.form.avatarLabel", null, "Avatar")) + "</p>" +
-      avatarPickerHTML(startAvatar) +
+      avatarPickerHTML(startAvatar, editing ? profile.id : null) +
+      (available.length < p.AVATARS.length ? '<p class="profile-setup-hint profile-avatar-hint">' + esc(tr("profiles.form.avatarHint", null, "Avatars used by another profile are not shown.")) + "</p>" : "") +
       '<input type="hidden" id="profileAvatar" value="' + esc(startAvatar) + '">' +
       '<p class="field-error" id="profileFormError" role="alert" hidden></p>' +
       '<div class="modal-actions">' +

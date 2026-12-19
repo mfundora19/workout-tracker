@@ -14,7 +14,8 @@
 
   var MAX_PROFILES = 5;
   /* Stable avatar identifiers. The UI maps them to built-in inline SVGs. */
-  var AVATARS = ["dumbbell", "barbell", "kettlebell", "shoe", "trophy"];
+  /* 10 built-in avatars: each profile gets a unique one (5 profiles max). */
+  var AVATARS = ["dumbbell", "barbell", "kettlebell", "shoe", "trophy", "bicycle", "stopwatch", "heart", "flame", "medal"];
   var DELETE_WORD = "eliminar";
   var VALID_VIEWS = ["dashboard", "progress", "calendar", "analytics", "myworkouts", "tools", "data", "settings"];
   var NAME_MAX = 40;
@@ -44,6 +45,18 @@
   function validAvatar(id) { return AVATARS.indexOf(id) >= 0; }
   function isValidView(name) { return VALID_VIEWS.indexOf(name) >= 0; }
 
+  /** True when another profile (not `exceptProfileId`) already uses `avatar`. */
+  function avatarTaken(avatar, exceptProfileId) {
+    return list().some(function (p) {
+      return p && p.id !== exceptProfileId && p.avatar === avatar;
+    });
+  }
+  /** Avatars still free to pick. A profile being edited keeps its own avatar;
+   *  avatars taken by other profiles are hidden from the picker. */
+  function availableAvatars(exceptProfileId) {
+    return AVATARS.filter(function (a) { return !avatarTaken(a, exceptProfileId); });
+  }
+
   function cleanName(raw) {
     return String(raw == null ? "" : raw).trim().replace(/\s+/g, " ").slice(0, NAME_MAX);
   }
@@ -52,10 +65,13 @@
     return "pf-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
   }
 
-  function validationError(name, avatar) {
+  function validationError(name, avatar, exceptProfileId) {
     if (!name) return { ok: false, code: "NAME_REQUIRED", message: tr("profiles.err.nameRequired", null, "Enter a profile name.") };
     if (!avatar) return { ok: false, code: "AVATAR_REQUIRED", message: tr("profiles.err.avatarRequired", null, "Select an avatar.") };
     if (!validAvatar(avatar)) return { ok: false, code: "AVATAR_REQUIRED", message: tr("profiles.err.avatarRequired", null, "Select an avatar.") };
+    if (avatarTaken(avatar, exceptProfileId || null)) {
+      return { ok: false, code: "AVATAR_TAKEN", message: tr("profiles.err.avatarTaken", null, "That avatar is already used by another profile. Choose another one.") };
+    }
     return null;
   }
 
@@ -103,7 +119,7 @@
     }
     var name = cleanName(data && data.name);
     var avatar = validAvatar(data && data.avatar) ? data.avatar : "";
-    var err = validationError(name, avatar);
+    var err = validationError(name, avatar, null);
     if (err) return err;
     var activeLang = (s.settings && (s.settings.language === "es" || s.settings.language === "en")) ? s.settings.language : "en";
     var now = new Date().toISOString();
@@ -130,7 +146,7 @@
     if (!p) return { ok: false, code: "NOT_FOUND", message: tr("profiles.err.notFound", null, "Profile not found.") };
     var name = (data && data.name != null) ? cleanName(data.name) : p.name;
     var avatar = (data && data.avatar != null) ? data.avatar : p.avatar;
-    var err = validationError(name, validAvatar(avatar) ? avatar : "");
+    var err = validationError(name, validAvatar(avatar) ? avatar : "", id);
     if (err) return err;
     var updated = Object.assign({}, p, { name: name, avatar: avatar, updatedAt: new Date().toISOString() });
     if (s.activeProfileId === id) updated.settings = s.settings;
@@ -199,6 +215,8 @@
     getActive: getActive,
     getById: getById,
     validAvatar: validAvatar,
+    avatarTaken: avatarTaken,
+    availableAvatars: availableAvatars,
     isValidView: isValidView,
     cleanName: cleanName,
     createFirstProfile: createFirstProfile,
