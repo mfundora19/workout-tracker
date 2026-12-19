@@ -22,7 +22,7 @@
 "use strict";
 
 const CACHE_PREFIX = "focus-app-";
-const CACHE_VERSION = "v28";
+const CACHE_VERSION = "v29";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 // Application shell precache list — keep in sync with index.html and lazy
@@ -91,7 +91,7 @@ const PRECACHE = [
   "./app/js/myWorkouts/validation.js?v=6",
   "./app/js/myWorkouts/models.js?v=6",
   "./app/js/recoveryEngine.js?v=6",
-  "./app/js/store.js?v=40",
+  "./app/js/store.js?v=41",
   "./app/js/profiles.js?v=1",
   "./app/js/myWorkouts/service.js?v=7",
   "./app/js/myWorkouts/index.js?v=1",

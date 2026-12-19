@@ -95,6 +95,14 @@ During `Store.init()` on schema v4:
 A fresh installation with no legacy data returns `needsProfileSetup = "new"`
 and shows the optional setup wizard (Section 5).
 
+**Preview schema v4 databases:** earlier preview builds created a v4 database
+with a different store set (for example `mw_exercises` instead of `profiles`,
+`appmeta` and `rests_p`). When `Store.init()` opens such a database and any
+required store is missing, it closes the connection and reopens it at
+`version + 1` so `onupgradeneeded` creates the missing stores and indexes. All
+existing records and preview stores are preserved; a missing-store transaction
+error cannot happen.
+
 ## 5. First-launch onboarding
 
 Order: profile creation → optional info → optional goals → optional rest days
