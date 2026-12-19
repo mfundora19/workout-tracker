@@ -417,6 +417,8 @@
       : (t.conflicts ? tr("views2.data.preview.close") : tr("views2.data.preview.restoreSettings"));
 
     const sample = [
+      ...(pW.rejected || []).slice(0, 4).map((r) => ({ ...r, state: "invalid" })),
+      ...(pM.rejected || []).slice(0, 4).map((r) => ({ ...r, state: "invalid" })),
       ...pW.added.slice(0, 5).map((r) => ({ ...r, kind: "workout", state: "new" })),
       ...pM.added.slice(0, 5).map((r) => ({ ...r, kind: "measurement", state: "new" })),
       ...pW.updated.slice(0, 4).map((u) => ({ ...u.norm, kind: "workout", state: "update" })),
@@ -446,10 +448,10 @@
             <thead><tr><th></th><th>${esc(tr("views2.data.preview.colType"))}</th><th>${esc(tr("views2.data.preview.colDate"))}</th><th>${esc(tr("views2.data.preview.colDetail"))}</th></tr></thead>
             <tbody>${sample.map((r) => `
               <tr>
-                <td>${r.state === "update" ? "↻" : r.state === "conflict" ? "⛔" : "+"}</td>
-                <td>${r.kind === "workout" ? esc(tr("views2.data.preview.kindWorkout")) : "📏 " + esc(typeLabel(r.type))}</td>
-                <td>${esc(shortDate(r.date) || r.date)}</td>
-                <td>${r.state === "conflict" ? esc(r.reason || tr("views2.data.preview.restConflict")) : r.kind === "workout" ? esc(workoutTypeLabel(r.type || "")) + (r.calories != null ? " · " + esc(fmtNum(r.calories)) + " kcal" : "") : esc(fmtNum(r.value, { maximumFractionDigits: 3 })) + " " + esc(r.unit || "")}</td>
+                <td>${r.state === "update" ? "↻" : r.state === "conflict" ? "⛔" : r.state === "invalid" ? "⚠" : "+"}</td>
+                <td>${r.kind === "workout" ? esc(tr("views2.data.preview.kindWorkout")) : "📏 " + esc(typeLabel(r.type || ""))}</td>
+                <td>${esc(shortDate(r.date) || r.date || "—")}</td>
+                <td>${r.state === "conflict" ? esc(r.reason || tr("views2.data.preview.restConflict")) : r.state === "invalid" ? esc(r.reason || tr("views2.data.preview.errors", { count: 1 })) : r.kind === "workout" ? esc(workoutTypeLabel(r.type || "")) + (r.calories != null ? " · " + esc(fmtNum(r.calories)) + " kcal" : "") : esc(fmtNum(r.value, { maximumFractionDigits: 3 })) + " " + esc(r.unit || "")}</td>
               </tr>`).join("")}
             </tbody>
           </table>
