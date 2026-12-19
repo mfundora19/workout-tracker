@@ -227,7 +227,8 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
 .day-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; container-type: inline-size; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .month-summary { container-type: inline-size; }
 .day-panel > *, .month-summary > * { min-width: 0; }
-.day-panel h3 { margin: 0 0 2px; font-size: 16px; }
+.day-panel h2, .day-panel h3 { margin: 0 0 2px; font-size: 16px; }
+.month-summary h2, .month-summary h3 { margin: 1em 0; font-size: 1.17em; font-weight: 700; }
 .day-panel .chart-empty { padding: 10px 4px; }
 .day-note-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .day-note-preview { flex: 1; min-width: 0; font-size: 12px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

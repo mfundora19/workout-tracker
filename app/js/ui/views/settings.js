@@ -245,7 +245,7 @@
       ? ((I() && I().getLanguage && I().getLanguage() !== "en" && St().prettyDate) ? St().prettyDate(rec.activationDate) : rec.activationDate)
       : "—";
     return `<div class="card data-card">
-      <h3>${esc(tr("views2.settings.recovery.title"))}</h3>
+      <h2>${esc(tr("views2.settings.recovery.title"))}</h2>
       <p class="desc">${esc(tr("views2.settings.recovery.desc"))}</p>
       <div class="setting-row">
         <div class="setting-label"><b>${esc(tr("views2.settings.recovery.allowedTitle"))}</b><span>${esc(tr("views2.settings.recovery.allowedDesc"))}</span></div>
@@ -315,7 +315,7 @@
       <div class="settings-grid">
         ${tab === "profiles" && typeof Focus.UI.profilesSettingsHTML === "function" ? Focus.UI.profilesSettingsHTML() : ""}
         ${tab === "preferences" ? `<div class="card data-card">
-          <h3>${esc(tr("views2.settings.preferences.title"))}</h3>
+          <h2>${esc(tr("views2.settings.preferences.title"))}</h2>
           <p class="desc">${esc(tr("views2.settings.preferences.desc"))}</p>
           <div class="setting-row">
             <div class="setting-label"><b>${esc(tr("views2.settings.preferences.theme"))}</b><span>${esc(tr("views2.settings.preferences.themeDesc"))}</span></div>
@@ -364,7 +364,7 @@
         </div>` : ""}
 
         ${tab === "profile" ? `<div class="card data-card">
-          <h3>${esc(tr("views2.settings.profile.title"))}</h3>
+          <h2>${esc(tr("views2.settings.profile.title"))}</h2>
           <p class="desc">${esc(tr("views2.settings.profile.desc"))}</p>
           <div class="setting-row">
             <div class="setting-label"><b>${esc(tr("settings.profile.language.label"))}</b><span>${esc(tr("settings.profile.language.desc"))}</span></div>
@@ -410,7 +410,7 @@
         </div>` : ""}
 
         ${tab === "goals" ? `<div class="card data-card">
-          <h3>${esc(tr("views2.settings.goals.title"))}</h3>
+          <h2>${esc(tr("views2.settings.goals.title"))}</h2>
           <p class="desc">${esc(tr("views2.settings.goals.desc"))}</p>
           <div class="goal-form">
             <div class="goal-field">
@@ -457,7 +457,7 @@
         ${tab === "recovery" ? recoveryCardHTML() : ""}
 
         ${tab === "notifications" ? `<div class="card data-card">
-          <h3>${esc(tr("views2.settings.notifications.title"))}</h3>
+          <h2>${esc(tr("views2.settings.notifications.title"))}</h2>
           <p class="desc">${esc(tr("views2.settings.notifications.desc"))}</p>
           <div class="setting-row">
             <div class="setting-label"><b>${esc(tr("views2.settings.notifications.workoutReminder"))}</b><span>${esc(tr("views2.settings.notifications.workoutReminderDesc"))}</span></div>
@@ -494,7 +494,7 @@
         </div>` : ""}
 
         ${tab === "data" ? `<div class="card data-card">
-          <h3>${esc(tr("views2.settings.data.title"))}</h3>
+          <h2>${esc(tr("views2.settings.data.title"))}</h2>
           <p class="desc">${esc(tr("views2.settings.data.desc"))}</p>
           <div class="setting-row">
             <div class="setting-label"><b>${esc(tr("views2.settings.data.privacy"))}</b><span>${esc(tr("views2.settings.data.privacyDesc"))}</span></div>
@@ -512,7 +512,7 @@
         </div>` : ""}
 
         ${tab === "about" ? `<div class="card data-card">
-          <h3>${esc(tr("views2.settings.about.title"))}</h3>
+          <h2>${esc(tr("views2.settings.about.title"))}</h2>
           <p class="desc">${esc(tr("views2.settings.about.desc"))}</p>
           <ul class="about-list">
             <li><b>${esc(tr("views2.settings.about.dataLabel"))}</b> — ${esc(tr("views2.settings.about.workoutsCount", { count: w, n: fmtNum(w) }))} · ${esc(tr("views2.settings.about.measurementsCount", { count: m, n: fmtNum(m) }))}</li>

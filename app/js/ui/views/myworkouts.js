@@ -163,7 +163,7 @@
   function dailyHTML() {
     var plans = MW().plans();
     if (!plans.length) {
-      return "<div class=\"empty-state card big-card\">\n        <div class=\"es-icon\">" + icon("calendar") + "</div>\n        <h3>" + esc(T("myworkouts.plan.emptyTitle")) + "</h3>\n        <p>" + esc(T("myworkouts.plan.emptyDesc")) + "</p>\n        <p><button class=\"btn btn-primary\" data-action=\"mw-plan-create\">" + icon("plus") + " " + esc(T("myworkouts.plan.emptyCta")) + "</button></p>\n      </div>";
+      return "<div class=\"empty-state card big-card\">\n        <div class=\"es-icon\">" + icon("calendar") + "</div>\n        <h2>" + esc(T("myworkouts.plan.emptyTitle")) + "</h2>\n        <p>" + esc(T("myworkouts.plan.emptyDesc")) + "</p>\n        <p><button class=\"btn btn-primary\" data-action=\"mw-plan-create\">" + icon("plus") + " " + esc(T("myworkouts.plan.emptyCta")) + "</button></p>\n      </div>";
     }
     var plan = currentPlan() || plans[0];
     var weekId = MW().weekIdNow();
@@ -1138,16 +1138,16 @@
     var refs = usageRefs(use);
     var out = "<p class=\"mw-gr-detail-meta\">" + (refs.length ? esc(T("myworkouts.ex.usedIn", { refs: refs.join(" · ") })) : esc(T("myworkouts.ex.notUsed"))) + "</p>";
     var desc = exDesc(e), instr = exInstr(e), notes = exNotes(e);
-    out += "<section class=\"mw-gr-detail-section\"><h4 class=\"mw-gr-detail-title\">" + esc(T("myworkouts.ex.description")) + "</h4>" +
+    out += "<section class=\"mw-gr-detail-section\"><h3 class=\"mw-gr-detail-title\">" + esc(T("myworkouts.ex.description")) + "</h3>" +
       (desc ? "<p class=\"mw-gr-notes\">" + richText(desc) + "</p>" : "<p class=\"mw-gr-notes mw-empty-note\">" + esc(T("myworkouts.ex.noDescription")) + "</p>") + "</section>";
     if (instr) {
-      out += "<section class=\"mw-gr-detail-section\"><h4 class=\"mw-gr-detail-title\">" + esc(T("myworkouts.ex.instructions")) + "</h4><p class=\"mw-gr-notes\">" + richText(instr) + "</p></section>";
+      out += "<section class=\"mw-gr-detail-section\"><h3 class=\"mw-gr-detail-title\">" + esc(T("myworkouts.ex.instructions")) + "</h3><p class=\"mw-gr-notes\">" + richText(instr) + "</p></section>";
     }
     if (notes) {
-      out += "<section class=\"mw-gr-detail-section\"><h4 class=\"mw-gr-detail-title\">" + esc(T("myworkouts.ex.personalNotes")) + "</h4><p class=\"mw-gr-notes\">" + richText(notes) + "</p></section>";
+      out += "<section class=\"mw-gr-detail-section\"><h3 class=\"mw-gr-detail-title\">" + esc(T("myworkouts.ex.personalNotes")) + "</h3><p class=\"mw-gr-notes\">" + richText(notes) + "</p></section>";
     }
     if (e.videoUrl) {
-      out += "<section class=\"mw-gr-detail-section\"><h4 class=\"mw-gr-detail-title\">" + esc(T("myworkouts.ex.video")) + "</h4><div class=\"mw-video-cell\">" +
+      out += "<section class=\"mw-gr-detail-section\"><h3 class=\"mw-gr-detail-title\">" + esc(T("myworkouts.ex.video")) + "</h3><div class=\"mw-video-cell\">" +
         "<a href=\"" + esc(e.videoUrl) + "\" target=\"_blank\" rel=\"noopener\" class=\"mw-video-link\">" + esc(e.videoUrl) + "</a>" +
         " <button type=\"button\" class=\"mini-btn\" data-action=\"mw-ex-copy-video\" data-id=\"" + esc(e.id) + "\" title=\"" + esc(T("myworkouts.ex.copyVideoTitle")) + "\">" + esc(T("myworkouts.common.copy")) + "</button></div></section>";
     }
@@ -1178,7 +1178,7 @@
   function exerciseRowsHTML() {
     var list = exerciseListForUI();
     if (!list.length) {
-      return "<div class=\"empty-state card\"><h3>" + esc(T("myworkouts.common.noMatches")) + "</h3><p>" + esc(T("myworkouts.ex.noMatchDesc")) + "</p></div>";
+      return "<div class=\"empty-state card\"><h2>" + esc(T("myworkouts.common.noMatches")) + "</h2><p>" + esc(T("myworkouts.ex.noMatchDesc")) + "</p></div>";
     }
     var openMap = state.mwExOpen || {};
     var groups = {};
@@ -1196,7 +1196,7 @@
     return categories.map(function (category) {
       var rows = groups[category];
       return "<section class=\"mw-ex-group\" data-category=\"" + esc(category) + "\">" +
-        "<h3 class=\"mw-ex-group-title\">" + esc(muscleLabel(category)) + " <span class=\"mw-ex-group-count\">" + rows.length + "</span></h3>" +
+        "<h2 class=\"mw-ex-group-title\">" + esc(muscleLabel(category)) + " <span class=\"mw-ex-group-count\">" + rows.length + "</span></h2>" +
         "<div class=\"mw-list\">" + rows.map(function (e) { return exerciseRowHTML(e, openMap); }).join("") + "</div></section>";
     }).join("");
   }
@@ -1445,7 +1445,7 @@
     var loc = locale();
     list = list.slice().sort(function (a, b) { return groupName(a).localeCompare(groupName(b), loc); });
     if (!list.length) {
-      return "<div class=\"empty-state card\"><h3>" + esc(T("myworkouts.common.noMatches")) + "</h3><p>" + esc(T("myworkouts.groups.noMatchDesc")) + "</p></div>";
+      return "<div class=\"empty-state card\"><h2>" + esc(T("myworkouts.common.noMatches")) + "</h2><p>" + esc(T("myworkouts.groups.noMatchDesc")) + "</p></div>";
     }
     var openMap = state.mwGrOpen || {};
     var grouped = {};
@@ -1462,7 +1462,7 @@
     return categories.map(function (category) {
       var rows = grouped[category];
       return "<section class=\"mw-ex-group mw-gr-group\" data-category=\"" + esc(category) + "\">" +
-        "<h3 class=\"mw-ex-group-title\">" + esc(muscleLabel(category)) + " <span class=\"mw-ex-group-count\">" + rows.length + "</span></h3>" +
+        "<h2 class=\"mw-ex-group-title\">" + esc(muscleLabel(category)) + " <span class=\"mw-ex-group-count\">" + rows.length + "</span></h2>" +
         "<div class=\"mw-list\">" + rows.map(function (g) { return groupRowHTML(g, openMap); }).join("") + "</div></section>";
     }).join("");
   }
@@ -1496,10 +1496,10 @@
     if (meta.length) out += "<p class=\"mw-gr-detail-meta\">" + esc(meta.join(" · ")) + "</p>";
     var desc = groupDesc(g);
     if (desc) {
-      out += "<section class=\"mw-gr-detail-section\"><h4 class=\"mw-gr-detail-title\">" + esc(T("myworkouts.groups.notes")) + "</h4><p class=\"mw-gr-notes\">" + richText(desc) + "</p></section>";
+      out += "<section class=\"mw-gr-detail-section\"><h3 class=\"mw-gr-detail-title\">" + esc(T("myworkouts.groups.notes")) + "</h3><p class=\"mw-gr-notes\">" + richText(desc) + "</p></section>";
     }
     if (items.length) {
-      out += "<section class=\"mw-gr-detail-section\"><h4 class=\"mw-gr-detail-title\">" + esc(T("myworkouts.groups.exercisesInOrder")) + "</h4><ol class=\"mw-gr-steps\">";
+      out += "<section class=\"mw-gr-detail-section\"><h3 class=\"mw-gr-detail-title\">" + esc(T("myworkouts.groups.exercisesInOrder")) + "</h3><ol class=\"mw-gr-steps\">";
       items.forEach(function (it, idx) {
         var ex = MW().getExercise(it.exerciseId);
         var name = ex ? exName(ex) : T("myworkouts.common.missingExercise");
