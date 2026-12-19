@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=104">
+<link rel="stylesheet" href="../css/app.css?v=105">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -15,14 +15,14 @@
 <script src="../js/i18n/es/terms.js?v=1"></script>
 <script src="../js/i18n/en/core.js?v=1"></script>
 <script src="../js/i18n/es/core.js?v=1"></script>
-  <script src="../js/i18n/en/shell.js?v=2"></script>
-  <script src="../js/i18n/es/shell.js?v=2"></script>
+  <script src="../js/i18n/en/shell.js?v=3"></script>
+  <script src="../js/i18n/es/shell.js?v=3"></script>
   <script src="../js/i18n/en/profiles.js?v=4"></script>
   <script src="../js/i18n/es/profiles.js?v=4"></script>
 <script src="../js/i18n/en/views1.js?v=1"></script>
 <script src="../js/i18n/es/views1.js?v=1"></script>
-    <script src="../js/i18n/en/views2.js?v=4"></script>
-<script src="../js/i18n/es/views2.js?v=4"></script>
+    <script src="../js/i18n/en/views2.js?v=5"></script>
+<script src="../js/i18n/es/views2.js?v=5"></script>
 <script src="../js/i18n/en/myworkouts.js?v=3"></script>
 <script src="../js/i18n/es/myworkouts.js?v=3"></script>
 <script src="../js/i18n/en/domain1.js?v=2"></script>
@@ -71,7 +71,7 @@
   <script src="../js/ui/views/settings.js?v=11"></script>
   <script src="../js/ui/views/profiles.js?v=4"></script>
 <script src="../js/ui/views/progress.js?v=7"></script>
-  <script src="../js/ui/views/data.js?v=12"></script>
+  <script src="../js/ui/views/data.js?v=13"></script>
   <script src="../js/ui/views/analytics.js?v=6"></script>
   <script src="../js/ui/views/myworkouts.js?v=54"></script>
 <script src="../js/ui.js?v=45"></script>
@@ -554,6 +554,21 @@ async function initStore() {
     ok("dd/mm/yyyy parsed", Focus.Store.normalizeWorkoutRow({ date: "15/01/2026" }) && Focus.Store.normalizeWorkoutRow({ date: "15/01/2026" }).date === "2026-01-15");
     ok("excel serial date parsed", Focus.Store.normalizeWorkoutRow({ date: 45629 }) && Focus.Store.normalizeWorkoutRow({ date: 45629 }).date === "2024-12-03");
     ok("blank measurement value rejected (not 0)", Focus.Store.normalizeMeasurementRow({ date: "2026-01-01", type: "Weight", value: "" }) === null);
+    ok("negative/zero/non-finite measurements rejected", [-5, 0, "-0.1", "Infinity", "x"].every((v) => Focus.Store.normalizeMeasurementRow({ date: "2026-01-01", type: "Weight", value: v, unit: "kg" }) === null));
+    ok("positive measurement still accepted", Focus.Store.normalizeMeasurementRow({ date: "2026-01-01", type: "Weight", value: "72.5", unit: "kg" }).value === 72.5);
+    const rejPlan = Focus.Store.planImport([{ date: "2026-01-01", type: "Run", duration: -1 }], [{ date: "2026-01-01", type: "Weight", value: 0, unit: "kg" }]);
+    ok("planImport reports rejected rows with reasons", rejPlan.totals.invalid === 2 && rejPlan.workouts.rejected.length === 1 && rejPlan.workouts.rejected[0].reason.includes("duration") && rejPlan.measurements.rejected.length === 1 && rejPlan.measurements.rejected[0].reason.includes("greater than 0"), JSON.stringify(rejPlan));
+    const prefValid = Focus.Store.planBackupSettings({ height: 175, heightUnit: "cm", age: 32, neck: 38, neckUnit: "cm", backupReminderDays: 14, backupReminderUnit: "days", goals: { calPerDay: 2100, durPerDay: 45, workoutsPerWeek: 4, weight: 72, goalWeightUnit: "kg" } });
+    ok("backup settings accept in-range profile and goal values", prefValid.values.height === 175 && prefValid.values.age === 32 && prefValid.values.goals.workoutsPerWeek === 4 && prefValid.values.goals.calPerDay === 2100 && prefValid.values.goals.durPerDay === 45 && prefValid.values.goals.weight === 72, JSON.stringify(prefValid));
+    const prefBad = Focus.Store.planBackupSettings({ height: 999, age: 5, neck: -4, backupReminderDays: 999, backupReminderUnit: "years", goals: { calPerDay: 99999, durPerDay: 1, workoutsPerWeek: 99, weight: 5, goalWeightUnit: "kg" } });
+    ok("backup settings skip out-of-range values and non-integers", !("height" in prefBad.values) && !("age" in prefBad.values) && !("neck" in prefBad.values) && !("backupReminderDays" in prefBad.values) && !("goals" in prefBad.values), JSON.stringify(prefBad));
+    const beforeAdvM = Focus.Store.measurements.length;
+    const beforeAdvGoals = JSON.stringify(Focus.Store.settings.goals);
+    const advRes = await Focus.Store.importBackup({ app: "focus", version: 2, workouts: [], measurements: [{ id: "qa-adv-m-28", date: "2026-03-03", type: "Weight", value: -5, unit: "kg", notes: "qa adversarial meas" }], settings: { height: -20, age: "x", weightUnit: "stone", theme: "<script>", goals: { calPerDay: -1, workoutsPerWeek: 99 } } });
+    ok("malformed backup rejects negative measurement and invalid goals without touching data", advRes.invalid === 1 && advRes.rejected.length === 1 && Focus.Store.measurements.length === beforeAdvM && !Focus.Store.measurements.some((x) => x.id === "qa-adv-m-28") && JSON.stringify(Focus.Store.settings.goals) === beforeAdvGoals && Focus.Store.settings.height !== -20 && Focus.Store.settings.weightUnit !== "stone", JSON.stringify({ res: { invalid: advRes.invalid, rejected: advRes.rejected }, goals: Focus.Store.settings.goals }));
+    const protoPayload = JSON.parse('{"app":"focus","version":2,"workouts":[],"measurements":[],"__proto__":{"qaPolluted28":"yes"},"constructor":{"prototype":{"qaPolluted28b":"yes"}}}');
+    await Focus.Store.importBackup(protoPayload);
+    ok("backup import does not pollute Object.prototype", ({}).qaPolluted28 === undefined && ({}).qaPolluted28b === undefined, 'polluted');
     ok("ids are trimmed on import", Focus.Store.normalizeWorkoutRow({ id: "  id-x  ", date: "2026-01-01" }).id === "id-x");
 
     // --- multi-type workouts ---
@@ -2407,6 +2422,15 @@ async function initStore() {
       Focus.Charts.lineChart(h2, ms.map((m) => m.label), [{ name: "c", values: ms.map((m) => m.calories) }], { height: 100 });
       ok("lineChart renders svg", h2.querySelectorAll("svg").length === 1);
       ok("lineChart has a fainter minor grid (12 minor + 5 major lines)", h2.querySelectorAll("line.grid-minor").length === 12 && h2.querySelectorAll("line.grid-major").length === 5);
+      const gradWrap = document.createElement("div"); document.body.appendChild(gradWrap);
+      const gradA = document.createElement("div"), gradB = document.createElement("div"); gradWrap.append(gradA, gradB);
+      const gradSeries = [{ name: "c", values: [1, 2, 3] }];
+      Focus.Charts.lineChart(gradA, ["A", "B", "C"], gradSeries, { height: 80 });
+      Focus.Charts.lineChart(gradB, ["A", "B", "C"], gradSeries, { height: 80 });
+      const gradIds = [...gradWrap.querySelectorAll("linearGradient")].map((g) => g.id);
+      const gradRefsOk = [...gradWrap.querySelectorAll("path.area")].every((p) => { const svg = p.closest("svg"); const g = svg && svg.querySelector("linearGradient"); return !!(g && p.getAttribute("fill") === "url(#" + g.id + ")"); });
+      ok("lineChart gradient ids are unique across instances and areas reference their own gradient", gradIds.length === 2 && new Set(gradIds).size === 2 && gradRefsOk, gradIds.join(","));
+      gradWrap.remove();
       const h3 = document.createElement("div"); document.body.appendChild(h3);
       Focus.Charts.lineChart(h3, ["Jan", "Feb", "Mar"], [{ name: "c", values: [10, null, 30] }], { height: 100, hoverSlot: true });
       ok("lineChart hoverSlot renders one full-column hit area per month with data", h3.querySelectorAll("rect.hover-slot").length === 2);
@@ -2957,9 +2981,13 @@ async function initStore() {
     const delAllBtn = delAllModal.querySelector("#resetConfirmBtn");
     const delAllText = delAllModal.querySelector("#resetConfirmText");
     const delAllCb = delAllModal.querySelector("#resetDeleteMw");
+    const delAllProfCb = delAllModal.querySelector("#resetDeleteProfile");
     ok("Delete all modal starts disabled with My Workouts checkbox unchecked",
       !!delAllBtn && delAllBtn.disabled === true && !!delAllCb && delAllCb.checked === false && !!delAllText && delAllText.value === "",
       delAllModal.textContent.replace(/\s+/g, " ").slice(0, 90));
+    ok("Delete all modal offers an also-delete-my-profile checkbox, disabled for the only profile",
+      !!delAllProfCb && delAllProfCb.disabled === true && delAllProfCb.checked === false && /only profile/i.test(delAllModal.textContent),
+      delAllModal.textContent.replace(/\s+/g, " ").slice(0, 160));
     delAllText.value = "Delete";
     delAllText.dispatchEvent(new Event("input", { bubbles: true }));
     ok("wrong confirmation word keeps Delete everything disabled", delAllBtn.disabled === true);
@@ -2967,14 +2995,14 @@ async function initStore() {
     delAllText.dispatchEvent(new Event("input", { bubbles: true }));
     ok("typing delete enables Delete everything", delAllBtn.disabled === false);
     delAllBtn.click();
-    ok("Delete all default keeps My Workouts", delAllChoice && delAllChoice.deleteMyWorkouts === false && document.getElementById("modalBackdrop").hidden === true, JSON.stringify(delAllChoice));
+    ok("Delete all default keeps My Workouts and keeps the profile", delAllChoice && delAllChoice.deleteMyWorkouts === false && delAllChoice.deleteProfile === false && document.getElementById("modalBackdrop").hidden === true, JSON.stringify(delAllChoice));
     Focus.UI.showDeleteAllModal((opts) => { delAllChoice = opts; });
     const delAllModal2 = document.getElementById("modal");
     delAllModal2.querySelector("#resetDeleteMw").checked = true;
     delAllModal2.querySelector("#resetConfirmText").value = "delete";
     delAllModal2.querySelector("#resetConfirmText").dispatchEvent(new Event("input", { bubbles: true }));
     delAllModal2.querySelector("#resetConfirmBtn").click();
-    ok("Delete all with checkbox also deletes My Workouts", delAllChoice && delAllChoice.deleteMyWorkouts === true && document.getElementById("modalBackdrop").hidden === true, JSON.stringify(delAllChoice));
+    ok("Delete all with checkbox also deletes My Workouts", delAllChoice && delAllChoice.deleteMyWorkouts === true && delAllChoice.deleteProfile === false && document.getElementById("modalBackdrop").hidden === true, JSON.stringify(delAllChoice));
     await Focus.MyWorkouts.deletePlan(emwPl.plan.id);
     await Focus.MyWorkouts.deleteGroup(emwGr.group.id);
     await Focus.MyWorkouts.deleteExercise(emwEx.exercise.id);
@@ -3471,6 +3499,22 @@ async function initStore() {
     ok("no arm emoji chips remain anywhere", document.querySelectorAll(".act-chip").length === 0);
     ok("best month gets a Best chip in Calendar", document.querySelector("#calendarBody .month-foot .best-chip").textContent.includes("Best"), "best=" + document.querySelectorAll("#calendarBody .month-foot .best-chip").length);
     ok("calendar year view shows the Best month chip too", document.querySelectorAll("#calendarBody .month-foot .best-chip").length === 1);
+    const qaMonthCards = document.querySelectorAll("#calendarBody .month-card[data-action=\"openmonth\"]");
+    ok("month cards are keyboard buttons with accessible names", qaMonthCards.length > 0 && [...qaMonthCards].every((c) => c.getAttribute("role") === "button" && c.getAttribute("tabindex") === "0" && (c.getAttribute("aria-label") || "").trim().length > 0), "cards=" + qaMonthCards.length);
+    const qaFirstMonth = qaMonthCards[0];
+    const qaFirstMonthNum = qaFirstMonth.dataset.month;
+    qaFirstMonth.focus();
+    qaFirstMonth.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    ok("Enter on a month card opens that month and focuses the month label", Focus.UI.state.calMode === "month" && Focus.UI.state.calMonth === Number(qaFirstMonthNum) && document.activeElement === document.getElementById("calMonthLabel"), "mode=" + Focus.UI.state.calMode + " month=" + Focus.UI.state.calMonth + " focus=" + (document.activeElement && document.activeElement.id));
+    Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
+    const qaSecondMonth = document.querySelector("#calendarBody .month-card[data-action=\"openmonth\"]");
+    const qaSecondMonthNum = qaSecondMonth.dataset.month;
+    qaSecondMonth.focus();
+    qaSecondMonth.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    ok("Space on a month card opens that month", Focus.UI.state.calMode === "month" && Focus.UI.state.calMonth === Number(qaSecondMonthNum), "mode=" + Focus.UI.state.calMode + " month=" + Focus.UI.state.calMonth);
+    Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
     await Focus.Store.setSettings({ goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } });
 
     // --- dashboard quick add: measurement mode ---
@@ -3735,7 +3779,7 @@ async function initStore() {
     Focus.UI.renderProgress();
     ok("progress table shows 4 most recent rows", document.querySelectorAll("#progressTable tbody tr").length === 4, "rows=" + document.querySelectorAll("#progressTable tbody tr").length);
     ok("progress view-all button retains full record count", !!document.querySelector("#progressTable [data-action='view-all-measurements']") && document.querySelector("#progressTable [data-action='view-all-measurements']").textContent.includes("29"));
-    ok("Progress insights are compact cards with dropdown details", (() => { const cards = [...document.querySelectorAll("#progressStatsCard .ins-card")]; return cards.length >= 1 && cards.length <= 4 && cards.every((c) => c.querySelector("h4") && c.querySelector(".ins-main") && c.querySelector("details.ins-details > summary")); })(), (document.querySelector("#progressStatsCard .progress-insights") || { textContent: "missing" }).textContent.slice(0, 160));
+    ok("Progress insights are compact cards with dropdown details", (() => { const cards = [...document.querySelectorAll("#progressStatsCard .ins-card")]; return cards.length >= 1 && cards.length <= 4 && cards.every((c) => c.querySelector("h3") && c.querySelector(".ins-main") && c.querySelector("details.ins-details > summary")); })(), (document.querySelector("#progressStatsCard .progress-insights") || { textContent: "missing" }).textContent.slice(0, 160));
     ok("Progress insight main highlights key values", !!document.querySelector("#progressStatsCard .ins-main b") && !!document.querySelector("#progressStatsCard .ins-main .ins-hl"));
     ok("Progress insight details group evidence rows", (() => { const d = document.querySelector("#progressStatsCard .ins-details"); return d && d.querySelector(".ins-group-h") && d.querySelector(".ins-row dt") && d.querySelector(".ins-row dd"); })());
     ok("Progress outlook card shows a 3-month estimate", /in 3 months|around .* by/i.test(document.querySelector("#progressStatsCard .progress-insights").textContent));
@@ -4603,6 +4647,33 @@ async function initStore() {
       Focus.Store.mwExercises.find((e) => e.id === "beta-ex-1").profileId === profB.id && Focus.Store.mwPlans.find((pl) => pl.id === "beta-pl-1").profileId === profB.id,
       JSON.stringify({ w: bw.profileId, m: bm.profileId, rest: br.ok && br.code }));
 
+    // --- Delete all local data: optional deletion of the active profile only ---
+    let delProfChoice = null;
+    Focus.UI.showDeleteAllModal((opts) => { delProfChoice = opts; });
+    const dpModal = document.getElementById("modal");
+    const dpCb = dpModal.querySelector("#resetDeleteProfile");
+    const dpMw = dpModal.querySelector("#resetDeleteMw");
+    const dpText = dpModal.querySelector("#resetConfirmText");
+    const dpBtn = dpModal.querySelector("#resetConfirmBtn");
+    ok("Delete all modal enables the profile checkbox when other profiles exist",
+      !!dpCb && dpCb.disabled === false && dpCb.checked === false && !!dpMw && dpMw.disabled === false && /Beta/.test(dpModal.textContent),
+      dpModal.textContent.replace(/\s+/g, " ").slice(0, 160));
+    dpMw.checked = true;
+    dpCb.checked = true;
+    dpCb.dispatchEvent(new Event("change", { bubbles: true }));
+    dpText.value = "delete";
+    dpText.dispatchEvent(new Event("input", { bubbles: true }));
+    ok("Delete all with profile checked requires eliminar and disables the My Workouts checkbox",
+      dpBtn.disabled === true && dpMw.disabled === true && dpMw.checked === false && /eliminar/.test(dpModal.textContent) && dpText.placeholder === "eliminar",
+      JSON.stringify({ btn: dpBtn.disabled, mwDis: dpMw.disabled, ph: dpText.placeholder }));
+    dpText.value = "eliminar";
+    dpText.dispatchEvent(new Event("input", { bubbles: true }));
+    ok("Typing eliminar enables Delete everything with profile checked", dpBtn.disabled === false);
+    dpBtn.click();
+    ok("Delete all with profile checked returns deleteProfile true and keeps other profiles untouched",
+      delProfChoice && delProfChoice.deleteProfile === true && delProfChoice.deleteMyWorkouts === false && document.getElementById("modalBackdrop").hidden === true && P.count() === 2 && Focus.Store.activeProfileId === profB.id,
+      JSON.stringify(delProfChoice));
+
     const swA = await P.switchProfile(profA.id);
     ok("profile switch: Alpha sees only its own legacy records and settings again",
       swA.ok === true && Focus.Store.workouts.length === 2 && Focus.Store.workouts.every((w) => w.profileId === profA.id) && !Focus.Store.workouts.some((w) => w.notes === "beta unique") &&
@@ -4734,7 +4805,149 @@ async function initStore() {
       JSON.stringify({ ok: delActiveB.ok, active: Focus.Store.activeProfileId, count: P.count() }));
     const delLast = await P.deleteProfile(profA.id, "eliminar");
     ok("profile deletion: the last remaining profile is protected", delLast.ok === false && delLast.code === "LAST_PROFILE" && P.count() === 1 && Focus.Store.activeProfileId === profA.id && Focus.Store.ready === true);
+    Focus.UI.showDeleteAllModal(() => {});
+    const lastDpModal = document.getElementById("modal");
+    const lastDpCb = lastDpModal.querySelector("#resetDeleteProfile");
+    ok("Delete all modal disables the profile checkbox when only one profile remains",
+      !!lastDpCb && lastDpCb.disabled === true && lastDpCb.checked === false && /cannot be deleted|no se puede eliminar/i.test(lastDpModal.textContent),
+      lastDpModal.textContent.replace(/\s+/g, " ").slice(0, 160));
+    Focus.UI.closeModal();
     ok("profiles: app remains functional after deleting profiles", Focus.Store.workouts.length >= 1 && !!Focus.Store.getActiveProfile() && typeof Focus.UI.renderDashboard === "function");
+
+    // --- modal accessibility: accessible name, focus trap, focus return ---
+    const qaModalOpener = document.createElement("button");
+    qaModalOpener.id = "qaModalOpener29";
+    qaModalOpener.textContent = "Open dialog";
+    document.body.appendChild(qaModalOpener);
+    qaModalOpener.focus();
+    Focus.UI.openWorkoutForm({ date: "2026-08-12" });
+    await new Promise((r) => setTimeout(r, 60));
+    const qaModal = document.getElementById("modal");
+    const qaLabel = document.getElementById(qaModal.getAttribute("aria-labelledby"));
+    ok("modal has accessible name from visible heading", qaModal.getAttribute("role") === "dialog" && qaModal.getAttribute("aria-modal") === "true" && qaModal.getAttribute("aria-labelledby") === "modalTitle" && !!qaLabel && qaLabel.id === "modalTitle" && qaLabel.textContent.trim().length > 0 && qaModal.contains(qaLabel), qaModal.textContent.slice(0, 80));
+    ok("opening a modal moves focus inside it", qaModal.contains(document.activeElement), document.activeElement && document.activeElement.tagName);
+    const qaFocusSel = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+    const qaItems = [...qaModal.querySelectorAll(qaFocusSel)].filter((el) => !el.hidden && el.getClientRects().length > 0);
+    qaItems[qaItems.length - 1].focus();
+    qaItems[qaItems.length - 1].dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    ok("modal Tab wraps focus from last to first control", document.activeElement === qaItems[0], document.activeElement && (document.activeElement.id || document.activeElement.tagName));
+    qaItems[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true }));
+    ok("modal Shift+Tab wraps focus from first to last control", document.activeElement === qaItems[qaItems.length - 1]);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 40));
+    ok("Escape closes modal and restores focus to opener", document.getElementById("modalBackdrop").hidden === true && document.activeElement === qaModalOpener, document.activeElement && (document.activeElement.id || document.activeElement.tagName));
+    qaModalOpener.focus();
+    Focus.UI.openWorkoutForm({ date: "2026-08-12" });
+    await new Promise((r) => setTimeout(r, 60));
+    qaModal.querySelector("[data-close]").click();
+    await new Promise((r) => setTimeout(r, 40));
+    ok("close/cancel modal button restores focus to opener", document.getElementById("modalBackdrop").hidden === true && document.activeElement === qaModalOpener, document.activeElement && (document.activeElement.id || document.activeElement.tagName));
+    ok("closed modal clears dangling naming attributes", !qaModal.hasAttribute("aria-labelledby") && !qaModal.hasAttribute("aria-label"), qaModal.outerHTML.slice(0, 120));
+    qaModalOpener.remove();
+
+    // --- #30: status ink tokens keep WCAG AA text contrast in all 12 theme/mode pairs ---
+    const inkThemes = ["ember", "monokai", "pulse", "forest", "focus-classic", "cyan"];
+    const parseCssColor = (str) => {
+      if (!str) return null;
+      let m = String(str).trim().match(/^rgba?\(([^)]+)\)$/i);
+      if (m) {
+        const p = m[1].split(/[\s,\/]+/).filter(Boolean);
+        return { r: parseFloat(p[0]), g: parseFloat(p[1]), b: parseFloat(p[2]), a: p[3] != null ? parseFloat(p[3]) : 1 };
+      }
+      m = String(str).trim().match(/^color\(\s*srgb\s+([^)]+)\)$/i);
+      if (m) {
+        const p = m[1].split(/[\s\/]+/).filter(Boolean);
+        return { r: parseFloat(p[0]) * 255, g: parseFloat(p[1]) * 255, b: parseFloat(p[2]) * 255, a: p[3] != null ? parseFloat(p[3]) : 1 };
+      }
+      m = String(str).trim().match(/^#([0-9a-f]{6})$/i);
+      if (m) { const n = parseInt(m[1], 16); return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, a: 1 }; }
+      return null;
+    };
+    const overColor = (fg, bg) => ({ r: fg.r * fg.a + bg.r * (1 - fg.a), g: fg.g * fg.a + bg.g * (1 - fg.a), b: fg.b * fg.a + bg.b * (1 - fg.a), a: 1 });
+    const relLum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+    const contrastRatio = (a, b) => { const l1 = relLum(a), l2 = relLum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
+    const inkRoot = document.documentElement;
+    const prevInkCtheme = inkRoot.getAttribute("data-ctheme");
+    const prevInkTheme = inkRoot.getAttribute("data-theme");
+    const inkWrap = document.createElement("div");
+    inkWrap.style.cssText = "position:absolute;left:-9999px;top:0;background:var(--surface)";
+    const inkProbe = document.createElement("span");
+    inkWrap.appendChild(inkProbe);
+    document.body.appendChild(inkWrap);
+    const inkPairs = [["--accent-ink", "--accent-soft"], ["--success-ink", "--success-soft"], ["--danger-ink", "--danger-soft"], ["--warn-ink", "--warn-soft"], ["--info-ink", "--info-soft"], ["--muted-ink", "--accent-soft"]];
+    const borderPairs = [["--border-strong", "--surface-2"], ["--border-strong", "--color-surface"], ["--focus-ring", "--color-background"], ["--focus-ring", "--color-surface"]];
+    const inkFailures = [];
+    const borderFailures = [];
+    const ringIndistinct = [];
+    for (const th of inkThemes) {
+      for (const mode of ["light", "dark"]) {
+        inkRoot.setAttribute("data-ctheme", th);
+        inkRoot.setAttribute("data-theme", mode);
+        const baseBg = parseCssColor(getComputedStyle(inkWrap).backgroundColor);
+        for (const [fgVar, bgVar] of inkPairs) {
+          inkProbe.style.color = `var(${fgVar})`;
+          inkProbe.style.backgroundColor = `var(${bgVar})`;
+          const pcs = getComputedStyle(inkProbe);
+          const fg = parseCssColor(pcs.color);
+          const soft = parseCssColor(pcs.backgroundColor);
+          if (!fg || !soft || !baseBg) { inkFailures.push(`${th}/${mode} ${fgVar} unparsed`); continue; }
+          const bg = overColor(soft, baseBg);
+          const ink = fg.a < 1 ? overColor(fg, bg) : fg;
+          const ratio = contrastRatio(ink, bg);
+          if (ratio < 4.5) inkFailures.push(`${th}/${mode} ${fgVar} ${ratio.toFixed(2)}`);
+        }
+        for (const [fgVar, bgVar] of borderPairs) {
+          inkProbe.style.color = `var(${fgVar})`;
+          inkProbe.style.backgroundColor = `var(${bgVar})`;
+          const pcs = getComputedStyle(inkProbe);
+          const fg = parseCssColor(pcs.color);
+          const bg = parseCssColor(pcs.backgroundColor);
+          if (!fg || !bg) { borderFailures.push(`${th}/${mode} ${fgVar} unparsed`); continue; }
+          const ratio = contrastRatio(fg.a < 1 ? overColor(fg, bg) : fg, bg);
+          if (ratio < 3) borderFailures.push(`${th}/${mode} ${fgVar} on ${bgVar} ${ratio.toFixed(2)}`);
+        }
+        inkProbe.style.color = "var(--border-strong)";
+        inkProbe.style.backgroundColor = "var(--color-surface)";
+        const borderCss = getComputedStyle(inkProbe).color;
+        inkProbe.style.color = "var(--focus-ring)";
+        const ringCss = getComputedStyle(inkProbe).color;
+        if (borderCss === ringCss) ringIndistinct.push(`${th}/${mode}`);
+      }
+    }
+    inkWrap.remove();
+    if (prevInkCtheme != null) inkRoot.setAttribute("data-ctheme", prevInkCtheme); else inkRoot.removeAttribute("data-ctheme");
+    if (prevInkTheme != null) inkRoot.setAttribute("data-theme", prevInkTheme); else inkRoot.removeAttribute("data-theme");
+    ok("contrast: status ink tokens reach 4.5:1 in all 12 theme/mode pairs", inkFailures.length === 0, inkFailures.slice(0, 6).join("; "));
+    ok("contrast: control borders reach 3:1 and focus rings stay at 3:1 in all 12 theme/mode pairs", borderFailures.length === 0, borderFailures.slice(0, 6).join("; "));
+    ok("contrast: focus ring color differs from the control border color", ringIndistinct.length === 0, ringIndistinct.join("; "));
+
+    // --- #33: interactive controls meet the 24x24 CSS px target minimum ---
+    const qaTargets = document.createElement("div");
+    qaTargets.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden";
+    qaTargets.innerHTML = `
+      <button type="button" class="info-btn">i</button>
+      <div class="stat-row"><span class="l"><button type="button" class="info-btn">i</button></span></div>
+      <div class="stat-mini"><div class="l"><button type="button" class="info-btn">i</button></div></div>
+      <div class="progress-more"><details><summary>Details</summary></details></div>
+      <div class="prog-horizon"><select><option>3M</option></select></div>
+      <span class="stepper"><input class="input" type="number" value="1"><button type="button" class="stepper-btn up">↑</button><button type="button" class="stepper-btn down">↓</button></span>
+      <button type="button" class="mini-btn">↑</button>
+      <div class="mw-item-controls"><button type="button" class="mini-btn">↑</button><button type="button" class="mini-btn">↓</button></div>`;
+    document.body.appendChild(qaTargets);
+    const qaTargetEls = [
+      ["info button", qaTargets.querySelector(".info-btn")],
+      ["stat-row info button", qaTargets.querySelector(".stat-row .info-btn")],
+      ["stat-mini info button", qaTargets.querySelector(".stat-mini .info-btn")],
+      ["progress summary", qaTargets.querySelector(".progress-more summary")],
+      ["progress horizon select", qaTargets.querySelector(".prog-horizon select")],
+      ["stepper up button", qaTargets.querySelector(".stepper-btn.up")],
+      ["stepper down button", qaTargets.querySelector(".stepper-btn.down")],
+      ["mini button", qaTargets.querySelector(".mini-btn")],
+      ["item-controls mini button", qaTargets.querySelector(".mw-item-controls .mini-btn")]
+    ];
+    const qaSmallTargets = qaTargetEls.filter(([, el]) => { const r = el.getBoundingClientRect(); return r.width < 23.5 || r.height < 23.5; }).map(([name, el]) => { const r = el.getBoundingClientRect(); return `${name} ${r.width.toFixed(1)}x${r.height.toFixed(1)}`; });
+    qaTargets.remove();
+    ok("target sizes: info, stepper-ready inputs, summary, horizon and mini buttons are at least 24x24", qaSmallTargets.length === 0, qaSmallTargets.join("; "));
 
   } catch (e) {
     fail++;

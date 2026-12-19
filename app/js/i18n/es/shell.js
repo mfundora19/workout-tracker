@@ -146,6 +146,7 @@
 
     "shell.reset.allDeleted": "Se eliminaron todos los datos locales. La aplicación está vacía.",
     "shell.reset.trainingDeleted": "Se eliminaron los datos de entrenamiento y los ajustes. La sección Mis entrenamientos se conservó.",
+    "shell.reset.profileDeleted": "Se eliminaron tu perfil y todos sus datos.",
     "shell.reset.deleteFailed": "Error al eliminar: {error}",
     "shell.deleteMw.title": "¿Eliminar toda la configuración de entrenamientos?",
     "shell.deleteMw.message": "Todos los ejercicios, grupos de entrenamiento y planes semanales de Mis entrenamientos se eliminarán permanentemente en este navegador. Los entrenamientos registrados, las mediciones, los descansos y los ajustes no se tocan. El contenido inicial predefinido no volverá.",
