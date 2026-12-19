@@ -73,6 +73,8 @@
       backdrop.hidden = true;
       document.body.style.overflow = "";
       modal.classList.remove("wide");
+      modal.removeAttribute("aria-labelledby");
+      modal.removeAttribute("aria-label");
       modal.innerHTML = "";
       if (opts.onClose) opts.onClose();
       // A store mutation may have fired while the dialog was open (its
