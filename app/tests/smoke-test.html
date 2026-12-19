@@ -4911,6 +4911,34 @@ async function initStore() {
     ok("contrast: control borders reach 3:1 and focus rings stay at 3:1 in all 12 theme/mode pairs", borderFailures.length === 0, borderFailures.slice(0, 6).join("; "));
     ok("contrast: focus ring color differs from the control border color", ringIndistinct.length === 0, ringIndistinct.join("; "));
 
+    // --- #33: interactive controls meet the 24x24 CSS px target minimum ---
+    const qaTargets = document.createElement("div");
+    qaTargets.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden";
+    qaTargets.innerHTML = `
+      <button type="button" class="info-btn">i</button>
+      <div class="stat-row"><span class="l"><button type="button" class="info-btn">i</button></span></div>
+      <div class="stat-mini"><div class="l"><button type="button" class="info-btn">i</button></div></div>
+      <div class="progress-more"><details><summary>Details</summary></details></div>
+      <div class="prog-horizon"><select><option>3M</option></select></div>
+      <span class="stepper"><input class="input" type="number" value="1"><button type="button" class="stepper-btn up">↑</button><button type="button" class="stepper-btn down">↓</button></span>
+      <button type="button" class="mini-btn">↑</button>
+      <div class="mw-item-controls"><button type="button" class="mini-btn">↑</button><button type="button" class="mini-btn">↓</button></div>`;
+    document.body.appendChild(qaTargets);
+    const qaTargetEls = [
+      ["info button", qaTargets.querySelector(".info-btn")],
+      ["stat-row info button", qaTargets.querySelector(".stat-row .info-btn")],
+      ["stat-mini info button", qaTargets.querySelector(".stat-mini .info-btn")],
+      ["progress summary", qaTargets.querySelector(".progress-more summary")],
+      ["progress horizon select", qaTargets.querySelector(".prog-horizon select")],
+      ["stepper up button", qaTargets.querySelector(".stepper-btn.up")],
+      ["stepper down button", qaTargets.querySelector(".stepper-btn.down")],
+      ["mini button", qaTargets.querySelector(".mini-btn")],
+      ["item-controls mini button", qaTargets.querySelector(".mw-item-controls .mini-btn")]
+    ];
+    const qaSmallTargets = qaTargetEls.filter(([, el]) => { const r = el.getBoundingClientRect(); return r.width < 23.5 || r.height < 23.5; }).map(([name, el]) => { const r = el.getBoundingClientRect(); return `${name} ${r.width.toFixed(1)}x${r.height.toFixed(1)}`; });
+    qaTargets.remove();
+    ok("target sizes: info, stepper-ready inputs, summary, horizon and mini buttons are at least 24x24", qaSmallTargets.length === 0, qaSmallTargets.join("; "));
+
   } catch (e) {
     fail++;
     lines.push("FATAL " + e.message + "\n" + (e.stack || "").split("\n").slice(0, 4).join("\n"));

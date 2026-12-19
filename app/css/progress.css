@@ -21,8 +21,8 @@
 .comp-missing { display: flex; flex-direction: column; justify-content: center; }
 /* Smaller info buttons inside stat-mini labels; comp tiles use the full-size
    project button. */
-.stat-mini .l .info-btn { width: 18px; height: 18px; margin-left: 6px; vertical-align: -4px; }
-.stat-mini .l .info-btn svg { width: 11px; height: 11px; }
+.stat-mini .l .info-btn { width: 24px; height: 24px; margin-left: 6px; vertical-align: -5px; }
+.stat-mini .l .info-btn svg { width: 12px; height: 12px; }
 .comp-missing p { margin: 6px 0 0; font-size: 12.5px; color: var(--text-dim); line-height: 1.5; }
 .progress-narrative { margin: -2px 0 14px; color: var(--text-dim); font-size: 13px; line-height: 1.6; }
 .progress-narrative b { color: var(--text); font-variant-numeric: tabular-nums; }
@@ -40,7 +40,7 @@
 .jh-note { color: var(--text-faint); font-size: 12px; }
 /* Quiet secondary statistics behind a toggle. */
 .progress-more { margin-top: 12px; }
-.progress-more summary { cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--text-faint); width: fit-content; }
+.progress-more summary { cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--text-faint); width: fit-content; min-height: 24px; padding: 3px 0; line-height: 18px; }
 .progress-more dl { display: grid; gap: 4px; margin: 8px 0 0; }
 .progress-more dl > div { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
 .progress-more dt { color: var(--text-faint); min-width: 0; overflow-wrap: normal; word-break: normal; hyphens: none; }
@@ -89,7 +89,7 @@
 .prog-chart-wrap { position: relative; }
 .prog-bottom-row { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; margin-top: 8px; flex-wrap: wrap; }
 .prog-horizon { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 5px 8px; margin-left: auto; }
-.prog-horizon select { font: inherit; font-weight: 600; color: var(--text); background: var(--surface-2); border: 0; outline: none; cursor: pointer; border-radius: 6px; color-scheme: light; max-width: 140px; }
+.prog-horizon select { font: inherit; font-weight: 600; color: var(--text); background: var(--surface-2); border: 0; outline: none; cursor: pointer; border-radius: 6px; color-scheme: light; max-width: 140px; min-height: 24px; padding: 2px 4px; }
 html[data-theme="dark"] .prog-horizon select { color-scheme: dark; }
 .prog-horizon select option { background: var(--surface); color: var(--text); }
 .prog-horizon:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
