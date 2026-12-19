@@ -34,7 +34,9 @@ never affects another.
 - Profile IDs are generated once (`pf-<timestamp>-<random>`) and never change
   when a profile is renamed or its avatar changes.
 - Avatars: exactly five built-in IDs — `dumbbell`, `barbell`, `kettlebell`,
-  `shoe`, `trophy` — rendered from local inline SVG. No uploads or downloads.
+  `shoe`, `trophy` — drawn as round sport badges with local inline SVG
+  (colored circle and white sport pictogram, one color per avatar). No
+  uploads or downloads.
 - Maximum 5 profiles, enforced in `Focus.Profiles` (business logic), not only
   in the UI. The sixth creation returns `{ ok: false, code: "LIMIT" }`.
 
