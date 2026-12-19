@@ -2422,6 +2422,15 @@ async function initStore() {
       Focus.Charts.lineChart(h2, ms.map((m) => m.label), [{ name: "c", values: ms.map((m) => m.calories) }], { height: 100 });
       ok("lineChart renders svg", h2.querySelectorAll("svg").length === 1);
       ok("lineChart has a fainter minor grid (12 minor + 5 major lines)", h2.querySelectorAll("line.grid-minor").length === 12 && h2.querySelectorAll("line.grid-major").length === 5);
+      const gradWrap = document.createElement("div"); document.body.appendChild(gradWrap);
+      const gradA = document.createElement("div"), gradB = document.createElement("div"); gradWrap.append(gradA, gradB);
+      const gradSeries = [{ name: "c", values: [1, 2, 3] }];
+      Focus.Charts.lineChart(gradA, ["A", "B", "C"], gradSeries, { height: 80 });
+      Focus.Charts.lineChart(gradB, ["A", "B", "C"], gradSeries, { height: 80 });
+      const gradIds = [...gradWrap.querySelectorAll("linearGradient")].map((g) => g.id);
+      const gradRefsOk = [...gradWrap.querySelectorAll("path.area")].every((p) => { const svg = p.closest("svg"); const g = svg && svg.querySelector("linearGradient"); return !!(g && p.getAttribute("fill") === "url(#" + g.id + ")"); });
+      ok("lineChart gradient ids are unique across instances and areas reference their own gradient", gradIds.length === 2 && new Set(gradIds).size === 2 && gradRefsOk, gradIds.join(","));
+      gradWrap.remove();
       const h3 = document.createElement("div"); document.body.appendChild(h3);
       Focus.Charts.lineChart(h3, ["Jan", "Feb", "Mar"], [{ name: "c", values: [10, null, 30] }], { height: 100, hoverSlot: true });
       ok("lineChart hoverSlot renders one full-column hit area per month with data", h3.querySelectorAll("rect.hover-slot").length === 2);
