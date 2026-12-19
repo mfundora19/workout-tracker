@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=101">
+<link rel="stylesheet" href="../css/app.css?v=104">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -17,10 +17,12 @@
 <script src="../js/i18n/es/core.js?v=1"></script>
   <script src="../js/i18n/en/shell.js?v=2"></script>
   <script src="../js/i18n/es/shell.js?v=2"></script>
+  <script src="../js/i18n/en/profiles.js?v=4"></script>
+  <script src="../js/i18n/es/profiles.js?v=4"></script>
 <script src="../js/i18n/en/views1.js?v=1"></script>
 <script src="../js/i18n/es/views1.js?v=1"></script>
-  <script src="../js/i18n/en/views2.js?v=2"></script>
-  <script src="../js/i18n/es/views2.js?v=2"></script>
+    <script src="../js/i18n/en/views2.js?v=4"></script>
+<script src="../js/i18n/es/views2.js?v=4"></script>
 <script src="../js/i18n/en/myworkouts.js?v=3"></script>
 <script src="../js/i18n/es/myworkouts.js?v=3"></script>
 <script src="../js/i18n/en/domain1.js?v=2"></script>
@@ -40,7 +42,9 @@
 <script src="../js/myWorkouts/dateUtils.js?v=2"></script>
   <script src="../js/myWorkouts/validation.js?v=6"></script>
   <script src="../js/myWorkouts/models.js?v=6"></script>
-  <script src="../js/store.js?v=39"></script>
+  <script src="../js/store.js?v=41"></script>
+  <script src="../js/avatars.js?v=1"></script>
+  <script src="../js/profiles.js?v=3"></script>
   <script src="../js/myWorkouts/service.js?v=7"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=21"></script>
@@ -64,9 +68,10 @@
 <script src="../js/ui/views/dashboard.js?v=14"></script>
 <script src="../js/ui/views/calendar.js?v=17"></script>
 <script src="../js/ui/views/tools.js?v=6"></script>
-<script src="../js/ui/views/settings.js?v=10"></script>
+  <script src="../js/ui/views/settings.js?v=11"></script>
+  <script src="../js/ui/views/profiles.js?v=4"></script>
 <script src="../js/ui/views/progress.js?v=7"></script>
-<script src="../js/ui/views/data.js?v=11"></script>
+  <script src="../js/ui/views/data.js?v=12"></script>
   <script src="../js/ui/views/analytics.js?v=6"></script>
   <script src="../js/ui/views/myworkouts.js?v=54"></script>
 <script src="../js/ui.js?v=45"></script>
@@ -99,12 +104,64 @@ function dump() {
   out.textContent = "PULSE-SMOKE-RESULT pass=" + pass + " fail=" + fail + "\n" + lines.join("\n");
   try { fetch("/__result", { method: "POST", body: out.textContent }); } catch (e) {}
 }
+// Multi-profile boot: a fresh test database has no profile yet, so create the
+// first one exactly like the first-launch setup does before using the Store.
+async function initStore() {
+  await Focus.Store.init();
+  if (Focus.Store.needsProfileSetup) {
+    const boot = await Focus.Profiles.createFirstProfile({ name: "Smoke Tester", avatar: "avatar-01-dumbbell" });
+    if (!boot.ok) throw new Error("profile setup failed: " + (boot.message || boot.code));
+  }
+  if (Focus.I18n) Focus.I18n.init(Focus.Store.settings.language === "es" ? "es" : "en");
+}
 
 (async function run() {
   try {
     const S = Focus.Stats;
+    // --- storage repair: a preview schema v4 database lacks the profile stores ---
+    {
+      const preview = await new Promise((resolve, reject) => {
+        const req = indexedDB.open("focus-tracker", 4);
+        req.onupgradeneeded = () => {
+          const d = req.result;
+          d.createObjectStore("workouts", { keyPath: "id" }).createIndex("date", "date");
+          d.createObjectStore("measurements", { keyPath: "id" }).createIndex("date", "date");
+          d.createObjectStore("settings", { keyPath: "k" });
+          d.createObjectStore("rests", { keyPath: "date" });
+          d.createObjectStore("mw_exercises", { keyPath: "id" });
+          d.createObjectStore("mw_groups", { keyPath: "id" });
+          d.createObjectStore("mw_plans", { keyPath: "id" });
+          d.createObjectStore("mw_overrides", { keyPath: "id" });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      preview.close();
+      const need = await Focus.Store.init();
+      const checkDb = await new Promise((resolve, reject) => {
+        const r = indexedDB.open("focus-tracker");
+        r.onsuccess = () => {
+          const d = r.result;
+          const out = {
+            version: d.version,
+            hasAll: ["workouts", "measurements", "settings", "rests", "rests_p", "profiles", "appmeta"].every((n) => d.objectStoreNames.contains(n)),
+            previewKept: ["mw_exercises", "mw_groups", "mw_plans", "mw_overrides"].every((n) => d.objectStoreNames.contains(n)),
+            profIdxW: d.transaction(["workouts"], "readonly").objectStore("workouts").indexNames.contains("profileId"),
+            profIdxM: d.transaction(["measurements"], "readonly").objectStore("measurements").indexNames.contains("profileId"),
+            profIdxR: d.transaction(["rests_p"], "readonly").objectStore("rests_p").indexNames.contains("profileId")
+          };
+          d.close();
+          resolve(out);
+        };
+        r.onerror = () => reject(r.error);
+      });
+      ok("preview v4 database without profile stores is repaired on open (no missing-store transaction error)", need === "new" && checkDb.hasAll && checkDb.version > 4 && checkDb.previewKept && checkDb.profIdxW && checkDb.profIdxM && checkDb.profIdxR, JSON.stringify({ need, checkDb }));
+      // First profile creation works on the repaired database.
+      await initStore();
+      ok("repaired database accepts the first profile", Focus.Store.ready === true && Focus.Profiles.count() === 1 && Focus.Store.activeProfileId === Focus.Profiles.getActive().id);
+    }
     // --- store init + seed ---
-    await Focus.Store.init();
+    await initStore();
     const seeded = await Focus.Store.seedIfNeeded();
     ok("fresh install starts empty (no auto-seed)", Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0, "got " + Focus.Store.workouts.length + "/" + Focus.Store.measurements.length);
     ok("seedIfNeeded marks version without loading", seeded.loaded === false && seeded.reason === "auto-seed-disabled", JSON.stringify(seeded));
@@ -3771,7 +3828,7 @@ function dump() {
     // intentionally excludes — so each section is rendered via state.)
     Focus.UI.state.settingsTab = "profile";
     Focus.UI.renderSettings();
-    ok("settings renders seven section tabs", document.querySelectorAll(".settings-tabs .chip").length === 7, "tabs=" + document.querySelectorAll(".settings-tabs .chip").length);
+    ok("settings renders eight section tabs", document.querySelectorAll(".settings-tabs .chip").length === 8, "tabs=" + document.querySelectorAll(".settings-tabs .chip").length);
     const tabChecks = [
       ["profile", () => !!document.getElementById("setHeight") && !!document.getElementById("setNeck")],
       ["preferences", () => !!document.querySelector('[data-set-theme="system"]')],
@@ -4174,11 +4231,11 @@ function dump() {
       // Persistence in settings + localStorage mirror + invalid normalization.
       await Focus.Store.setSetting("language", "es");
       const cached = JSON.parse(localStorage.getItem("focus:prefs") || "{}");
-      await Focus.Store.init();
+      await initStore();
       ok("i18n: language preference persists across reload and mirrors to localStorage",
         Focus.Store.settings.language === "es" && cached.language === "es", JSON.stringify({ stored: Focus.Store.settings.language, cached }));
       await Focus.Store.setSetting("language", "fr");
-      await Focus.Store.init();
+      await initStore();
       ok("i18n: invalid stored language normalizes to English", Focus.Store.settings.language === "en", Focus.Store.settings.language);
 
       // Selector markup lives only inside Settings > Profile, with native names.
@@ -4195,7 +4252,7 @@ function dump() {
         !!langCard && langCard.contains(langBtns[0]) && langBtns[0].closest(".seg").getAttribute("role") === "group",
         JSON.stringify(langBtns.map((b) => b.textContent.trim())));
       ok("i18n: Settings has no separate Language tab",
-        settingsTabs.length === 7 && !settingsTabs.some((b) => /language|idioma/i.test(b.textContent)), settingsTabs.map((b) => b.textContent).join("|"));
+        settingsTabs.length === 8 && !settingsTabs.some((b) => /language|idioma/i.test(b.textContent)), settingsTabs.map((b) => b.textContent).join("|"));
       I.init("en"); Focus.UI.renderSettings();
       ok("i18n: selector active state follows the current language",
         document.querySelector('#settingsBody [data-action="set-language"][data-language="en"]').classList.contains("is-active") &&
@@ -4220,7 +4277,7 @@ function dump() {
       uiState.mwTab = "groups"; Focus.UI.renderMyWorkouts();
       uiState.mwTab = "exercises"; Focus.UI.renderMyWorkouts();
       const esMwTabs = Array.from(document.querySelectorAll("#myWorkoutsBody [role=\"tab\"]")).map((b) => b.textContent);
-      for (const tab of ["profile", "preferences", "goals", "recovery", "notifications", "data", "about"]) {
+      for (const tab of ["profile", "profiles", "preferences", "goals", "recovery", "notifications", "data", "about"]) {
         uiState.settingsTab = tab; Focus.UI.renderSettings();
       }
       Focus.UI.renderData();
@@ -4231,7 +4288,7 @@ function dump() {
         esCalLegend.includes("Descanso") && esCalLegend.includes("Incumplido") &&
         esProgChips.includes("Peso") && esProgChips.includes("Cintura") &&
         esToolTabs.join("|").includes("Conversor de peso") &&
-        document.querySelectorAll("#settingsBody [role=\"tab\"]").length === 7 &&
+        document.querySelectorAll("#settingsBody [role=\"tab\"]").length === 8 &&
         esMwTabs.join("|").includes("Ejercicios") && esMwTabs.join("|").includes("Planes diarios"),
         JSON.stringify({ esCalLegend: esCalLegend.slice(0, 80), esProgChips, esToolTabs, esMwTabs }));
       Focus.UI.state.settingsTab = "profile"; Focus.UI.renderSettings();
@@ -4389,13 +4446,13 @@ function dump() {
       Object.keys(Focus.Store.settings.dayNotes).length === 0 && Focus.Store.settings.customTypes.length === 0 && Focus.Store.settings.goals.calPerDay === null &&
       Focus.Store.settings.selectedYear === null && Focus.Store.settings.lastBackupAt === null && Focus.Store.settings.myWorkoutsStarterSeeded === true,
       JSON.stringify({ w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, r: Focus.Store.rests.length, mw: [Focus.Store.mwExercises.length, Focus.Store.mwGroups.length, Focus.Store.mwPlans.length], unit: Focus.Store.settings.weightUnit, def: Focus.Store.getMwDefaultPlanId() }));
-    await Focus.Store.init();
+    await initStore();
     ok("Delete all local data (default) stays empty after reload while My Workouts remains",
       Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0 && Focus.Store.rests.length === 0 &&
       !!Focus.Store.mwGetPlan(resetPl.plan.id) && Focus.Store.mwExercises.length >= 1 && Focus.Store.mwGroups.length >= 1 && Focus.Store.mwPlans.length >= 1 && Focus.Store.settings.myWorkoutsStarterSeeded === true,
       JSON.stringify({ w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, r: Focus.Store.rests.length, mw: [Focus.Store.mwExercises.length, Focus.Store.mwGroups.length, Focus.Store.mwPlans.length] }));
     await Focus.Store.resetAll({ deleteMyWorkouts: true });
-    await Focus.Store.init();
+    await initStore();
     const starterAfterFullWipe = await Focus.Store.seedMyWorkoutsStarter();
     ok("Delete all with My Workouts checked leaves the whole app empty after reload and updates",
       Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0 && Focus.Store.rests.length === 0 &&
@@ -4403,6 +4460,281 @@ function dump() {
       Focus.Store.getMwDefaultPlanId() === null && Focus.Store.settings.myWorkoutsStarterSeeded === true &&
       starterAfterFullWipe.seeded === false && Focus.Store.mwExercises.length === 0 && Focus.Store.mwGroups.length === 0 && Focus.Store.mwPlans.length === 0,
       JSON.stringify({ w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, r: Focus.Store.rests.length, mw: [Focus.Store.mwExercises.length, Focus.Store.mwGroups.length, Focus.Store.mwPlans.length], seed: starterAfterFullWipe }));
+
+    // ================= Multi-profile system =================
+    const P = Focus.Profiles;
+    const AV = Focus.Avatars;
+    ok("profiles: ten built-in avatars with stable unique ids", Array.isArray(P.AVATARS) && P.AVATARS.length === 10 && new Set(P.AVATARS).size === 10, JSON.stringify(P.AVATARS));
+    ok("avatars: registry lists ten stable ids, local SVG paths, label keys and legacy aliases",
+      !!AV && AV.IDS.length === 10 && new Set(AV.IDS).size === 10 &&
+      AV.IDS.every((id) => /^avatar-\d{2}-[a-z-]+$/.test(id) && AV.file(id) === "app/icons/avatars/" + id + ".svg" && !!AV.byId(id) && !!AV.labelKey(id)) &&
+      AV.canonical("dumbbell") === "avatar-01-dumbbell" && AV.canonical("trophy") === "avatar-02-trophy" && AV.canonical("shoe") === "avatar-03-running" &&
+      AV.canonical("barbell") === "avatar-04-barbell" && AV.canonical("kettlebell") === "avatar-05-kettlebell" && AV.canonical("stopwatch") === "avatar-08-stopwatch" &&
+      AV.canonical("bicycle") === "" && AV.canonical("heart") === "" && AV.canonical("nope") === "",
+      JSON.stringify({ ids: AV.IDS, bogus: AV.canonical("bicycle") }));
+    ok("avatars: every avatar has localized English and Spanish names", (() => {
+      const labelKeys = AV.IDS.map((id) => AV.labelKey(id));
+      Focus.I18n.init("en");
+      const enNames = labelKeys.map((k) => Focus.I18n.t(k));
+      Focus.I18n.init("es");
+      const esNames = labelKeys.map((k) => Focus.I18n.t(k));
+      Focus.I18n.init("en");
+      const good = (names) => names.every((n) => n && !n.startsWith("profiles.") && n !== names[0] || names.indexOf(n) === names.lastIndexOf(n)) && new Set(names).size === 10;
+      return enNames.every((n) => n && !n.startsWith("profiles.")) && esNames.every((n) => n && !n.startsWith("profiles.")) && new Set(enNames).size === 10 && new Set(esNames).size === 10 && enNames[0] === "Dumbbell" && esNames[0] === "Mancuerna" && esNames[7] === "Cronómetro";
+    })());
+    const svgChecks = await Promise.all(AV.IDS.map(async (id) => {
+      try {
+        const res = await fetch("/" + AV.file(id));
+        const text = await res.text();
+        return res.ok && text.indexOf("<svg") >= 0 && text.indexOf('viewBox="0 0 256 256"') >= 0 && text.indexOf("http") === text.indexOf("http://www.w3.org/2000/svg");
+      } catch (e) { return false; }
+    }));
+    ok("avatars: all ten local SVG files load as standalone 256 square illustrations without external requests", svgChecks.every(Boolean), JSON.stringify(svgChecks));
+    const fallbackMap = AV.resolveMap([{ id: "r1", avatar: "dumbbell" }, { id: "r2", avatar: "bicycle" }, { id: "r3", avatar: "heart" }, { id: "r4", avatar: "avatar-01-dumbbell" }]);
+    ok("avatars: legacy ids map to the new collection and retired ids get unique safe fallbacks without changing stored records",
+      fallbackMap[0] === "avatar-01-dumbbell" && fallbackMap[1] !== fallbackMap[0] && fallbackMap[2] !== fallbackMap[0] && fallbackMap[2] !== fallbackMap[1] && fallbackMap[3] !== fallbackMap[0] && new Set(fallbackMap).size === 4,
+      JSON.stringify(fallbackMap));
+    ok("profiles: maximum is five", P.MAX_PROFILES === 5);
+    // Switcher DOM host (the app shell provides these elements in index.html).
+    document.body.insertAdjacentHTML("beforeend", '<div class="sidebar-foot"><button class="icon-btn avatar-btn" id="profileSwitcherBtn" aria-expanded="false"></button><div class="profile-pop" id="profilePopover" role="menu" hidden></div></div>');
+
+    // Raw IndexedDB helpers for migration fixtures and inspection only.
+    const rawOpen = () => new Promise((res, rej) => { const r = indexedDB.open("focus-tracker"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    const rawTx = (db, stores, mode, fn) => new Promise((res, rej) => {
+      const t = db.transaction(stores, mode);
+      t.oncomplete = () => res();
+      t.onerror = () => rej(t.error);
+      t.onabort = () => rej(t.error);
+      fn(t);
+    });
+    const rawGetAll = (db, store) => new Promise((res, rej) => {
+      const r = db.transaction(store, "readonly").objectStore(store).getAll();
+      r.onsuccess = () => res(r.result || []);
+      r.onerror = () => rej(r.error);
+    });
+
+    // --- Legacy installation migration (schema v3 data, no profiles) ---
+    {
+      const db0 = await rawOpen();
+      await rawTx(db0, ["profiles", "appmeta", "workouts", "measurements", "rests_p", "settings"], "readwrite", (t) => {
+        t.objectStore("profiles").clear();
+        t.objectStore("appmeta").clear();
+        t.objectStore("workouts").clear();
+        t.objectStore("measurements").clear();
+        t.objectStore("rests_p").clear();
+        t.objectStore("settings").clear();
+      });
+      await rawTx(db0, ["workouts", "measurements", "rests", "settings"], "readwrite", (t) => {
+        t.objectStore("workouts").put({ id: "legacy-w1", date: "2026-08-01", type: "Back", duration: 45, calories: 300, notes: "legacy note", createdAt: "2026-08-01T10:00:00.000Z", updatedAt: "2026-08-01T10:00:00.000Z" });
+        t.objectStore("workouts").put({ id: "legacy-w2", date: "2026-08-03", type: "Legs", duration: 50, calories: 400, notes: "", createdAt: "2026-08-03T10:00:00.000Z", updatedAt: "2026-08-03T10:00:00.000Z" });
+        t.objectStore("measurements").put({ id: "legacy-m1", date: "2026-08-02", type: "Weight", value: 180, unit: "lb", notes: "", createdAt: "2026-08-02T10:00:00.000Z", updatedAt: "2026-08-02T10:00:00.000Z" });
+        t.objectStore("rests").put({ date: "2026-08-04", notes: "legacy rest", createdAt: "2026-08-04T10:00:00.000Z", updatedAt: "2026-08-04T10:00:00.000Z" });
+        t.objectStore("settings").put({ k: "app", value: { language: "es", theme: "dark", ctheme: "monokai", onboardingSeen: true, appOpenedBefore: true, weightUnit: "kg", goals: { calPerDay: 2100, durPerDay: null, workoutsPerWeek: null }, customTypes: ["LegacyType"] } });
+        t.objectStore("settings").put({ k: "mw:ex:legacy-ex-1", value: { id: "legacy-ex-1", name: "Legacy Ex", norm: "legacy ex", muscles: ["Back"], archived: false, favorite: false, createdAt: "2026-08-01T00:00:00.000Z", updatedAt: "2026-08-01T00:00:00.000Z" } });
+        t.objectStore("settings").put({ k: "mw:pl:legacy-pl-1", value: { id: "legacy-pl-1", name: "Legacy Plan", days: [], createdAt: "2026-08-01T00:00:00.000Z", updatedAt: "2026-08-01T00:00:00.000Z" } });
+      });
+      db0.close();
+
+      const need = await Focus.Store.init();
+      ok("migration: existing installation without profiles requests first-profile creation", need === "migration" && Focus.Store.needsProfileSetup === "migration" && Focus.Store.ready === false && Focus.Store.setupLanguage === "es", JSON.stringify({ need, ready: Focus.Store.ready, lang: Focus.Store.setupLanguage }));
+
+      const badName = await P.createFirstProfile({ name: "", avatar: "dumbbell" });
+      ok("first profile: name is required", badName.ok === false && badName.code === "NAME_REQUIRED");
+      const badAvatar = await P.createFirstProfile({ name: "Alex", avatar: "unknown-avatar" });
+      ok("first profile: a valid avatar is required", badAvatar.ok === false && badAvatar.code === "AVATAR_REQUIRED");
+
+      const firstRes = await P.createFirstProfile({ name: "Alex", avatar: "barbell" });
+      const firstId = firstRes.ok && firstRes.profile ? firstRes.profile.id : null;
+      ok("migration: first profile is created, active and ready", firstRes.ok === true && !!firstId && P.count() === 1 && Focus.Store.activeProfileId === firstId && Focus.Store.ready === true, JSON.stringify({ ok: firstRes.ok, id: firstId, count: P.count() }));
+      ok("avatars: legacy alias input is stored as the canonical avatar id", firstRes.ok === true && firstRes.profile.avatar === "avatar-04-barbell", JSON.stringify(firstRes.profile && firstRes.profile.avatar));
+      ok("migration: all legacy workouts, measurements, rests and My Workouts belong to the first profile with ids intact",
+        Focus.Store.workouts.length === 2 && Focus.Store.workouts.every((w) => w.profileId === firstId) && Focus.Store.workouts.some((w) => w.id === "legacy-w1" && w.notes === "legacy note") &&
+        Focus.Store.measurements.length === 1 && Focus.Store.measurements[0].id === "legacy-m1" && Focus.Store.measurements[0].profileId === firstId &&
+        Focus.Store.rests.length === 1 && Focus.Store.rests[0].date === "2026-08-04" && Focus.Store.rests[0].notes === "legacy rest" &&
+        Focus.Store.mwExercises.some((e) => e.id === "legacy-ex-1" && e.name === "Legacy Ex") && Focus.Store.mwPlans.some((pl) => pl.id === "legacy-pl-1"),
+        JSON.stringify({ w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, r: Focus.Store.rests.length, ex: Focus.Store.mwExercises.length, pl: Focus.Store.mwPlans.length }));
+      ok("migration: legacy language, theme, units, goals and onboarding preference are preserved",
+        Focus.Store.settings.language === "es" && Focus.Store.settings.theme === "dark" && Focus.Store.settings.ctheme === "monokai" &&
+        Focus.Store.settings.weightUnit === "kg" && Focus.Store.settings.goals.calPerDay === 2100 && Focus.Store.settings.onboardingSeen === true && Focus.Store.settings.customTypes.includes("LegacyType"),
+        JSON.stringify({ lang: Focus.Store.settings.language, theme: Focus.Store.settings.theme, ctheme: Focus.Store.settings.ctheme }));
+      const db1 = await rawOpen();
+      const legacyApp = (await rawGetAll(db1, "settings")).find((r) => r.k === "app");
+      const legacyRest = (await rawGetAll(db1, "rests")).find((r) => r.date === "2026-08-04");
+      const legacyKeyLeft = (await rawGetAll(db1, "settings")).some((r) => r.k === "mw:ex:legacy-ex-1");
+      const profPrefixed = (await rawGetAll(db1, "settings")).some((r) => r.k === "mw:" + firstId + ":ex:legacy-ex-1");
+      const msProfiles = (await rawGetAll(db1, "profiles")).length;
+      db1.close();
+      ok("migration: original legacy settings and rest stores stay intact and planning keys are profile-scoped",
+        !!legacyApp && !!legacyRest && legacyKeyLeft === false && profPrefixed === true && msProfiles === 1,
+        JSON.stringify({ legacyApp: !!legacyApp, legacyRest: !!legacyRest, legacyKeyLeft, profPrefixed }));
+      await Focus.Store.init();
+      ok("migration: reload is idempotent (no duplicate profile or records)",
+        P.count() === 1 && Focus.Store.activeProfileId === firstId && Focus.Store.workouts.length === 2 && Focus.Store.measurements.length === 1 && Focus.Store.rests.length === 1 && Focus.Store.mwPlans.filter((pl) => pl.id === "legacy-pl-1").length === 1,
+        JSON.stringify({ p: P.count(), w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, r: Focus.Store.rests.length }));
+      Focus.Store.settings.language = "en";
+      await Focus.Store.setSetting("language", "en");
+      Focus.I18n.init("en");
+    }
+
+    // --- Profile creation, isolation, switching and settings independence ---
+    const profA = P.getActive();
+    ok("avatars: avatars taken by a profile are not offered to the next profile", P.availableAvatars().length === 9 && P.availableAvatars().indexOf("avatar-04-barbell") === -1 && P.avatarTaken("avatar-04-barbell", null) === true && P.avatarTaken("avatar-04-barbell", profA.id) === false && P.avatarTaken("barbell", null) === true, JSON.stringify(P.availableAvatars()));
+    const taken = await P.createProfile({ name: "Copycat", avatar: "avatar-04-barbell" });
+    ok("avatars: creating a profile with an avatar already in use is rejected", taken.ok === false && taken.code === "AVATAR_TAKEN" && P.count() === 1, JSON.stringify(taken));
+    const addB = await P.createProfile({ name: "Beta", avatar: "avatar-02-trophy" });
+    const profB = addB.profile;
+    ok("profiles: an additional empty profile can be created", addB.ok === true && !!profB && profB.name === "Beta" && P.count() === 2, JSON.stringify({ ok: addB.ok, count: P.count() }));
+    const swB = await P.switchProfile(profB.id);
+    ok("profile switch: Beta starts empty and sees no records from Alpha",
+      swB.ok === true && Focus.Store.activeProfileId === profB.id && Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0 && Focus.Store.rests.length === 0 &&
+      !Focus.Store.mwExercises.some((e) => e.id === "legacy-ex-1") && !Focus.Store.mwPlans.some((pl) => pl.id === "legacy-pl-1"),
+      JSON.stringify({ w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, r: Focus.Store.rests.length }));
+    ok("profile switch: Beta gets its own starter library and settings", Focus.Store.mwExercises.length >= 71 && Focus.Store.settings.onboardingSeen === true && Focus.Store.settings.language === "en", JSON.stringify({ ex: Focus.Store.mwExercises.length, lang: Focus.Store.settings.language }));
+
+    const bw = await Focus.Store.addWorkout({ date: "2026-08-05", type: "Chest", duration: 30, calories: 200, notes: "beta unique" });
+    const bm = await Focus.Store.addMeasurement({ date: "2026-08-05", type: "Waist", value: 32, unit: "in", notes: "beta meas" });
+    const br = await Focus.Store.addRest({ date: "2026-08-12", notes: "beta rest" });
+    await Focus.Store.mwSaveExercise({ id: "beta-ex-1", name: "Beta Ex", norm: "beta ex", description: "", muscles: [], difficulty: null, equipment: "", instructions: "", notes: "", favorite: false, archived: false, createdAt: "2026-08-05T00:00:00.000Z", updatedAt: "2026-08-05T00:00:00.000Z" });
+    await Focus.Store.mwSaveGroup({ id: "beta-gr-1", name: "Beta Group", description: "", muscles: [], difficulty: null, items: [], favorite: false, archived: false, createdAt: "2026-08-05T00:00:00.000Z", updatedAt: "2026-08-05T00:00:00.000Z" });
+    await Focus.Store.mwSavePlan({ id: "beta-pl-1", name: "Beta Plan", description: "", difficulty: null, days: [], createdAt: "2026-08-05T00:00:00.000Z", updatedAt: "2026-08-05T00:00:00.000Z" });
+    await Focus.Store.setSettings({ theme: "light", ctheme: "monokai", language: "es", age: 31, height: 180, heightUnit: "cm", weightUnit: "kg", goals: { calPerDay: 2400, durPerDay: 45, workoutsPerWeek: 5 }, dayNotes: { "2026-08-05": "beta note" }, lastView: "calendar" });
+    ok("profile isolation: new records automatically receive the active profile id",
+      bw.profileId === profB.id && bm.profileId === profB.id && br.ok === true && Focus.Store.rests.length === 1 && Focus.Store.rests[0].profileId === profB.id &&
+      Focus.Store.mwExercises.find((e) => e.id === "beta-ex-1").profileId === profB.id && Focus.Store.mwPlans.find((pl) => pl.id === "beta-pl-1").profileId === profB.id,
+      JSON.stringify({ w: bw.profileId, m: bm.profileId, rest: br.ok && br.code }));
+
+    const swA = await P.switchProfile(profA.id);
+    ok("profile switch: Alpha sees only its own legacy records and settings again",
+      swA.ok === true && Focus.Store.workouts.length === 2 && Focus.Store.workouts.every((w) => w.profileId === profA.id) && !Focus.Store.workouts.some((w) => w.notes === "beta unique") &&
+      Focus.Store.measurements.length === 1 && Focus.Store.rests.length === 1 && Focus.Store.settings.theme === "dark" && Focus.Store.settings.language === "en" && Focus.Store.settings.age == null,
+      JSON.stringify({ w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, r: Focus.Store.rests.length, theme: Focus.Store.settings.theme }));
+    ok("profile isolation: Alpha does not see Beta's custom exercise, group or plan",
+      !Focus.Store.mwExercises.some((e) => e.id === "beta-ex-1") && !Focus.Store.mwGroups.some((g) => g.id === "beta-gr-1") && !Focus.Store.mwPlans.some((pl) => pl.id === "beta-pl-1") && Focus.Store.mwExercises.some((e) => e.id === "legacy-ex-1"));
+
+    const crossUpd = await Focus.Store.updateWorkout(bw.id, { notes: "hacked" });
+    const crossDel = await Focus.Store.deleteWorkout(bw.id);
+    const crossMeasUpd = await Focus.Store.updateMeasurement(bm.id, { value: 99, type: "Waist", unit: "in", date: bm.date });
+    const crossMeasDel = await Focus.Store.deleteMeasurement(bm.id);
+    const crossRestDel = await Focus.Store.deleteRest("2026-08-12");
+    await Focus.Store.mwDeleteExercise("beta-ex-1");
+    await Focus.Store.mwDeletePlan("beta-pl-1");
+    const swB2 = await P.switchProfile(profB.id);
+    ok("profile isolation: cross-profile update and delete attempts from the Store are rejected",
+      crossUpd === null && crossDel === false && crossMeasUpd === null && crossMeasDel === false && crossRestDel === false &&
+      swB2.ok === true && Focus.Store.workouts.length === 1 && Focus.Store.workouts[0].id === bw.id && Focus.Store.workouts[0].notes === "beta unique" &&
+      Focus.Store.measurements.length === 1 && Focus.Store.measurements[0].id === bm.id && Focus.Store.measurements[0].value === 32 &&
+      Focus.Store.rests.length === 1 && Focus.Store.mwExercises.some((e) => e.id === "beta-ex-1") && Focus.Store.mwPlans.some((pl) => pl.id === "beta-pl-1"),
+      JSON.stringify({ upd: crossUpd, del: crossDel, m: Focus.Store.measurements.length, ex: Focus.Store.mwExercises.some((e) => e.id === "beta-ex-1") }));
+    ok("profile settings: theme, language, body data, goals and last view are independent per profile",
+      Focus.Store.settings.theme === "light" && Focus.Store.settings.ctheme === "monokai" && Focus.Store.settings.language === "es" && Focus.Store.settings.age === 31 && Focus.Store.settings.height === 180 && Focus.Store.settings.weightUnit === "kg" &&
+      Focus.Store.settings.goals.calPerDay === 2400 && Focus.Store.settings.goals.workoutsPerWeek === 5 && Focus.Store.getDayNote("2026-08-05") === "beta note" && Focus.Store.settings.lastView === "calendar",
+      JSON.stringify({ theme: Focus.Store.settings.theme, lang: Focus.Store.settings.language, view: Focus.Store.settings.lastView }));
+
+    const bkB = Focus.Store.exportBackup();
+    ok("profile exports: JSON backup contains only the active profile's records and ownership",
+      bkB.version === 2 && bkB.profile && bkB.profile.name === "Beta" && bkB.workouts.length === 1 && bkB.workouts.every((w) => w.profileId === profB.id) &&
+      bkB.measurements.length === 1 && bkB.measurements.every((m) => m.profileId === profB.id) && bkB.rests.length === 1 && bkB.myworkouts.plans.every((pl) => pl.profileId === profB.id) && bkB.settings.language === "es",
+      JSON.stringify({ v: bkB.version, w: bkB.workouts.length, m: bkB.measurements.length }));
+    const csvB = await Focus.Excel.exportCsv("workouts").text();
+    ok("profile exports: CSV uses only the active profile's data", csvB.includes("beta unique") && !csvB.includes("legacy note"), csvB.slice(0, 80));
+
+    const legacyBk = { app: "focus", kind: "backup", version: 1, workouts: [{ id: "legacy-w1", date: "2026-07-01", type: "Walk", duration: 20, calories: 90, notes: "imported legacy" }], measurements: [{ id: "legacy-m1", date: "2026-07-01", type: "Weight", value: 170, unit: "lb", notes: "" }], rests: [{ date: "2026-07-02", notes: "imported rest" }], settings: { weightUnit: "lb" } };
+    const impB = await Focus.Store.importBackup(JSON.parse(JSON.stringify(legacyBk)));
+    const bImpW = Focus.Store.workouts.find((w) => w.notes === "imported legacy");
+    const bImpM = Focus.Store.measurements.find((m) => m.value === 170);
+    ok("profile imports: legacy single-user backup imports into the active profile only (Beta)",
+      impB.added === 2 && !!bImpW && bImpW.profileId === profB.id && bImpW.id !== "legacy-w1" && !!bImpM && bImpM.profileId === profB.id && bImpM.id !== "legacy-m1" &&
+      Focus.Store.rests.some((r) => r.date === "2026-07-02" && r.profileId === profB.id) && Focus.Store.settings.weightUnit === "lb",
+      JSON.stringify({ added: impB.added, w: Focus.Store.workouts.length, m: Focus.Store.measurements.length }));
+
+    const swA2 = await P.switchProfile(profA.id);
+    const bOnlyId = bImpW ? bImpW.id : "none";
+    const impA = await Focus.Store.importBackup({ app: "focus", kind: "backup", version: 2, workouts: [{ id: bOnlyId, date: "2026-07-05", type: "Other", duration: 10, calories: 50, notes: "alpha copy" }], measurements: [], rests: [], settings: {} });
+    const aCopy = Focus.Store.workouts.find((w) => w.notes === "alpha copy");
+    ok("profile imports: an id owned by another profile is never overwritten (fresh id assigned)",
+      swA2.ok === true && impA.added === 1 && !!aCopy && aCopy.id !== bOnlyId && aCopy.profileId === profA.id,
+      JSON.stringify({ added: impA.added, sameId: aCopy && aCopy.id === bOnlyId }));
+    await P.switchProfile(profB.id);
+    ok("profile isolation: Beta's imported record is intact after Alpha's import", Focus.Store.workouts.some((w) => w.id === bOnlyId && w.notes === "imported legacy" && w.profileId === profB.id));
+    await P.switchProfile(profA.id);
+
+    // --- Profile limit (UI and business logic) ---
+    const c3 = await P.createProfile({ name: "Gamma", avatar: "avatar-03-running" });
+    const c4 = await P.createProfile({ name: "Delta", avatar: "avatar-05-kettlebell" });
+    const c5 = await P.createProfile({ name: "Epsilon", avatar: "avatar-01-dumbbell" });
+    const c6 = await P.createProfile({ name: "Zeta", avatar: "avatar-09-shaker" });
+    ok("avatars: five profiles use five different avatars and leave five free", new Set(P.list().map((x) => x.avatar)).size === 5 && P.availableAvatars().length === 5, JSON.stringify(P.list().map((x) => x.avatar)));
+    const profC = c3.profile, profD = c4.profile, profE = c5.profile;
+    ok("profiles: up to five profiles can be created", c3.ok === true && c4.ok === true && c5.ok === true && P.count() === 5, JSON.stringify({ n: P.count(), c3: c3.code, c4: c4.code, c5: c5.code }));
+    ok("profiles: a sixth profile is rejected by the business logic", c6.ok === false && c6.code === "LIMIT" && P.count() === 5 && P.canCreate() === false);
+    Focus.UI.state.settingsTab = "profiles";
+    Focus.UI.renderSettings();
+    const profHtml = document.getElementById("settingsBody");
+    ok("profiles UI: Settings > Profiles lists all profiles and hides Create at the limit",
+      !!profHtml.querySelector(".profiles-card") && profHtml.querySelectorAll(".profile-row").length === 5 && !profHtml.querySelector('[data-action="profile-create"]') && !!profHtml.querySelector(".profile-limit-note"),
+      JSON.stringify({ rows: profHtml.querySelectorAll(".profile-row").length }));
+    ok("avatars UI: profile avatars render as local SVG images with localized labels",
+      profHtml.querySelectorAll(".profile-row .profile-avatar img").length === 5 &&
+      Array.from(profHtml.querySelectorAll(".profile-row .profile-avatar img")).every((img) => /^app\/icons\/avatars\/avatar-\d{2}-[a-z-]+\.svg$/.test(img.getAttribute("src"))) &&
+      typeof Focus.UI.avatarHTML === "function" &&
+      Focus.UI.avatarHTML("avatar-01-dumbbell").indexOf('src="app/icons/avatars/avatar-01-dumbbell.svg"') >= 0 &&
+      Focus.UI.avatarHTML("avatar-01-dumbbell", "Dumbbell").indexOf('role="img" aria-label="Dumbbell"') >= 0 &&
+      Focus.UI.avatarHTML("unknown").indexOf("avatar-01-dumbbell") >= 0,
+      JSON.stringify({ imgs: profHtml.querySelectorAll(".profile-row .profile-avatar img").length }));
+    Focus.UI.renderProfileSwitcher();
+    const swBtn = document.getElementById("profileSwitcherBtn");
+    ok("profiles UI: sidebar switcher shows the active profile avatar and stays collapsed by default",
+      !!swBtn && swBtn.innerHTML.includes("profile-avatar") && swBtn.getAttribute("aria-expanded") === "false" && document.getElementById("profilePopover").hidden === true);
+    Focus.UI.toggleProfilePopover();
+    const pop = document.getElementById("profilePopover");
+    ok("profiles UI: switcher popover lists all profiles, marks the active one and offers Manage Profiles",
+      pop.hidden === false && pop.querySelectorAll('[data-action="profile-switch"]').length === 5 && pop.querySelectorAll(".profile-pop-item.is-active").length === 1 && !!pop.querySelector('[data-action="profiles-manage"]'),
+      JSON.stringify({ items: pop.querySelectorAll('[data-action="profile-switch"]').length }));
+    Focus.UI.closeProfilePopover();
+
+    ok("avatars: editing a profile keeps its own avatar available and hides the other used ones", P.availableAvatars(profC.id).length === 6 && P.availableAvatars(profC.id).indexOf("avatar-03-running") >= 0 && P.availableAvatars(profC.id).indexOf("avatar-02-trophy") === -1, JSON.stringify(P.availableAvatars(profC.id)));
+    const updTaken = await P.updateProfile(profC.id, { name: "Gamma Renamed", avatar: "avatar-02-trophy" });
+    ok("profile editing: taking an avatar used by another profile is rejected", updTaken.ok === false && updTaken.code === "AVATAR_TAKEN" && P.getById(profC.id).avatar === "avatar-03-running", JSON.stringify(updTaken));
+    const updC = await P.updateProfile(profC.id, { name: "Gamma Renamed", avatar: "avatar-06-squat" });
+    ok("profile editing: name and avatar change without changing the profile id", updC.ok === true && updC.profile.id === profC.id && updC.profile.name === "Gamma Renamed" && updC.profile.avatar === "avatar-06-squat", JSON.stringify(updC.code));
+    const updBad = await P.updateProfile(profC.id, { name: "   ", avatar: "avatar-06-squat" });
+    ok("profile editing: an empty name is rejected", updBad.ok === false && updBad.code === "NAME_REQUIRED");
+    const updLegacyName = await P.updateProfile(profA.id, { name: "Alex" });
+    ok("profile editing: a legacy profile without a new avatar keeps its mapped avatar", updLegacyName.ok === true && updLegacyName.profile.id === profA.id && updLegacyName.profile.avatar === "avatar-04-barbell", JSON.stringify(updLegacyName.code));
+
+    // --- Profile deletion (confirmation, isolation, last-profile protection) ---
+    await P.switchProfile(profC.id);
+    await Focus.Store.addWorkout({ date: "2026-08-07", type: "Other", duration: 15, calories: 80, notes: "gamma unique" });
+    await Focus.Store.addMeasurement({ date: "2026-08-07", type: "Weight", value: 150, unit: "lb", notes: "gamma meas" });
+    await P.switchProfile(profB.id);
+    const delBad1 = await P.deleteProfile(profC.id, "delete");
+    const delBad2 = await P.deleteProfile(profC.id, "ELIMINAR");
+    const delBad3 = await P.deleteProfile(profC.id, " eliminar");
+    ok("profile deletion: a wrong confirmation word blocks deletion", delBad1.ok === false && delBad1.code === "BAD_CONFIRM" && delBad2.ok === false && delBad3.ok === false && P.count() === 5 && P.getById(profC.id) !== null);
+    const delC = await P.deleteProfile(profC.id, "eliminar");
+    const db2 = await rawOpen();
+    const allW2 = await rawGetAll(db2, "workouts");
+    const allM2 = await rawGetAll(db2, "measurements");
+    const allR2 = await rawGetAll(db2, "rests_p");
+    const allKeys2 = (await rawGetAll(db2, "settings")).map((r) => r.k);
+    db2.close();
+    ok("profile deletion: exact eliminar deletes only that profile and all of its data",
+      delC.ok === true && P.getById(profC.id) === null && P.count() === 4 && Focus.Store.activeProfileId === profB.id && Focus.Store.ready === true &&
+      !allW2.some((w) => w.profileId === profC.id) && !allM2.some((m) => m.profileId === profC.id) && !allR2.some((r) => r.profileId === profC.id) &&
+      allW2.some((w) => w.profileId === profA.id) && allW2.some((w) => w.profileId === profB.id) &&
+      !allKeys2.some((k) => typeof k === "string" && k.indexOf("mw:" + profC.id + ":") === 0) &&
+      Focus.Store.workouts.some((w) => w.notes === "imported legacy"),
+      JSON.stringify({ ok: delC.ok, count: P.count(), active: Focus.Store.activeProfileId }));
+    ok("avatars: deleting a profile frees its avatar for the next profile", P.availableAvatars().indexOf("avatar-06-squat") >= 0 && P.availableAvatars().indexOf("avatar-03-running") >= 0 && P.availableAvatars().length === 6 && P.avatarTaken("avatar-06-squat", null) === false, JSON.stringify(P.availableAvatars()));
+    await P.deleteProfile(profD.id, "eliminar");
+    await P.deleteProfile(profE.id, "eliminar");
+    const delActiveB = await P.deleteProfile(profB.id, "eliminar");
+    ok("profile deletion: deleting the active profile switches to the remaining profile",
+      delActiveB.ok === true && delActiveB.activeChanged === true && P.count() === 1 && Focus.Store.activeProfileId === profA.id && Focus.Store.ready === true && Focus.Store.workouts.every((w) => w.profileId === profA.id),
+      JSON.stringify({ ok: delActiveB.ok, active: Focus.Store.activeProfileId, count: P.count() }));
+    const delLast = await P.deleteProfile(profA.id, "eliminar");
+    ok("profile deletion: the last remaining profile is protected", delLast.ok === false && delLast.code === "LAST_PROFILE" && P.count() === 1 && Focus.Store.activeProfileId === profA.id && Focus.Store.ready === true);
+    ok("profiles: app remains functional after deleting profiles", Focus.Store.workouts.length >= 1 && !!Focus.Store.getActiveProfile() && typeof Focus.UI.renderDashboard === "function");
 
   } catch (e) {
     fail++;

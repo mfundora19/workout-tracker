@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="av07-title av07-desc">
+  <title id="av07-title">Push-up</title>
+  <desc id="av07-desc">A simplified athletic silhouette holding a push-up plank on a turquoise and teal background.</desc>
+  <defs>
+    <clipPath id="av07-clip"><circle cx="128" cy="128" r="128"/></clipPath>
+    <linearGradient id="av07-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1DB9AB"/>
+      <stop offset="1" stop-color="#0E7BA6"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#av07-clip)">
+    <rect width="256" height="256" fill="url(#av07-bg)"/>
+    <circle cx="74" cy="66" r="54" fill="#B4F4EC" opacity=".18"/>
+    <circle cx="204" cy="54" r="36" fill="none" stroke="#C8F8F2" stroke-opacity=".22" stroke-width="8"/>
+    <g fill="#D2FBF7" opacity=".22">
+      <rect x="36" y="116" width="46" height="10" rx="5"/>
+      <rect x="154" y="62" width="58" height="10" rx="5"/>
+      <rect x="176" y="206" width="52" height="8" rx="4"/>
+    </g>
+    <circle cx="52" cy="182" r="5" fill="#D2FBF7" opacity=".40"/>
+    <ellipse cx="150" cy="196" rx="88" ry="7" fill="#07455C" opacity=".36"/>
+    <g>
+      <g fill="#0A2A38" stroke="#0A2A38" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M100 123 L100 180" fill="none" stroke-width="9"/>
+        <path d="M164 149 L210 171" fill="none" stroke-width="12"/>
+        <path d="M210 170 C219 173 225 180 226 190 H210 C204 188 202 180 204 173 Z" stroke="none"/>
+      </g>
+      <g fill="#0D3445" stroke="#0D3445" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M90 118 L154 145 L204 166" fill="none" stroke-width="20"/>
+        <path d="M154 145 L204 166" fill="none" stroke-width="14"/>
+        <path d="M74 110 L90 119" fill="none" stroke-width="12"/>
+        <circle cx="60" cy="104" r="14" stroke="none"/>
+        <path d="M90 121 L90 180" fill="none" stroke-width="11"/>
+        <path d="M80 184 H102" fill="none" stroke-width="8"/>
+        <path d="M204 166 L214 186" fill="none" stroke-width="10"/>
+        <path d="M206 189 H220" fill="none" stroke-width="6"/>
+        <path d="M98 113 L150 134" fill="none" stroke="#1E8E9E" stroke-opacity=".45" stroke-width="5"/>
+      </g>
+      <path d="M78 192 H122" fill="none" stroke="#C8F8F2" stroke-opacity=".30" stroke-width="3" stroke-linecap="round"/>
+      <path d="M198 194 H228" fill="none" stroke="#C8F8F2" stroke-opacity=".30" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <circle cx="128" cy="128" r="124" fill="none" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="3"/>
+  </g>
+</svg>

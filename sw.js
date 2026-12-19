@@ -22,7 +22,7 @@
 "use strict";
 
 const CACHE_PREFIX = "focus-app-";
-const CACHE_VERSION = "v27";
+const CACHE_VERSION = "v33";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 // Application shell precache list — keep in sync with index.html and lazy
@@ -37,7 +37,19 @@ const PRECACHE = [
   "./app/icons/icon-512-maskable.png",
   "./app/icons/apple-touch-icon.png",
 
-  "./app/css/app.css?v=103",
+  // Built-in profile avatars (local SVG illustrations, stored by stable id).
+  "./app/icons/avatars/avatar-01-dumbbell.svg",
+  "./app/icons/avatars/avatar-02-trophy.svg",
+  "./app/icons/avatars/avatar-03-running.svg",
+  "./app/icons/avatars/avatar-04-barbell.svg",
+  "./app/icons/avatars/avatar-05-kettlebell.svg",
+  "./app/icons/avatars/avatar-06-squat.svg",
+  "./app/icons/avatars/avatar-07-pushup.svg",
+  "./app/icons/avatars/avatar-08-stopwatch.svg",
+  "./app/icons/avatars/avatar-09-shaker.svg",
+  "./app/icons/avatars/avatar-10-weight-plate.svg",
+
+  "./app/css/app.css?v=107",
   "./app/css/tokens.css?v=36",
   "./app/css/base.css?v=35",
   "./app/css/controls.css?v=36",
@@ -49,7 +61,7 @@ const PRECACHE = [
   "./app/css/data.css?v=37",
   "./app/css/tools.css?v=38",
   "./app/css/progress.css?v=35",
-  "./app/css/settings.css?v=37",
+  "./app/css/settings.css?v=41",
   "./app/css/myworkouts.css?v=54",
   "./app/css/dashboard.css?v=36",
   "./app/css/responsive.css?v=35",
@@ -59,7 +71,7 @@ const PRECACHE = [
   "./app/css/pwa.css?v=2",
 
   "./app/js/onboarding.js?v=4",
-  "./app/js/version.js?v=3",
+  "./app/js/version.js?v=4",
   "./app/js/myWorkouts/exercise-library.js?v=7",
   "./app/js/i18n/i18n.js?v=1",
   "./app/js/i18n/en/terms.js?v=1",
@@ -68,10 +80,12 @@ const PRECACHE = [
   "./app/js/i18n/es/core.js?v=1",
   "./app/js/i18n/en/shell.js?v=2",
   "./app/js/i18n/es/shell.js?v=2",
+  "./app/js/i18n/en/profiles.js?v=4",
+  "./app/js/i18n/es/profiles.js?v=4",
   "./app/js/i18n/en/views1.js?v=1",
   "./app/js/i18n/es/views1.js?v=1",
-  "./app/js/i18n/en/views2.js?v=2",
-  "./app/js/i18n/es/views2.js?v=2",
+  "./app/js/i18n/en/views2.js?v=4",
+  "./app/js/i18n/es/views2.js?v=4",
   "./app/js/i18n/en/myworkouts.js?v=3",
   "./app/js/i18n/es/myworkouts.js?v=3",
   "./app/js/i18n/en/domain1.js?v=2",
@@ -89,7 +103,9 @@ const PRECACHE = [
   "./app/js/myWorkouts/validation.js?v=6",
   "./app/js/myWorkouts/models.js?v=6",
   "./app/js/recoveryEngine.js?v=6",
-  "./app/js/store.js?v=39",
+  "./app/js/store.js?v=41",
+  "./app/js/avatars.js?v=1",
+  "./app/js/profiles.js?v=3",
   "./app/js/myWorkouts/service.js?v=7",
   "./app/js/myWorkouts/index.js?v=1",
   "./app/js/stats.js?v=21",
@@ -104,14 +120,15 @@ const PRECACHE = [
   "./app/js/ui/views/dashboard.js?v=14",
   "./app/js/ui/views/calendar.js?v=17",
   "./app/js/ui/views/tools.js?v=6",
-  "./app/js/ui/views/settings.js?v=10",
+  "./app/js/ui/views/settings.js?v=11",
+  "./app/js/ui/views/profiles.js?v=4",
   "./app/js/ui/views/progress.js?v=7",
-  "./app/js/ui/views/data.js?v=11",
+  "./app/js/ui/views/data.js?v=12",
   "./app/js/ui/views/analytics.js?v=6",
   "./app/js/ui/views/myworkouts.js?v=54",
   "./app/js/ui.js?v=45",
   "./app/js/pwa.js?v=5",
-  "./app/js/app.js?v=61",
+  "./app/js/app.js?v=62",
 
   // Lazy-loaded local libraries and modules (optional features offline).
   "./app/lib/xlsx.full.min.js",

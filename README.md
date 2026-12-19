@@ -150,6 +150,7 @@ browser's IndexedDB and are never uploaded.
 - [`app/docs/README.md`](app/docs/README.md) — index of all guides and references.
 - [`app/docs/WORKOUTS.md`](app/docs/WORKOUTS.md) — how workouts, Calendar, Recovery, goals, measurements and Tools work.
 - [`app/docs/MY-WORKOUTS.md`](app/docs/MY-WORKOUTS.md) — how My Workouts works.
+- [`app/docs/PROFILES.md`](app/docs/PROFILES.md) — local profiles: up to 5 people per device, migration, isolation and backups.
 - [`app/docs/ARCHITECTURE.md`](app/docs/ARCHITECTURE.md) — code map, boot order, rendering rules and checks.
 
 ---
@@ -213,6 +214,7 @@ see [`app/data/README.md`](app/data/README.md).
     │   ├── PDF-REPORT-AUDIT.md
     │   └── planning/             ← saved proposals, not implemented
     ├── icons/                    ← local app icons (192, 512, maskable, apple-touch, SVG)
+    │   └── avatars/              ← 10 built-in profile avatar SVG illustrations (precached)
     ├── js/
     │   ├── app.js                ← bootstrap and wiring
     │   ├── charts.js             ← SVG charts (zero dependencies)

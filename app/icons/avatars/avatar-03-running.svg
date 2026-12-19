@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="av03-title av03-desc">
+  <title id="av03-title">Running shoe</title>
+  <desc id="av03-desc">A modern running sneaker angled forward on a bright blue background with motion curves.</desc>
+  <defs>
+    <clipPath id="av03-clip"><circle cx="128" cy="128" r="128"/></clipPath>
+    <linearGradient id="av03-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#23B0F0"/>
+      <stop offset="1" stop-color="#0C67B8"/>
+    </linearGradient>
+    <linearGradient id="av03-upper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3589F4"/>
+      <stop offset="1" stop-color="#1546A8"/>
+    </linearGradient>
+    <linearGradient id="av03-sole" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DFEEFF"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#av03-clip)">
+    <rect width="256" height="256" fill="url(#av03-bg)"/>
+    <circle cx="128" cy="126" r="82" fill="#A9ECFF" opacity=".18"/>
+    <circle cx="198" cy="52" r="42" fill="none" stroke="#CFF4FF" stroke-opacity=".22" stroke-width="8"/>
+    <g fill="none" stroke="#CFF4FF" stroke-linecap="round" opacity=".26">
+      <path d="M34 84 C62 68 96 58 132 56" stroke-width="7"/>
+      <path d="M28 110 C58 92 90 82 122 80" stroke-width="5"/>
+      <path d="M188 196 C206 188 220 176 230 162" stroke-width="6"/>
+    </g>
+    <circle cx="166" cy="62" r="5" fill="#D8F6FF" opacity=".45"/>
+    <circle cx="52" cy="180" r="8" fill="#D8F6FF" opacity=".28"/>
+    <ellipse cx="128" cy="206" rx="84" ry="10" fill="#063B6E" opacity=".32"/>
+    <g transform="rotate(-12 128 136) translate(0 -8)">
+      <path d="M48 154 C44 132 48 112 60 98 C66 88 78 82 88 86 L96 92 C104 90 114 94 120 104 L142 126 C160 134 184 140 204 146 C210 148 214 152 214 156 Z" fill="url(#av03-upper)"/>
+      <path d="M48 154 C44 132 48 112 60 98 L78 90 C68 106 64 128 66 156 Z" fill="#FF8A45"/>
+      <path d="M98 94 C108 90 118 96 124 106 L140 124 L120 122 L102 106 Z" fill="#5AA2F8"/>
+      <path d="M64 92 C70 84 82 82 90 88 L78 98 C74 96 70 96 66 98 Z" fill="#0D2F6E"/>
+      <g stroke="#FFFFFF" stroke-width="5" stroke-linecap="round">
+        <path d="M120 103 L112 117"/>
+        <path d="M132 110 L124 124"/>
+        <path d="M144 116 L136 130"/>
+        <path d="M156 122 L148 136"/>
+      </g>
+      <g fill="#DCEBFF" opacity=".9">
+        <circle cx="120" cy="103" r="2.4"/>
+        <circle cx="132" cy="110" r="2.4"/>
+        <circle cx="144" cy="116" r="2.4"/>
+        <circle cx="156" cy="122" r="2.4"/>
+      </g>
+      <path d="M176 138 C196 143 210 148 214 156 H160 C166 150 171 144 176 138 Z" fill="#FFF2DC"/>
+      <path d="M42 154 H214 C218 154 220 160 219 166 C217 174 206 178 190 179 L70 181 C54 181 42 173 42 165 Z" fill="url(#av03-sole)"/>
+      <path d="M62 170 C94 174 142 172 190 162" fill="none" stroke="#5AD3F0" stroke-width="4" stroke-linecap="round"/>
+      <path d="M44 178 H212 C210 190 198 196 182 196 H74 C56 196 44 188 44 178 Z" fill="#0E2F52"/>
+      <path d="M70 188 H184" fill="none" stroke="#2C6A9E" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+    </g>
+    <circle cx="128" cy="128" r="124" fill="none" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="3"/>
+  </g>
+</svg>
