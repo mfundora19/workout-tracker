@@ -282,7 +282,7 @@ async function createFirstProfileViaWizard(name) {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const setVal = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
     setVal('setupName', ${JSON.stringify(name)});
-    document.querySelector('#profileSetup [data-pavatar="barbell"]').click(); await sleep(50);
+    document.querySelector('#profileSetup [data-pavatar="avatar-04-barbell"]').click(); await sleep(50);
     document.getElementById('setupPrimary').click(); await sleep(70);
     // Skip the three optional steps (about, goals, rest days) and review.
     for (let i = 0; i < 3; i++) { document.querySelector('#profileSetup [data-pstep="skip"]').click(); await sleep(70); }
@@ -327,7 +327,7 @@ try {
   /* 1. First visit, online */
   await navigate(BASE);
   await createFirstProfileViaWizard("PWA Tester");
-  check("first visit: profile setup completed and Dashboard renders", await evalJS("!document.getElementById('view-dashboard').hidden && document.getElementById('dashGrid').textContent.length > 0 && Focus.Profiles.count() === 1 && Focus.Store.getActiveProfile().name === 'PWA Tester' && Focus.Store.getActiveProfile().avatar === 'barbell'"));
+  check("first visit: profile setup completed and Dashboard renders", await evalJS("!document.getElementById('view-dashboard').hidden && document.getElementById('dashGrid').textContent.length > 0 && Focus.Profiles.count() === 1 && Focus.Store.getActiveProfile().name === 'PWA Tester' && Focus.Store.getActiveProfile().avatar === 'avatar-04-barbell' && !!document.querySelector('#profileSwitcherBtn img') && document.querySelector('#profileSwitcherBtn img').getAttribute('src') === 'app/icons/avatars/avatar-04-barbell.svg'"));
   check("first visit: no backup reminder before any data exists", await evalJS("document.getElementById('backupBanner').innerHTML.trim() === '' && !document.querySelector('.backup-banner')"));
   const manifestInfo = await evalJS(`(async () => {
     const link = document.querySelector('link[rel="manifest"]');
@@ -484,10 +484,23 @@ try {
   const idbAfterOffline = await inspectIdb();
   check("offline writes hit IndexedDB immediately", idbAfterOffline.workouts === offlineWrites.workouts && idbAfterOffline.measurements === offlineWrites.measurements && idbAfterOffline.version === 4, JSON.stringify(idbAfterOffline));
 
+  const offlineAvatars = await evalJS(`(async () => {
+    const ids = window.Focus.Avatars.IDS;
+    const loaded = [];
+    for (const id of ids) {
+      try {
+        const r = await fetch(window.Focus.Avatars.file(id));
+        const t = await r.text();
+        loaded.push(r.ok && t.indexOf('<svg') >= 0 && t.indexOf('viewBox="0 0 256 256"') >= 0);
+      } catch (e) { loaded.push(false); }
+    }
+    return { count: loaded.filter(Boolean).length, total: ids.length };
+  })()`);
+  check("offline: all ten avatar SVG illustrations load from the service worker cache", offlineAvatars.count === 10 && offlineAvatars.total === 10, JSON.stringify(offlineAvatars));
   const offlineProfiles = await evalJS(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const before = { id: Focus.Store.activeProfileId, name: Focus.Store.getActiveProfile().name, w: Focus.Store.workouts.length, m: Focus.Store.measurements.length };
-    const res = await Focus.Profiles.createProfile({ name: 'Offline Two', avatar: 'shoe' });
+    const res = await Focus.Profiles.createProfile({ name: 'Offline Two', avatar: 'avatar-03-running' });
     if (!res.ok) return { error: res.code };
     const sw = await Focus.App.switchProfile(res.profile.id);
     await sleep(80);
