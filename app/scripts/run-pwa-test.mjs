@@ -225,11 +225,14 @@ async function inspectIdb() {
     req.onsuccess = () => {
       const db = req.result;
       const info = { version: db.version, stores: Array.from(db.objectStoreNames).sort() };
-      const tx = db.transaction(["workouts", "measurements", "rests"], "readonly");
+      const tx = db.transaction(["workouts", "measurements", "rests_p", "rests", "profiles", "appmeta"], "readonly");
       const out = {};
       tx.objectStore("workouts").count().onsuccess = (e) => { out.workouts = e.target.result; };
       tx.objectStore("measurements").count().onsuccess = (e) => { out.measurements = e.target.result; };
-      tx.objectStore("rests").count().onsuccess = (e) => { out.rests = e.target.result; };
+      tx.objectStore("rests_p").count().onsuccess = (e) => { out.rests = e.target.result; };
+      tx.objectStore("rests").count().onsuccess = (e) => { out.legacyRests = e.target.result; };
+      tx.objectStore("profiles").count().onsuccess = (e) => { out.profiles = e.target.result; };
+      tx.objectStore("appmeta").count().onsuccess = (e) => { out.meta = e.target.result; };
       tx.oncomplete = () => { db.close(); resolve(Object.assign(info, out)); };
       tx.onerror = () => reject(tx.error);
     };
@@ -264,6 +267,34 @@ async function stopChrome() {
   await sleep(800);
 }
 
+/* Complete the first-launch profile setup wizard through the real UI and
+ * wait for the reload that opens the app with the new profile active. */
+async function createFirstProfileViaWizard(name) {
+  await waitFor("!!document.getElementById('profileSetup') && !!document.getElementById('setupName')", "first-launch profile setup screen");
+  const setup = await evalJS(`({
+    avatars: document.querySelectorAll('#profileSetup [data-pavatar]').length,
+    overlay: !!document.getElementById('profileSetup'),
+    ready: !!(window.Focus && window.Focus.Store && window.Focus.Store.ready),
+    profiles: window.Focus && window.Focus.Profiles ? window.Focus.Profiles.count() : -1
+  })`);
+  check("first launch: profile setup appears before Dashboard with five avatars and no profile yet", setup.overlay && setup.avatars === 5 && setup.ready === false && setup.profiles === 0, JSON.stringify(setup));
+  await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const setVal = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+    setVal('setupName', ${JSON.stringify(name)});
+    document.querySelector('#profileSetup [data-pavatar="barbell"]').click(); await sleep(50);
+    document.getElementById('setupPrimary').click(); await sleep(70);
+    // Skip the three optional steps (about, goals, rest days) and review.
+    for (let i = 0; i < 3; i++) { document.querySelector('#profileSetup [data-pstep="skip"]').click(); await sleep(70); }
+    return true;
+  })()`);
+  try {
+    await evalJS("(document.getElementById('setupPrimary').click(), true)");
+  } catch (e) { /* the page reloads as soon as the profile is created */ }
+  await waitFor("!!(window.Focus && window.Focus.Store && window.Focus.Store.ready === true && window.Focus.Profiles && window.Focus.Profiles.count() === 1 && !document.getElementById('profileSetup'))", "first profile created and app reloaded");
+  await waitAppReady("app boot after profile setup");
+}
+
 /* ---------------- main ---------------- */
 
 try {
@@ -294,8 +325,9 @@ try {
   });
 
   /* 1. First visit, online */
-  await navigate(BASE, "app boot online");
-  check("first visit: app boots and renders Dashboard", await evalJS("!document.getElementById('view-dashboard').hidden && document.getElementById('dashGrid').textContent.length > 0"));
+  await navigate(BASE);
+  await createFirstProfileViaWizard("PWA Tester");
+  check("first visit: profile setup completed and Dashboard renders", await evalJS("!document.getElementById('view-dashboard').hidden && document.getElementById('dashGrid').textContent.length > 0 && Focus.Profiles.count() === 1 && Focus.Store.getActiveProfile().name === 'PWA Tester' && Focus.Store.getActiveProfile().avatar === 'barbell'"));
   check("first visit: no backup reminder before any data exists", await evalJS("document.getElementById('backupBanner').innerHTML.trim() === '' && !document.querySelector('.backup-banner')"));
   const manifestInfo = await evalJS(`(async () => {
     const link = document.querySelector('link[rel="manifest"]');
@@ -336,7 +368,7 @@ try {
   })()`);
   check("cache focus-app-shell holds the full app shell and lazy libraries", cacheInfo.keys.includes(CACHE_V1) && cacheInfo.count >= 72 && cacheInfo.hasIndex && cacheInfo.hasCss && cacheInfo.hasPdfmake && cacheInfo.hasXlsx && cacheInfo.hasDriver && cacheInfo.hasSeed, JSON.stringify(cacheInfo));
   const idbFresh = await inspectIdb();
-  check("IndexedDB schema preserved (focus-tracker v3, 4 stores)", idbFresh.version === 3 && idbFresh.stores.join(",") === "measurements,rests,settings,workouts", JSON.stringify(idbFresh));
+  check("IndexedDB schema upgraded (focus-tracker v4 with profiles, appmeta and rests_p)", idbFresh.version === 4 && idbFresh.stores.join(",") === "appmeta,measurements,profiles,rests,rests_p,settings,workouts" && idbFresh.profiles === 1 && idbFresh.meta >= 2 && idbFresh.legacyRests === 0, JSON.stringify(idbFresh));
 
   /* Online writes before going offline */
   const online = await evalJS(`(async () => {
@@ -387,7 +419,7 @@ try {
     try { history.replaceState(null, "", "#/dashboard"); } catch (e) {}
     return { before, afterEs, afterEn };
   })()`);
-  check("online i18n: language selector lives in Settings > Profile with no separate Language tab", !langOnline.error && langOnline.afterEs.selectorCount === 2 && langOnline.afterEs.selectorOutside === 2 && langOnline.afterEs.tabs.length === 7 && !langOnline.afterEs.tabs.some((t) => /language|idioma/i.test(t)), JSON.stringify(langOnline.afterEs && { selectorCount: langOnline.afterEs.selectorCount, tabs: langOnline.afterEs.tabs }));
+  check("online i18n: language selector lives in Settings > Profile with no separate Language tab", !langOnline.error && langOnline.afterEs.selectorCount === 2 && langOnline.afterEs.selectorOutside === 2 && langOnline.afterEs.tabs.length === 8 && !langOnline.afterEs.tabs.some((t) => /language|idioma/i.test(t)), JSON.stringify(langOnline.afterEs && { selectorCount: langOnline.afterEs.selectorCount, tabs: langOnline.afterEs.tabs }));
   check("online i18n: switching to Spanish is immediate, persists, and keeps view, unsaved input and data", !langOnline.error && langOnline.afterEs.lang === "es" && langOnline.afterEs.htmlLang === "es" && langOnline.afterEs.stored === "es" && langOnline.afterEs.cached === "es" && langOnline.afterEs.title === langOnline.afterEs.metaTitle && langOnline.afterEs.title.includes("Entrenamiento") && langOnline.afterEs.viewSettings && langOnline.afterEs.profileActive && langOnline.afterEs.height === "181" && langOnline.afterEs.esActive && langOnline.afterEs.navDashboard === "Panel" && langOnline.afterEs.navWorkouts === "Mis entrenamientos" && langOnline.afterEs.missing.length === 0 && langOnline.afterEs.workouts === langOnline.before.workouts && langOnline.afterEs.measurements === langOnline.before.measurements && langOnline.afterEs.note === langOnline.before.note && langOnline.afterEs.type === langOnline.before.type, JSON.stringify(langOnline.afterEs || langOnline));
   check("online i18n: switching back to English works and still keeps the typed value", !langOnline.error && langOnline.afterEn.lang === "en" && langOnline.afterEn.stored === "en" && langOnline.afterEn.navDashboard === "Dashboard" && langOnline.afterEn.height === "181", JSON.stringify(langOnline.afterEn));
 
@@ -450,8 +482,39 @@ try {
   check("offline: settings change persists", offlineWrites.weightUnit === "kg");
   check("offline: dashboard refreshes with new records", offlineWrites.dash.includes("Back") || offlineWrites.dash.includes("offline add"), offlineWrites.dash.slice(0, 80));
   const idbAfterOffline = await inspectIdb();
-  check("offline writes hit IndexedDB immediately", idbAfterOffline.workouts === offlineWrites.workouts && idbAfterOffline.measurements === offlineWrites.measurements && idbAfterOffline.version === 3, JSON.stringify(idbAfterOffline));
+  check("offline writes hit IndexedDB immediately", idbAfterOffline.workouts === offlineWrites.workouts && idbAfterOffline.measurements === offlineWrites.measurements && idbAfterOffline.version === 4, JSON.stringify(idbAfterOffline));
 
+  const offlineProfiles = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const before = { id: Focus.Store.activeProfileId, name: Focus.Store.getActiveProfile().name, w: Focus.Store.workouts.length, m: Focus.Store.measurements.length };
+    const res = await Focus.Profiles.createProfile({ name: 'Offline Two', avatar: 'shoe' });
+    if (!res.ok) return { error: res.code };
+    const sw = await Focus.App.switchProfile(res.profile.id);
+    await sleep(80);
+    const second = {
+      active: Focus.Store.activeProfileId,
+      name: Focus.Store.getActiveProfile().name,
+      w: Focus.Store.workouts.length,
+      m: Focus.Store.measurements.length,
+      avatarBtn: document.getElementById('profileSwitcherBtn').getAttribute('data-profile-id'),
+      dash: document.getElementById('dashGrid').textContent.length,
+      lang: Focus.I18n.getLanguage(),
+      weekStart: Focus.Store.settings.weekStartsOn
+    };
+    const back = await Focus.App.switchProfile(before.id);
+    await sleep(80);
+    const restored = {
+      active: Focus.Store.activeProfileId,
+      w: Focus.Store.workouts.length,
+      m: Focus.Store.measurements.length,
+      avatarBtn: document.getElementById('profileSwitcherBtn').getAttribute('data-profile-id'),
+      lang: Focus.I18n.getLanguage(),
+      storedLang: Focus.Store.settings.language
+    };
+    const del = await Focus.Profiles.deleteProfile(res.profile.id, 'eliminar');
+    return { before, second, restored, swOk: sw.ok, backOk: back.ok, deleted: del.ok, count: Focus.Profiles.count() };
+  })()`);
+  check("offline: a second profile can be created, switched to and back with isolated data, then deleted", !offlineProfiles.error && offlineProfiles.swOk && offlineProfiles.backOk && offlineProfiles.second.active !== offlineProfiles.before.id && offlineProfiles.second.w === 0 && offlineProfiles.second.m === 0 && offlineProfiles.second.avatarBtn !== offlineProfiles.before.id && offlineProfiles.restored.active === offlineProfiles.before.id && offlineProfiles.restored.avatarBtn === offlineProfiles.before.id && offlineProfiles.restored.w === offlineProfiles.before.w && offlineProfiles.restored.m === offlineProfiles.before.m && offlineProfiles.restored.lang === "en" && offlineProfiles.restored.storedLang === "en" && offlineProfiles.deleted && offlineProfiles.count === 1, JSON.stringify(offlineProfiles));
   const offlineReports = await evalJS(`(async () => {
     await Focus.UI.ensureDataWrappers();
     await Focus.App.ensureLibs(['xlsx']);
@@ -533,7 +596,7 @@ try {
       dayNote
     };
   })()`);
-  check("offline i18n: Settings > Profile selector switches to Spanish immediately without losing view/unsaved input", langOffline.afterSwitch.lang === "es" && langOffline.afterSwitch.htmlLang === "es" && langOffline.afterSwitch.stored === "es" && langOffline.afterSwitch.cached === "es" && langOffline.afterSwitch.title === langOffline.afterSwitch.metaTitle && langOffline.afterSwitch.title.includes("Entrenamiento") && langOffline.afterSwitch.viewSettings && langOffline.afterSwitch.profileActive && langOffline.afterSwitch.height === "181" && langOffline.afterSwitch.esActive && langOffline.afterSwitch.tabs.length === 7 && langOffline.afterSwitch.selectorCount === 2 && langOffline.afterSwitch.navDashboard === "Panel" && langOffline.afterSwitch.navSettings === "Ajustes", JSON.stringify(langOffline.afterSwitch));
+  check("offline i18n: Settings > Profile selector switches to Spanish immediately without losing view/unsaved input", langOffline.afterSwitch.lang === "es" && langOffline.afterSwitch.htmlLang === "es" && langOffline.afterSwitch.stored === "es" && langOffline.afterSwitch.cached === "es" && langOffline.afterSwitch.title === langOffline.afterSwitch.metaTitle && langOffline.afterSwitch.title.includes("Entrenamiento") && langOffline.afterSwitch.viewSettings && langOffline.afterSwitch.profileActive && langOffline.afterSwitch.height === "181" && langOffline.afterSwitch.esActive && langOffline.afterSwitch.tabs.length === 8 && langOffline.afterSwitch.selectorCount === 2 && langOffline.afterSwitch.navDashboard === "Panel" && langOffline.afterSwitch.navSettings === "Ajustes", JSON.stringify(langOffline.afterSwitch));
   check("offline i18n: every main view renders in Spanish offline with no missing keys", langOffline.emptyViews.length === 0 && langOffline.missingViews.length === 0, JSON.stringify({ empty: langOffline.emptyViews, missing: langOffline.missingViews.slice(0, 8) }));
   check("offline i18n: language persists offline and user notes/types stay unchanged", langOffline.afterRecords.workouts === langOffline.before.workouts && langOffline.afterRecords.measurements === langOffline.before.measurements && langOffline.afterRecords.note === langOffline.before.note && langOffline.afterRecords.note === "offline add" && langOffline.afterRecords.type === "Back" && langOffline.dashHasSpanishType, JSON.stringify({ before: langOffline.before, after: langOffline.afterRecords, spanishTypeVisible: langOffline.dashHasSpanishType }));
   check("offline i18n: English user note stays raw and visible in the Spanish Calendar day panel", langOffline.dayNote.exists && langOffline.dayNote.text.includes("offline add") && langOffline.dayNote.title.includes("offline add") && langOffline.dayNote.allNotes.includes("offline add") && langOffline.dayNote.allNotes.includes("pwa online") && langOffline.dayNote.panelHasSpanishType, JSON.stringify(langOffline.dayNote));
@@ -618,7 +681,7 @@ try {
   check("update: both old and new caches exist while waiting", waitingState.keys.includes(CACHE_V1) && waitingState.keys.includes(CACHE_V2) && waitingState.v2Entries >= 72, JSON.stringify(waitingState));
   check("update: notice matches Focus UI in Spanish with localized Later and Reload", waitingState.bannerText.includes("Nueva versión lista") && waitingState.bannerText.includes("Más tarde") && waitingState.bannerText.includes("Recargar") && !!(await evalJS("document.querySelector('#pwaUpdateBanner [data-pwa-action=\"later\"]') && document.querySelector('#pwaUpdateBanner [data-pwa-action=\"reload\"]')")), waitingState.bannerText);
   const dataBeforeApply = await inspectIdb();
-  check("update: IndexedDB untouched before applying", dataBeforeApply.version === 3 && dataBeforeApply.workouts === preUpdate.workouts && dataBeforeApply.measurements === preUpdate.measurements, JSON.stringify(dataBeforeApply));
+  check("update: IndexedDB untouched before applying", dataBeforeApply.version === 4 && dataBeforeApply.workouts === preUpdate.workouts && dataBeforeApply.measurements === preUpdate.measurements, JSON.stringify(dataBeforeApply));
 
   const appliedLoad = cdp.waitEvent("Page.loadEventFired", 30000);
   await cdp.send("Runtime.evaluate", { expression: "document.querySelector('#pwaUpdateBanner [data-pwa-action=\"reload\"]').click()" }).catch(() => {});
@@ -651,7 +714,7 @@ try {
   check("update: app reloads to v2 shell", afterUpdate.marker === "2" && afterUpdate.bannerGone && afterUpdate.active, JSON.stringify({ marker: afterUpdate.marker, banner: afterUpdate.bannerGone }));
   check("update: old cache removed, only the new cache remains", afterUpdate.keys.length === 1 && afterUpdate.keys[0] === CACHE_V2, JSON.stringify(afterUpdate.keys));
   check("update: all workouts, measurements and settings survive", afterUpdate.workouts === preUpdate.workouts && afterUpdate.measurements === preUpdate.measurements && afterUpdate.hasOnline && afterUpdate.hasOffline && afterUpdate.hasOutage && afterUpdate.weightUnit === "kg" && afterUpdate.weekStart === "sunday", JSON.stringify(afterUpdate));
-  check("update: IndexedDB version and stores unchanged", idbAfterUpdate.version === 3 && idbAfterUpdate.stores.join(",") === "measurements,rests,settings,workouts" && idbAfterUpdate.workouts === afterUpdate.workouts, JSON.stringify(idbAfterUpdate));
+  check("update: IndexedDB version and stores unchanged", idbAfterUpdate.version === 4 && idbAfterUpdate.stores.join(",") === "appmeta,measurements,profiles,rests,rests_p,settings,workouts" && idbAfterUpdate.profiles === 1 && idbAfterUpdate.workouts === afterUpdate.workouts, JSON.stringify(idbAfterUpdate));
   check("update i18n: Spanish selection and user data survive the app update", afterUpdate.lang === "es" && afterUpdate.storedLang === "es" && afterUpdate.htmlLang === "es" && afterUpdate.title.includes("Entrenamiento") && afterUpdate.noteRaw === "offline add" && afterUpdate.storedType === "Back", JSON.stringify({ lang: afterUpdate.lang, stored: afterUpdate.storedLang, title: afterUpdate.title, note: afterUpdate.noteRaw, type: afterUpdate.storedType }));
 
   /* Offline again after the update (server still marks index/sw as v2) */
@@ -673,7 +736,8 @@ try {
 
   /* 6. Local file:// copy */
   const fileUrl = pathToFileURL(path.join(ROOT, "index.html")).href;
-  await navigate(fileUrl, "file:// app boot");
+  await navigate(fileUrl);
+  await createFirstProfileViaWizard("Local Tester");
   const fileState = await evalJS(`(async () => {
     const pwa = Focus.Pwa.getStatus();
     const canReg = Focus.Pwa.canRegister();
