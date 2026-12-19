@@ -150,6 +150,7 @@ browser's IndexedDB and are never uploaded.
 - [`app/docs/README.md`](app/docs/README.md) — index of all guides and references.
 - [`app/docs/WORKOUTS.md`](app/docs/WORKOUTS.md) — how workouts, Calendar, Recovery, goals, measurements and Tools work.
 - [`app/docs/MY-WORKOUTS.md`](app/docs/MY-WORKOUTS.md) — how My Workouts works.
+- [`app/docs/PROFILES.md`](app/docs/PROFILES.md) — local profiles: up to 5 people per device, migration, isolation and backups.
 - [`app/docs/ARCHITECTURE.md`](app/docs/ARCHITECTURE.md) — code map, boot order, rendering rules and checks.
 
 ---
