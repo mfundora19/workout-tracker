@@ -11,6 +11,9 @@ the details.
   views and comparisons.
 - [How My Workouts work](MY-WORKOUTS.md) — exercises, workout groups, weekly
   plans, the starter package, storage and backup rules.
+- [Local profiles](PROFILES.md) — up to 5 local profiles per device: data
+  ownership, schema v4, legacy migration, first-launch setup, switcher,
+  Settings → Profiles, deletion, backups and future-feature rules.
 - [Weekly Recovery System](RECOVERY-SYSTEM.md) — planned Rest Days, missed-day
   rules, engine reference and edge cases.
 - [Onboarding tour](ONBOARDING.md) — first-run tour and replay.

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="av08-title av08-desc">
+  <title id="av08-title">Stopwatch</title>
+  <desc id="av08-desc">A modern sports stopwatch with a clear face on a deep blue background with cyan rings.</desc>
+  <defs>
+    <clipPath id="av08-clip"><circle cx="128" cy="128" r="128"/></clipPath>
+    <radialGradient id="av08-bg" cx=".4" cy=".32" r=".9">
+      <stop offset="0" stop-color="#1D63A6"/>
+      <stop offset="1" stop-color="#081F42"/>
+    </radialGradient>
+    <linearGradient id="av08-case" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3A8FD8"/>
+      <stop offset="1" stop-color="#114A8A"/>
+    </linearGradient>
+    <radialGradient id="av08-face" cx=".38" cy=".32" r=".85">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#D9EEFB"/>
+    </radialGradient>
+    <linearGradient id="av08-steel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F0F8FF"/>
+      <stop offset="1" stop-color="#8FAECB"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#av08-clip)">
+    <rect width="256" height="256" fill="url(#av08-bg)"/>
+    <circle cx="128" cy="132" r="76" fill="#44C8F5" opacity=".16"/>
+    <circle cx="128" cy="132" r="102" fill="none" stroke="#7FDCFF" stroke-opacity=".18" stroke-width="2"/>
+    <circle cx="128" cy="132" r="114" fill="none" stroke="#7FDCFF" stroke-opacity=".09" stroke-width="2"/>
+    <g fill="#AEEBFF">
+      <circle cx="128" cy="28" r="3.5" opacity=".45"/>
+      <circle cx="206" cy="62" r="4" opacity=".30"/>
+      <circle cx="42" cy="78" r="5" opacity=".22"/>
+      <circle cx="38" cy="190" r="4" opacity=".25"/>
+      <circle cx="216" cy="186" r="5" opacity=".22"/>
+    </g>
+    <ellipse cx="128" cy="216" rx="56" ry="9" fill="#030E20" opacity=".50"/>
+    <g transform="rotate(-8 128 128)">
+      <rect x="176" y="72" width="22" height="12" rx="6" fill="#B9D4EC" transform="rotate(38 187 78)"/>
+      <rect x="116" y="38" width="24" height="24" rx="6" fill="url(#av08-steel)"/>
+      <rect x="110" y="28" width="36" height="14" rx="7" fill="#EAF4FF"/>
+      <circle cx="128" cy="134" r="78" fill="url(#av08-case)"/>
+      <circle cx="128" cy="134" r="78" fill="none" stroke="#7FD6F7" stroke-opacity=".5" stroke-width="3"/>
+      <circle cx="128" cy="134" r="68" fill="#0C3A70"/>
+      <circle cx="128" cy="134" r="62" fill="url(#av08-face)"/>
+      <g stroke="#2B6FA8" stroke-width="4" stroke-linecap="round">
+        <path d="M176 134H184M128 182V190M80 134H72M128 86V78"/>
+      </g>
+      <g stroke="#3A7FB5" stroke-width="3.2" stroke-linecap="round">
+        <path d="M169.6 158L176.5 162.2M152 175.6L156 182.5M104 175.6L100 182.5M86.4 158L79.5 162.2M86.4 110L79.5 105.8M104 92.4L100 85.5M152 92.4L156 85.5M169.6 110L176.5 105.8"/>
+      </g>
+      <path d="M128 134L167.8 111" fill="none" stroke="#1461A8" stroke-width="6" stroke-linecap="round"/>
+      <path d="M128 134L100.3 118" fill="none" stroke="#0E4E8E" stroke-width="8" stroke-linecap="round"/>
+      <path d="M128 134L143 174" fill="none" stroke="#16B8E8" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="128" cy="134" r="7" fill="#0E4E8E"/>
+      <circle cx="128" cy="134" r="3" fill="#37CBF2"/>
+      <path d="M98 108 C106 94 119 86 134 86" fill="none" stroke="#FFFFFF" stroke-opacity=".40" stroke-width="5" stroke-linecap="round"/>
+    </g>
+    <circle cx="128" cy="128" r="124" fill="none" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="3"/>
+  </g>
+</svg>

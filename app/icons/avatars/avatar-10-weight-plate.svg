@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="av10-title av10-desc">
+  <title id="av10-title">Weight plate</title>
+  <desc id="av10-desc">A sturdy gym weight plate with grip slots and a muted orange accent ring on a graphite background.</desc>
+  <defs>
+    <clipPath id="av10-clip"><circle cx="128" cy="128" r="128"/></clipPath>
+    <radialGradient id="av10-bg" cx=".36" cy=".3" r=".9">
+      <stop offset="0" stop-color="#566779"/>
+      <stop offset="1" stop-color="#1C2631"/>
+    </radialGradient>
+    <radialGradient id="av10-face" cx=".32" cy=".26" r=".9">
+      <stop offset="0" stop-color="#8B9BAD"/>
+      <stop offset=".55" stop-color="#566473"/>
+      <stop offset="1" stop-color="#2F3A46"/>
+    </radialGradient>
+  </defs>
+  <g clip-path="url(#av10-clip)">
+    <rect width="256" height="256" fill="url(#av10-bg)"/>
+    <circle cx="128" cy="128" r="112" fill="none" stroke="#93A6BA" stroke-opacity=".16" stroke-width="2"/>
+    <circle cx="128" cy="128" r="98" fill="none" stroke="#F08A4B" stroke-opacity=".26" stroke-width="3"/>
+    <path d="M196 190 A94 94 0 0 0 216 128" fill="none" stroke="#F08A4B" stroke-opacity=".45" stroke-width="5" stroke-linecap="round"/>
+    <g fill="#B4C3D3">
+      <circle cx="46" cy="70" r="4" opacity=".35"/>
+      <circle cx="210" cy="84" r="4" opacity=".30"/>
+      <circle cx="52" cy="196" r="3" opacity=".28"/>
+    </g>
+    <ellipse cx="132" cy="216" rx="74" ry="9" fill="#090E14" opacity=".52"/>
+    <g transform="rotate(-10 128 128)">
+      <circle cx="135" cy="135" r="82" fill="#0E141B"/>
+      <circle cx="128" cy="128" r="82" fill="url(#av10-face)"/>
+      <circle cx="128" cy="128" r="74" fill="none" stroke="#B8C8D9" stroke-opacity=".35" stroke-width="2.5"/>
+      <circle cx="128" cy="128" r="64" fill="#3F4B59"/>
+      <circle cx="128" cy="128" r="64" fill="none" stroke="#1E2730" stroke-width="2"/>
+      <circle cx="128" cy="128" r="57" fill="none" stroke="#F2955B" stroke-width="6"/>
+      <g fill="#151E26">
+        <rect x="115" y="83" width="26" height="12" rx="6"/>
+        <rect x="115" y="83" width="26" height="12" rx="6" transform="rotate(120 128 128)"/>
+        <rect x="115" y="83" width="26" height="12" rx="6" transform="rotate(240 128 128)"/>
+      </g>
+      <g fill="none" stroke="#0A1016" stroke-width="2">
+        <rect x="115" y="84" width="26" height="12" rx="6"/>
+        <rect x="115" y="84" width="26" height="12" rx="6" transform="rotate(120 128 128)"/>
+        <rect x="115" y="84" width="26" height="12" rx="6" transform="rotate(240 128 128)"/>
+      </g>
+      <circle cx="128" cy="128" r="18" fill="#0F161D"/>
+      <circle cx="128" cy="128" r="18" fill="none" stroke="#0A1016" stroke-width="4"/>
+      <path d="M114 120 A16 16 0 0 1 124 112" fill="none" stroke="#6E8398" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/>
+      <path d="M60 104 A74 74 0 0 1 114 54" fill="none" stroke="#DCE7F3" stroke-opacity=".42" stroke-width="5" stroke-linecap="round"/>
+      <path d="M100 56 A78 78 0 0 1 128 50" fill="none" stroke="#F2955B" stroke-opacity=".60" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <circle cx="128" cy="128" r="124" fill="none" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="3"/>
+  </g>
+</svg>

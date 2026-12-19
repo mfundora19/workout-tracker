@@ -11,20 +11,30 @@ no dependencies, offline-first. Private file rules live in `AGENTS.md`.
    `<html lang>` pre-paint. One CSS link: `app/css/app.css?v=N`. Then blocking
    classic scripts: i18n engine + `en/` and `es/` dictionaries + catalog,
    domain/UI modules, `pwa.js` before `app.js`; `app.js` calls `boot()`.
-2. `app/js/app.js` → `boot()` (line ~136): `Focus.Store.init()` →
-   restore and apply `Focus.I18n` language (persist handler + `onChange`
-   refresh hook) → `seedIfNeeded()` → `initTheme/initNav/initYearControl/
-   initQuickAdd/initGlobalDelegation` → `showView(dashboard)` → reminder timer
-   → `Focus.Pwa.init()` (non-blocking SW registration; skipped on `file://`) →
-   onboarding `setTimeout(600)`. Storage-blocked tabs get a notice, not a hang.
+2. `app/js/app.js` → `boot()` (line ~136): `Focus.Store.init()` → if
+   `needsProfileSetup` (`"new"` or `"migration"`), init i18n with
+   `setupLanguage` and show `Focus.UI.openProfileSetup()` before any view or
+   tour, then stop (finish reloads the app) → restore and apply `Focus.I18n`
+   language (persist handler + `onChange` refresh hook) → `seedIfNeeded()` →
+   `initProfilesUI/renderProfileSwitcher`, `initTheme/initNav/initYearControl/
+   initQuickAdd/initGlobalDelegation` → `showView(lastView || dashboard)` →
+   reminder timer → `Focus.Pwa.init()` (non-blocking SW registration; skipped
+   on `file://`) → onboarding `setTimeout(600)`. Storage-blocked tabs get a
+   notice, not a hang. Multi-profile architecture (schema v4, migration,
+   isolation, switcher, deletion, backups and rules) lives in
+   `app/docs/PROFILES.md`.
    Offline/PWA architecture, cache rules and update lifecycle live in
    `app/docs/PWA-OFFLINE.md`; `sw.js` at the repo root owns the app-shell cache.
-3. `Focus.Store.init()` (`store.js`): `openDB()` (v3, `focus-tracker`), then one
-   parallel `Promise.all` of `getAll(workouts, measurements, rests)` +
-   `loadSettings()` + `loadMwRecords()`. Then the one-time My Workouts starter
-   package (71 exercises, 9 groups, default Workouts plan), guarded by
-   `settings.myWorkoutsStarterSeeded`, plus idempotent normalize/migrate
-   (writes only when something actually changed). `deleteAllMwConfiguration()`
+3. `Focus.Store.init()` (`store.js`): `openDB()` (v4, `focus-tracker`), load
+   `profiles` + `appmeta`; with no profile and legacy data →
+   `needsProfileSetup = "migration"`, no profile and no legacy data → `"new"`
+   (returns before loading profile data). Otherwise `_loadProfileData()` reads
+   only the active profile: one parallel `getAll` of `workouts`,
+   `measurements`, `rests_p` + profile settings + profile-prefixed
+   `mw:<profileId>:*` keys, filtered by `profileId`. Then the one-time My
+   Workouts starter package (71 exercises, 9 groups, default Workouts plan),
+   guarded by the profile's `settings.myWorkoutsStarterSeeded`, plus idempotent
+   normalize/migrate (writes only when something actually changed). `deleteAllMwConfiguration()`
    and `resetAll({ deleteMyWorkouts })` keep that marker set so deleted
    starter content never returns. No loading screen exists;
    the shell shows once the first render runs.
@@ -34,6 +44,8 @@ no dependencies, offline-first. Private file rules live in `AGENTS.md`.
 | Owner | File |
 |---|---|
 | `Store` | `app/js/store.js` (only file touching IndexedDB) |
+| `Profiles` | `app/js/profiles.js` (profile business rules, limit 5, delete word) |
+| `Avatars` | `app/js/avatars.js` (avatar registry: 10 stable ids, local SVG paths in `app/icons/avatars/`, label keys, legacy aliases, safe display fallback) |
 | `App` | `app/js/app.js` (boot, nav, delegation, year, quick-add) |
 | `UI` (+`state`) | `app/js/ui.js`, `app/js/ui/core.js`, `shared/*`, `views/*` |
 | `Stats`, `Insights` | `app/js/stats.js`, `insightsEngine.js` |
@@ -61,16 +73,22 @@ Heavy vendor libs (`app/lib/xlsx*`, `app/vendor/pdfmake/0.3.16/*`, `seed-data.js
   `notify()`. `setSetting/setSettings` do NOT notify (discrete UI refresh).
 - `onChange(cb)` has ONE consumer: `boot()` → `renderCurrent()`, deferred
   while a modal is open. Do not add render loops.
-- Schema v3: `workouts{id}`, `measurements{id}`, `settings{k}`,
-  `rests{date}`. MW planning data = per-record keys in `settings`
-  (`mw:ex|gr|pl|ov:<id>`), never training records. Date/type indexes exist
-  but reads are `getAll` + in-memory filter — do not add indexes or bump the
-  version without a data-safe migration.
+- Schema v4: `profiles{id}` (holds profile `settings`), `appmeta{k}`
+  (`activeProfileId`, `legacyMigrated`), `workouts{id}` + `profileId` index,
+  `measurements{id}` + `profileId` index, `rests_p{key = profileId|date}` +
+  `profileId` index, `settings{k}` (legacy `app` record kept as migration
+  source + per-profile MW keys `mw:<profileId>:<code>:<id>`), and the legacy
+  `rests{date}` store kept frozen as migration source. MW planning data is
+  never training records. Reads are `getAll` + in-memory filter on the active
+  profile's slice — do not add stores/indexes or bump the version without a
+  data-safe migration. See `app/docs/PROFILES.md`.
 
 ## Rendering and events
 
-- `showView(name)` toggles sections, sets localized titles, calls
-  `renderCurrent()`. `I18n.onChange` re-renders the current view/modal in place
+- `showView(name)` toggles sections, saves the profile's `lastView` (valid
+  regular views only), sets localized titles, calls `renderCurrent()`.
+  `App.refreshAfterProfileChange()` applies the new profile's preferences and
+  restores its `lastView` (fallback `dashboard`) after a switch/delete. `I18n.onChange` re-renders the current view/modal in place
   and restores unsaved form input; it does not change units or calculations.
 - All application-owned UI strings come from dictionaries; never add
   hardcoded user-facing text. Built-in content uses `Focus.I18n.catalog`;

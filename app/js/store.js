@@ -19,10 +19,11 @@
   }
 
   const DB_NAME = "focus-tracker";
-  // Schema stays at v3. My Workouts planning data lives inside the existing
-  // `settings` store under its own key, so no database upgrade is needed and
-  // an older tab holding the database can never block startup.
-  const DB_VERSION = 3;
+  // v4: multi-profile. Adds `profiles` (profile entity + its settings),
+  // `appmeta` (active profile, migration markers) and `rests_p` (profile-owned
+  // rest days keyed by "profileId|date"). The legacy `rests` store stays
+  // untouched as a migration source. Workouts/measurements carry profileId.
+  const DB_VERSION = 4;
 
   /* Curated color-theme ids (mirrors Focus.UI.COLOR_THEMES). */
   const CTHEMES = ["ember", "focus-classic", "monokai", "pulse", "forest", "cyan"];
@@ -37,7 +38,11 @@
     mwGroups: [],            // [{ id, name, description, muscles[], difficulty, items: [{refId, exerciseId, order, sets, mode, reps, durationSec, weight, weightUnit, notes}], archived, createdAt, updatedAt }]
     mwPlans: [],             // [{ id, name, description, difficulty, days: [7 x {rest, notes, items: [{itemId, kind, refId, order, config, instance}]}], createdAt, updatedAt }]
     mwOverrides: [],         // [{ id, planId, weekId, dayIndex, op, payload, target, createdAt, updatedAt }]
-    settings: {},          // plain object persisted under key 'app'
+    settings: {},          // active profile settings (persisted in its profile record)
+    profiles: [],          // [{ id, name, avatar, createdAt, updatedAt, settings }]
+    activeProfileId: null,
+    needsProfileSetup: false, // false | "new" | "migration"
+    setupLanguage: "en",
     ready: false
   };
   let onChangeCb = null;
@@ -87,6 +92,7 @@
     const t = nowIso();
     return {
       id: data.id || uid(),
+      profileId: data.profileId || state.activeProfileId || null,
       date: data.date,
       type: normalizeTypes(data.type) || "Other",
       duration: data.duration == null || data.duration === "" ? null : Math.max(0, Number(data.duration)),
@@ -101,6 +107,7 @@
     const t = nowIso();
     return {
       id: data.id || uid(),
+      profileId: data.profileId || state.activeProfileId || null,
       date: data.date,
       type: (data.type || "Weight").trim() || "Weight",
       value: Number(data.value),
@@ -113,7 +120,10 @@
 
   function makeRest(data) {
     const t = nowIso();
+    const pid = data.profileId || state.activeProfileId || null;
     return {
+      key: data.key || ((pid || "") + "|" + data.date),
+      profileId: pid,
       date: data.date,
       notes: data.notes != null ? String(data.notes).slice(0, 500) : "",
       createdAt: data.createdAt || t,
@@ -160,35 +170,64 @@
     }
   }
 
+  /** Stores every build at DB_VERSION (or higher) must contain. Older preview
+   *  builds used schema v4 with a different store set; when they are opened
+   *  the missing stores are created by a safe repair upgrade. */
+  const REQUIRED_STORES = ["workouts", "measurements", "settings", "rests", "rests_p", "profiles", "appmeta"];
+  function missingStores(d) {
+    return REQUIRED_STORES.filter((name) => !d.objectStoreNames.contains(name));
+  }
+
   function openDB() {
     return new Promise((resolve, reject) => {
       if (typeof indexedDB === "undefined") {
         reject(new Error(tr("domain1.store.indexedDbUnavailable", null, "Browser storage (IndexedDB) is not available in this browser. Focus cannot save data here.")));
         return;
       }
-      const openRequest = (version) => {
+      const openRequest = (version, allowRepair) => {
         let req;
         try {
           req = version == null ? indexedDB.open(DB_NAME) : indexedDB.open(DB_NAME, version);
         } catch (e) { reject(storageError(e)); return; }
         req.onupgradeneeded = (e) => {
           const d = e.target.result;
+          const t = e.target.transaction;
+          const ensureIndex = (name, idx, keyPath) => {
+            try {
+              const s = t.objectStore(name);
+              if (s && !s.indexNames.contains(idx)) s.createIndex(idx, keyPath);
+            } catch (err) { /* store not available in this transaction */ }
+          };
           if (!d.objectStoreNames.contains("workouts")) {
             const s = d.createObjectStore("workouts", { keyPath: "id" });
             s.createIndex("date", "date");
             s.createIndex("type", "type");
           }
+          ensureIndex("workouts", "profileId", "profileId");
           if (!d.objectStoreNames.contains("measurements")) {
             const s = d.createObjectStore("measurements", { keyPath: "id" });
             s.createIndex("date", "date");
             s.createIndex("type", "type");
           }
+          ensureIndex("measurements", "profileId", "profileId");
           if (!d.objectStoreNames.contains("settings")) {
             d.createObjectStore("settings", { keyPath: "k" });
           }
           // v3: one canonical Rest Day per local calendar date (keyPath date).
+          // Kept untouched as the legacy migration source; new writes go to rests_p.
           if (!d.objectStoreNames.contains("rests")) {
             d.createObjectStore("rests", { keyPath: "date" });
+          }
+          // v4: profile-owned rest days keyed by "profileId|date".
+          if (!d.objectStoreNames.contains("rests_p")) {
+            const s = d.createObjectStore("rests_p", { keyPath: "key" });
+            s.createIndex("profileId", "profileId");
+          }
+          if (!d.objectStoreNames.contains("profiles")) {
+            d.createObjectStore("profiles", { keyPath: "id" });
+          }
+          if (!d.objectStoreNames.contains("appmeta")) {
+            d.createObjectStore("appmeta", { keyPath: "k" });
           }
         };
         // An open request can wait (blocked) only when an older tab holds a
@@ -199,6 +238,25 @@
         };
         req.onsuccess = () => {
           db = req.result;
+          const missing = missingStores(db);
+          if (missing.length && allowRepair) {
+            // Older preview builds used schema v4 with different stores.
+            // Upgrade to the next version so onupgradeneeded creates the
+            // missing stores/indexes; existing data and preview stores stay.
+            const nextVersion = db.version + 1;
+            try { db.close(); } catch (e) { /* already closed */ }
+            db = null;
+            openRequest(nextVersion, false);
+            return;
+          }
+          if (missing.length) {
+            try { db.close(); } catch (e) { /* already closed */ }
+            db = null;
+            const err = new Error(tr("domain1.store.storageUnavailable", null, "Browser storage is unavailable right now. Close other Focus tabs and try again. Your saved data was not changed."));
+            err.name = "InvalidStateError";
+            reject(err);
+            return;
+          }
           // If a newer build ever opens a higher version, release this
           // connection cleanly so it never blocks that build.
           db.onversionchange = () => {
@@ -214,13 +272,13 @@
           // failing: the base stores are the same and planning data is read
           // from the settings key (plus a one-time import of legacy stores).
           if (version === DB_VERSION && err && err.name === "VersionError") {
-            openRequest(null);
+            openRequest(null, true);
             return;
           }
           reject(storageError(err));
         };
       };
-      openRequest(DB_VERSION);
+      openRequest(DB_VERSION, true);
     });
   }
 
@@ -289,17 +347,18 @@
     };
   }
 
-  function loadSettings() {
+  /** Legacy single-user settings record ({ k: "app" }). Read only by the
+   *  migration; after migration every profile owns its own settings. */
+  function loadLegacySettings() {
     return new Promise((resolve, reject) => {
       const r = tx("settings", "readonly").get("app");
-      r.onsuccess = () => resolve(r.result ? r.result.value : {});
+      r.onsuccess = () => resolve(r.result ? r.result.value : null);
       r.onerror = () => reject(storageError(r.error));
     });
   }
 
-  function saveSettings() {
-    cachePrefs();
-    return put("settings", { k: "app", value: state.settings });
+  function activeProfile() {
+    return state.profiles.find((p) => p.id === state.activeProfileId) || null;
   }
 
   /* Mirror appearance prefs to localStorage so the pre-paint snippet in
@@ -317,34 +376,55 @@
     } catch (e) { /* storage unavailable: boot-time initTheme still applies */ }
   }
 
+  /** Save the active profile's settings inside its own profile record. */
+  function saveSettings() {
+    cachePrefs();
+    const p = activeProfile();
+    if (!p) return Promise.resolve();
+    p.settings = state.settings;
+    return put("profiles", p);
+  }
+
   /* My Workouts planning data lives in the existing settings store, one
-   * record per key ("mw:ex:<id>", "mw:gr:<id>", "mw:pl:<id>", "mw:ov:<id>").
-   * No schema change, no upgrade, and never touches training records. One
-   * record per key means two tabs editing different records never overwrite
-   * each other. */
+   * record per key. Keys are profile-owned: "mw:<profileId>:<code>:<id>".
+   * Legacy keys ("mw:<code>:<id>") are relocated to the first profile by the
+   * migration pass and are never shown to a profile directly. */
   const MW_PREFIX = "mw:";
   const MW_CODES = { exercises: "ex", groups: "gr", plans: "pl", overrides: "ov" };
   const MW_KIND_BY_CODE = { ex: "exercises", gr: "groups", pl: "plans", ov: "overrides" };
+  const MW_CODE_SET = new Set(["ex", "gr", "pl", "ov"]);
 
-  function mwKey(code, id) { return MW_PREFIX + code + ":" + id; }
+  function mwKey(code, id, pid) {
+    const owner = pid || state.activeProfileId || "none";
+    return MW_PREFIX + owner + ":" + code + ":" + id;
+  }
 
-  /** Read every planning record plus the old single-payload key, if present. */
-  function loadMwRecords() {
+  function parseMwKey(k) {
+    if (typeof k !== "string" || k.indexOf(MW_PREFIX) !== 0) return null;
+    const parts = k.slice(MW_PREFIX.length).split(":");
+    if (parts.length === 2 && MW_CODE_SET.has(parts[0])) {
+      return { legacy: true, code: parts[0], id: parts[1], profileId: null };
+    }
+    if (parts.length >= 3 && MW_CODE_SET.has(parts[1])) {
+      return { legacy: false, profileId: parts[0], code: parts[1], id: parts.slice(2).join(":") };
+    }
+    return null;
+  }
+
+  /** Read the active profile's planning records. */
+  function loadMwRecords(pid) {
+    const owner = pid || state.activeProfileId;
     return new Promise((resolve, reject) => {
       const r = tx("settings", "readonly").getAll();
       r.onsuccess = () => {
-        const out = { exercises: [], groups: [], plans: [], overrides: [], legacyPayload: null, hasRecords: false };
+        const out = { exercises: [], groups: [], plans: [], overrides: [] };
         for (const rec of r.result || []) {
           if (!rec || typeof rec.k !== "string") continue;
-          if (rec.k === "myworkouts") { out.legacyPayload = rec.value; continue; }
-          if (rec.k.indexOf(MW_PREFIX) !== 0) continue;
-          const rest = rec.k.slice(MW_PREFIX.length);
-          const i = rest.indexOf(":");
-          if (i < 0) continue;
-          const kind = MW_KIND_BY_CODE[rest.slice(0, i)];
-          if (!kind) continue;
-          out[kind].push(rec.value);
-          out.hasRecords = true;
+          const info = parseMwKey(rec.k);
+          if (!info || info.legacy || info.profileId !== owner) continue;
+          const kind = MW_KIND_BY_CODE[info.code];
+          if (!kind || !rec.value || typeof rec.value !== "object") continue;
+          out[kind].push(Object.assign({}, rec.value, { profileId: owner }));
         }
         resolve(out);
       };
@@ -353,7 +433,8 @@
   }
 
   function saveMwRecord(code, record) {
-    return put("settings", { k: mwKey(code, record.id), value: record });
+    const value = Object.assign({}, record, { profileId: state.activeProfileId || null });
+    return put("settings", { k: mwKey(code, record.id), value });
   }
 
   function deleteMwRecord(code, id) {
@@ -362,10 +443,11 @@
 
   function saveMwRecords(code, records) {
     if (!records.length) return Promise.resolve();
+    const pid = state.activeProfileId || null;
     return new Promise((resolve, reject) => {
       const t = dbTransaction("settings", "readwrite");
       const os = t.objectStore("settings");
-      records.forEach((rec) => os.put({ k: mwKey(code, rec.id), value: rec }));
+      records.forEach((rec) => os.put({ k: mwKey(code, rec.id), value: Object.assign({}, rec, { profileId: pid }) }));
       t.oncomplete = () => resolve();
       t.onerror = () => reject(storageError(t.error));
       t.onabort = () => reject(storageError(t.error || new Error(tr("domain1.store.transactionAborted", null, "Storage transaction was aborted. Your saved data was not changed."))));
@@ -384,21 +466,124 @@
     });
   }
 
-  /** Remove every planning record (used by resetAll). */
-  function deleteAllMwRecords() {
+  /** Remove every planning record of one profile (default: active profile).
+   *  Legacy keys are never touched here; migration relocates them. */
+  function deleteAllMwRecords(pid) {
+    const owner = pid || state.activeProfileId || null;
     return new Promise((resolve, reject) => {
       const t = dbTransaction("settings", "readwrite");
       const os = t.objectStore("settings");
       const r = os.getAllKeys();
       r.onsuccess = () => {
         (r.result || []).forEach((k) => {
-          if (typeof k === "string" && (k.indexOf(MW_PREFIX) === 0 || k === "myworkouts")) os.delete(k);
+          const info = parseMwKey(k);
+          if (info && !info.legacy && info.profileId === owner) os.delete(k);
         });
       };
       t.oncomplete = () => resolve();
       t.onerror = () => reject(storageError(t.error));
       t.onabort = () => reject(storageError(t.error || new Error(tr("domain1.store.transactionAborted", null, "Storage transaction was aborted. Your saved data was not changed."))));
     });
+  }
+
+  /* ---------------- profiles, app metadata and legacy migration ---------------- */
+
+  function loadMeta() {
+    return new Promise((resolve, reject) => {
+      const r = tx("appmeta", "readonly").getAll();
+      r.onsuccess = () => {
+        const out = {};
+        (r.result || []).forEach((rec) => { if (rec && typeof rec.k === "string") out[rec.k] = rec.value; });
+        resolve(out);
+      };
+      r.onerror = () => reject(storageError(r.error));
+    });
+  }
+
+  function saveMeta(key, value) {
+    return put("appmeta", { k: key, value });
+  }
+
+  function getOne(store, id) {
+    return new Promise((resolve, reject) => {
+      const r = tx(store, "readonly").get(id);
+      r.onsuccess = () => resolve(r.result || null);
+      r.onerror = () => reject(storageError(r.error));
+    });
+  }
+
+  function txDone(t) {
+    return new Promise((resolve, reject) => {
+      t.oncomplete = () => resolve();
+      t.onerror = () => reject(storageError(t.error));
+      t.onabort = () => reject(storageError(t.error || new Error(tr("domain1.store.transactionAborted", null, "Storage transaction was aborted. Your saved data was not changed."))));
+    });
+  }
+
+  /** True when a pre-profile installation has personal data or settings that
+   *  must be migrated into the first profile. */
+  async function detectLegacyData() {
+    const [w, m, legacySettings, legacyRests, settingsAll] = await Promise.all([
+      getAll("workouts").catch(() => []),
+      getAll("measurements").catch(() => []),
+      loadLegacySettings().catch(() => null),
+      getAll("rests").catch(() => []),
+      getAll("settings").catch(() => [])
+    ]);
+    const hasRecords = (w || []).length > 0 || (m || []).length > 0 || (legacyRests || []).length > 0;
+    const hasMw = (settingsAll || []).some((rec) => {
+      if (!rec || typeof rec.k !== "string") return false;
+      return rec.k === "myworkouts" || !!parseMwKey(rec.k);
+    });
+    const hasSettings = !!(legacySettings && typeof legacySettings === "object" && Object.keys(legacySettings).length);
+    return { hasLegacy: hasRecords || hasMw || hasSettings, legacySettings };
+  }
+
+  /** Relocate pre-profile data to the first profile. Idempotent: records that
+   *  already belong to a profile are never changed, and original legacy stores
+   *  stay intact as a recoverable copy. */
+  async function migrateLegacyToProfile(pid) {
+    const t = dbTransaction(["workouts", "measurements", "rests", "rests_p", "settings"], "readwrite");
+    const done = txDone(t);
+    const wo = t.objectStore("workouts");
+    const mo = t.objectStore("measurements");
+    const rl = t.objectStore("rests");
+    const rp = t.objectStore("rests_p");
+    const st = t.objectStore("settings");
+    const own = (rec) => { rec.profileId = pid; return rec; };
+    const reqW = wo.getAll();
+    reqW.onsuccess = () => (reqW.result || []).forEach((rec) => { if (rec && !rec.profileId) wo.put(own(rec)); });
+    const reqM = mo.getAll();
+    reqM.onsuccess = () => (reqM.result || []).forEach((rec) => { if (rec && !rec.profileId) mo.put(own(rec)); });
+    const reqR = rl.getAll();
+    reqR.onsuccess = () => (reqR.result || []).forEach((rec) => {
+      if (!rec || typeof rec.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(rec.date)) return;
+      rp.put({
+        key: pid + "|" + rec.date, profileId: pid, date: rec.date,
+        notes: rec.notes != null ? String(rec.notes).slice(0, 500) : "",
+        createdAt: rec.createdAt || nowIso(), updatedAt: rec.updatedAt || nowIso()
+      });
+    });
+    const reqS = st.getAll();
+    reqS.onsuccess = () => (reqS.result || []).forEach((rec) => {
+      if (!rec || typeof rec.k !== "string") return;
+      const info = parseMwKey(rec.k);
+      if (info && info.legacy) {
+        if (rec.value && typeof rec.value === "object" && typeof rec.value.id === "string" && rec.value.id) {
+          st.put({ k: mwKey(info.code, rec.value.id, pid), value: Object.assign({}, rec.value, { profileId: pid }) });
+          st.delete(rec.k);
+        }
+      } else if (rec.k === "myworkouts" && rec.value && typeof rec.value === "object") {
+        const P = rec.value;
+        [["ex", P.exercises], ["gr", P.groups], ["pl", P.plans], ["ov", P.overrides]].forEach(([code, list]) => {
+          (Array.isArray(list) ? list : []).forEach((r) => {
+            if (r && typeof r.id === "string" && r.id) st.put({ k: mwKey(code, r.id, pid), value: Object.assign({}, r, { profileId: pid }) });
+          });
+        });
+        st.delete("myworkouts");
+      }
+    });
+    await done;
   }
 
   /* ---------------- weekly goal / recovery link ---------------- */
@@ -450,22 +635,67 @@
     get mwOverrides() { return state.mwOverrides; },
     get settings() { return state.settings; },
     get ready() { return state.ready; },
+    get profiles() { return state.profiles; },
+    get activeProfileId() { return state.activeProfileId; },
+    get needsProfileSetup() { return state.needsProfileSetup; },
+    get setupLanguage() { return state.setupLanguage; },
 
-    /** Boot: open DB, load everything into memory. */
+    /** Boot: open DB, load profiles and the active profile's data. When no
+     *  profile exists yet the app asks for profile setup before any view. */
     async init() {
       await openDB();
-      // Independent readonly reads run in parallel: fewer serialized round-trips on every boot.
-      const [w, m, s, restsResult, mwResult] = await Promise.all([
+      state.ready = false;
+      state.needsProfileSetup = false;
+      const [profiles, meta, legacy] = await Promise.all([
+        getAll("profiles").catch(() => []),
+        loadMeta().catch(() => ({})),
+        detectLegacyData().catch(() => ({ hasLegacy: false, legacySettings: null }))
+      ]);
+      state.profiles = (profiles || [])
+        .filter((p) => p && typeof p.id === "string" && p.id)
+        .sort((a, b) => String(a.createdAt || "") < String(b.createdAt || "") ? -1 : 1);
+      const ls = legacy && legacy.legacySettings;
+      if (!state.profiles.length) {
+        state.activeProfileId = null;
+        state.needsProfileSetup = legacy && legacy.hasLegacy ? "migration" : "new";
+        state.setupLanguage = ls && ls.language === "es" ? "es" : "en";
+        state.workouts = []; state.measurements = []; state.rests = [];
+        state.mwExercises = []; state.mwGroups = []; state.mwPlans = []; state.mwOverrides = [];
+        state.settings = defaultSettings();
+        return state.needsProfileSetup;
+      }
+      const first = state.profiles[0];
+      // Recover an interrupted migration: any pre-profile record still without
+      // an owner belongs to the first profile. Idempotent.
+      if (!meta || meta.legacyMigrated !== first.id) {
+        try { await migrateLegacyToProfile(first.id); await saveMeta("legacyMigrated", first.id); } catch (e) { /* retried next boot */ }
+      }
+      state.activeProfileId = (meta && typeof meta.activeProfileId === "string" && state.profiles.some((p) => p.id === meta.activeProfileId))
+        ? meta.activeProfileId : first.id;
+      await this._loadProfileData();
+      return true;
+    },
+
+    /** Load only the active profile's personal data and settings into memory.
+     *  Every read method and calculation works on this isolated slice. */
+    async _loadProfileData() {
+      const pid = state.activeProfileId;
+      const prof = activeProfile();
+      if (!prof) throw new Error("No active profile");
+      const [allW, allM, allR, mwResult] = await Promise.all([
         getAll("workouts"),
         getAll("measurements"),
-        loadSettings(),
-        getAll("rests").catch(() => []), /* pre-v3 database: store created on upgrade */
-        loadMwRecords().catch(() => null),
+        getAll("rests_p").catch(() => []),
+        loadMwRecords(pid).catch(() => null),
       ]);
-      const rests = restsResult;
+      const w = allW.filter((r) => r && r.profileId === pid);
+      const m = allM.filter((r) => r && r.profileId === pid);
+      const restsResult = allR.filter((r) => r && r.profileId === pid && typeof r.date === "string");
+      const mwData = mwResult || { exercises: [], groups: [], plans: [], overrides: [] };
+      const s = (prof && prof.settings && typeof prof.settings === "object") ? prof.settings : {};
       state.workouts = w.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
       state.measurements = m.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
-      state.rests = (rests || []).filter((r) => r && typeof r.date === "string").sort((a, b) => a.date < b.date ? -1 : 1);
+      state.rests = restsResult.sort((a, b) => a.date < b.date ? -1 : 1);
       const defaults = defaultSettings();
       state.settings = Object.assign({}, defaults, s);
       // Color theme: retired Blaze/Custom ids migrate to Cyan. Installs with
@@ -481,43 +711,13 @@
       state.settings.goals = Object.assign({}, defaults.goals, s.goals || {});
       state.settings.dayNotes = sanitizeDayNotes(state.settings.dayNotes);
       if (typeof state.settings.myWorkoutsDefaultPlanId !== "string") state.settings.myWorkoutsDefaultPlanId = null;
-      // ----- My Workouts (idempotent): load + sanitize planning data -----
-      // Current builds store one record per key. Older builds used a single
-      // "myworkouts" payload or mw_* stores: import those once, then keep the
-      // per-record form so concurrent tabs cannot overwrite each other.
-      const mwData = mwResult;
-      let mwE = [], mwG = [], mwP = [], mwO = [];
-      let mwMigrated = false;
-      if (mwData && mwData.hasRecords) {
-        mwE = mwData.exercises; mwG = mwData.groups; mwP = mwData.plans; mwO = mwData.overrides;
-      } else if (mwData && mwData.legacyPayload && typeof mwData.legacyPayload === "object") {
-        const P = mwData.legacyPayload;
-        mwE = P.exercises; mwG = P.groups; mwP = P.plans; mwO = P.overrides;
-        mwMigrated = true;
-      } else {
-        [mwE, mwG, mwP, mwO] = await Promise.all([
-          getAll("mw_exercises").catch(() => []),
-          getAll("mw_groups").catch(() => []),
-          getAll("mw_plans").catch(() => []),
-          getAll("mw_overrides").catch(() => []),
-        ]);
-        if (mwE.length || mwG.length || mwP.length || mwO.length) mwMigrated = true;
-      }
-      state.mwExercises = sanitizeMwExercises(mwE);
-      state.mwGroups = sanitizeMwGroups(mwG);
-      state.mwPlans = sanitizeMwPlans(mwP);
-      state.mwOverrides = sanitizeMwOverrides(mwO);
-      // ----- My Workouts starter package (one-time; never returns after delete) -----
+      // ----- My Workouts planning data (already filtered to the active profile) -----
+      state.mwExercises = sanitizeMwExercises(mwData.exercises);
+      state.mwGroups = sanitizeMwGroups(mwData.groups);
+      state.mwPlans = sanitizeMwPlans(mwData.plans);
+      state.mwOverrides = sanitizeMwOverrides(mwData.overrides);
+      // ----- My Workouts starter package (one-time per profile) -----
       try { await this.seedMyWorkoutsStarter(); } catch (e) { /* best-effort */ }
-      if (mwMigrated) {
-        try {
-          await saveMwRecords("ex", state.mwExercises);
-          await saveMwRecords("gr", state.mwGroups);
-          await saveMwRecords("pl", state.mwPlans);
-          await saveMwRecords("ov", state.mwOverrides);
-          await del("settings", "myworkouts");
-        } catch (e) { /* keep imported data in memory */ }
-      }
 
       // ----- Weekly Recovery activation (v3, idempotent) -----
       // The recovery system begins the first time the app boots after this
@@ -563,11 +763,11 @@
       for (const r of state.rests) {
         if (!r || !/^\d{4}-\d{2}-\d{2}$/.test(r.date) || rSeen.has(r.date)) continue;
         rSeen.add(r.date);
-        cleanRests.push({ date: r.date, notes: r.notes != null ? String(r.notes).slice(0, 500) : "", createdAt: r.createdAt || nowIso(), updatedAt: r.updatedAt || nowIso() });
+        cleanRests.push({ key: r.key || (pid + "|" + r.date), profileId: pid, date: r.date, notes: r.notes != null ? String(r.notes).slice(0, 500) : "", createdAt: r.createdAt || nowIso(), updatedAt: r.updatedAt || nowIso() });
       }
       if (cleanRests.length !== state.rests.length) {
         state.rests = cleanRests;
-        try { await bulkPut("rests", state.rests); } catch (e) { /* read-only context */ }
+        try { await bulkPut("rests_p", state.rests); } catch (e) { /* read-only context */ }
         recoveryTouched = true;
       }
 
@@ -623,7 +823,7 @@
       }
       // Full-history scan only when this boot changed data; a clean boot
       // needs no scan (the integrity pass above already normalized).
-      if (touched || recoveryTouched || mwMigrated) {
+      if (touched || recoveryTouched) {
         const diag = this.diagnostics();
         if (!diag.healthy || diag.nearDuplicates) {
           console.info("[Focus] data integrity check", diag);
@@ -659,6 +859,87 @@
       };
     },
 
+    /* ----- profiles (centralized ownership) ----- */
+    getActiveProfile() { const p = activeProfile(); return p ? Object.assign({}, p) : null; },
+    async getLegacySettings() {
+      try { return (await loadLegacySettings()) || {}; } catch (e) { return {}; }
+    },
+    /** Create the first profile and migrate any legacy single-user data. */
+    async installFirstProfile(profile) {
+      if (state.profiles.length) return { ok: false, code: "ALREADY_EXISTS" };
+      if (!profile || typeof profile.id !== "string" || !profile.id) return { ok: false, code: "INVALID" };
+      const t = dbTransaction(["profiles", "appmeta"], "readwrite");
+      t.objectStore("profiles").put(profile);
+      t.objectStore("appmeta").put({ k: "activeProfileId", value: profile.id });
+      await txDone(t);
+      try {
+        await migrateLegacyToProfile(profile.id);
+        await saveMeta("legacyMigrated", profile.id);
+      } catch (e) { /* recovery pass retries on next boot */ }
+      state.profiles = state.profiles.concat([profile]).sort((a, b) => String(a.createdAt || "") < String(b.createdAt || "") ? -1 : 1);
+      state.activeProfileId = profile.id;
+      state.needsProfileSetup = false;
+      await this._loadProfileData();
+      state.ready = true;
+      return { ok: true, profile };
+    },
+    async addProfile(profile) {
+      if (!profile || typeof profile.id !== "string" || !profile.id) return { ok: false, code: "INVALID" };
+      await put("profiles", profile);
+      state.profiles = state.profiles.concat([profile]).sort((a, b) => String(a.createdAt || "") < String(b.createdAt || "") ? -1 : 1);
+      return { ok: true, profile };
+    },
+    async updateProfileRecord(profile) {
+      if (!profile || typeof profile.id !== "string") return { ok: false, code: "INVALID" };
+      await put("profiles", profile);
+      state.profiles = state.profiles.map((p) => p.id === profile.id ? profile : p);
+      return { ok: true, profile };
+    },
+    /** Switch the active profile: persist the current one, then load the
+     *  target profile's records and settings. */
+    async activateProfile(profileId) {
+      if (!state.profiles.some((p) => p.id === profileId)) return { ok: false, code: "NOT_FOUND" };
+      if (profileId === state.activeProfileId && state.ready) return { ok: true, unchanged: true };
+      if (state.activeProfileId && activeProfile()) {
+        try { await saveSettings(); } catch (e) { /* keep going */ }
+      }
+      state.activeProfileId = profileId;
+      await saveMeta("activeProfileId", profileId);
+      state.ready = false;
+      await this._loadProfileData();
+      state.ready = true;
+      return { ok: true };
+    },
+    /** Delete one profile and every record owned by it in a single
+     *  transaction. Never touches another profile's data. */
+    async purgeProfile(profileId) {
+      const t = dbTransaction(["profiles", "workouts", "measurements", "rests_p", "settings", "appmeta"], "readwrite");
+      const done = txDone(t);
+      t.objectStore("profiles").delete(profileId);
+      const wp = t.objectStore("workouts");
+      const mp = t.objectStore("measurements");
+      const rp = t.objectStore("rests_p");
+      wp.getAll().onsuccess = (ev) => (ev.target.result || []).forEach((r) => { if (r && r.profileId === profileId) wp.delete(r.id); });
+      mp.getAll().onsuccess = (ev) => (ev.target.result || []).forEach((r) => { if (r && r.profileId === profileId) mp.delete(r.id); });
+      rp.getAll().onsuccess = (ev) => (ev.target.result || []).forEach((r) => { if (r && r.profileId === profileId) rp.delete(r.key); });
+      const st = t.objectStore("settings");
+      st.getAllKeys().onsuccess = (ev) => (ev.target.result || []).forEach((k) => {
+        const info = parseMwKey(k);
+        if (info && !info.legacy && info.profileId === profileId) st.delete(k);
+      });
+      if (state.activeProfileId === profileId) t.objectStore("appmeta").delete("activeProfileId");
+      await done;
+      state.profiles = state.profiles.filter((p) => p.id !== profileId);
+      if (state.activeProfileId === profileId) {
+        state.activeProfileId = null;
+        state.ready = false;
+        state.workouts = []; state.measurements = []; state.rests = [];
+        state.mwExercises = []; state.mwGroups = []; state.mwPlans = []; state.mwOverrides = [];
+        state.settings = defaultSettings();
+      }
+      return { ok: true };
+    },
+
     /** Register a callback invoked after any data mutation. */
     onChange(cb) { onChangeCb = cb; },
 
@@ -677,7 +958,7 @@
     async updateWorkout(id, patch) {
       assertNotFutureDate(patch && patch.date);
       const w = state.workouts.find((x) => x.id === id);
-      if (!w) return null;
+      if (!w || (w.profileId && w.profileId !== state.activeProfileId)) return null;
       const updated = Object.assign({}, w, patch, { updatedAt: nowIso() });
       if (patch.type) updated.type = normalizeTypes(patch.type) || "Other";
       if (patch.duration != null && patch.duration !== "") updated.duration = Math.max(0, Number(patch.duration));
@@ -690,9 +971,12 @@
       return w;
     },
     async deleteWorkout(id) {
+      const rec = state.workouts.find((x) => x.id === id);
+      if (!rec || (rec.profileId && rec.profileId !== state.activeProfileId)) return false;
       await del("workouts", id);
       state.workouts = state.workouts.filter((x) => x.id !== id);
       this.notify();
+      return true;
     },
 
     /* ----- recovery: rests + policy (centralized validation) ----- */
@@ -753,15 +1037,18 @@
       const verdict = R.canRegisterRest(date, Object.assign(this.recoveryCtx(), opts || {}));
       if (!verdict.ok) return verdict;
       const rec = makeRest({ date, notes });
-      await put("rests", rec);
+      await put("rests_p", rec);
       state.rests = [...state.rests.filter((r) => r.date !== date), rec].sort((a, b) => a.date < b.date ? -1 : 1);
       this.notify();
       return Object.assign({ ok: true, record: rec }, verdict);
     },
     async deleteRest(date) {
-      await del("rests", date);
+      const existing = state.rests.find((x) => x.date === date);
+      if (!existing || (existing.profileId && existing.profileId !== state.activeProfileId)) return false;
+      await del("rests_p", existing.key || (state.activeProfileId + "|" + date));
       state.rests = state.rests.filter((x) => x.date !== date);
       this.notify();
+      return true;
     },
     /** REST -> WORKOUT conversion: remove rest, add workout atomically. */
     async convertRestToWorkout(date, workoutData) {
@@ -769,7 +1056,7 @@
       const notes = workoutData && workoutData.notes ? workoutData.notes : (existing ? existing.notes : "");
       const w = makeWorkout(Object.assign({}, workoutData, { date, notes }));
       await put("workouts", w);
-      if (existing) await del("rests", date);
+      if (existing) await del("rests_p", existing.key || (state.activeProfileId + "|" + date));
       state.workouts.push(w);
       state.workouts.sort(byDateThenId);
       if (existing) state.rests = state.rests.filter((x) => x.date !== date);
@@ -784,16 +1071,12 @@
       if (!verdict.ok) return verdict;
       const dayWorkouts = state.workouts.filter((w) => w.date === date);
       const notes = dayWorkouts.map((w) => w.notes).filter(Boolean).join(" · ").slice(0, 500);
-      const t = dbTransaction(["workouts", "rests"], "readwrite");
-      await new Promise((resolve, reject) => {
-        t.oncomplete = () => resolve();
-        t.onerror = () => reject(storageError(t.error));
-        t.onabort = () => reject(storageError(t.error || new Error(tr("domain1.store.transactionAborted", null, "Storage transaction was aborted. Your saved data was not changed."))));
-        const wo = t.objectStore("workouts");
-        const ro = t.objectStore("rests");
-        dayWorkouts.forEach((w) => wo.delete(w.id));
-        ro.put(makeRest({ date, notes }));
-      });
+      const t = dbTransaction(["workouts", "rests_p"], "readwrite");
+      const wo = t.objectStore("workouts");
+      const ro = t.objectStore("rests_p");
+      dayWorkouts.forEach((w) => wo.delete(w.id));
+      ro.put(makeRest({ date, notes }));
+      await txDone(t);
       state.workouts = state.workouts.filter((w) => w.date !== date);
       state.rests = [...state.rests.filter((r) => r.date !== date), makeRest({ date, notes })].sort((a, b) => a.date < b.date ? -1 : 1);
       this.notify();
@@ -813,7 +1096,7 @@
     async updateMeasurement(id, patch) {
       assertNotFutureDate(patch && patch.date);
       const m = state.measurements.find((x) => x.id === id);
-      if (!m) return null;
+      if (!m || (m.profileId && m.profileId !== state.activeProfileId)) return null;
       const updated = Object.assign({}, m, patch, { updatedAt: nowIso() });
       updated.value = Number(patch.value);
       updated.type = String(patch.type).trim();
@@ -825,9 +1108,12 @@
       return updated;
     },
     async deleteMeasurement(id) {
+      const rec = state.measurements.find((x) => x.id === id);
+      if (!rec || (rec.profileId && rec.profileId !== state.activeProfileId)) return false;
       await del("measurements", id);
       state.measurements = state.measurements.filter((x) => x.id !== id);
       this.notify();
+      return true;
     },
 
     /* ----- settings ----- */
@@ -863,10 +1149,11 @@
     mwGetGroup(id) { return state.mwGroups.find((x) => x.id === id) || null; },
     mwGetPlan(id) { return state.mwPlans.find((x) => x.id === id) || null; },
     async mwSaveExercise(record) {
-      await saveMwRecord("ex", record);
-      mwUpsert(state.mwExercises, record);
+      const value = Object.assign({}, record, { profileId: state.activeProfileId || null });
+      await saveMwRecord("ex", value);
+      mwUpsert(state.mwExercises, value);
       this.notify();
-      return record;
+      return value;
     },
     async mwDeleteExercise(id) {
       await deleteMwRecord("ex", id);
@@ -874,10 +1161,11 @@
       this.notify();
     },
     async mwSaveGroup(record) {
-      await saveMwRecord("gr", record);
-      mwUpsert(state.mwGroups, record);
+      const value = Object.assign({}, record, { profileId: state.activeProfileId || null });
+      await saveMwRecord("gr", value);
+      mwUpsert(state.mwGroups, value);
       this.notify();
-      return record;
+      return value;
     },
     async mwDeleteGroup(id) {
       await deleteMwRecord("gr", id);
@@ -885,10 +1173,11 @@
       this.notify();
     },
     async mwSavePlan(record) {
-      await saveMwRecord("pl", record);
-      mwUpsert(state.mwPlans, record);
+      const value = Object.assign({}, record, { profileId: state.activeProfileId || null });
+      await saveMwRecord("pl", value);
+      mwUpsert(state.mwPlans, value);
       this.notify();
-      return record;
+      return value;
     },
     /** Delete a plan together with its weekly overrides, in one transaction. */
     async mwDeletePlan(id) {
@@ -911,10 +1200,11 @@
       this.notify();
     },
     async mwSaveOverride(record) {
-      await saveMwRecord("ov", record);
-      mwUpsert(state.mwOverrides, record);
+      const value = Object.assign({}, record, { profileId: state.activeProfileId || null });
+      await saveMwRecord("ov", value);
+      mwUpsert(state.mwOverrides, value);
       this.notify();
-      return record;
+      return value;
     },
     async mwDeleteOverride(id) {
       await deleteMwRecord("ov", id);
@@ -1323,6 +1613,14 @@
 
       const addedW = plan.workouts.added.map((n) => makeWorkout(n));
       const addedM = plan.measurements.added.map((n) => makeMeasurement(n));
+      // Imported rows always belong to the active profile. A row whose id is
+      // already owned by another profile gets a fresh id instead of overwriting it.
+      for (const rec of addedW.concat(addedM)) {
+        const storeName = addedW.indexOf(rec) >= 0 ? "workouts" : "measurements";
+        if (!rec.id) continue;
+        const existingDb = await getOne(storeName, rec.id).catch(() => null);
+        if (existingDb && existingDb.profileId !== state.activeProfileId) rec.id = uid();
+      }
 
       // Persist first, then touch memory, so a storage failure never leaves
       // the two out of sync.
@@ -1359,11 +1657,13 @@
 
     /* ----- backup ----- */
     exportBackup() {
+      const prof = activeProfile();
       return {
         app: "focus",
         kind: "backup",
-        version: 1,
+        version: 2,
         exportedAt: nowIso(),
+        profile: prof ? { name: prof.name, avatar: prof.avatar } : null,
         settings: Object.assign({}, state.settings, {
           goals: Object.assign({}, state.settings.goals),
           customTypes: (state.settings.customTypes || []).slice(),
@@ -1376,10 +1676,10 @@
         measurements: state.measurements.map((measurement) => Object.assign({}, measurement)),
         rests: state.rests.map((r) => Object.assign({}, r)),
         myworkouts: {
-          exercises: state.mwExercises.map((r) => Object.assign({}, r)),
-          groups: state.mwGroups.map((r) => Object.assign({}, r)),
-          plans: state.mwPlans.map((r) => Object.assign({}, r, { days: (r.days || []).map((d) => Object.assign({}, d, { items: (d.items || []).map((it) => Object.assign({}, it)) })) })),
-          overrides: state.mwOverrides.map((r) => Object.assign({}, r, { payload: Object.assign({}, r.payload) }))
+          exercises: state.mwExercises.map((r) => Object.assign({}, r, { profileId: state.activeProfileId || null })),
+          groups: state.mwGroups.map((r) => Object.assign({}, r, { profileId: state.activeProfileId || null })),
+          plans: state.mwPlans.map((r) => Object.assign({}, r, { profileId: state.activeProfileId || null, days: (r.days || []).map((d) => Object.assign({}, d, { items: (d.items || []).map((it) => Object.assign({}, it)) })) })),
+          overrides: state.mwOverrides.map((r) => Object.assign({}, r, { profileId: state.activeProfileId || null, payload: Object.assign({}, r.payload) }))
         }
       };
     },
@@ -1394,10 +1694,10 @@
         exportedAt: nowIso(),
         myworkouts: {
           defaultPlanId: state.settings.myWorkoutsDefaultPlanId || null,
-          exercises: state.mwExercises.map((r) => Object.assign({}, r)),
-          groups: state.mwGroups.map((r) => Object.assign({}, r)),
-          plans: state.mwPlans.map((r) => Object.assign({}, r, { days: (r.days || []).map((d) => Object.assign({}, d, { items: (d.items || []).map((it) => Object.assign({}, it)) })) })),
-          overrides: state.mwOverrides.map((r) => Object.assign({}, r, { payload: Object.assign({}, r.payload) }))
+          exercises: state.mwExercises.map((r) => Object.assign({}, r, { profileId: state.activeProfileId || null })),
+          groups: state.mwGroups.map((r) => Object.assign({}, r, { profileId: state.activeProfileId || null })),
+          plans: state.mwPlans.map((r) => Object.assign({}, r, { profileId: state.activeProfileId || null, days: (r.days || []).map((d) => Object.assign({}, d, { items: (d.items || []).map((it) => Object.assign({}, it)) })) })),
+          overrides: state.mwOverrides.map((r) => Object.assign({}, r, { profileId: state.activeProfileId || null, payload: Object.assign({}, r.payload) }))
         }
       };
     },
@@ -1467,8 +1767,8 @@
           if (!r || typeof r.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(r.date)) continue;
           if (state.rests.some((x) => x.date === r.date)) continue;
           if (state.workouts.some((w) => w.date === r.date)) continue; // never coexist
-          const rec = makeRest(r);
-          try { await put("rests", rec); state.rests.push(rec); } catch (e) { /* keep going */ }
+          const rec = makeRest(Object.assign({}, r, { profileId: state.activeProfileId, key: undefined }));
+          try { await put("rests_p", rec); state.rests.push(rec); } catch (e) { /* keep going */ }
         }
         state.rests.sort((a, b) => a.date < b.date ? -1 : 1);
       }
@@ -1518,7 +1818,19 @@
      *  never comes back on reload or after an app update. */
     async resetAll(opts) {
       const deleteMyWorkouts = !!(opts && opts.deleteMyWorkouts === true);
-      await Promise.all([clearStore("workouts"), clearStore("measurements"), clearStore("rests")]);
+      const pid = state.activeProfileId;
+      // Only the active profile's records are erased; other profiles stay intact.
+      if (pid) {
+        const t = dbTransaction(["workouts", "measurements", "rests_p"], "readwrite");
+        const done = txDone(t);
+        const wo = t.objectStore("workouts");
+        const mo = t.objectStore("measurements");
+        const ro = t.objectStore("rests_p");
+        wo.getAll().onsuccess = (ev) => (ev.target.result || []).forEach((r) => { if (r && r.profileId === pid) wo.delete(r.id); });
+        mo.getAll().onsuccess = (ev) => (ev.target.result || []).forEach((r) => { if (r && r.profileId === pid) mo.delete(r.id); });
+        ro.getAll().onsuccess = (ev) => (ev.target.result || []).forEach((r) => { if (r && r.profileId === pid) ro.delete(r.key); });
+        await done;
+      }
       if (deleteMyWorkouts) {
         // Legacy preview stores (schema v4 databases) are cleared best-effort.
         for (const legacy of ["mw_exercises", "mw_groups", "mw_plans", "mw_overrides"]) {
