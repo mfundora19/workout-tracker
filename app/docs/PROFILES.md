@@ -1,0 +1,206 @@
+# Local Profiles (Multi-User) — Focus
+
+**What:** up to 5 local profiles per installation share one Focus app on one
+device. Each profile has its own name, avatar, settings and personal records.
+
+**What it is not:** no accounts, passwords, login, backend, cloud sync or
+Internet requirement. Profiles separate personal data inside one browser
+profile/device; anyone with access to the device can switch profiles. They are
+not a security boundary.
+
+## 1. Data ownership
+
+| Scope | Data |
+|---|---|
+| Profile-owned | Workouts, measurements, rest days (`rests_p`), recovery records/settings, My Workouts exercises/groups/plans/overrides, goals, body info (age/height/weight unit), language, theme, custom theme, `dayNotes`, `lastView`, onboarding/reminder preferences and every other setting in the profile's `settings` object |
+| Application-wide | IndexedDB schema/version, `appmeta` (`activeProfileId`, `legacyMigrated`), built-in read-only catalogs (seed data, i18n dictionaries, avatars), Service Worker caches, localStorage theme pre-paint cache |
+
+Built-in starter My Workouts content is seeded per profile (guarded by the
+profile's own `myWorkoutsStarterSeeded` marker), so deleting it in one profile
+never affects another.
+
+## 2. IndexedDB schema (database `focus-tracker`, version 4)
+
+| Store | Key | Notes |
+|---|---|---|
+| `profiles` | `id` | `{ id, name, avatar, createdAt, updatedAt, settings }` |
+| `appmeta` | `k` | `activeProfileId`, `legacyMigrated` |
+| `workouts` | `id` | records carry `profileId`; index `profileId` |
+| `measurements` | `id` | records carry `profileId`; index `profileId` |
+| `rests_p` | `key` (`profileId\|date`) | profile-scoped rests; index `profileId` |
+| `settings` | `k` | legacy `app` record + per-profile My Workouts keys `mw:<profileId>:<code>:<id>` |
+| `rests` (legacy) | `date` | frozen migration source, never modified or deleted |
+
+- Profile IDs are generated once (`pf-<timestamp>-<random>`) and never change
+  when a profile is renamed or its avatar changes.
+- Avatars: exactly five built-in IDs — `dumbbell`, `barbell`, `kettlebell`,
+  `shoe`, `trophy` — rendered from local inline SVG. No uploads or downloads.
+- Maximum 5 profiles, enforced in `Focus.Profiles` (business logic), not only
+  in the UI. The sixth creation returns `{ ok: false, code: "LIMIT" }`.
+
+## 3. Architecture
+
+| Piece | Path |
+|---|---|
+| Store (isolation boundary, only file touching IndexedDB) | `app/js/store.js` |
+| Profile business rules (`Focus.Profiles`) | `app/js/profiles.js` |
+| Switcher, setup wizard, Settings UI (`Focus.UI.*`) | `app/js/ui/views/profiles.js` |
+| Dictionaries | `app/js/i18n/{en,es}/profiles.js` |
+| Styles | `app/css/settings.css` |
+
+**`Focus.Profiles`** — `MAX_PROFILES`, `AVATARS`, `DELETE_WORD "eliminar"`,
+`list`, `count`, `canCreate`, `getActive`, `getById`, `cleanName`,
+`validAvatar`, `createFirstProfile({name, avatar})`, `createProfile({name,
+avatar})`, `updateProfile(id, {name, avatar})`, `switchProfile(id)`,
+`deleteProfile(id, confirmWord)`.
+
+**Store API** — `profiles`, `activeProfileId`, `needsProfileSetup`,
+`setupLanguage`, `getActiveProfile()`, `getLegacySettings()`,
+`installFirstProfile()`, `addProfile()`, `updateProfileRecord()`,
+`activateProfile()`, `purgeProfile()`.
+
+**Isolation boundary:** the Store loads only the active profile's records into
+the in-memory `state` (`workouts`, `measurements`, `rests`, `mw*`, `settings`).
+Every engine and view keeps reading those arrays unchanged, so stats, charts,
+PDF/Excel/CSV exports, Calendar, Recovery, Progress, Goals and My Workouts
+operate only on the active profile. Writes stamp `profileId` automatically.
+Updates and deletes check ownership and reject records that belong to another
+profile (they return `null`/`false`). UI modules never filter by `profileId`
+themselves.
+
+## 4. Legacy migration (existing installations)
+
+During `Store.init()` on schema v4:
+
+1. If no profile exists and legacy data is found (the legacy `settings` `app`
+   record, `/rests`, `/workouts` or `/measurements` records, or legacy
+   `mw:<code>:<id>` keys), `Store.init()` returns `needsProfileSetup =
+   "migration"` and `setupLanguage` from the legacy `settings.language`. No
+   view, tour or dashboard starts.
+2. The app shows a single identity screen (name + avatar) with a notice that
+   all existing data will belong to this first profile.
+3. `createFirstProfile` creates the profile (inheriting the legacy settings,
+   including language and theme), then runs one IndexedDB transaction that:
+   stamps `profileId` on all workouts/measurements, copies rests into `rests_p`
+   with `key = profileId|date` and `profileId`, moves `mw:<code>:<id>` keys to
+   `mw:<profileId>:<code>:<id>` (delete + put), and marks
+   `appmeta.legacyMigrated = true` and `appmeta.activeProfileId`.
+4. Original data is never deleted: the legacy `rests` store, the legacy
+   `settings` `app` record and legacy `mw:` values remain in place as a
+   recoverable copy. The migration is idempotent: once a profile exists the
+   migration never runs again, so reloads cannot duplicate profiles or rows.
+5. The app reloads and opens normally with all IDs, relationships and
+   preferences preserved.
+
+A fresh installation with no legacy data returns `needsProfileSetup = "new"`
+and shows the optional setup wizard (Section 5).
+
+## 5. First-launch onboarding
+
+Order: profile creation → optional info → optional goals → optional rest days
+→ review/finish → existing guided tour → Dashboard.
+
+- Step 1 (required): profile name and one avatar.
+- Step 2 (optional): age, height + unit, current weight + unit (stored with
+  the existing settings and measurement model).
+- Step 3 (optional): daily calories, daily workout minutes, weekly workouts.
+- Step 4 (optional): planned rest days per week (`setAllowedRest`).
+- Step 5: review summary; Back to edit or Finish.
+
+Every optional step has Back/Next/Skip; a profile with only a name and avatar
+is valid. All strings are localized in English and Spanish. After Finish the
+first profile has `onboardingSeen = false` for new installs (so the existing
+tour runs once), while a migrated installation keeps its previous
+`onboardingSeen` value.
+
+## 6. Switching, last view and settings
+
+- The sidebar footer has a square avatar button (`#profileSwitcherBtn`) next
+  to the theme toggle. It is collapsed by default and opens a compact popover
+  (`#profilePopover`) listing all profiles, the active marker and **Manage
+  Profiles** (opens Settings → Profiles).
+- `Focus.App.switchProfile(id)` → `Focus.Profiles.switchProfile(id)` activates
+  the profile in `appmeta`, loads its settings and data, then
+  `App.refreshAfterProfileChange()` applies its theme, language, units, year
+  and last valid view and re-renders the UI.
+- `lastView` is saved in `showView()` for valid regular views only and
+  validated against `VIEW_META`; unknown or missing values fall back to
+  `dashboard`.
+- Language and theme are per profile: switching updates `Focus.I18n`, theme
+  attributes and the pre-paint `localStorage["focus:prefs"]` cache.
+
+## 7. Settings → Profiles management
+
+New **Profiles** tab in Settings:
+
+- List all profiles with avatar, name, active pill; Switch, Edit, Delete.
+- **Create profile**: name + avatar; empty profile with its own settings and
+  starter My Workouts (never copies another profile's records). Hidden with a
+  localized limit note at 5 profiles.
+- **Edit profile**: name and avatar only; ID and records are untouched.
+- **Delete profile**: warning listing the deleted data types (workouts,
+  measurements, rest days, recovery, My Workouts, goals, settings). Deletion
+  requires typing exactly `eliminar` (case-sensitive, no trimming); anything
+  else returns `BAD_CONFIRM`. `purgeProfile` deletes only that profile's rows
+  and `mw:<profileId>:` keys in one transaction; other profiles are preserved.
+  If the active profile is deleted, the first remaining profile is activated.
+  Deleting the last remaining profile is rejected (`LAST_PROFILE`).
+
+## 8. Exports, imports and backups
+
+- JSON backup (`exportBackup()`) is `version: 2`, adds `profile: { name,
+  avatar }`, and stamps `profileId` on the active profile's records. It never
+  contains another profile's data.
+- Excel, CSV and PDF exports read only the active profile's in-memory Store
+  data.
+- Import always targets the **active profile**. The Data view preview states
+  the target profile. Legacy single-user backups (`version: 1`, no
+  `profileId`) import into the active profile; imported records are stamped
+  with its ID. If an incoming ID already exists and is owned by another
+  profile, a fresh ID is assigned so the other profile's record is never
+  overwritten. Settings from a backup merge into the active profile only.
+- My Workouts export carries the active profile's `exercises/groups/plans/
+  overrides`; import restores into the active profile only.
+- **Limitation:** there is no full all-profiles backup/restore file yet. To
+  move or protect all profiles, export each profile separately (switch to it
+  first) or rely on the browser's site data backup.
+
+## 9. Future features — mandatory rules
+
+Every new feature must classify its data as **profile-owned** or
+**application-wide** and follow the same boundary:
+
+1. Read and write personal data only through the profile-aware Store; never
+   access IndexedDB directly and never filter by `profileId` in a view.
+2. New profile-owned records must be stored with `profileId = activeProfileId`
+   and, if a new store is added, bump the DB version with a data-safe
+   migration and a `profileId` index.
+3. Any new export/report/search/statistic must use only active-profile data.
+4. Tests must cover profile isolation (A cannot see/edit/delete B's data),
+   profile switching refresh, settings independence and exports. See the
+   multi-profile block in `app/tests/smoke-test.html` and the offline profile
+   flow in `app/scripts/run-pwa-test.mjs`.
+
+Permanent rules also live in the root `AGENTS.md` under **Multi-Profile
+Architecture Rules**.
+
+## 10. Tests
+
+```bash
+"$FREEBUFF_BUN" app/scripts/quick-check.mjs      # refs, precache, i18n
+"$FREEBUFF_BUN" app/scripts/run-smoke.mjs        # includes multi-profile suite
+"$FREEBUFF_BUN" app/scripts/run-pwa-test.mjs     # first-launch wizard, PWA/offline, file://
+```
+
+Smoke coverage: fresh boot creates the first profile automatically; legacy v3
+fixture migration (workouts, measurements, rests, My Workouts, Spanish
+language, dark theme, units, goals); idempotent reload; profile creation,
+limit 5 vs 6th `LIMIT`; isolation of records, custom content, settings,
+theme/language; cross-profile update/delete rejection; switcher popover and
+Settings → Profiles HTML; profile editing; wrong/exact confirmation word
+deletion, active-profile fallback, last-profile protection; backup v2, CSV
+scope, legacy backup import, ID collision safety.
+
+PWA test coverage: first-launch wizard through the real UI (Dashboard is not
+shown before), schema v4, offline profile creation/switch/delete, profile and
+data persistence across reloads, updates and `file://`.
