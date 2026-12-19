@@ -402,6 +402,7 @@
     openModal(`
       <h2>${esc(tr("views2.data.preview.title"))}</h2>
       <p class="modal-sub">${esc(srcLabel)}</p>
+      <p class="modal-sub">${esc(tr("profiles.import.targetProfile", { name: (N.getActiveProfile() || {}).name || "—" }))}</p>
       <p class="modal-sub" style="color:var(--text-faint);margin-top:2px">${esc(tr("views2.data.nothingChanged"))}</p>
       <div class="imp-kind">
         <div class="ik"><span>${esc(tr("views2.data.preview.workouts"))}</span><b class="add">+${pW.added.length}</b><b class="upd">↻${pW.updated.length}</b><b class="same">=${pW.skipped}</b><b class="bad">⚠${pW.invalid}</b>${pW.conflicts.length ? `<b class="bad">⛔${pW.conflicts.length}</b>` : ""}</div>
