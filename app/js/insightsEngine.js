@@ -211,16 +211,19 @@
   function consistencyRate(workouts, year, opts) {
     const o = opts || {};
     const weekStartsOn = o.weekStartsOn || "monday";
+    const y = Number(year);
+    if (!isFinite(y)) return null;
     const ref = o.refISO && S().validISODate(o.refISO) ? o.refISO : S().todayISO();
-    const endRef = S().yearOf(ref) > year ? year + "-12-31" : ref;
-    if (endRef < year + "-01-01") return null;
-    const buckets = weeksInYear(year, weekStartsOn);
-    const wmap = activeWeekMapForYear(workouts, year, weekStartsOn);
+    const endRef = S().yearOf(ref) > y ? y + "-12-31" : ref;
+    if (endRef < y + "-01-01") return null;
+    const buckets = weeksInYear(y, weekStartsOn);
+    const wmap = activeWeekMapForYear(workouts, y, weekStartsOn);
     let elapsed = 0, active = 0;
     for (const b of buckets) {
       if (b.start > endRef) continue;
       elapsed++;
-      if (wmap.has(b.start)) active++;
+      const entry = wmap.get(b.start);
+      if (entry && Array.from(entry.days).some((d) => d <= endRef)) active++;
     }
     if (!elapsed) return null;
     return { activeWeeks: active, elapsedWeeks: elapsed, pct: Math.round((active / elapsed) * 100) };

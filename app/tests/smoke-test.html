@@ -36,7 +36,7 @@
 <script src="../js/i18n/catalog.js?v=1"></script>
 <script src="../js/onboarding.js?v=4"></script>
 <script src="../js/version.js"></script>
-<script src="../js/recoveryEngine.js?v=5"></script>
+<script src="../js/recoveryEngine.js?v=6"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=2"></script>
   <script src="../js/myWorkouts/validation.js?v=6"></script>
   <script src="../js/myWorkouts/models.js?v=6"></script>
@@ -44,7 +44,7 @@
   <script src="../js/myWorkouts/service.js?v=7"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=21"></script>
-<script src="../js/insightsEngine.js?v=3"></script>
+<script src="../js/insightsEngine.js?v=5"></script>
 <script src="../js/progressEngine.js?v=9"></script>
 <script src="../js/tdeeEngine.js?v=2"></script>
   <script src="../js/charts.js?v=28"></script>
@@ -61,7 +61,7 @@
 <script src="../js/ui/shared/components.js?v=2"></script>
 <script src="../js/ui/shared/dialogs.js?v=3"></script>
 <script src="../js/ui/shared/forms.js?v=8"></script>
-<script src="../js/ui/views/dashboard.js?v=13"></script>
+<script src="../js/ui/views/dashboard.js?v=14"></script>
 <script src="../js/ui/views/calendar.js?v=17"></script>
 <script src="../js/ui/views/tools.js?v=6"></script>
 <script src="../js/ui/views/settings.js?v=10"></script>
@@ -3023,6 +3023,7 @@ function dump() {
     ok("consistency first week of january", (() => { const r = IN.consistencyRate([], 2026, { weekStartsOn: "monday", refISO: "2026-01-01" }); return r && r.elapsedWeeks === 1; })(), "one elapsed week");
     ok("consistency future year -> null", IN.consistencyRate([], 2027, { weekStartsOn: "monday", refISO: "2026-08-12" }) === null, "no elapsed weeks");
     ok("consistency sunday convention works", (() => { const r = IN.consistencyRate([{ id: "a", date: "2026-03-10" }], 2026, { weekStartsOn: "sunday", refISO: "2026-08-12" }); return r && r.activeWeeks === 1 && r.elapsedWeeks > 0; })(), JSON.stringify(IN.consistencyRate([{ id: "a", date: "2026-03-10" }], 2026, { weekStartsOn: "sunday", refISO: "2026-08-12" })));
+    ok("consistency ignores future activity in the current week", (() => { const r = IN.consistencyRate([{ id: "a", date: "2026-08-14" }], 2026, { weekStartsOn: "monday", refISO: "2026-08-12" }); return r && r.activeWeeks === 0; })(), "future day ignored");
     // December cap: 100 days on Dec 10, today counted -> max 121, target capped
     const decDays = [];
     for (let d = 1; d <= 100; d++) { const iso = S.addDays("2026-01-01", d - 1); decDays.push({ id: "d"+d, date: iso, duration: 30, calories: 200 }); }
@@ -3822,6 +3823,64 @@ function dump() {
     // --- Weekly Recovery System: settings, classification, streaks ---
     const R = Focus.Recovery;
     ok("recovery engine loaded", !!R && R.DEFAULT_ALLOWED === 3);
+    // --- consistency rate & frequency formulas (pure engine) ---
+    const cwOpts = { weekStartsOn: "monday", refISO: "2026-08-12" };
+    const cwBasic = R.consistentWeeks([{ date: "2026-03-10" }], new Set(), 2026, cwOpts);
+    ok("consistentWeeks basic: one workout week / elapsed weeks", cwBasic && cwBasic.activeWeeks === 1 && cwBasic.elapsedWeeks === 33 && cwBasic.pct === 3, JSON.stringify(cwBasic));
+    const cwRest = R.consistentWeeks([], new Set(["2026-03-11"]), 2026, cwOpts);
+    ok("consistentWeeks counts a valid rest week", cwRest && cwRest.activeWeeks === 1, JSON.stringify(cwRest));
+    const cwSame = R.consistentWeeks([{ date: "2026-03-10" }, { date: "2026-03-11" }], new Set(["2026-03-12"]), 2026, cwOpts);
+    ok("consistentWeeks counts same-week activity once", cwSame && cwSame.activeWeeks === 1, JSON.stringify(cwSame));
+    const cwFutureWeek = R.consistentWeeks([{ date: "2026-09-01" }], new Set(), 2026, cwOpts);
+    ok("consistentWeeks excludes future weeks", cwFutureWeek && cwFutureWeek.activeWeeks === 0, JSON.stringify(cwFutureWeek));
+    const cwFutureDay = R.consistentWeeks([{ date: "2026-08-14" }], new Set(["2026-08-15"]), 2026, cwOpts);
+    ok("consistentWeeks ignores future activity in the current week", cwFutureDay && cwFutureDay.activeWeeks === 0, JSON.stringify(cwFutureDay));
+    const cwPre = R.consistentWeeks([{ date: "2026-03-09" }], new Set(["2026-03-10"]), 2026, Object.assign({}, cwOpts, { activationDate: "2026-03-11" }));
+    ok("consistentWeeks ignores activity before activation in the activation week", cwPre && cwPre.activeWeeks === 0 && cwPre.elapsedWeeks === 23, JSON.stringify(cwPre));
+    const cwAct = R.consistentWeeks([{ date: "2026-03-11" }], new Set(), 2026, Object.assign({}, cwOpts, { activationDate: "2026-03-11" }));
+    ok("consistentWeeks counts activity on the activation date", cwAct && cwAct.activeWeeks === 1, JSON.stringify(cwAct));
+    const cwAfterRef = R.consistentWeeks([], new Set(), 2026, Object.assign({}, cwOpts, { activationDate: "2026-08-14" }));
+    ok("consistentWeeks returns null when activation is after the reference date", cwAfterRef === null, JSON.stringify(cwAfterRef));
+    const cwPastBeforeAct = R.consistentWeeks([{ date: "2025-03-10" }], new Set(), 2025, { weekStartsOn: "monday", refISO: "2026-08-12", activationDate: "2026-08-01" });
+    ok("consistentWeeks returns null for a year before activation", cwPastBeforeAct === null, JSON.stringify(cwPastBeforeAct));
+    const cwCompleted = R.consistentWeeks([], new Set(), 2025, { weekStartsOn: "monday", refISO: "2026-08-12" });
+    ok("consistentWeeks completed year uses the full calendar", cwCompleted && cwCompleted.elapsedWeeks === R.weeksInYear(2025, "monday").length, JSON.stringify(cwCompleted));
+    const cwFutureYear = R.consistentWeeks([], new Set(), 2027, cwOpts);
+    ok("consistentWeeks future year -> null", cwFutureYear === null, JSON.stringify(cwFutureYear));
+    const cwSunday = R.consistentWeeks([{ date: "2026-03-10" }], new Set(), 2026, { weekStartsOn: "sunday", refISO: "2026-08-12" });
+    ok("consistentWeeks sunday convention works", cwSunday && cwSunday.activeWeeks === 1, JSON.stringify(cwSunday));
+    const cwInvalid = R.consistentWeeks([{ date: "2026-02-30" }], new Set(["2026-13-01"]), 2026, cwOpts);
+    ok("consistentWeeks ignores invalid dates", cwInvalid && cwInvalid.activeWeeks === 0, JSON.stringify(cwInvalid));
+    const cwStringYear = R.consistentWeeks([{ date: "2026-03-10" }], new Set(), "2026", cwOpts);
+    ok("consistentWeeks accepts a string year", cwStringYear && cwStringYear.activeWeeks === 1, JSON.stringify(cwStringYear));
+    const fq = Focus.UI.recoveryFrequency;
+    ok("recoveryFrequency is exported for tests", typeof fq === "function");
+    const fqBasic = fq([{ date: "2026-01-01" }, { date: "2026-01-03" }], new Set(["2026-01-05"]), 2026, "2026-01-10", "2026-01-01");
+    ok("frequency = activity days / elapsed days", fqBasic === 30, String(fqBasic));
+    const fqDedupe = fq([{ date: "2026-01-01" }, { date: "2026-01-01" }], new Set(["2026-01-01"]), 2026, "2026-01-10", "2026-01-01");
+    ok("frequency counts same-day workout + rest once", fqDedupe === 10, String(fqDedupe));
+    const fqAct = fq([{ date: "2026-01-03" }, { date: "2026-01-07" }], new Set(["2026-01-08"]), 2026, "2026-01-10", "2026-01-06");
+    ok("frequency starts at activation and ignores earlier activity", fqAct === 40, String(fqAct));
+    const fqFuture = fq([{ date: "2026-01-10" }, { date: "2026-01-11" }], new Set(["2026-01-12"]), 2026, "2026-01-10", "2026-01-01");
+    ok("frequency ignores activity after today", fqFuture === 10, String(fqFuture));
+    const fqPast = fq([{ date: "2025-01-01" }], new Set(["2025-12-31"]), 2025, "2026-08-12", "2025-01-01");
+    ok("frequency completed year uses the full calendar", fqPast === 1, String(fqPast));
+    const fqFutureYear = fq([{ date: "2027-01-01" }], new Set(), 2027, "2026-08-12", "2026-01-01");
+    ok("frequency future year -> null", fqFutureYear === null, String(fqFutureYear));
+    const fqBeforeAct = fq([{ date: "2025-01-01" }], new Set(), 2025, "2026-08-12", "2026-01-01");
+    ok("frequency year before activation -> null", fqBeforeAct === null, String(fqBeforeAct));
+    const fqActAfterToday = fq([{ date: "2026-01-01" }], new Set(), 2026, "2026-08-12", "2026-09-01");
+    ok("frequency activation after today -> null", fqActAfterToday === null, String(fqActAfterToday));
+    const fqEmpty = fq([], new Set(), 2026, "2026-01-10", "2026-01-01");
+    ok("frequency no activity -> null", fqEmpty === null, String(fqEmpty));
+    const fqInvalid = fq([{ date: "2026-02-30" }], new Set(["2026-13-01"]), 2026, "2026-01-10", "2026-01-01");
+    ok("frequency ignores invalid dates", fqInvalid === null, String(fqInvalid));
+    const fqYear = fq([{ date: "2025-12-31" }, { date: "2026-01-01" }], new Set(), 2026, "2026-01-10", "2026-01-01");
+    ok("frequency respects the selected year", fqYear === 10, String(fqYear));
+    const fqToday = fq([{ date: "2026-01-10" }], new Set(), 2026, "2026-01-10", "2026-01-01");
+    ok("frequency includes today when it has activity", fqToday === 10, String(fqToday));
+    const fqStringYear = fq([{ date: "2026-01-01" }], new Set(), "2026", "2026-01-10", "2026-01-01");
+    ok("frequency accepts a string year", fqStringYear === 10, String(fqStringYear));
     ok("recovery sanitize 0..6, reject 7/-1/abc", R.sanitizeAllowed(0) === 0 && R.sanitizeAllowed(6) === 6 && R.sanitizeAllowed(7) === null && R.sanitizeAllowed(-1) === null && R.sanitizeAllowed("abc") === null);
     ok("recovery clamp falls back to 3", R.clampAllowed("x") === 3 && R.clampAllowed(3) === 3);
     const rec0 = Focus.Store.getRecovery();
@@ -3977,10 +4036,27 @@ function dump() {
     const expectedMissed = Focus.Recovery.computeMissedStreak(Focus.Store.recoveryCtx()).streak;
     ok("missed streak tile matches engine", dashText.includes("Missed days streak") && new RegExp(expectedMissed + " days").test(dashText), "engine=" + expectedMissed);
     ok("year rest count matches engine", dashText.includes("Rest days") && Focus.Recovery.yearRecoveryStats(2026, Focus.Store.recoveryCtx()).restDays >= 1);
+    const dashConsRow = [...document.querySelectorAll("#dashGrid .stat-row")].find((r) => r.textContent.includes("Consistency rate"));
+    const dashFreqRow = [...document.querySelectorAll("#dashGrid .stat-row")].find((r) => r.textContent.includes("Frequency (YTD)"));
+    const expCons = Focus.Recovery.consistentWeeks(Focus.Store.workouts, Focus.Store.restDateSet(), 2026, { weekStartsOn: Focus.Store.settings.weekStartsOn || "monday", refISO: S.todayISO(), activationDate: "2026-08-01" });
+    const expFreq = Focus.UI.recoveryFrequency(Focus.Store.workouts, Focus.Store.restDateSet(), 2026, S.todayISO(), "2026-08-01");
+    ok("dashboard consistency rate matches engine", !!dashConsRow && !!expCons && dashConsRow.querySelector(".v").textContent.trim() === Focus.I18n.formatPercent(expCons.pct / 100, 0), dashConsRow ? dashConsRow.textContent.trim() + " vs " + JSON.stringify(expCons) : "missing");
+    ok("dashboard frequency matches formula", !!dashFreqRow && expFreq != null && dashFreqRow.querySelector(".v").textContent.trim() === Focus.I18n.t("views1.dashboard.pctOfDays", { pct: Focus.I18n.formatPercent(expFreq / 100, 0) }), dashFreqRow ? dashFreqRow.textContent.trim() + " vs " + expFreq : "missing");
     await Focus.Store.deleteRest("2026-08-08");
     Focus.Store.settings.recovery.activationDate = origActivation;
     Focus.UI.renderDashboard();
     ok("dashboard cleanup restores state", !Focus.Store.restDateSet().has("2026-08-08"));
+    const dashAppPrev = Focus.App;
+    Focus.Store.settings.recovery.activationDate = "2026-09-01";
+    Focus.App = Object.assign({}, dashAppPrev, { year: () => 2026 });
+    Focus.UI.renderDashboard();
+    const noConsRow = [...document.querySelectorAll("#dashGrid .stat-row")].find((r) => r.textContent.includes("Consistency rate"));
+    const noFreqRow = [...document.querySelectorAll("#dashGrid .stat-row")].find((r) => r.textContent.includes("Frequency (YTD)"));
+    ok("consistency rate is — when tracking starts after today", !!noConsRow && noConsRow.querySelector(".v").textContent.trim() === "—", noConsRow ? noConsRow.textContent.trim() : "missing");
+    ok("frequency is — when tracking starts after today", !!noFreqRow && noFreqRow.querySelector(".v").textContent.trim() === "—", noFreqRow ? noFreqRow.textContent.trim() : "missing");
+    Focus.Store.settings.recovery.activationDate = origActivation;
+    Focus.App = dashAppPrev;
+    Focus.UI.renderDashboard();
     document.dispatchEvent(new Event("visibilitychange"));
     window.dispatchEvent(new Event("focus"));
     ok("focus/visibility refocus runs without errors", document.getElementById("dashGrid").textContent.includes("Missed days streak"));
