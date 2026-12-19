@@ -170,13 +170,21 @@
     }
   }
 
+  /** Stores every build at DB_VERSION (or higher) must contain. Older preview
+   *  builds used schema v4 with a different store set; when they are opened
+   *  the missing stores are created by a safe repair upgrade. */
+  const REQUIRED_STORES = ["workouts", "measurements", "settings", "rests", "rests_p", "profiles", "appmeta"];
+  function missingStores(d) {
+    return REQUIRED_STORES.filter((name) => !d.objectStoreNames.contains(name));
+  }
+
   function openDB() {
     return new Promise((resolve, reject) => {
       if (typeof indexedDB === "undefined") {
         reject(new Error(tr("domain1.store.indexedDbUnavailable", null, "Browser storage (IndexedDB) is not available in this browser. Focus cannot save data here.")));
         return;
       }
-      const openRequest = (version) => {
+      const openRequest = (version, allowRepair) => {
         let req;
         try {
           req = version == null ? indexedDB.open(DB_NAME) : indexedDB.open(DB_NAME, version);
@@ -230,6 +238,25 @@
         };
         req.onsuccess = () => {
           db = req.result;
+          const missing = missingStores(db);
+          if (missing.length && allowRepair) {
+            // Older preview builds used schema v4 with different stores.
+            // Upgrade to the next version so onupgradeneeded creates the
+            // missing stores/indexes; existing data and preview stores stay.
+            const nextVersion = db.version + 1;
+            try { db.close(); } catch (e) { /* already closed */ }
+            db = null;
+            openRequest(nextVersion, false);
+            return;
+          }
+          if (missing.length) {
+            try { db.close(); } catch (e) { /* already closed */ }
+            db = null;
+            const err = new Error(tr("domain1.store.storageUnavailable", null, "Browser storage is unavailable right now. Close other Focus tabs and try again. Your saved data was not changed."));
+            err.name = "InvalidStateError";
+            reject(err);
+            return;
+          }
           // If a newer build ever opens a higher version, release this
           // connection cleanly so it never blocks that build.
           db.onversionchange = () => {
@@ -245,13 +272,13 @@
           // failing: the base stores are the same and planning data is read
           // from the settings key (plus a one-time import of legacy stores).
           if (version === DB_VERSION && err && err.name === "VersionError") {
-            openRequest(null);
+            openRequest(null, true);
             return;
           }
           reject(storageError(err));
         };
       };
-      openRequest(DB_VERSION);
+      openRequest(DB_VERSION, true);
     });
   }
 

@@ -42,7 +42,7 @@
 <script src="../js/myWorkouts/dateUtils.js?v=2"></script>
   <script src="../js/myWorkouts/validation.js?v=6"></script>
   <script src="../js/myWorkouts/models.js?v=6"></script>
-  <script src="../js/store.js?v=40"></script>
+  <script src="../js/store.js?v=41"></script>
   <script src="../js/profiles.js?v=1"></script>
   <script src="../js/myWorkouts/service.js?v=7"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
@@ -117,6 +117,48 @@ async function initStore() {
 (async function run() {
   try {
     const S = Focus.Stats;
+    // --- storage repair: a preview schema v4 database lacks the profile stores ---
+    {
+      const preview = await new Promise((resolve, reject) => {
+        const req = indexedDB.open("focus-tracker", 4);
+        req.onupgradeneeded = () => {
+          const d = req.result;
+          d.createObjectStore("workouts", { keyPath: "id" }).createIndex("date", "date");
+          d.createObjectStore("measurements", { keyPath: "id" }).createIndex("date", "date");
+          d.createObjectStore("settings", { keyPath: "k" });
+          d.createObjectStore("rests", { keyPath: "date" });
+          d.createObjectStore("mw_exercises", { keyPath: "id" });
+          d.createObjectStore("mw_groups", { keyPath: "id" });
+          d.createObjectStore("mw_plans", { keyPath: "id" });
+          d.createObjectStore("mw_overrides", { keyPath: "id" });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      preview.close();
+      const need = await Focus.Store.init();
+      const checkDb = await new Promise((resolve, reject) => {
+        const r = indexedDB.open("focus-tracker");
+        r.onsuccess = () => {
+          const d = r.result;
+          const out = {
+            version: d.version,
+            hasAll: ["workouts", "measurements", "settings", "rests", "rests_p", "profiles", "appmeta"].every((n) => d.objectStoreNames.contains(n)),
+            previewKept: ["mw_exercises", "mw_groups", "mw_plans", "mw_overrides"].every((n) => d.objectStoreNames.contains(n)),
+            profIdxW: d.transaction(["workouts"], "readonly").objectStore("workouts").indexNames.contains("profileId"),
+            profIdxM: d.transaction(["measurements"], "readonly").objectStore("measurements").indexNames.contains("profileId"),
+            profIdxR: d.transaction(["rests_p"], "readonly").objectStore("rests_p").indexNames.contains("profileId")
+          };
+          d.close();
+          resolve(out);
+        };
+        r.onerror = () => reject(r.error);
+      });
+      ok("preview v4 database without profile stores is repaired on open (no missing-store transaction error)", need === "new" && checkDb.hasAll && checkDb.version > 4 && checkDb.previewKept && checkDb.profIdxW && checkDb.profIdxM && checkDb.profIdxR, JSON.stringify({ need, checkDb }));
+      // First profile creation works on the repaired database.
+      await initStore();
+      ok("repaired database accepts the first profile", Focus.Store.ready === true && Focus.Profiles.count() === 1 && Focus.Store.activeProfileId === Focus.Profiles.getActive().id);
+    }
     // --- store init + seed ---
     await initStore();
     const seeded = await Focus.Store.seedIfNeeded();
