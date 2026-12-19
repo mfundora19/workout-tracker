@@ -293,7 +293,7 @@
     /* ---------------- Ajustes ---------------- */
     "views2.settings.tabsAria": "Secciones de ajustes",
     "views2.settings.tab.profile": "👤 Perfil",
-    "views2.settings.tab.profiles": "👥 Perfiles",
+    "views2.settings.tab.profiles": "👥 Usuarios",
     "views2.settings.tab.preferences": "🎨 Preferencias",
     "views2.settings.tab.goals": "🎯 Objetivos",
     "views2.settings.tab.recovery": "🛌 Recuperación",

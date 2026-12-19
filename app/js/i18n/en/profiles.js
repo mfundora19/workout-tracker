@@ -63,7 +63,7 @@
     "profiles.setup.review.goals": "Goals",
     "profiles.setup.review.none": "None",
 
-    "profiles.settings.title": "Profiles",
+    "profiles.settings.title": "Profiles on this device",
     "profiles.settings.desc": "Each profile keeps its own workouts, measurements, goals, preferences and theme on this device. Profiles are not accounts and have no password.",
     "profiles.settings.activePill": "Active",
     "profiles.settings.switch": "Switch",
