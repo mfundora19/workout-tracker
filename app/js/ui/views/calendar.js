@@ -49,7 +49,7 @@
   function emptyYearHTML(year) {
     return `<div class="empty-state card big-card">
       <div class="es-icon">${ICONS.calendar}</div>
-      <h3>${esc(tr("views1.calendar.empty.title", { year }))}</h3>
+      <h2>${esc(tr("views1.calendar.empty.title", { year }))}</h2>
       <p>${esc(tr("views1.calendar.empty.body"))}</p>
       <button class="btn btn-primary" data-action="quick-add">${ICONS.plus} ${esc(tr("views1.calendar.empty.cta"))}</button>
     </div>`;
@@ -143,8 +143,10 @@
         g.calPerDay != null && calCnt ? `<span class="goal-chip cal" title="${esc(tr("views1.calendar.month.calGoalTitle"))}">🔥 ${St().fmtNum(calCnt)}</span>` : "",
         g.durPerDay != null && durCnt ? `<span class="goal-chip time" title="${esc(tr("views1.calendar.month.durGoalTitle"))}">⏱️ ${St().fmtNum(durCnt)}</span>` : ""
       ].filter(Boolean).join("");
+      const summaryLabel = m.days ? tr("views1.calendar.month.summary", { days: St().fmtNum(m.days), kcal: St().fmtNum(m.calories) }) : tr("views1.calendar.month.rest");
+      const cardLabel = `${monthName(i + 1)} ${year} — ${summaryLabel} — ${tr("views1.dashboard.openInCalendar")}`;
       return `
-        <div class="card month-card ${isCur ? "is-current" : ""}" data-action="openmonth" data-month="${i + 1}">
+        <div class="card month-card ${isCur ? "is-current" : ""}" data-action="openmonth" data-month="${i + 1}" role="button" tabindex="0" aria-label="${esc(cardLabel)}">
           <div class="month-head"><strong>${esc(m.label)}</strong><span class="${m.days ? "" : "rest"}">${m.days ? esc(tr("views1.calendar.month.summary", { days: St().fmtNum(m.days), kcal: St().fmtNum(m.calories) })) : esc(tr("views1.calendar.month.rest"))}</span></div>
           <div class="heat">${cells.join("")}</div>
           <div class="month-foot">${foot}</div>
@@ -274,7 +276,7 @@
       : "";
     const dayPanel = sel ? dayPanelHTML(sel) : `
       <div class="card month-summary">
-        <h3 style="margin-top:0">${esc(monthName(month))} ${esc(String(year))}</h3>
+        <h2 style="margin-top:0">${esc(monthName(month))} ${esc(String(year))}</h2>
         <div class="day-total" style="margin:12px 0">
           <div class="t"><b>${St().fmtNum(mStats.workouts)}</b><span>${esc(tr("views1.calendar.summary.workouts"))}</span></div>
           <div class="t"><b>${St().fmtNum(mStats.days)}</b><span>${esc(tr("views1.calendar.summary.workoutDays"))}</span></div>
@@ -297,7 +299,7 @@
       <div class="cal-toolbar" style="justify-content:space-between;margin-top:0">
         <div class="year-picker" style="padding:3px">
           <button class="icon-btn" id="calMonthPrev" title="${esc(tr("views1.calendar.prevMonth"))}" aria-label="${esc(tr("views1.calendar.prevMonth"))}">${ICONS.back}</button>
-          <span class="cal-month-label" style="font-weight:700;min-width:130px;text-align:center">${esc(monthName(month))} ${esc(String(year))}</span>
+          <span class="cal-month-label" id="calMonthLabel" tabindex="-1" style="font-weight:700;min-width:130px;text-align:center">${esc(monthName(month))} ${esc(String(year))}</span>
           <button class="icon-btn" id="calMonthNext" title="${esc(tr("views1.calendar.nextMonth"))}" aria-label="${esc(tr("views1.calendar.nextMonth"))}">${ICONS.back.replace('M15 18l-6-6 6-6', 'M9 6l6 6-6 6')}</button>
         </div>
         <button class="btn btn-ghost btn-sm" data-action="cal-year">${esc(tr("views1.calendar.backToYear"))}</button>
@@ -384,7 +386,7 @@
     return `
       <div class="card day-panel">
         <div>
-          <h3>${St().weekdayName(iso)}</h3>
+          <h2>${St().weekdayName(iso)}</h2>
           <span style="font-size:13px;color:var(--text-dim)">${St().prettyDate(iso)}</span>
         </div>
         <div class="day-total">
@@ -454,10 +456,27 @@
     });
   }
 
+  // Calendar year month cards activate from the keyboard like native buttons.
+  function openMonthCard(month) {
+    state.calMode = "month";
+    state.calMonth = Number(month);
+    state.calDay = null;
+    renderCalendar();
+    const label = document.getElementById("calMonthLabel");
+    if (label) { try { label.focus({ preventScroll: true }); } catch (e) { label.focus(); } }
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const card = e.target && e.target.closest && e.target.closest('.month-card[data-action="openmonth"]');
+    if (!card || card !== e.target || e.repeat) return;
+    e.preventDefault();
+    openMonthCard(card.dataset.month);
+  });
+
   /* ---------------- public ---------------- */
 
   Object.assign(Focus.UI, {
     renderCalendar, yearHeatGrid, monthCellsHTML,
-    renderMonthView, dayPanelHTML, openDayNote
+    renderMonthView, dayPanelHTML, openDayNote, openMonthCard
   });
 })(window.Focus);

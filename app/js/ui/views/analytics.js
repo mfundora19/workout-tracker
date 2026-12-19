@@ -105,7 +105,7 @@
     if (gA.durPerDay != null) goalRows.push(hitRow("⏱️", tr("views1.analytics.durationGoal"), durHitsY, "var(--info)"));
     const goalCardHTML = goalRows.length
       ? `<div class="card">
-          <div class="card-title"><h3>${esc(tr("views1.analytics.dailyGoals.title"))}</h3><span class="sub">${esc(tr("views1.analytics.workoutDaysCount", { count: yearDays.size, days: tr("views1.analytics.workoutDaysWord", { count: yearDays.size, n: St().fmtNum(yearDays.size) }) }))}</span></div>
+          <div class="card-title"><h2>${esc(tr("views1.analytics.dailyGoals.title"))}</h2><span class="sub">${esc(tr("views1.analytics.workoutDaysCount", { count: yearDays.size, days: tr("views1.analytics.workoutDaysWord", { count: yearDays.size, n: St().fmtNum(yearDays.size) }) }))}</span></div>
           <div class="goal-hits">${goalRows.join("")}</div>
         </div>`
       : "";
@@ -125,11 +125,11 @@
     const recoveryTitle = tr("views1.analytics.recovery.title");
     const recoveryDowCardHTML = (!recBd || !recEligible)
       ? `<div class="card">
-          <div class="card-title"><h3>${esc(recoveryTitle)}</h3><span class="sub">${esc(String(year))}</span></div>
+          <div class="card-title"><h2>${esc(recoveryTitle)}</h2><span class="sub">${esc(String(year))}</span></div>
           <div class="chart-empty">${esc(tr("views1.analytics.recovery.empty", { year }))}</div>
         </div>`
       : `<div class="card">
-          <div class="card-title"><h3>${esc(recoveryTitle)}</h3><span class="sub">${esc(tr("views1.analytics.recovery.eligibleDays", { count: recEligible, days: tr("views1.analytics.eligibleDaysCount", { count: recEligible, n: St().fmtNum(recEligible) }) }))}</span></div>
+          <div class="card-title"><h2>${esc(recoveryTitle)}</h2><span class="sub">${esc(tr("views1.analytics.recovery.eligibleDays", { count: recEligible, days: tr("views1.analytics.eligibleDaysCount", { count: recEligible, n: St().fmtNum(recEligible) }) }))}</span></div>
           <div class="stack-legend">
             <span class="stk"><span class="sw" style="background:${REC_COLORS.workout}"></span>${esc(tr("views1.analytics.recovery.workout"))}</span>
             <span class="stk"><span class="sw" style="background:${REC_COLORS.rest}"></span>${esc(tr("views1.analytics.recovery.rest"))}</span>
@@ -142,7 +142,7 @@
     // with the usual 16px gap; without goal cards it spans the full width
     // instead of leaving a half-empty row.
     const typesBody = `
-          <div class="card-title"><h3>${esc(tr("views1.analytics.types.title", { year }))}</h3><span class="sub">${esc(workoutCountText(tbWorkouts))}</span></div>
+          <div class="card-title"><h2>${esc(tr("views1.analytics.types.title", { year }))}</h2><span class="sub">${esc(workoutCountText(tbWorkouts))}</span></div>
           <div id="acTypeBars"></div>`;
     const typesCard = goalRows.length ? `<div class="card">${typesBody}</div>` : "";
     const typesWide = goalRows.length ? "" : `
@@ -154,15 +154,15 @@
       <div class="ana-cols">
         <div class="ana-col">
           <div class="card">
-            <div class="card-title"><h3>${esc(tr("views1.analytics.monthly.title", { year }))}</h3><span class="sub">${esc(tr("views1.analytics.monthly.sub"))}</span></div>
+            <div class="card-title"><h2>${esc(tr("views1.analytics.monthly.title", { year }))}</h2><span class="sub">${esc(tr("views1.analytics.monthly.sub"))}</span></div>
             <div class="chart-wrap" id="acMonthly"></div>
           </div>
           <div class="card">
-            <div class="card-title"><h3>${esc(tr("views1.analytics.duration.title", { year }))}</h3><span class="sub">${esc(tr("views1.analytics.duration.sub"))}</span></div>
+            <div class="card-title"><h2>${esc(tr("views1.analytics.duration.title", { year }))}</h2><span class="sub">${esc(tr("views1.analytics.duration.sub"))}</span></div>
             <div class="chart-wrap" id="acDuration"></div>
           </div>
           <div class="card">
-            <div class="card-title"><h3>${esc(tr("views1.analytics.dow.title", { year }))}</h3><span class="sub"><button type="button" class="info-btn" data-dow-info aria-label="${esc(tr("views1.analytics.dow.aria"))}">${ICONS.info}</button></span></div>
+            <div class="card-title"><h2>${esc(tr("views1.analytics.dow.title", { year }))}</h2><span class="sub"><button type="button" class="info-btn" data-dow-info aria-label="${esc(tr("views1.analytics.dow.aria"))}">${ICONS.info}</button></span></div>
             <div class="chart-wrap" id="acDayOfWeek"></div>
           </div>
           ${goalCardHTML}
@@ -170,15 +170,15 @@
         </div>
         <div class="ana-col">
           <div class="card">
-            <div class="card-title"><h3>${esc(tr("views1.analytics.calories.title", { year }))}</h3><span class="sub">kcal</span></div>
+            <div class="card-title"><h2>${esc(tr("views1.analytics.calories.title", { year }))}</h2><span class="sub">kcal</span></div>
             <div class="chart-wrap" id="acCalories"></div>
           </div>
           <div class="card">
-            <div class="card-title"><h3>${esc(tr("views1.analytics.avgCal.title", { year }))}</h3><span class="sub">${esc(tr("views1.analytics.avgCal.sub"))}</span></div>
+            <div class="card-title"><h2>${esc(tr("views1.analytics.avgCal.title", { year }))}</h2><span class="sub">${esc(tr("views1.analytics.avgCal.sub"))}</span></div>
             <div class="chart-wrap" id="acAvgCal"></div>
           </div>
           <div class="card">
-            <div class="card-title"><h3>${esc(tr("views1.analytics.avgDur.title", { year }))}</h3><span class="sub">${esc(tr("views1.analytics.avgDur.sub"))}</span></div>
+            <div class="card-title"><h2>${esc(tr("views1.analytics.avgDur.title", { year }))}</h2><span class="sub">${esc(tr("views1.analytics.avgDur.sub"))}</span></div>
             <div class="chart-wrap" id="acAvgDur"></div>
           </div>
           ${typesCard}
@@ -190,11 +190,11 @@
       ${hasCmp ? `
       <div class="grid-2" style="margin-top:16px">
         <div class="card">
-          <div class="card-title"><h3>${esc(tr("views1.analytics.compareMonthly", { a: String(a), b: String(b) }))}</h3><span class="sub">${esc(tr("views1.analytics.compareSub", { a: St().fmtNum(cmp.totals.workouts.a), b: St().fmtNum(cmp.totals.workouts.b), delta: St().fmtDelta(cmp.totals.workouts.diff) }))}</span></div>
+          <div class="card-title"><h2>${esc(tr("views1.analytics.compareMonthly", { a: String(a), b: String(b) }))}</h2><span class="sub">${esc(tr("views1.analytics.compareSub", { a: St().fmtNum(cmp.totals.workouts.a), b: St().fmtNum(cmp.totals.workouts.b), delta: St().fmtDelta(cmp.totals.workouts.diff) }))}</span></div>
           <div class="chart-wrap" id="acCompareWk"></div>
         </div>
         <div class="card">
-          <div class="card-title"><h3>${esc(tr("views1.analytics.compareCumulative", { a: String(a), b: String(b) }))}</h3><span class="sub">${esc(tr("views1.analytics.compareSub", { a: St().fmtNum(cmp.totals.workouts.a), b: St().fmtNum(cmp.totals.workouts.b), delta: St().fmtDelta(cmp.totals.workouts.diff) }))}</span></div>
+          <div class="card-title"><h2>${esc(tr("views1.analytics.compareCumulative", { a: String(a), b: String(b) }))}</h2><span class="sub">${esc(tr("views1.analytics.compareSub", { a: St().fmtNum(cmp.totals.workouts.a), b: St().fmtNum(cmp.totals.workouts.b), delta: St().fmtDelta(cmp.totals.workouts.diff) }))}</span></div>
           <div class="chart-wrap" id="acCompareCum"></div>
         </div>
       </div>` : ""}

@@ -24,7 +24,7 @@
    never a green-to-purple mix. Purple remains only the REST identity. */
 html[data-ctheme="monokai"] .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-hover)); }
 html[data-ctheme="monokai"] .btn-primary:hover { background: linear-gradient(135deg, var(--accent), var(--accent-hover)); }
-.btn-danger { background: var(--danger-soft); border-color: transparent; color: var(--danger); }
+.btn-danger { background: var(--danger-soft); border-color: transparent; color: var(--danger-ink); }
 .btn-danger:hover { background: var(--danger); color: var(--accent-contrast); }
 .btn-ghost { border-color: transparent; background: transparent; color: var(--text-dim); }
 .btn-ghost:hover { background: var(--surface-2); color: var(--text); }
