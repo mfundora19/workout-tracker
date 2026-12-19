@@ -329,6 +329,120 @@ try {
   await createFirstProfileViaWizard("PWA Tester");
   check("first visit: profile setup completed and Dashboard renders", await evalJS("!document.getElementById('view-dashboard').hidden && document.getElementById('dashGrid').textContent.length > 0 && Focus.Profiles.count() === 1 && Focus.Store.getActiveProfile().name === 'PWA Tester' && Focus.Store.getActiveProfile().avatar === 'avatar-04-barbell' && !!document.querySelector('#profileSwitcherBtn img') && document.querySelector('#profileSwitcherBtn img').getAttribute('src') === 'app/icons/avatars/avatar-04-barbell.svg'"));
   check("first visit: no backup reminder before any data exists", await evalJS("document.getElementById('backupBanner').innerHTML.trim() === '' && !document.querySelector('.backup-banner')"));
+
+  /* Expanded interactive onboarding tour: auto-start, welcome, real section
+   * highlights, progress, Next/Previous, Finish, restore and data safety. */
+  const autoTour = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const isActive = () => !!(window.Focus && Focus.Onboarding && Focus.Onboarding.isActive());
+    const start = Date.now();
+    while (!(isActive() && document.querySelector('.driver-popover')) && Date.now() - start < 10000) await sleep(60);
+    const before = {
+      w: Focus.Store.workouts.length, m: Focus.Store.measurements.length,
+      profile: Focus.Store.getActiveProfile().name, lang: Focus.Store.settings.language,
+      theme: Focus.Store.settings.theme, lastView: Focus.Store.settings.lastView,
+      goals: JSON.stringify(Focus.Store.settings.goals || null)
+    };
+    const initial = {
+      active: isActive(),
+      popover: !!document.querySelector('.driver-popover'),
+      seen: Focus.Onboarding.isSeen(),
+      driverLocal: Array.from(document.scripts).some((s) => (s.getAttribute('src') || '').indexOf('app/vendor/driver.js/driver.js.iife.js') !== -1),
+      cssLocal: Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some((l) => (l.getAttribute('href') || '').indexOf('app/vendor/driver.js/driver.css') !== -1)
+    };
+    const steps = [];
+    const pop = () => document.querySelector('.driver-popover');
+    const collect = () => {
+      const p = pop();
+      if (!p) return null;
+      const activeEl = document.querySelector('.driver-active-element');
+      const realTarget = activeEl && activeEl.id !== 'driver-dummy-element' ? activeEl : null;
+      const rect = realTarget ? realTarget.getBoundingClientRect() : null;
+      const pr = p.getBoundingClientRect();
+      const skip = p.querySelector('.focus-tour-skip-btn');
+      const visibleView = document.querySelector('.view:not([hidden])');
+      return {
+        title: ((p.querySelector('.driver-popover-title') || {}).textContent || '').trim(),
+        desc: ((p.querySelector('.driver-popover-description') || {}).textContent || '').trim(),
+        progress: ((p.querySelector('.driver-popover-progress-text') || {}).textContent || '').trim(),
+        skipText: skip ? skip.textContent.trim() : '',
+        skipVisible: !!(skip && !skip.hidden && getComputedStyle(skip).display !== 'none' && skip.getBoundingClientRect().width > 0),
+        view: Focus.App.currentView,
+        visibleViewId: visibleView ? visibleView.id : '',
+        targetTag: realTarget ? realTarget.tagName : '',
+        targetViewId: realTarget && realTarget.closest('.view') ? realTarget.closest('.view').id : '',
+        targetConnected: !!(realTarget && realTarget.isConnected),
+        targetVisible: !!(realTarget && rect && rect.width > 1 && rect.height > 1 && rect.right > 0 && rect.bottom > 0 && rect.left < window.innerWidth && rect.top < window.innerHeight),
+        popoverInViewport: pr.left >= -1 && pr.top >= -1 && pr.right <= window.innerWidth + 1 && pr.bottom <= window.innerHeight + 1,
+        nextText: ((p.querySelector('.driver-popover-next-btn') || {}).textContent || '').trim()
+      };
+    };
+    for (let guard = 0; guard < 45; guard++) {
+      const info = collect();
+      if (!info) break;
+      steps.push(info);
+      const p = pop();
+      const nextBtn = p && p.querySelector('.driver-popover-next-btn');
+      if (!nextBtn) break;
+      nextBtn.click();
+      await sleep(100);
+      for (let s = 0; s < 12; s++) {
+        if (!pop()) break;
+        const el = document.querySelector('.driver-active-element');
+        if (!el || el.id === 'driver-dummy-element') break;
+        const r = el.getBoundingClientRect();
+        if (r.width > 1 && r.height > 1 && r.right > 0 && r.bottom > 0 && r.left < window.innerWidth && r.top < window.innerHeight) break;
+        await sleep(90);
+      }
+    }
+    await sleep(220);
+    const after = {
+      active: isActive(), popover: !!document.querySelector('.driver-popover'),
+      overlay: !!document.querySelector('.driver-overlay'), seen: Focus.Onboarding.isSeen(),
+      view: Focus.App.currentView, dashboardVisible: !document.getElementById('view-dashboard').hidden,
+      lastView: Focus.Store.settings.lastView,
+      w: Focus.Store.workouts.length, m: Focus.Store.measurements.length,
+      profile: Focus.Store.getActiveProfile().name, lang: Focus.Store.settings.language,
+      theme: Focus.Store.settings.theme, goals: JSON.stringify(Focus.Store.settings.goals || null),
+      focusNav: !!(document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('nav-item'))
+    };
+    return { initial, before, steps, after };
+  })()`);
+  const tourSteps = autoTour.steps || [];
+  const tourTotal = tourSteps.length;
+  const tourSectionSteps = tourSteps.filter((s) => s.targetTag);
+  const tourSections = [];
+  tourSectionSteps.forEach((s) => { if (tourSections[tourSections.length - 1] !== s.view) tourSections.push(s.view); });
+  const tourCounts = {};
+  tourSectionSteps.forEach((s) => { tourCounts[s.view] = (tourCounts[s.view] || 0) + 1; });
+  const expectedViews = ["dashboard", "progress", "calendar", "analytics", "myworkouts", "tools", "data", "settings"];
+  const sectionTitles = { dashboard: "Dashboard", progress: "Body Progress", calendar: "Calendar", analytics: "Analytics", myworkouts: "My Workouts", tools: "Tools", data: "Data", settings: "Settings" };
+  check("auto tour: starts after wizard boot with welcome, local Driver.js and Skip available", autoTour.initial.active && autoTour.initial.popover && autoTour.initial.seen && autoTour.initial.driverLocal && autoTour.initial.cssLocal && tourTotal >= 18 && tourSteps[0].title === "Welcome to Focus" && tourSteps[0].progress === "1 of " + tourTotal && tourSteps[0].skipVisible && tourSteps[0].skipText === "Skip tour", JSON.stringify({ initial: autoTour.initial, total: tourTotal, first: tourSteps[0] }));
+  check("auto tour: visits every app section in order with 2-3 feature highlights each", JSON.stringify(tourSections) === JSON.stringify(expectedViews) && expectedViews.every((v) => tourCounts[v] >= 2 && tourCounts[v] <= 3), JSON.stringify({ order: tourSections, counts: tourCounts }));
+  const tourTargetProblems = tourSteps.filter((s) => {
+    if (!s.targetTag) return false;
+    return !s.targetConnected || !s.targetVisible || s.targetViewId !== "view-" + s.view || s.visibleViewId !== "view-" + s.view || !s.popoverInViewport || !s.title || !s.desc || !s.skipVisible || s.skipText !== "Skip tour";
+  });
+  check("auto tour: every section target is connected, visible and inside the active section; Skip stays visible", tourTargetProblems.length === 0, JSON.stringify(tourTargetProblems.slice(0, 3)));
+  const progressProblems = tourSteps.filter((s, i) => {
+    if (i === 0) return s.progress !== "1 of " + tourTotal;
+    if (i === tourTotal - 1) return s.progress !== tourTotal + " of " + tourTotal;
+    return s.progress !== sectionTitles[s.view] + " · " + (i + 1) + " of " + tourTotal;
+  });
+  check("auto tour: progress is localized with section context and truthful total", progressProblems.length === 0 && tourSteps[tourTotal - 1].title === "You're all set" && !tourSteps[tourTotal - 1].skipVisible && tourSteps[tourTotal - 2].nextText === "Next", JSON.stringify({ total: tourTotal, problems: progressProblems.slice(0, 3), last: tourSteps[tourTotal - 1] }));
+  check("auto tour: Finish closes overlay, marks seen, restores dashboard/focus and preserves all data", autoTour.after.active === false && autoTour.after.popover === false && autoTour.after.overlay === false && autoTour.after.seen === true && autoTour.after.view === "dashboard" && autoTour.after.dashboardVisible && autoTour.after.lastView === autoTour.before.lastView && autoTour.after.w === autoTour.before.w && autoTour.after.m === autoTour.before.m && autoTour.after.profile === autoTour.before.profile && autoTour.after.lang === autoTour.before.lang && autoTour.after.theme === autoTour.before.theme && autoTour.after.goals === autoTour.before.goals && autoTour.after.focusNav === true, JSON.stringify({ after: autoTour.after, before: autoTour.before }));
+
+  await reload("reload after tour is seen");
+  await sleep(1300);
+  const seenReload = await evalJS(`({
+    active: Focus.Onboarding.isActive(), popover: !!document.querySelector('.driver-popover'),
+    seen: Focus.Onboarding.isSeen(), view: Focus.App.currentView,
+    driverLoaded: Array.from(document.scripts).some((s) => (s.getAttribute('src') || '').endsWith('driver.js.iife.js')),
+    driverCss: Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some((l) => (l.getAttribute('href') || '').endsWith('driver.css')),
+    dashboardVisible: !document.getElementById('view-dashboard').hidden
+  })`);
+  check("seen profile: reload does not auto-show the tour and Driver.js stays unloaded", seenReload.active === false && seenReload.popover === false && seenReload.seen === true && seenReload.view === "dashboard" && seenReload.dashboardVisible && seenReload.driverLoaded === false && seenReload.driverCss === false, JSON.stringify(seenReload));
+
   const manifestInfo = await evalJS(`(async () => {
     const link = document.querySelector('link[rel="manifest"]');
     if (!link) return { ok: false };
@@ -423,6 +537,139 @@ try {
   check("online i18n: switching to Spanish is immediate, persists, and keeps view, unsaved input and data", !langOnline.error && langOnline.afterEs.lang === "es" && langOnline.afterEs.htmlLang === "es" && langOnline.afterEs.stored === "es" && langOnline.afterEs.cached === "es" && langOnline.afterEs.title === langOnline.afterEs.metaTitle && langOnline.afterEs.title.includes("Entrenamiento") && langOnline.afterEs.viewSettings && langOnline.afterEs.profileActive && langOnline.afterEs.height === "181" && langOnline.afterEs.esActive && langOnline.afterEs.navDashboard === "Panel" && langOnline.afterEs.navWorkouts === "Mis entrenamientos" && langOnline.afterEs.missing.length === 0 && langOnline.afterEs.workouts === langOnline.before.workouts && langOnline.afterEs.measurements === langOnline.before.measurements && langOnline.afterEs.note === langOnline.before.note && langOnline.afterEs.type === langOnline.before.type, JSON.stringify(langOnline.afterEs || langOnline));
   check("online i18n: switching back to English works and still keeps the typed value", !langOnline.error && langOnline.afterEn.lang === "en" && langOnline.afterEn.stored === "en" && langOnline.afterEn.navDashboard === "Dashboard" && langOnline.afterEn.height === "181", JSON.stringify(langOnline.afterEn));
 
+  /* Manual replay: works with onboardingSeen true, supports Next/Previous,
+   * Skip midway, close (×), Escape, repeated runs and single-instance guard,
+   * while restoring Settings > Preferences, focus and lastView. */
+  const manualTour = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const wait = async (fn, ms) => {
+      const t = Date.now();
+      while (Date.now() - t < (ms || 3000)) { if (fn()) return true; await sleep(40); }
+      return false;
+    };
+    const data = () => ({ w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, name: Focus.Store.getActiveProfile().name, lang: Focus.Store.settings.language, theme: Focus.Store.settings.theme });
+    const pop = () => document.querySelector('.driver-popover');
+    const title = () => pop() ? (pop().querySelector('.driver-popover-title') || {}).textContent || '' : '';
+    const progress = () => pop() ? (pop().querySelector('.driver-popover-progress-text') || {}).textContent || '' : '';
+    const before = data();
+    document.querySelector('.nav-item[data-view="settings"]').click(); await sleep(80);
+    document.querySelector('[data-action="settings-tab"][data-tab="preferences"]').click(); await sleep(80);
+    await sleep(140);
+    const original = { view: Focus.App.currentView, lastView: Focus.Store.settings.lastView, tab: Focus.UI.state.settingsTab, seen: Focus.Onboarding.isSeen() };
+    const replay = document.querySelector('[data-action="replay-tour"]');
+    replay.focus();
+    replay.click();
+    await wait(() => Focus.Onboarding.isActive() && !!pop(), 3000);
+    const step1 = { title: title(), progress: progress(), skip: pop() ? (pop().querySelector('.focus-tour-skip-btn') || {}).textContent || '' : '', seen: Focus.Onboarding.isSeen(), view: Focus.App.currentView };
+    pop().querySelector('.driver-popover-next-btn').click(); await sleep(160);
+    const step2 = {
+      title: title(), progress: progress(), view: Focus.App.currentView,
+      targetView: (document.querySelector('.driver-active-element') && document.querySelector('.driver-active-element').closest('.view')) ? document.querySelector('.driver-active-element').closest('.view').id : ''
+    };
+    pop().querySelector('.driver-popover-next-btn').click(); await sleep(160);
+    const step3 = { title: title(), progress: progress(), view: Focus.App.currentView };
+    pop().querySelector('.driver-popover-prev-btn').click(); await sleep(160);
+    const afterPrev = { title: title(), progress: progress(), view: Focus.App.currentView };
+    pop().querySelector('.focus-tour-skip-btn').click(); await sleep(200);
+    const afterSkip = {
+      active: Focus.Onboarding.isActive(), popover: !!pop(), overlay: !!document.querySelector('.driver-overlay'),
+      view: Focus.App.currentView, lastView: Focus.Store.settings.lastView, tab: Focus.UI.state.settingsTab,
+      settingsVisible: !document.getElementById('view-settings').hidden,
+      focusReplay: !!(document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-action') === 'replay-tour'),
+      seen: Focus.Onboarding.isSeen(), data: data()
+    };
+    document.querySelector('[data-action="replay-tour"]').click();
+    await wait(() => Focus.Onboarding.isActive() && !!pop(), 3000);
+    await sleep(120);
+    const second = { active: Focus.Onboarding.isActive(), popovers: document.querySelectorAll('.driver-popover').length, overlays: document.querySelectorAll('.driver-overlay').length, title: title() };
+    const secondStart = await Focus.Onboarding.startTour();
+    await sleep(140);
+    second.afterSecondStartPopovers = document.querySelectorAll('.driver-popover').length;
+    second.afterSecondStartOverlays = document.querySelectorAll('.driver-overlay').length;
+    second.afterSecondStartActive = Focus.Onboarding.isActive();
+    second.secondStart = secondStart;
+    pop().querySelector('.driver-popover-close-btn').click(); await sleep(220);
+    const afterClose = {
+      active: Focus.Onboarding.isActive(), popover: !!pop(), overlay: !!document.querySelector('.driver-overlay'),
+      view: Focus.App.currentView, lastView: Focus.Store.settings.lastView, tab: Focus.UI.state.settingsTab,
+      focusReplay: !!(document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-action') === 'replay-tour')
+    };
+    document.querySelector('[data-action="replay-tour"]').click();
+    await wait(() => Focus.Onboarding.isActive() && !!pop(), 3000);
+    await sleep(140);
+    const escapeStart = { active: Focus.Onboarding.isActive(), popover: !!pop(), view: Focus.App.currentView, lastView: Focus.Store.settings.lastView, title: title() };
+    return { before, original, step1, step2, step3, afterPrev, afterSkip, second, afterClose, escapeStart };
+  })()`);
+  check("manual replay: starts from Settings > Preferences with seen flag true, welcome and Skip", manualTour.original.view === "settings" && manualTour.original.lastView === "settings" && manualTour.original.tab === "preferences" && manualTour.original.seen === true && manualTour.step1.title === "Welcome to Focus" && /^1 of \d+$/.test(manualTour.step1.progress) && manualTour.step1.skip === "Skip tour" && manualTour.step1.seen === true, JSON.stringify({ original: manualTour.original, step1: manualTour.step1 }));
+  check("manual replay: Next/Previous navigate real sections and targets", manualTour.step2.title === "Quick Add" && manualTour.step2.view === "dashboard" && manualTour.step2.targetView === "view-dashboard" && /^Dashboard · 2 of \d+$/.test(manualTour.step2.progress) && manualTour.step3.title === "Records & milestones" && /^Dashboard · 3 of \d+$/.test(manualTour.step3.progress) && manualTour.afterPrev.title === "Quick Add" && manualTour.afterPrev.view === "dashboard" && /^Dashboard · 2 of \d+$/.test(manualTour.afterPrev.progress), JSON.stringify({ step2: manualTour.step2, step3: manualTour.step3, afterPrev: manualTour.afterPrev }));
+  check("manual replay: Skip midway restores original Settings tab/focus, lastView and data", manualTour.afterSkip.active === false && manualTour.afterSkip.popover === false && manualTour.afterSkip.overlay === false && manualTour.afterSkip.view === "settings" && manualTour.afterSkip.settingsVisible && manualTour.afterSkip.tab === "preferences" && manualTour.afterSkip.lastView === "settings" && manualTour.afterSkip.focusReplay && manualTour.afterSkip.seen === true && JSON.stringify(manualTour.afterSkip.data) === JSON.stringify(manualTour.before), JSON.stringify(manualTour.afterSkip));
+  check("manual replay: repeated replay stays single-instance and close (×) restores Settings", manualTour.second.active === true && manualTour.second.popovers === 1 && manualTour.second.overlays === 1 && manualTour.second.secondStart === true && manualTour.second.afterSecondStartPopovers === 1 && manualTour.second.afterSecondStartOverlays === 1 && manualTour.second.afterSecondStartActive === true && manualTour.afterClose.active === false && manualTour.afterClose.popover === false && manualTour.afterClose.overlay === false && manualTour.afterClose.view === "settings" && manualTour.afterClose.tab === "preferences" && manualTour.afterClose.lastView === "settings" && manualTour.afterClose.focusReplay === true, JSON.stringify({ second: manualTour.second, afterClose: manualTour.afterClose }));
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await sleep(240);
+  const afterEscape = await evalJS(`({
+    active: Focus.Onboarding.isActive(), popover: !!document.querySelector('.driver-popover'), overlay: !!document.querySelector('.driver-overlay'),
+    view: Focus.App.currentView, lastView: Focus.Store.settings.lastView, tab: Focus.UI.state.settingsTab,
+    settingsVisible: !document.getElementById('view-settings').hidden,
+    focusReplay: !!(document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-action') === 'replay-tour'),
+    seen: Focus.Onboarding.isSeen(), w: Focus.Store.workouts.length, m: Focus.Store.measurements.length,
+    lang: Focus.Store.settings.language, theme: Focus.Store.settings.theme
+  })`);
+  check("manual replay: Escape closes the tour and restores Settings > Preferences, focus and data", manualTour.escapeStart.active === true && manualTour.escapeStart.title === "Welcome to Focus" && afterEscape.active === false && afterEscape.popover === false && afterEscape.overlay === false && afterEscape.view === "settings" && afterEscape.settingsVisible && afterEscape.tab === "preferences" && afterEscape.lastView === "settings" && afterEscape.focusReplay === true && afterEscape.seen === true && afterEscape.w === manualTour.before.w && afterEscape.m === manualTour.before.m && afterEscape.lang === "en" && afterEscape.theme === manualTour.before.theme, JSON.stringify({ escapeStart: manualTour.escapeStart, afterEscape }));
+
+  /* Mobile width + reduced motion: the popover stays inside the viewport,
+   * controls do not overlap or cause horizontal scroll, Skip stays usable. */
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  const mobileTour = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const wait = async (fn, ms) => {
+      const t = Date.now();
+      while (Date.now() - t < (ms || 3000)) { if (fn()) return true; await sleep(40); }
+      return false;
+    };
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.querySelector('[data-action="replay-tour"]').click();
+    await wait(() => Focus.Onboarding.isActive() && !!document.querySelector('.driver-popover'), 3000);
+    await sleep(120);
+    const p = document.querySelector('.driver-popover');
+    const pr = p.getBoundingClientRect();
+    const skip = p.querySelector('.focus-tour-skip-btn');
+    const next = p.querySelector('.driver-popover-next-btn');
+    const prev = p.querySelector('.driver-popover-prev-btn');
+    const sr = skip ? skip.getBoundingClientRect() : null;
+    const nr = next ? next.getBoundingClientRect() : null;
+    const pv = prev ? prev.getBoundingClientRect() : null;
+    const overlaps = (a, b) => !!(a && b && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5);
+    const inside = (r) => !!(r && r.width > 0 && r.height > 0 && r.left >= -1 && r.top >= -1 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1);
+    const info = {
+      reduced, innerWidth: window.innerWidth,
+      popoverInside: inside(pr), skipInside: inside(sr), nextInside: inside(nr), prevInside: inside(pv),
+      buttonsOverlap: overlaps(nr, pv) || overlaps(nr, sr) || overlaps(pv, sr),
+      noHorizontalScroll: document.documentElement.scrollWidth <= window.innerWidth + 1,
+      skipVisible: !!(skip && !skip.hidden && getComputedStyle(skip).display !== 'none' && sr.width > 0),
+      skipText: skip ? skip.textContent.trim() : '',
+      title: ((p.querySelector('.driver-popover-title') || {}).textContent || '').trim(),
+      popoverWidth: pr.width
+    };
+    if (skip) skip.click();
+    await sleep(200);
+    info.afterSkip = {
+      active: Focus.Onboarding.isActive(), popover: !!document.querySelector('.driver-popover'),
+      view: Focus.App.currentView, tab: Focus.UI.state.settingsTab,
+      focusReplay: !!(document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-action') === 'replay-tour')
+    };
+    return info;
+  })()`);
+  await cdp.send("Emulation.clearDeviceMetricsOverride");
+  await cdp.send("Emulation.setEmulatedMedia", { features: [] });
+  await sleep(120);
+  check("mobile + reduced motion: expanded tour popover/buttons/Skip fit 390px viewport without overlap or horizontal scroll", mobileTour.reduced === true && mobileTour.innerWidth === 390 && mobileTour.popoverInside && mobileTour.skipInside && mobileTour.nextInside && mobileTour.prevInside && mobileTour.buttonsOverlap === false && mobileTour.noHorizontalScroll && mobileTour.skipVisible && mobileTour.skipText === "Skip tour" && mobileTour.title === "Welcome to Focus" && mobileTour.afterSkip.active === false && mobileTour.afterSkip.popover === false && mobileTour.afterSkip.view === "settings" && mobileTour.afterSkip.tab === "preferences" && mobileTour.afterSkip.focusReplay === true, JSON.stringify(mobileTour));
+
+  // Restore the URL hash without entering Dashboard now, so the existing
+  // offline reload check still exercises its once-per-day backup reminder.
+  await evalJS("history.replaceState(null, '', '#/dashboard'), true");
+
   /* 2. Offline (DevTools network emulation + server stopped, so service
    * worker network requests also fail like a real outage) */
   await setOffline(true);
@@ -512,7 +759,9 @@ try {
       avatarBtn: document.getElementById('profileSwitcherBtn').getAttribute('data-profile-id'),
       dash: document.getElementById('dashGrid').textContent.length,
       lang: Focus.I18n.getLanguage(),
-      weekStart: Focus.Store.settings.weekStartsOn
+      weekStart: Focus.Store.settings.weekStartsOn,
+      seen: Focus.Store.settings.onboardingSeen,
+      tourActive: Focus.Onboarding.isActive()
     };
     const back = await Focus.App.switchProfile(before.id);
     await sleep(80);
@@ -522,12 +771,14 @@ try {
       m: Focus.Store.measurements.length,
       avatarBtn: document.getElementById('profileSwitcherBtn').getAttribute('data-profile-id'),
       lang: Focus.I18n.getLanguage(),
-      storedLang: Focus.Store.settings.language
+      storedLang: Focus.Store.settings.language,
+      seen: Focus.Store.settings.onboardingSeen,
+      tourActive: Focus.Onboarding.isActive()
     };
     const del = await Focus.Profiles.deleteProfile(res.profile.id, 'eliminar');
     return { before, second, restored, swOk: sw.ok, backOk: back.ok, deleted: del.ok, count: Focus.Profiles.count() };
   })()`);
-  check("offline: a second profile can be created, switched to and back with isolated data, then deleted", !offlineProfiles.error && offlineProfiles.swOk && offlineProfiles.backOk && offlineProfiles.second.active !== offlineProfiles.before.id && offlineProfiles.second.w === 0 && offlineProfiles.second.m === 0 && offlineProfiles.second.avatarBtn !== offlineProfiles.before.id && offlineProfiles.restored.active === offlineProfiles.before.id && offlineProfiles.restored.avatarBtn === offlineProfiles.before.id && offlineProfiles.restored.w === offlineProfiles.before.w && offlineProfiles.restored.m === offlineProfiles.before.m && offlineProfiles.restored.lang === "en" && offlineProfiles.restored.storedLang === "en" && offlineProfiles.deleted && offlineProfiles.count === 1, JSON.stringify(offlineProfiles));
+  check("offline: a second profile can be created, switched to and back with isolated data, then deleted", !offlineProfiles.error && offlineProfiles.swOk && offlineProfiles.backOk && offlineProfiles.second.active !== offlineProfiles.before.id && offlineProfiles.second.w === 0 && offlineProfiles.second.m === 0 && offlineProfiles.second.avatarBtn !== offlineProfiles.before.id && offlineProfiles.second.seen === true && offlineProfiles.second.tourActive === false && offlineProfiles.restored.active === offlineProfiles.before.id && offlineProfiles.restored.avatarBtn === offlineProfiles.before.id && offlineProfiles.restored.w === offlineProfiles.before.w && offlineProfiles.restored.m === offlineProfiles.before.m && offlineProfiles.restored.lang === "en" && offlineProfiles.restored.storedLang === "en" && offlineProfiles.restored.seen === true && offlineProfiles.restored.tourActive === false && offlineProfiles.deleted && offlineProfiles.count === 1, JSON.stringify(offlineProfiles));
   const offlineReports = await evalJS(`(async () => {
     await Focus.UI.ensureDataWrappers();
     await Focus.App.ensureLibs(['xlsx']);
@@ -614,6 +865,48 @@ try {
   check("offline i18n: language persists offline and user notes/types stay unchanged", langOffline.afterRecords.workouts === langOffline.before.workouts && langOffline.afterRecords.measurements === langOffline.before.measurements && langOffline.afterRecords.note === langOffline.before.note && langOffline.afterRecords.note === "offline add" && langOffline.afterRecords.type === "Back" && langOffline.dashHasSpanishType, JSON.stringify({ before: langOffline.before, after: langOffline.afterRecords, spanishTypeVisible: langOffline.dashHasSpanishType }));
   check("offline i18n: English user note stays raw and visible in the Spanish Calendar day panel", langOffline.dayNote.exists && langOffline.dayNote.text.includes("offline add") && langOffline.dayNote.title.includes("offline add") && langOffline.dayNote.allNotes.includes("offline add") && langOffline.dayNote.allNotes.includes("pwa online") && langOffline.dayNote.panelHasSpanishType, JSON.stringify(langOffline.dayNote));
   check("offline i18n: Excel/PDF exports work offline in Spanish with localized sheets/sections and no missing keys", JSON.stringify(langOffline.sheets) === JSON.stringify(["Resumen", "Entrenamientos", "Mediciones", "Resumen mensual", "Resumen anual", "Analítica", "_AppData"]) && langOffline.pdfBytes > 1000 && langOffline.pdfWarnings && langOffline.pdfWarnings.length === 0 && langOffline.pdfSections.includes("Resumen ejecutivo") && langOffline.missingExports.length === 0, JSON.stringify({ sheets: langOffline.sheets, pdfBytes: langOffline.pdfBytes, warnings: langOffline.pdfWarnings, sections: langOffline.pdfSections && langOffline.pdfSections.slice(0, 4), missing: langOffline.missingExports.slice(0, 5) }));
+
+  /* Offline tour: Driver.js loads lazily from the SW cache, Spanish copy is
+   * served, Skip works and the original Settings tab, lastView and data stay. */
+  const offlineTour = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const wait = async (fn, ms) => {
+      const t = Date.now();
+      while (Date.now() - t < (ms || 4000)) { if (fn()) return true; await sleep(50); }
+      return false;
+    };
+    const before = { view: Focus.App.currentView, w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, lang: Focus.Store.settings.language };
+    document.querySelector('.nav-item[data-view="settings"]').click(); await sleep(80);
+    document.querySelector('[data-action="settings-tab"][data-tab="preferences"]').click(); await sleep(80);
+    await sleep(150);
+    const original = { view: Focus.App.currentView, lastView: Focus.Store.settings.lastView, tab: Focus.UI.state.settingsTab };
+    const replayBtn = document.querySelector('[data-action="replay-tour"]');
+    if (replayBtn) replayBtn.focus();
+    const started = await Focus.Onboarding.startTour();
+    const okStart = await wait(() => Focus.Onboarding.isActive() && !!document.querySelector('.driver-popover'), 4000);
+    await sleep(80);
+    const p = document.querySelector('.driver-popover');
+    const welcome = {
+      title: p ? ((p.querySelector('.driver-popover-title') || {}).textContent || '').trim() : '',
+      skip: p ? ((p.querySelector('.focus-tour-skip-btn') || {}).textContent || '').trim() : '',
+      progress: p ? ((p.querySelector('.driver-popover-progress-text') || {}).textContent || '').trim() : '',
+      driverCached: await fetch('app/vendor/driver.js/driver.js.iife.js').then((r) => r.ok).catch(() => false),
+      cssCached: await fetch('app/vendor/driver.js/driver.css').then((r) => r.ok).catch(() => false),
+      driverLocal: Array.from(document.scripts).some((s) => (s.getAttribute('src') || '').indexOf('app/vendor/driver.js/driver.js.iife.js') !== -1),
+      cssLocal: Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some((l) => (l.getAttribute('href') || '').indexOf('app/vendor/driver.js/driver.css') !== -1)
+    };
+    if (p && p.querySelector('.focus-tour-skip-btn')) p.querySelector('.focus-tour-skip-btn').click();
+    await sleep(220);
+    const afterSkip = {
+      active: Focus.Onboarding.isActive(), popover: !!document.querySelector('.driver-popover'), overlay: !!document.querySelector('.driver-overlay'),
+      view: Focus.App.currentView, lastView: Focus.Store.settings.lastView, tab: Focus.UI.state.settingsTab,
+      settingsVisible: !document.getElementById('view-settings').hidden,
+      focusReplay: !!(document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-action') === 'replay-tour'),
+      seen: Focus.Onboarding.isSeen(), w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, lang: Focus.Store.settings.language
+    };
+    return { started, okStart, original, welcome, afterSkip, before };
+  })()`);
+  check("offline: tour loads local Driver.js from cache in Spanish and Skip restores Settings/preferences, lastView and data", offlineTour.okStart && offlineTour.welcome.title === "Bienvenido a Focus" && offlineTour.welcome.skip === "Saltar el tour" && /^1 de \d+$/.test(offlineTour.welcome.progress) && offlineTour.welcome.driverCached && offlineTour.welcome.cssCached && offlineTour.welcome.driverLocal && offlineTour.welcome.cssLocal && offlineTour.afterSkip.active === false && offlineTour.afterSkip.popover === false && offlineTour.afterSkip.overlay === false && offlineTour.afterSkip.view === "settings" && offlineTour.afterSkip.settingsVisible && offlineTour.afterSkip.tab === "preferences" && offlineTour.afterSkip.lastView === offlineTour.original.lastView && offlineTour.afterSkip.lastView === "settings" && offlineTour.afterSkip.focusReplay && offlineTour.afterSkip.seen === true && offlineTour.afterSkip.w === offlineTour.before.w && offlineTour.afterSkip.m === offlineTour.before.m && offlineTour.afterSkip.lang === "es", JSON.stringify(offlineTour));
 
   /* Close and reopen while still offline */
   await navigate("about:blank");
@@ -751,6 +1044,29 @@ try {
   const fileUrl = pathToFileURL(path.join(ROOT, "index.html")).href;
   await navigate(fileUrl);
   await createFirstProfileViaWizard("Local Tester");
+  await waitFor("Focus.Onboarding && Focus.Onboarding.isActive() && !!document.querySelector('.driver-popover')", "file:// auto tour", 10000);
+  const fileTour = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const p = document.querySelector('.driver-popover');
+    const out = {
+      protocol: location.protocol, active: Focus.Onboarding.isActive(),
+      title: p ? ((p.querySelector('.driver-popover-title') || {}).textContent || '').trim() : '',
+      skip: p ? ((p.querySelector('.focus-tour-skip-btn') || {}).textContent || '').trim() : '',
+      skipVisible: !!(p && p.querySelector('.focus-tour-skip-btn') && p.querySelector('.focus-tour-skip-btn').getBoundingClientRect().width > 0),
+      driverLocal: Array.from(document.scripts).some((s) => (s.getAttribute('src') || '').indexOf('app/vendor/driver.js/driver.js.iife.js') !== -1),
+      cssLocal: Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some((l) => (l.getAttribute('href') || '').indexOf('app/vendor/driver.js/driver.css') !== -1),
+      seenBefore: Focus.Onboarding.isSeen()
+    };
+    if (p && p.querySelector('.focus-tour-skip-btn')) p.querySelector('.focus-tour-skip-btn').click();
+    await sleep(220);
+    out.afterSkip = {
+      active: Focus.Onboarding.isActive(), popover: !!document.querySelector('.driver-popover'), overlay: !!document.querySelector('.driver-overlay'),
+      view: Focus.App.currentView, dashboardVisible: !document.getElementById('view-dashboard').hidden,
+      seen: Focus.Onboarding.isSeen(), focusNav: !!(document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('nav-item'))
+    };
+    return out;
+  })()`);
+  check("file://: expanded tour auto-starts with local Driver.js and Skip closes/restores dashboard", fileTour.protocol === "file:" && fileTour.active === true && fileTour.title === "Welcome to Focus" && fileTour.skip === "Skip tour" && fileTour.skipVisible && fileTour.driverLocal && fileTour.cssLocal && fileTour.afterSkip.active === false && fileTour.afterSkip.popover === false && fileTour.afterSkip.overlay === false && fileTour.afterSkip.view === "dashboard" && fileTour.afterSkip.dashboardVisible && fileTour.afterSkip.seen === true && fileTour.afterSkip.focusNav === true, JSON.stringify(fileTour));
   const fileState = await evalJS(`(async () => {
     const pwa = Focus.Pwa.getStatus();
     const canReg = Focus.Pwa.canRegister();

@@ -318,7 +318,7 @@
           <button type="button" class="chip ${sex === "male" ? "is-active" : ""}" data-bmi-sex="male">${esc(tr("views2.tools.common.male"))}</button>
           <button type="button" class="chip ${sex === "female" ? "is-active" : ""}" data-bmi-sex="female">${esc(tr("views2.tools.common.female"))}</button>
         </div>
-        <div class="form-grid">
+        <div class="form-grid" data-tour-target="tools-bmi">
           <div class="field">
             <label for="bmiHeight">${esc(tr("views2.tools.field.height"))}</label>
             <div class="input-with-unit">
@@ -548,7 +548,7 @@
         <p class="desc">${esc(tr("views2.tools.conv.desc"))}</p>
         <div class="field">
           <label for="convValue">${esc(tr("views2.tools.conv.value"))}</label>
-          <div class="input-with-unit">
+          <div class="input-with-unit" data-tour-target="tools-conv">
             <input class="input" id="convValue" type="number" step="any" min="0" placeholder="80" value="${esc(d.value)}">
             <select class="select" id="convUnit" aria-label="${esc(tr("views2.tools.conv.sourceUnit"))}">
               <option value="kg" ${d.unit === "kg" ? "selected" : ""}>kg</option>
@@ -711,7 +711,7 @@
       <div class="card data-card">
         <h2>${esc(tr("views2.tools.tdee.title"))}</h2>
         <p class="desc">${esc(tr("views2.tools.tdee.desc"))}</p>
-        <div class="form-grid">
+        <div class="form-grid" data-tour-target="tools-tdee">
           <div class="field">
             <label for="tdeeWeight">${esc(tr("views2.tools.field.weight"))}</label>
             <div class="input-with-unit">

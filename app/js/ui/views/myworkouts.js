@@ -153,7 +153,7 @@
     state.mwTab = tab;
     var body = document.getElementById("myWorkoutsBody");
     if (!body) return;
-    body.innerHTML = "\n      <div class=\"chip-row mw-tabs\" role=\"tablist\" aria-label=\"" + esc(T("myworkouts.tabs.aria")) + "\">\n        " + tabs().map(function (t) {
+    body.innerHTML = "\n      <div class=\"chip-row mw-tabs\" role=\"tablist\" data-tour-target=\"mw-tabs\" aria-label=\"" + esc(T("myworkouts.tabs.aria")) + "\">\n        " + tabs().map(function (t) {
           return "<button type=\"button\" class=\"chip" + (tab === t[0] ? " is-active" : "") + "\" role=\"tab\" aria-selected=\"" + (tab === t[0]) + "\" data-action=\"mw-tab\" data-tab=\"" + t[0] + "\">" + t[1] + "</button>";
         }).join("") + "\n      </div>\n      <div id=\"mwTabBody\">" + (tab === "daily" ? dailyHTML() : tab === "groups" ? groupsHTML() : exercisesHTML()) + "</div>";
   }
@@ -250,7 +250,7 @@
       (nick ? "" : "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-nickname\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"" + esc(T("myworkouts.day.nicknameTitle")) + "\">" + esc(T("myworkouts.day.nickname")) + "</button>") +
       "<button type=\"button\" class=\"mini-btn danger mw-day-clear\" data-action=\"mw-day-clear\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"" + esc(T("myworkouts.day.clearTitle")) + "\">" + esc(T("myworkouts.day.clear")) + "</button>" +
       "</div></div>";
-    return "<div class=\"card mw-row mw-day" + (isToday ? " is-today" : "") + (temp ? " has-temp" : "") + (day.rest ? " is-rest" : "") + (open ? " is-open" : "") + "\" data-mw-day=\"" + idx + "\" data-day-key=\"" + esc(key) + "\"" + (temp ? " title=\"" + esc(T("myworkouts.day.tempTitle")) + "\"" : "") + ">" +
+    return "<div class=\"card mw-row mw-day" + (isToday ? " is-today" : "") + (temp ? " has-temp" : "") + (day.rest ? " is-rest" : "") + (open ? " is-open" : "") + "\" data-tour-target=\"mw-day\" data-mw-day=\"" + idx + "\" data-day-key=\"" + esc(key) + "\"" + (temp ? " title=\"" + esc(T("myworkouts.day.tempTitle")) + "\"" : "") + ">" +
       head +
       "<div class=\"mw-day-details\" id=\"" + detailsId + "\" aria-hidden=\"" + (open ? "false" : "true") + "\"><div class=\"mw-day-details-inner\">" + body + ctrls + "</div></div></div>";
   }

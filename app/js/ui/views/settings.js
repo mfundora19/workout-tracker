@@ -309,12 +309,12 @@
     const ver = window.FOCUS_VERSION || { major: 1, minor: 0, patch: 0 };
     const versionStr = String(ver.major) + "." + String(ver.minor) + "." + String(ver.patch);
     document.getElementById("settingsBody").innerHTML = `
-      <div class="chip-row settings-tabs" role="tablist" aria-label="${esc(tr("views2.settings.tabsAria"))}">
+      <div class="chip-row settings-tabs" role="tablist" data-tour-target="settings-tabs" aria-label="${esc(tr("views2.settings.tabsAria"))}">
         ${SETTINGS_TABS.map(([id, labelKey]) => `<button type="button" class="chip ${tab === id ? "is-active" : ""}" role="tab" aria-selected="${tab === id}" data-action="settings-tab" data-tab="${id}">${esc(tr(labelKey))}</button>`).join("")}
       </div>
       <div class="settings-grid">
         ${tab === "profiles" && typeof Focus.UI.profilesSettingsHTML === "function" ? Focus.UI.profilesSettingsHTML() : ""}
-        ${tab === "preferences" ? `<div class="card data-card">
+        ${tab === "preferences" ? `<div class="card data-card" data-tour-target="settings-preferences">
           <h2>${esc(tr("views2.settings.preferences.title"))}</h2>
           <p class="desc">${esc(tr("views2.settings.preferences.desc"))}</p>
           <div class="setting-row">
@@ -456,7 +456,7 @@
 
         ${tab === "recovery" ? recoveryCardHTML() : ""}
 
-        ${tab === "notifications" ? `<div class="card data-card">
+        ${tab === "notifications" ? `<div class="card data-card" data-tour-target="settings-notifications">
           <h2>${esc(tr("views2.settings.notifications.title"))}</h2>
           <p class="desc">${esc(tr("views2.settings.notifications.desc"))}</p>
           <div class="setting-row">
