@@ -33,10 +33,21 @@ never affects another.
 
 - Profile IDs are generated once (`pf-<timestamp>-<random>`) and never change
   when a profile is renamed or its avatar changes.
-- Avatars: exactly ten built-in IDs — `dumbbell`, `barbell`, `kettlebell`,
-  `shoe`, `trophy`, `bicycle`, `stopwatch`, `heart`, `flame`, `medal` —
-  drawn as round sport badges with local inline SVG (colored circle and white
-  sport pictogram, one color per avatar). No uploads or downloads.
+- Avatars: exactly ten built-in IDs — `avatar-01-dumbbell`,
+  `avatar-02-trophy`, `avatar-03-running`, `avatar-04-barbell`,
+  `avatar-05-kettlebell`, `avatar-06-squat`, `avatar-07-pushup`,
+  `avatar-08-stopwatch`, `avatar-09-shaker`, `avatar-10-weight-plate` — each
+  is a standalone local SVG illustration (256×256, own background and
+  subject) in `app/icons/avatars/`. Profiles store only the stable avatar id,
+  never SVG markup or image data. No uploads or downloads.
+- Avatar registry: `app/js/avatars.js` (`Focus.Avatars`) is the single source
+  of truth for ids, file paths, English/Spanish label keys and legacy aliases.
+  `Focus.Avatars.resolveMap(profiles)` returns a safe display avatar per
+  profile without writing to storage: current ids stay, old ids from the
+  first avatar build (`dumbbell`, `trophy`, `shoe`, `barbell`, `kettlebell`,
+  `stopwatch`) map to the new ids, and retired ids (`bicycle`, `heart`,
+  `flame`, `medal`) get the first free avatar. New profiles always store the
+  canonical id. See Section 2.1 to add a new avatar.
 - Unique avatar per profile: an avatar used by one profile is hidden from the
   picker for other profiles. `Focus.Profiles.availableAvatars(profileId?)`
   returns the free ones (plus the profile's own avatar when editing) and
@@ -54,14 +65,23 @@ never affects another.
 | Store (isolation boundary, only file touching IndexedDB) | `app/js/store.js` |
 | Profile business rules (`Focus.Profiles`) | `app/js/profiles.js` |
 | Switcher, setup wizard, Settings UI (`Focus.UI.*`) | `app/js/ui/views/profiles.js` |
-| Dictionaries | `app/js/i18n/{en,es}/profiles.js` |
+| Avatar registry (`Focus.Avatars`) | `app/js/avatars.js` |
+| Avatar illustrations (10 local SVG files, precached) | `app/icons/avatars/` |
+| Dictionaries (names `profiles.avatar.*`) | `app/js/i18n/{en,es}/profiles.js` |
 | Styles | `app/css/settings.css` |
 
 **`Focus.Profiles`** — `MAX_PROFILES`, `AVATARS`, `DELETE_WORD "eliminar"`,
 `list`, `count`, `canCreate`, `getActive`, `getById`, `cleanName`,
-`validAvatar`, `createFirstProfile({name, avatar})`, `createProfile({name,
-avatar})`, `updateProfile(id, {name, avatar})`, `switchProfile(id)`,
+`validAvatar`, `canonicalAvatar`, `avatarTaken`, `availableAvatars`,
+`createFirstProfile({name, avatar})`, `createProfile({name, avatar})`,
+`updateProfile(id, {name, avatar})`, `switchProfile(id)`,
 `deleteProfile(id, confirmWord)`.
+
+**`Focus.Avatars`** — `LIST`, `IDS` (`AVATARS`), `LEGACY`, `byId(id)`,
+`canonical(id)` (current or legacy id → canonical id, `""` when invalid),
+`valid(id)`, `file(id)` (`app/icons/avatars/<file>`), `labelKey(id)`,
+`resolveMap(profiles)` (safe unique display avatar per profile, read-only),
+`resolve(avatar, profiles, profileId)`.
 
 **Store API** — `profiles`, `activeProfileId`, `needsProfileSetup`,
 `setupLanguage`, `getActiveProfile()`, `getLegacySettings()`,
@@ -76,6 +96,20 @@ operate only on the active profile. Writes stamp `profileId` automatically.
 Updates and deletes check ownership and reject records that belong to another
 profile (they return `null`/`false`). UI modules never filter by `profileId`
 themselves.
+
+## 2.1 Adding a future avatar
+
+1. Add the illustration at `app/icons/avatars/avatar-NN-name.svg`
+   (`viewBox="0 0 256 256"`, square, complete own background, no external
+   resources/fonts/scripts, no embedded raster images).
+2. Add one entry to `LIST` in `app/js/avatars.js` with the stable `id`
+   (`avatar-NN-name`), `file`, `labelKey` and any `legacy` aliases.
+3. Add the English and Spanish labels under `profiles.avatar.<name>` in
+   `app/js/i18n/en/profiles.js` and `app/js/i18n/es/profiles.js`.
+4. Add the SVG to `sw.js` `PRECACHE`, bump `sw.js` `CACHE_VERSION`, bump the
+   `app/js/avatars.js` cache-buster in `index.html`/`sw.js`/the smoke test,
+   and update the checks that expect ten avatars.
+5. Never rename or reuse an existing id: stored profiles reference it.
 
 ## 4. Legacy migration (existing installations)
 
@@ -220,6 +254,15 @@ Settings → Profiles HTML; profile editing; wrong/exact confirmation word
 deletion, active-profile fallback, last-profile protection; backup v2, CSV
 scope, legacy backup import, ID collision safety.
 
+Avatar coverage: the smoke suite checks the ten stable ids, local SVG paths,
+localized English/Spanish names, that each SVG file loads with a square
+`256` viewBox and no external requests, legacy-id mapping and safe unique
+fallbacks, canonical storage, uniqueness/`AVATAR_TAKEN`, picker filtering,
+and rendered `<img>` markup. The PWA test checks the ten-avatar setup wizard,
+the switcher image, and that all ten SVGs load from the Service Worker cache
+while offline; it also runs under `file://`.
+
 PWA test coverage: first-launch wizard through the real UI (Dashboard is not
-shown before), schema v4, offline profile creation/switch/delete, profile and
-data persistence across reloads, updates and `file://`.
+shown before), schema v4, offline profile creation/switch/delete, offline
+theme-independent avatar SVG loading, profile and data persistence across
+reloads, updates and `file://`.
