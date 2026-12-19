@@ -71,7 +71,7 @@ html:not(.no-anim) .mw-plan-options[open] > .mw-plan-menu {
 .mw-day-group-details .mw-day-inst-list { margin-top: 0; }
 .mw-item-controls { display: flex; gap: 4px; margin-top: 0; flex-wrap: wrap; flex: none; }
 .mw-day-controls .mini-btn { width: auto; height: 30px; padding: 0 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.mw-day-controls .mw-day-clear { margin-left: auto; }
+.mw-day-controls-end { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
 .mw-item-controls .mini-btn { width: auto; height: 28px; padding: 0 8px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .mw-day-inst-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .mw-day-inst-list li { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; }
@@ -89,7 +89,9 @@ html:not(.no-anim) .mw-plan-options[open] > .mw-plan-menu {
 .mw-addrow.is-selected .mw-add, .mw-addrow.is-added .mw-add { color: var(--accent); font-weight: 800; }
 .mw-addrow:disabled { opacity: .65; cursor: default; border-style: dashed; }
 .mw-today-badge { background: var(--accent-soft); color: var(--accent); }
-.mw-nick-badge { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.mw-nick-badge { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; font-family: inherit; cursor: pointer; }
+.mw-nick-badge:hover, .mw-nick-badge:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
+.mw-nick-badge:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); }
 
 /* Daily Plans: seven horizontal day cards, collapsed until opened. */
 .mw-week { display: flex; flex-direction: column; gap: 8px; }
