@@ -106,7 +106,7 @@
     const lastUpdated = `<b>${esc(lastAct ? St().prettyDate(new Date(lastAct).toISOString().slice(0, 10)) : tr("views2.data.never"))}</b>`;
 
     document.getElementById("dataBody").innerHTML = `
-      <div class="data-grid">
+      <div class="data-grid" data-tour-target="data-overview">
         <div class="card data-card">
           <div class="data-card-head">${icon("activity")}<div><h2>${esc(tr("views2.data.yourData.title"))}</h2><p class="desc">${esc(historyDesc)}</p></div></div>
           <div class="data-stats">
@@ -130,7 +130,7 @@
       </div>
 
       <div class="card data-card">          <div class="data-card-head">${icon("download")}<div><h2>${esc(tr("views2.data.export.title"))}</h2><p class="desc">${esc(tr("views2.data.export.desc"))}</p></div></div>
-        <div class="export-btns">
+        <div class="export-btns" data-tour-target="data-export">
           <button class="btn btn-primary" data-action="export-backup">${ICONS.database} ${esc(tr("views2.data.export.jsonBackup"))}</button>
           <button class="btn" data-action="export-excel">${ICONS.download} ${esc(tr("views2.data.export.excelWorkbook"))}</button>
           <button class="btn" data-action="export-pdf">${ICONS.download} ${esc(tr("views2.data.export.pdfReport"))}</button>
@@ -145,7 +145,7 @@
 
       <div class="card data-card">
         <div class="data-card-head">${icon("upload")}<div><h2>${esc(tr("views2.data.import.title"))}</h2><p class="desc">${esc(tr("views2.data.import.desc"))}</p></div></div>
-        <div class="import-grid">
+        <div class="import-grid" data-tour-target="data-import">
           <div class="import-drop" id="dropJson" tabindex="0" role="button" aria-label="${esc(tr("views2.data.import.jsonAria"))}">
             ${ICONS.database}
             <b>${esc(tr("views2.data.import.jsonTitle"))}</b>

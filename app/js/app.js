@@ -524,7 +524,8 @@
     });
   }
 
-  function showView(name) {
+  function showView(name, options) {
+    const forTour = !!(options && options.forTour);
     App.currentView = name;
     if (name === "dashboard") Focus.UI.markDashEnter(); // staggered card entrance
     // Entering My Workouts always starts from the configured default plan;
@@ -541,18 +542,20 @@
     // The year picker + Add Workout belong on data-driven views; hide them on
     // Settings and Data where they'd just sit there doing nothing.
     document.getElementById("topbarRight").hidden = name === "settings" || name === "data" || name === "myworkouts";
-    if (location.hash !== "#/" + name) {
+    if (!forTour && location.hash !== "#/" + name) {
       try { history.replaceState(null, "", "#/" + name); } catch (e) { /* file:// safe */ }
     }
     // Remember the last valid view of the active profile (never modals or
-    // onboarding screens: only real navigable views reach showView).
-    if (Focus.Store && Focus.Store.ready && VIEW_META[name] && Focus.Store.getActiveProfile()) {
+    // onboarding screens: only real navigable views reach showView). Tour
+    // navigation keeps the user's saved lastView untouched.
+    if (!forTour && Focus.Store && Focus.Store.ready && VIEW_META[name] && Focus.Store.getActiveProfile()) {
       Promise.resolve(Focus.Store.setSetting("lastView", name)).catch(() => { /* best effort */ });
     }
     renderCurrent();
     // Surface the backup-reminder banner when the dashboard is shown (gated by
-    // the once-per-day stamp inside maybeShowBackupReminder).
-    if (name === "dashboard") App.maybeShowBackupReminder();
+    // the once-per-day stamp inside maybeShowBackupReminder). Tour navigation
+    // never triggers the daily reminder.
+    if (name === "dashboard" && !forTour) App.maybeShowBackupReminder();
   }
 
   function renderCurrent() {
@@ -1832,6 +1835,8 @@
 
   /* ---------------- go ---------------- */
 
+  App.showView = showView;
+  App.renderCurrent = renderCurrent;
   window.Focus = window.Focus || {};
   window.Focus.App = App;
 

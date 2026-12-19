@@ -145,7 +145,7 @@
       </div>`;
     };
     return `
-      <div class="card big-card records-card">
+      <div class="card big-card records-card" data-tour-target="dash-records">
         <div class="card-title"><h3>${esc(tr("views1.records.title"))}</h3><span class="sub">${esc(tr("views1.records.sub", { year }))}</span></div>
         <div class="rec-section"><div class="rec-section-title">${esc(tr("views1.records.section"))}</div><div class="rec-grid">${recordsHTML}</div></div>
         <div class="mile-section"><div class="rec-section-title">${esc(tr("views1.milestones.section", { year }))}</div><div class="mile-grid">
@@ -249,7 +249,7 @@
     // workouts; otherwise it would show a wall of zeros.
     const hasPrev = prev.workouts > 0;
 
-    parts.push(`<div class="dash-stats${hasPrev ? "" : " cols-3"}">
+    parts.push(`<div class="dash-stats${hasPrev ? "" : " cols-3"}" data-tour-target="dash-stats">
       ${statCard({
         title: tr("views1.dashboard.totals.title", { year }), icon: "trophy", cls: "",
         rows: [
@@ -473,7 +473,7 @@
     const measTypes = state.qaMeasTypes && state.qaMeasTypes.length ? state.qaMeasTypes : ["Weight"];
     const restInfo = quickRestInfoHTML();
     return `
-      <div class="card quick-add big-card">
+      <div class="card quick-add big-card" data-tour-target="dash-quick-add">
         <div class="card-title">
           <h3>⚡ ${esc(tr("views1.quick.title"))}</h3>
           <div class="seg" role="group" aria-label="${esc(tr("views1.quick.typeAria"))}">
