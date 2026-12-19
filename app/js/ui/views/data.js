@@ -265,8 +265,15 @@
   }
 
   /** Delete-all confirmation: the user must type "delete" and can also
-   *  opt in to deleting My Workouts configuration (kept by default). */
+   *  opt in to deleting My Workouts configuration (kept by default) or the
+   *  active profile with all of its data. Deleting the profile keeps the
+   *  same rule as profile deletion: type "eliminar" exactly, only the active
+   *  profile is erased, and the option is disabled for the last profile. */
   function showDeleteAllModal(onConfirm) {
+    const P = window.Focus && Focus.Profiles;
+    const canDeleteProfile = !!(P && typeof P.count === "function" && P.count() > 1);
+    const activeProf = (window.Focus && Focus.Store && typeof Focus.Store.getActiveProfile === "function") ? Focus.Store.getActiveProfile() : null;
+    const profName = (activeProf && activeProf.name) ? activeProf.name : "—";
     openModal(`
       <h2>${esc(tr("views2.data.deleteAll.title"))}</h2>
       <p class="modal-sub">${esc(tr("views2.data.deleteAll.desc"))}</p>
@@ -274,7 +281,11 @@
         <input type="checkbox" id="resetDeleteMw">
         <span><b>${esc(tr("views2.data.deleteAll.alsoTitle"))}</b><small>${esc(tr("views2.data.deleteAll.alsoDesc"))}</small></span>
       </label>
-      <label class="danger-confirm-field" for="resetConfirmText">${tr("views2.data.deleteAll.confirmPrompt")}
+      <label class="danger-check" for="resetDeleteProfile">
+        <input type="checkbox" id="resetDeleteProfile"${canDeleteProfile ? "" : " disabled"}>
+        <span><b>${esc(tr("views2.data.deleteAll.profileTitle"))}</b><small>${esc(tr(canDeleteProfile ? "views2.data.deleteAll.profileDesc" : "views2.data.deleteAll.profileLastNote", { name: profName }))}</small></span>
+      </label>
+      <label class="danger-confirm-field" for="resetConfirmText"><span id="resetConfirmPrompt">${tr("views2.data.deleteAll.confirmPrompt")}</span>
         <input type="text" id="resetConfirmText" class="input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="delete">
       </label>
       <div class="modal-actions">
@@ -283,16 +294,30 @@
       </div>`, {
       onOpen: (m) => {
         const cb = m.querySelector("#resetDeleteMw");
+        const profCb = m.querySelector("#resetDeleteProfile");
         const text = m.querySelector("#resetConfirmText");
         const btn = m.querySelector("#resetConfirmBtn");
-        if (!cb || !text || !btn) return;
-        const sync = () => { btn.disabled = text.value !== "delete"; };
+        const prompt = m.querySelector("#resetConfirmPrompt");
+        if (!cb || !profCb || !text || !btn) return;
+        const deletingProfile = () => canDeleteProfile && profCb.checked === true;
+        const sync = () => {
+          const prof = deletingProfile();
+          const word = prof ? "eliminar" : "delete";
+          if (prompt) prompt.innerHTML = tr(prof ? "views2.data.deleteAll.confirmPromptProfile" : "views2.data.deleteAll.confirmPrompt");
+          text.placeholder = word;
+          cb.disabled = prof;
+          if (prof) cb.checked = false;
+          btn.disabled = text.value !== word;
+        };
         text.addEventListener("input", sync);
+        profCb.addEventListener("change", sync);
         btn.addEventListener("click", () => {
-          if (text.value !== "delete") return;
-          const deleteMyWorkouts = !!cb.checked;
+          const prof = deletingProfile();
+          const word = prof ? "eliminar" : "delete";
+          if (text.value !== word) return;
+          const deleteMyWorkouts = !prof && !!cb.checked;
           closeModal();
-          if (typeof onConfirm === "function") onConfirm({ deleteMyWorkouts });
+          if (typeof onConfirm === "function") onConfirm({ deleteMyWorkouts, deleteProfile: prof });
         });
         sync();
         setTimeout(() => { try { text.focus(); } catch (e) { /* ignore */ } }, 40);

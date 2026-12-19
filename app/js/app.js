@@ -1654,7 +1654,29 @@
           restoreSeed();
           break;
         case "reset-all":
-          Focus.UI.showDeleteAllModal(({ deleteMyWorkouts }) => {
+          Focus.UI.showDeleteAllModal(({ deleteMyWorkouts, deleteProfile }) => {
+            if (deleteProfile) {
+              // Delete only the active profile with all of its data. Other
+              // profiles stay intact; Profiles.deleteProfile activates the
+              // first remaining profile and enforces the eliminar rule.
+              const P = Focus.Profiles;
+              const active = Focus.Store.getActiveProfile();
+              if (!P || typeof P.deleteProfile !== "function" || !active) return;
+              P.deleteProfile(active.id, P.DELETE_WORD).then((res) => {
+                if (!res || !res.ok) {
+                  Focus.UI.toast((res && res.message) || t("profiles.err.deleteFailed"), "warn", 5000);
+                  return;
+                }
+                if (Focus.UI.state) Focus.UI.state.mwPlanId = null;
+                Focus.UI.hideBackupBanner();
+                Focus.UI.toast(t("shell.reset.profileDeleted"), "warn", 5000);
+                if (res.activeChanged && typeof App.refreshAfterProfileChange === "function") App.refreshAfterProfileChange();
+                else renderCurrent();
+              }).catch((e) => {
+                Focus.UI.toast(t("shell.reset.deleteFailed", { error: (e && e.message ? e.message : e) }), "error", 5000);
+              });
+              return;
+            }
             Focus.Store.resetAll({ deleteMyWorkouts }).then(() => {
               if (Focus.UI.state) Focus.UI.state.mwPlanId = null;
               Focus.UI.hideBackupBanner();

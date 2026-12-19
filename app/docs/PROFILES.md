@@ -198,6 +198,13 @@ New **Users** tab in Settings (Spanish: **Usuarios**, titled "Profiles on this d
   and `mw:<profileId>:` keys in one transaction; other profiles are preserved.
   If the active profile is deleted, the first remaining profile is activated.
   Deleting the last remaining profile is rejected (`LAST_PROFILE`).
+- **Delete all local data → Also delete my profile:** the confirmation modal
+  in Data → Advanced offers an unchecked *Also delete my profile* checkbox.
+  It deletes only the active profile with all of its data through
+  `Profiles.deleteProfile` (other profiles stay intact), changes the required
+  confirmation word from `delete` to `eliminar`, disables and clears the My
+  Workouts checkbox, and is disabled with a note for the last remaining
+  profile. The app then activates the first remaining profile and refreshes.
 
 ## 8. Exports, imports and backups
 
