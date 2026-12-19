@@ -106,8 +106,8 @@
 .period-card .stat-mini .delta { font-size: 11px; padding: 1px 7px; }
 .period-card .delta[data-prev] { cursor: help; }
 /* Rest-streak tile: less is better, so a green pill means rest days fell and a red pill means they grew. */
-.delta.down.good-down { background: var(--success-soft); color: var(--success); }
-.delta.up.bad-up { background: var(--danger-soft); color: var(--danger); }
+.delta.down.good-down { background: var(--success-soft); color: var(--success-ink); }
+.delta.up.bad-up { background: var(--danger-soft); color: var(--danger-ink); }
 
 /* Personal Records & Milestones: single full-width card, two sections. */
 .records-card { min-width: 0; }

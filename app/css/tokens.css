@@ -53,6 +53,15 @@
   --warn-soft: rgba(180, 83, 9, .13);
   --info: #0272AB;
   --info-soft: rgba(2, 132, 199, .12);
+  /* Accessible ink colors for text on soft/tinted status backgrounds.
+     Mixing with the theme text role darkens in light mode and lightens in
+     dark mode, so all 12 theme/appearance pairs stay above 4.5:1. */
+  --accent-ink: color-mix(in srgb, var(--accent) 60%, var(--color-text-primary));
+  --success-ink: color-mix(in srgb, var(--success) 60%, var(--color-text-primary));
+  --danger-ink: color-mix(in srgb, var(--danger) 60%, var(--color-text-primary));
+  --warn-ink: color-mix(in srgb, var(--warn) 60%, var(--color-text-primary));
+  --info-ink: color-mix(in srgb, var(--info) 60%, var(--color-text-primary));
+  --muted-ink: color-mix(in srgb, var(--color-text-muted) 55%, var(--color-text-primary));
   --disabled-bg: #E2E8F0;
   --disabled-text: #94A3B8;
   --focus-ring: #3865BE;

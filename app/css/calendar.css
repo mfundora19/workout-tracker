@@ -21,7 +21,7 @@
    keeps them flush against the card's bottom edge even when the card is taller
    than its calendar grid (e.g. a short 4-week February). */
 .month-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 6px; margin-top: auto; padding-top: 8px; min-height: 20px; }
-.best-chip { font-size: 10.5px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 99px; padding: 1px 7px; white-space: nowrap; }
+.best-chip { font-size: 10.5px; font-weight: 700; color: var(--accent-ink); background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 99px; padding: 1px 7px; white-space: nowrap; }
 .heat { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .heat .day {
   aspect-ratio: 1; border-radius: 4px;
@@ -56,8 +56,6 @@ html[data-ctheme="pulse"]:not([data-theme="dark"]) .heat .day.has-workout.lvl-4 
 html[data-theme="dark"] .day-cell.lvl-2 .dnum,
 html[data-theme="dark"] .day-cell.lvl-2 .kcal,
 html[data-theme="dark"] .heat .day.has-workout.lvl-2 { color: #fff; }
-/* Dark mode, medium lime tint (monokai year cells): black numbers. */
-html[data-theme="dark"][data-ctheme="monokai"] .heat .day.has-workout.lvl-2 { color: #000; }
 /* Dark mode, strong tint: the theme contrast ink — dark ink on bright
    gradients, white on deep ones — except ember/forest (black) and
    classic/pulse (white), where the contrast ink falls short. */
@@ -131,8 +129,8 @@ html[data-theme="dark"][data-ctheme="pulse"] .heat .day.has-workout.lvl-4 { colo
 .day-cell .goal-badge { width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 9.5px; line-height: 1; background: var(--surface-3); border: 1px solid var(--border); filter: grayscale(1); opacity: .5; }
 .day-cell .goal-badge.met { background: var(--warn); border-color: var(--warn); filter: none; opacity: 1; box-shadow: 0 1px 4px rgba(0, 0, 0, .28); }
 .day-cell .goal-badge.time.met { background: var(--info); border-color: var(--info); }
-.goal-chip { display: inline-block; font-size: 10.5px; font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: 99px; padding: 2px 8px; white-space: nowrap; }
-.goal-chip.time { color: var(--info); background: var(--info-soft); }
+.goal-chip { display: inline-block; font-size: 10.5px; font-weight: 700; color: var(--warn-ink); background: var(--warn-soft); border-radius: 99px; padding: 2px 8px; white-space: nowrap; }
+.goal-chip.time { color: var(--info-ink); background: var(--info-soft); }
 /* Current month in the year heat-grid gets a colored border + glow only. */
 .month-card.is-current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 8px 22px -10px var(--accent); }
 .goal-summary { margin: 4px 0 10px; font-size: 12.5px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
