@@ -139,7 +139,7 @@ tour runs once), while a migrated installation keeps its previous
 
 ## 7. Settings → Profiles management
 
-New **Profiles** tab in Settings:
+New **Users** tab in Settings (Spanish: **Usuarios**, titled "Profiles on this device"):
 
 - List all profiles with avatar, name, active pill; Switch, Edit, Delete.
 - **Create profile**: name + avatar; empty profile with its own settings and
