@@ -4849,7 +4849,10 @@ async function initStore() {
     inkWrap.appendChild(inkProbe);
     document.body.appendChild(inkWrap);
     const inkPairs = [["--accent-ink", "--accent-soft"], ["--success-ink", "--success-soft"], ["--danger-ink", "--danger-soft"], ["--warn-ink", "--warn-soft"], ["--info-ink", "--info-soft"], ["--muted-ink", "--accent-soft"]];
+    const borderPairs = [["--border-strong", "--surface-2"], ["--border-strong", "--color-surface"], ["--focus-ring", "--color-background"], ["--focus-ring", "--color-surface"]];
     const inkFailures = [];
+    const borderFailures = [];
+    const ringIndistinct = [];
     for (const th of inkThemes) {
       for (const mode of ["light", "dark"]) {
         inkRoot.setAttribute("data-ctheme", th);
@@ -4867,12 +4870,30 @@ async function initStore() {
           const ratio = contrastRatio(ink, bg);
           if (ratio < 4.5) inkFailures.push(`${th}/${mode} ${fgVar} ${ratio.toFixed(2)}`);
         }
+        for (const [fgVar, bgVar] of borderPairs) {
+          inkProbe.style.color = `var(${fgVar})`;
+          inkProbe.style.backgroundColor = `var(${bgVar})`;
+          const pcs = getComputedStyle(inkProbe);
+          const fg = parseCssColor(pcs.color);
+          const bg = parseCssColor(pcs.backgroundColor);
+          if (!fg || !bg) { borderFailures.push(`${th}/${mode} ${fgVar} unparsed`); continue; }
+          const ratio = contrastRatio(fg.a < 1 ? overColor(fg, bg) : fg, bg);
+          if (ratio < 3) borderFailures.push(`${th}/${mode} ${fgVar} on ${bgVar} ${ratio.toFixed(2)}`);
+        }
+        inkProbe.style.color = "var(--border-strong)";
+        inkProbe.style.backgroundColor = "var(--color-surface)";
+        const borderCss = getComputedStyle(inkProbe).color;
+        inkProbe.style.color = "var(--focus-ring)";
+        const ringCss = getComputedStyle(inkProbe).color;
+        if (borderCss === ringCss) ringIndistinct.push(`${th}/${mode}`);
       }
     }
     inkWrap.remove();
     if (prevInkCtheme != null) inkRoot.setAttribute("data-ctheme", prevInkCtheme); else inkRoot.removeAttribute("data-ctheme");
     if (prevInkTheme != null) inkRoot.setAttribute("data-theme", prevInkTheme); else inkRoot.removeAttribute("data-theme");
     ok("contrast: status ink tokens reach 4.5:1 in all 12 theme/mode pairs", inkFailures.length === 0, inkFailures.slice(0, 6).join("; "));
+    ok("contrast: control borders reach 3:1 and focus rings stay at 3:1 in all 12 theme/mode pairs", borderFailures.length === 0, borderFailures.slice(0, 6).join("; "));
+    ok("contrast: focus ring color differs from the control border color", ringIndistinct.length === 0, ringIndistinct.join("; "));
 
   } catch (e) {
     fail++;
