@@ -108,7 +108,7 @@
     document.getElementById("dataBody").innerHTML = `
       <div class="data-grid">
         <div class="card data-card">
-          <div class="data-card-head">${icon("activity")}<div><h3>${esc(tr("views2.data.yourData.title"))}</h3><p class="desc">${esc(historyDesc)}</p></div></div>
+          <div class="data-card-head">${icon("activity")}<div><h2>${esc(tr("views2.data.yourData.title"))}</h2><p class="desc">${esc(historyDesc)}</p></div></div>
           <div class="data-stats">
             <div class="s"><b>${St().fmtNum(days)}</b><span>${esc(tr("views2.data.yourData.workoutDays"))}</span></div>
             <div class="s"><b>${St().fmtNum(history.restDays)}</b><span>${esc(tr("views2.data.yourData.restingDays"))}</span></div>
@@ -119,7 +119,7 @@
         </div>
 
         <div class="card data-card">
-          <div class="data-card-head">${icon("clock")}<div><h3>${esc(tr("views2.data.backupStatus.title"))}</h3><p class="desc">${esc(tr("views2.data.backupStatus.desc"))}</p></div></div>
+          <div class="data-card-head">${icon("clock")}<div><h2>${esc(tr("views2.data.backupStatus.title"))}</h2><p class="desc">${esc(tr("views2.data.backupStatus.desc"))}</p></div></div>
           <div class="data-status">
             <div class="st"><b>${esc(pretty(set.lastBackupAt))}</b><span>${esc(tr("views2.data.backupStatus.lastBackup"))}</span></div>
             <div class="st"><b>${esc(pretty(set.lastImportAt))}</b><span>${esc(tr("views2.data.backupStatus.lastImport"))}</span></div>
@@ -129,7 +129,7 @@
         </div>
       </div>
 
-      <div class="card data-card">          <div class="data-card-head">${icon("download")}<div><h3>${esc(tr("views2.data.export.title"))}</h3><p class="desc">${esc(tr("views2.data.export.desc"))}</p></div></div>
+      <div class="card data-card">          <div class="data-card-head">${icon("download")}<div><h2>${esc(tr("views2.data.export.title"))}</h2><p class="desc">${esc(tr("views2.data.export.desc"))}</p></div></div>
         <div class="export-btns">
           <button class="btn btn-primary" data-action="export-backup">${ICONS.database} ${esc(tr("views2.data.export.jsonBackup"))}</button>
           <button class="btn" data-action="export-excel">${ICONS.download} ${esc(tr("views2.data.export.excelWorkbook"))}</button>
@@ -144,7 +144,7 @@
       </div>
 
       <div class="card data-card">
-        <div class="data-card-head">${icon("upload")}<div><h3>${esc(tr("views2.data.import.title"))}</h3><p class="desc">${esc(tr("views2.data.import.desc"))}</p></div></div>
+        <div class="data-card-head">${icon("upload")}<div><h2>${esc(tr("views2.data.import.title"))}</h2><p class="desc">${esc(tr("views2.data.import.desc"))}</p></div></div>
         <div class="import-grid">
           <div class="import-drop" id="dropJson" tabindex="0" role="button" aria-label="${esc(tr("views2.data.import.jsonAria"))}">
             ${ICONS.database}
@@ -162,12 +162,12 @@
       </div>
 
       <div class="card data-card safety">
-        <div class="data-card-head">${icon("check")}<div><h3>${esc(tr("views2.data.safety.title"))}</h3><p class="desc">${esc(tr("views2.data.safety.desc"))}</p></div></div>
+        <div class="data-card-head">${icon("check")}<div><h2>${esc(tr("views2.data.safety.title"))}</h2><p class="desc">${esc(tr("views2.data.safety.desc"))}</p></div></div>
         <p class="desc">${esc(tr("views2.data.safety.body"))}</p>
       </div>
 
       <div class="card data-card advanced">
-        <div class="data-card-head">${icon("eye")}<div><h3>${esc(tr("views2.data.advanced.title"))}</h3><p class="desc">${esc(tr("views2.data.advanced.desc"))}</p></div></div>
+        <div class="data-card-head">${icon("eye")}<div><h2>${esc(tr("views2.data.advanced.title"))}</h2><p class="desc">${esc(tr("views2.data.advanced.desc"))}</p></div></div>
         <div class="adv-row">
           <div><b>${esc(tr("views2.data.advanced.restoreSeed"))}</b><p class="desc">${esc(tr("views2.data.advanced.restoreSeedDesc"))}</p></div>
           <button class="btn btn-sm btn-ghost" data-action="restore-seed">${esc(tr("views2.data.advanced.restore"))}</button>

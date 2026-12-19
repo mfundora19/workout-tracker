@@ -5,7 +5,7 @@
   display: flex; align-items: center; justify-content: center;
 }
 .empty-state .es-icon svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; }
-.empty-state h3 { margin: 4px 0 0; font-size: 17px; }
+.empty-state h2, .empty-state h3 { margin: 4px 0 0; font-size: 17px; }
 .empty-state p { margin: 0; color: var(--text-dim); max-width: 380px; font-size: 13.5px; }
 
 /* ---------- Modal ---------- */

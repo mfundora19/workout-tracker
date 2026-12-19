@@ -49,7 +49,7 @@
   function emptyYearHTML(year) {
     return `<div class="empty-state card big-card">
       <div class="es-icon">${ICONS.calendar}</div>
-      <h3>${esc(tr("views1.calendar.empty.title", { year }))}</h3>
+      <h2>${esc(tr("views1.calendar.empty.title", { year }))}</h2>
       <p>${esc(tr("views1.calendar.empty.body"))}</p>
       <button class="btn btn-primary" data-action="quick-add">${ICONS.plus} ${esc(tr("views1.calendar.empty.cta"))}</button>
     </div>`;
@@ -276,7 +276,7 @@
       : "";
     const dayPanel = sel ? dayPanelHTML(sel) : `
       <div class="card month-summary">
-        <h3 style="margin-top:0">${esc(monthName(month))} ${esc(String(year))}</h3>
+        <h2 style="margin-top:0">${esc(monthName(month))} ${esc(String(year))}</h2>
         <div class="day-total" style="margin:12px 0">
           <div class="t"><b>${St().fmtNum(mStats.workouts)}</b><span>${esc(tr("views1.calendar.summary.workouts"))}</span></div>
           <div class="t"><b>${St().fmtNum(mStats.days)}</b><span>${esc(tr("views1.calendar.summary.workoutDays"))}</span></div>
@@ -386,7 +386,7 @@
     return `
       <div class="card day-panel">
         <div>
-          <h3>${St().weekdayName(iso)}</h3>
+          <h2>${St().weekdayName(iso)}</h2>
           <span style="font-size:13px;color:var(--text-dim)">${St().prettyDate(iso)}</span>
         </div>
         <div class="day-total">

@@ -1,6 +1,6 @@
 /* ---------- Data page ---------- */
 .data-card { margin-bottom: 18px; }
-.data-card h3 { margin: 0 0 4px; }
+.data-card h2, .data-card h3 { margin: 0 0 4px; font-size: 1.17em; font-weight: 700; }
 .data-card .desc { margin: 0 0 14px; font-size: 13px; color: var(--text-dim); }
 .data-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .data-stats .s { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 15px; }
@@ -15,7 +15,7 @@
   align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent);
 }
 .data-card-head .stat-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
-.data-card-head h3 { margin: 0; font-size: 15.5px; }
+.data-card-head h2, .data-card-head h3 { margin: 0; font-size: 15.5px; }
 .data-card-head .desc { margin: 2px 0 0; font-size: 12px; color: var(--text-faint); }
 .data-foot { margin: 10px 0 0; font-size: 12px; color: var(--text-faint); }
 .data-foot b { color: var(--text-dim); }

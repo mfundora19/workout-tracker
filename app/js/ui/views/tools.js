@@ -311,7 +311,7 @@
     const lenOpts = (sel) => `<option value="cm" ${sel !== "in" ? "selected" : ""}>cm</option><option value="in" ${sel === "in" ? "selected" : ""}>in</option>`;
     return `
       <div class="card data-card">
-        <h3>${esc(tr("views2.tools.bmi.title"))}</h3>
+        <h2>${esc(tr("views2.tools.bmi.title"))}</h2>
         <p class="desc">${esc(tr(sex === "female" ? "views2.tools.bmi.descFemale" : "views2.tools.bmi.descMale"))}</p>
         <div class="bmi-sex" role="group" aria-label="${esc(tr("views2.tools.bmi.bodyProfile"))}">
           <span class="bmi-sex-lbl">${esc(tr("views2.tools.bmi.bodyProfile"))}</span>
@@ -544,7 +544,7 @@
     const d = convDefaults();
     return `
       <div class="card data-card">
-        <h3>${esc(tr("views2.tools.conv.title"))}</h3>
+        <h2>${esc(tr("views2.tools.conv.title"))}</h2>
         <p class="desc">${esc(tr("views2.tools.conv.desc"))}</p>
         <div class="field">
           <label for="convValue">${esc(tr("views2.tools.conv.value"))}</label>
@@ -709,7 +709,7 @@
     const ageSrc = d.ageSource === "settings" ? tr("views2.tools.tdee.fromProfile") : "";
     return `
       <div class="card data-card">
-        <h3>${esc(tr("views2.tools.tdee.title"))}</h3>
+        <h2>${esc(tr("views2.tools.tdee.title"))}</h2>
         <p class="desc">${esc(tr("views2.tools.tdee.desc"))}</p>
         <div class="form-grid">
           <div class="field">
