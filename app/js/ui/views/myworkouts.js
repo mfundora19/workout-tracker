@@ -224,8 +224,8 @@
       "<div class=\"mw-day-title-text\"><b class=\"mw-day-name\">" + esc(name) + "</b>" +
       "<p class=\"desc mw-day-summary\">" + esc(daySummaryText(day)) + (day.notes ? " <span class=\"mw-day-flag\" title=\"" + esc(T("myworkouts.day.hasNotes")) + "\" aria-label=\"" + esc(T("myworkouts.day.hasNotes")) + "\">📝</span>" : "") + "</p></div></div>" +
       "<div class=\"mw-row-actions mw-day-head-actions\">" +
-      (nick ? "<span class=\"badge mw-nick-badge\" title=\"" + esc(T("myworkouts.day.nicknameBadgeTitle", { nickname: nick })) + "\">" + esc(nick) + "</span>" : "") +
       (isToday ? "<span class=\"badge mw-today-badge\">" + esc(T("myworkouts.day.today")) + "</span>" : "") +
+      (nick ? "<button type=\"button\" class=\"badge mw-nick-badge\" data-action=\"mw-day-nickname\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"" + esc(T("myworkouts.day.nicknameBadgeTitle", { nickname: nick })) + "\">" + esc(nick) + "</button>" : "") +
       icon("chevron", "mw-day-chev") +
       "</div></div>";
     var body;
@@ -246,9 +246,10 @@
         ? "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-rest\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" data-rest=\"0\" title=\"" + esc(T("myworkouts.day.clearRestTitle")) + "\">" + esc(T("myworkouts.day.clearRest")) + "</button>"
         : "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-rest\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" data-rest=\"1\" title=\"" + esc(T("myworkouts.day.restTitle")) + "\">" + esc(T("myworkouts.day.rest")) + "</button>") +
       "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-notes\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"" + esc(T("myworkouts.day.notesTitle")) + "\">" + esc(T("myworkouts.day.notes")) + "</button>" +
-      "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-nickname\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"" + esc(T("myworkouts.day.nicknameTitle")) + "\">" + esc(T("myworkouts.day.nickname")) + "</button>" +
+      "<div class=\"mw-day-controls-end\">" +
+      (nick ? "" : "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-nickname\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"" + esc(T("myworkouts.day.nicknameTitle")) + "\">" + esc(T("myworkouts.day.nickname")) + "</button>") +
       "<button type=\"button\" class=\"mini-btn danger mw-day-clear\" data-action=\"mw-day-clear\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"" + esc(T("myworkouts.day.clearTitle")) + "\">" + esc(T("myworkouts.day.clear")) + "</button>" +
-      "</div>";
+      "</div></div>";
     return "<div class=\"card mw-row mw-day" + (isToday ? " is-today" : "") + (temp ? " has-temp" : "") + (day.rest ? " is-rest" : "") + (open ? " is-open" : "") + "\" data-mw-day=\"" + idx + "\" data-day-key=\"" + esc(key) + "\"" + (temp ? " title=\"" + esc(T("myworkouts.day.tempTitle")) + "\"" : "") + ">" +
       head +
       "<div class=\"mw-day-details\" id=\"" + detailsId + "\" aria-hidden=\"" + (open ? "false" : "true") + "\"><div class=\"mw-day-details-inner\">" + body + ctrls + "</div></div></div>";

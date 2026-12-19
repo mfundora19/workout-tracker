@@ -88,7 +88,7 @@ Body Progress, BMI and body fat, Tools, yearly views and comparisons.
 
 - **Three tabs:** **Daily Plans** (weekly plan templates), **Workout Groups** (reusable exercise combinations) and **Exercises** (your library).
 - **Starter package:** a fresh install ships with **71 curated exercises**, **9 starter workout groups** and the default weekly plan **Workouts**. It is seeded once; user edits are never overwritten, and deleted starter content never returns.
-- **Workout plans** are seven-day templates with expandable day cards. Give any day a short nickname (for example **Backday**) that shows in the day header before the **Today** badge. Add groups or standalone exercises with pickers, customize group copies per plan, and move, copy, clear or mark days as planned rest. Changes are permanent by default, or temporary for the current week only.
+- **Workout plans** are seven-day templates with expandable day cards. Give any day a short nickname (for example **Backday**) that shows in the day header next to the chevron, to the right of the **Today** badge on the current weekday. Tap the nickname to edit or remove it. Add groups or standalone exercises with pickers, customize group copies per plan, and move, copy, clear or mark days as planned rest. Changes are permanent by default, or temporary for the current week only.
 - **Workout groups** store their own sets, reps or duration, weight (kg/lb) and per-exercise notes. Exercises, groups and plans support search, filters, favorites, archive and rich notes.
 
 📖 **Full guide:** [`app/docs/MY-WORKOUTS.md`](app/docs/MY-WORKOUTS.md) — every
