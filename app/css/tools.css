@@ -21,7 +21,7 @@
 .bf-hint { margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--accent-ink); background: var(--accent-soft); border-radius: 10px; padding: 9px 14px; }
 .info-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 22px; height: 22px; padding: 0;
+  width: 24px; height: 24px; padding: 0;
   border: 1px solid var(--border); border-radius: 50%;
   background: var(--surface-2); color: var(--text-dim);
   cursor: pointer; vertical-align: 1px; margin-left: 4px;

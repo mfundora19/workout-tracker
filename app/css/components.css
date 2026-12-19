@@ -79,21 +79,22 @@ html[data-theme="dark"] .select, html[data-theme="dark"] .year-select, html[data
    JS in ui.js) replace it. The buttons are real elements, so clicks work in
    every browser — unlike restyling the WebKit pseudo-element, which stops
    responding to clicks in current Chrome. */
-.input[type="number"] { padding-right: 36px; -moz-appearance: textfield; }
+.input[type="number"] { padding-right: 58px; -moz-appearance: textfield; }
 .input[type="number"]::-webkit-inner-spin-button,
 .input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .stepper { position: relative; display: block; min-width: 0; }
 .stepper .input { width: 100%; }
 .input-with-unit .stepper { flex: 1; min-width: 0; }
 .stepper-btn {
-  position: absolute; right: 3px; width: 26px;
+  position: absolute; top: 50%; right: 3px; width: 24px; height: 24px;
+  transform: translateY(-50%);
   display: flex; align-items: center; justify-content: center;
-  border: 0; background: transparent; color: var(--text-dim);
+  border: 0; border-radius: 7px; background: transparent; color: var(--text-dim);
   cursor: pointer; padding: 0; z-index: 1;
   transition: background .15s, color .15s;
 }
-.stepper-btn.up { top: 3px; bottom: calc(50% + 1px); border-radius: 8px 8px 3px 3px; }
-.stepper-btn.down { top: calc(50% + 1px); bottom: 3px; border-radius: 3px 3px 8px 8px; }
+.stepper-btn.up { right: 29px; }
+.stepper-btn.down { right: 3px; }
 .stepper-btn:hover { background: var(--surface-3); color: var(--text); }
 .stepper-btn:active { background: var(--border); }
 .stepper-btn svg { width: 12px; height: 12px; display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }

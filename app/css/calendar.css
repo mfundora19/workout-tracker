@@ -273,7 +273,8 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
 .day-wk-list .wk-item .wk-actions { flex: none; margin-left: auto; }
 .wk-actions { display: flex; gap: 6px; }
 .mini-btn {
-  width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border);
+  width: 30px; height: 30px; min-width: 28px; min-height: 24px; flex: 0 0 auto;
+  border-radius: 8px; border: 1px solid var(--border);
   background: var(--surface); color: var(--text-dim); display: flex; align-items: center; justify-content: center;
   transition: all .15s;
 }
