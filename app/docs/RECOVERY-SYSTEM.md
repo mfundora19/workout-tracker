@@ -196,8 +196,9 @@ Main Calendar and Dashboard Calendar share the same engine classification:
 - **Year Totals** gains `Rest Days` and `Missed Days` (eligible completed dates
   only; conversions adjust both directions; selected-year aware).
 - **Streaks card**: Consistency Rate counts consistent weeks (workout or valid
-  rest) over eligible elapsed weeks; Frequency counts activity days
-  (workout + valid rest) over elapsed days since Jan 1 or activation.
+  rest within the selected year, up to today and since activation) over
+  eligible elapsed weeks; Frequency counts activity days (workout + valid rest)
+  over elapsed days since Jan 1 or activation, up to today.
 - **Training-only metrics stay workout-only**: Active Training Days/Weeks,
   Training Hours/Duration, Calories, Personal Records, milestones.
 - **Goals card**: `Rest days (this week)` as `used / allowed` plus remaining —

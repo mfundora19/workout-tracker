@@ -389,22 +389,28 @@
     var o = opts || {};
     var weekStartsOn = o.weekStartsOn || "monday";
     var ref = validISO(o.refISO) ? o.refISO : todayISO();
-    var activation = o.activationDate;
-    var buckets = weeksInYear(year, weekStartsOn);
+    var activation = validISO(o.activationDate) ? o.activationDate : null;
+    var y = Number(year);
+    if (!isFinite(y)) return null;
+    // Tracking has not started yet: no elapsed weeks are eligible.
+    if (activation && activation > ref) return null;
+    var buckets = weeksInYear(y, weekStartsOn);
     var wmap = new Set();
+    function addActivity(iso) {
+      if (!validISO(iso)) return;
+      if (Number(iso.slice(0, 4)) !== y) return;
+      if (iso > ref) return;
+      if (activation && iso < activation) return;
+      wmap.add(weekStartOf(iso, weekStartsOn));
+    }
     (workouts || []).forEach(function (w) {
-      if (!w || typeof w.date !== "string" || !validISO(w.date)) return;
-      if (Number(w.date.slice(0, 4)) !== year) return;
-      wmap.add(weekStartOf(w.date, weekStartsOn));
+      if (w && typeof w.date === "string") addActivity(w.date);
     });
-    if (restSet) restSet.forEach(function (d) {
-      if (!validISO(d) || Number(d.slice(0, 4)) !== year) return;
-      wmap.add(weekStartOf(d, weekStartsOn));
-    });
+    if (restSet) restSet.forEach(addActivity);
     var elapsed = 0, active = 0;
     buckets.forEach(function (b) {
       if (b.start > ref) return;
-      if (validISO(activation) && b.end < activation) return;
+      if (activation && b.end < activation) return;
       elapsed++;
       if (wmap.has(b.start)) active++;
     });

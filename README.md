@@ -14,7 +14,13 @@
 
 **No installation. No accounts. No tracking.** Open `index.html` in your browser and start training. 🔥
 
-✨ [Features](#-features) · 🚀 [Getting started](#-getting-started) · 📖 [How workouts work](#-how-workouts-work) · 💪 [How My Workouts work](#-how-my-workouts-work) · 💾 [Data & backups](#-data--backups) · 🔒 [Privacy](#-privacy) · 📚 [Documentation](app/docs/README.md)
+- ✨ [Features](#-features)
+- 🚀 [Getting started](#-getting-started)
+- 📖 [How workouts work](#-how-workouts-work)
+- 💪 [How My Workouts work](#-how-my-workouts-work)
+- 💾 [Data & backups](#-data--backups)
+- 🔒 [Privacy](#-privacy)
+- 📚 [Documentation](app/docs/README.md)
 
 ## Screenshots
 
@@ -233,8 +239,11 @@ Architecture details, script load order and namespace map:
 
 ## Version bumping
 
-Settings → About shows the app version (`app/js/version.js`). After you change
-the program, bump it with:
+Settings → About shows the app version (`app/js/version.js`). Bump the version
+when the change deserves it: **minor** for features or noticeable changes,
+**patch** for small fixes, and **major** only by hand for an important feature
+or a new deploy. Do not bump for trivial edits such as a color tweak or README
+wording.
 
 ```bash
 python app/tools/bump-version.py

@@ -243,7 +243,7 @@
     const prev = St().yearlyStats(all, prevYear);
     const cmpDelta = yStats.days - prev.days;
     const avgDur = In().avgSessionDuration(all, year);
-    const consistency = consistencyR || In().consistencyRate(all, year, { weekStartsOn: recWeekStartsOn, refISO: today });
+    const consistency = (R && recCtx) ? consistencyR : In().consistencyRate(all, year, { weekStartsOn: recWeekStartsOn, refISO: today });
     const freq = recoveryFrequency(all, restSetNow, year, today, recActivation);
     // The year-vs-year card only makes sense when the previous year has
     // workouts; otherwise it would show a wall of zeros.
@@ -803,19 +803,24 @@
    *  there is nothing to measure. Training-only metrics stay workout-only;
    *  this general frequency counts planned recovery as activity. */
   function recoveryFrequency(workouts, restSet, year, today, activation) {
-    const jan1 = year + "-01-01", dec31 = year + "-12-31";
+    const y = Number(year);
+    if (!isFinite(y)) return null;
+    const jan1 = y + "-01-01", dec31 = y + "-12-31";
+    const ref = St().validISODate(today) ? today : St().todayISO();
     let start = jan1;
-    if (activation && /^\d{4}-\d{2}-\d{2}$/.test(activation)) {
+    if (St().validISODate(activation)) {
       if (activation > dec31) return null;
       if (activation > start) start = activation;
     }
-    let end = today < dec31 ? today : dec31;
+    let end = ref < dec31 ? ref : dec31;
     if (end < start) return null;
     const days = new Set();
     for (const w of workouts || []) {
-      if (w && typeof w.date === "string" && w.date >= start && w.date <= end) days.add(w.date);
+      if (w && typeof w.date === "string" && St().validISODate(w.date) && w.date >= start && w.date <= end) days.add(w.date);
     }
-    if (restSet) restSet.forEach((d) => { if (d >= start && d <= end) days.add(d); });
+    if (restSet) restSet.forEach((d) => {
+      if (typeof d === "string" && St().validISODate(d) && d >= start && d <= end) days.add(d);
+    });
     if (!days.size) return null;
     let elapsed = 0;
     for (let d = start; d <= end; d = St().addDays(d, 1)) elapsed++;
@@ -854,6 +859,6 @@
 
   Object.assign(Focus.UI, {
     renderDashboard, bodyMeasCompare, recordsMilestonesCardHTML,
-    quickMeasRowHTML, qaMeasRowLabel, updateQaMeasSubmit
+    quickMeasRowHTML, qaMeasRowLabel, updateQaMeasSubmit, recoveryFrequency
   });
 })(window.Focus);
