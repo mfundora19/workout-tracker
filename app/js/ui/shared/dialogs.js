@@ -29,11 +29,37 @@
    *  path — Escape, backdrop, data-close, closeModal() — runs the same cleanup
    *  and onClose callback, so no caller has to re-implement hiding the modal. */
   let activeModalClose = null;
+  let activeModalKeydown = null;
+  let activeModalOpener = null;
+
+  function modalFocusables(modal) {
+    const selector = 'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), iframe, object, embed, summary, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+    return Array.from(modal.querySelectorAll(selector)).filter((el) => {
+      if (el.disabled || el.hidden || el.tabIndex < 0) return false;
+      if (!el.getClientRects().length) return false;
+      const cs = window.getComputedStyle(el);
+      return cs.visibility !== "hidden" && cs.display !== "none";
+    });
+  }
 
   function openModal(html, opts = {}) {
     const backdrop = document.getElementById("modalBackdrop");
     const modal = document.getElementById("modal");
+    const active = document.activeElement;
+    const opener = (active && active !== document.body && !modal.contains(active)) ? active : activeModalOpener;
+    if (activeModalKeydown) { document.removeEventListener("keydown", activeModalKeydown, true); activeModalKeydown = null; }
     modal.innerHTML = html;
+    modal.tabIndex = -1;
+    // Every modal gets its accessible name from its visible heading.
+    const heading = modal.querySelector("h2, h3");
+    if (heading) {
+      heading.id = "modalTitle";
+      modal.setAttribute("aria-labelledby", "modalTitle");
+      modal.removeAttribute("aria-label");
+    } else {
+      modal.removeAttribute("aria-labelledby");
+      modal.setAttribute("aria-label", opts.ariaLabel || "Dialog");
+    }
     if (opts.wide) modal.classList.add("wide"); else modal.classList.remove("wide");
     backdrop.hidden = false;
     document.body.style.overflow = "hidden";
@@ -42,6 +68,8 @@
       if (closed) return;
       closed = true;
       activeModalClose = null;
+      activeModalOpener = null;
+      if (activeModalKeydown) { document.removeEventListener("keydown", activeModalKeydown, true); activeModalKeydown = null; }
       backdrop.hidden = true;
       document.body.style.overflow = "";
       modal.classList.remove("wide");
@@ -50,8 +78,33 @@
       // A store mutation may have fired while the dialog was open (its
       // refresh was deferred so the page never rebuilds under a modal).
       if (window.Focus && window.Focus.App && typeof window.Focus.App.flushRender === "function") window.Focus.App.flushRender();
+      // Return focus to the trigger after the close/render settles.
+      setTimeout(() => {
+        if (activeModalClose) return;
+        if (opener && opener.isConnected && typeof opener.focus === "function") {
+          try { opener.focus({ preventScroll: true }); } catch (e) { try { opener.focus(); } catch (e2) { /* ignore */ } }
+        }
+      }, 0);
     };
     activeModalClose = close;
+    activeModalOpener = opener;
+    // Trap Tab / Shift+Tab inside the dialog while it is open.
+    activeModalKeydown = (e) => {
+      if (closed) return;
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
+      if (e.key !== "Tab") return;
+      const items = modalFocusables(modal);
+      if (!items.length) { e.preventDefault(); try { modal.focus(); } catch (err) { /* ignore */ } return; }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const current = document.activeElement;
+      if (e.shiftKey) {
+        if (current === first || !modal.contains(current)) { e.preventDefault(); last.focus(); }
+      } else if (current === last || !modal.contains(current)) {
+        e.preventDefault(); first.focus();
+      }
+    };
+    document.addEventListener("keydown", activeModalKeydown, true);
     backdrop.onclick = (e) => { if (e.target === backdrop && !opts.sticky) close(); };
     modal.querySelectorAll("[data-close]").forEach((b) => (b.onclick = close));
     const f = modal.querySelector("form");
@@ -62,8 +115,13 @@
       });
     }
     if (opts.onOpen) opts.onOpen(modal);
-    const first = modal.querySelector("input:not([type=hidden]), select, textarea");
-    if (first) setTimeout(() => first.focus(), 30);
+    setTimeout(() => {
+      if (closed) return;
+      const fields = modalFocusables(modal);
+      const firstField = fields.find((el) => /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName));
+      const target = firstField || fields[0] || modal;
+      try { target.focus({ preventScroll: true }); } catch (e) { try { target.focus(); } catch (e2) { /* ignore */ } }
+    }, 30);
     return { close, modal };
   }
 

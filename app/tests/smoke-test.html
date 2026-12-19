@@ -4789,6 +4789,36 @@ async function initStore() {
     Focus.UI.closeModal();
     ok("profiles: app remains functional after deleting profiles", Focus.Store.workouts.length >= 1 && !!Focus.Store.getActiveProfile() && typeof Focus.UI.renderDashboard === "function");
 
+    // --- modal accessibility: accessible name, focus trap, focus return ---
+    const qaModalOpener = document.createElement("button");
+    qaModalOpener.id = "qaModalOpener29";
+    qaModalOpener.textContent = "Open dialog";
+    document.body.appendChild(qaModalOpener);
+    qaModalOpener.focus();
+    Focus.UI.openWorkoutForm({ date: "2026-08-12" });
+    await new Promise((r) => setTimeout(r, 60));
+    const qaModal = document.getElementById("modal");
+    const qaLabel = document.getElementById(qaModal.getAttribute("aria-labelledby"));
+    ok("modal has accessible name from visible heading", qaModal.getAttribute("role") === "dialog" && qaModal.getAttribute("aria-modal") === "true" && qaModal.getAttribute("aria-labelledby") === "modalTitle" && !!qaLabel && qaLabel.id === "modalTitle" && qaLabel.textContent.trim().length > 0 && qaModal.contains(qaLabel), qaModal.textContent.slice(0, 80));
+    ok("opening a modal moves focus inside it", qaModal.contains(document.activeElement), document.activeElement && document.activeElement.tagName);
+    const qaFocusSel = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+    const qaItems = [...qaModal.querySelectorAll(qaFocusSel)].filter((el) => !el.hidden && el.getClientRects().length > 0);
+    qaItems[qaItems.length - 1].focus();
+    qaItems[qaItems.length - 1].dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    ok("modal Tab wraps focus from last to first control", document.activeElement === qaItems[0], document.activeElement && (document.activeElement.id || document.activeElement.tagName));
+    qaItems[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true }));
+    ok("modal Shift+Tab wraps focus from first to last control", document.activeElement === qaItems[qaItems.length - 1]);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 40));
+    ok("Escape closes modal and restores focus to opener", document.getElementById("modalBackdrop").hidden === true && document.activeElement === qaModalOpener, document.activeElement && (document.activeElement.id || document.activeElement.tagName));
+    qaModalOpener.focus();
+    Focus.UI.openWorkoutForm({ date: "2026-08-12" });
+    await new Promise((r) => setTimeout(r, 60));
+    qaModal.querySelector("[data-close]").click();
+    await new Promise((r) => setTimeout(r, 40));
+    ok("close/cancel modal button restores focus to opener", document.getElementById("modalBackdrop").hidden === true && document.activeElement === qaModalOpener, document.activeElement && (document.activeElement.id || document.activeElement.tagName));
+    qaModalOpener.remove();
+
   } catch (e) {
     fail++;
     lines.push("FATAL " + e.message + "\n" + (e.stack || "").split("\n").slice(0, 4).join("\n"));
