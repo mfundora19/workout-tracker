@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Focus version bumper — the app's own "AI" for sizing up code changes.
 
-Run after making changes to the program (from the project root):
+Run when a change deserves a version bump (from the project root):
 
     python app/tools/bump-version.py
     python app/tools/bump-version.py --major   # important feature or new deploy
 
-It fingerprints every source file, compares with the last run, classifies the
-combined change as minor / patch, bumps the version shown in
-Settings > About (app/js/version.js) and records the new fingerprint.
+Skip trivial edits such as a color tweak or README wording. It fingerprints
+every source file, compares with the last run, classifies the combined change
+as minor / patch, bumps the version shown in Settings > About
+(app/js/version.js) and records the new fingerprint.
 
 Classification:
   * patch (x.y.Z) — a small change (a CSS tweak, a one-liner, a small fix).
@@ -55,7 +56,6 @@ TRACKED_GLOBS = [
     "app/css/*.css",
     "app/js/**/*.js",
     "app/tests/*.html",
-    "README.md",
 ]
 EXCLUDED_FILES = {"app/js/version.js"}  # auto-managed by this script
 
