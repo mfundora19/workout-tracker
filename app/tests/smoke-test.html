@@ -4819,6 +4819,61 @@ async function initStore() {
     ok("close/cancel modal button restores focus to opener", document.getElementById("modalBackdrop").hidden === true && document.activeElement === qaModalOpener, document.activeElement && (document.activeElement.id || document.activeElement.tagName));
     qaModalOpener.remove();
 
+    // --- #30: status ink tokens keep WCAG AA text contrast in all 12 theme/mode pairs ---
+    const inkThemes = ["ember", "monokai", "pulse", "forest", "focus-classic", "cyan"];
+    const parseCssColor = (str) => {
+      if (!str) return null;
+      let m = String(str).trim().match(/^rgba?\(([^)]+)\)$/i);
+      if (m) {
+        const p = m[1].split(/[\s,\/]+/).filter(Boolean);
+        return { r: parseFloat(p[0]), g: parseFloat(p[1]), b: parseFloat(p[2]), a: p[3] != null ? parseFloat(p[3]) : 1 };
+      }
+      m = String(str).trim().match(/^color\(\s*srgb\s+([^)]+)\)$/i);
+      if (m) {
+        const p = m[1].split(/[\s\/]+/).filter(Boolean);
+        return { r: parseFloat(p[0]) * 255, g: parseFloat(p[1]) * 255, b: parseFloat(p[2]) * 255, a: p[3] != null ? parseFloat(p[3]) : 1 };
+      }
+      m = String(str).trim().match(/^#([0-9a-f]{6})$/i);
+      if (m) { const n = parseInt(m[1], 16); return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, a: 1 }; }
+      return null;
+    };
+    const overColor = (fg, bg) => ({ r: fg.r * fg.a + bg.r * (1 - fg.a), g: fg.g * fg.a + bg.g * (1 - fg.a), b: fg.b * fg.a + bg.b * (1 - fg.a), a: 1 });
+    const relLum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+    const contrastRatio = (a, b) => { const l1 = relLum(a), l2 = relLum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
+    const inkRoot = document.documentElement;
+    const prevInkCtheme = inkRoot.getAttribute("data-ctheme");
+    const prevInkTheme = inkRoot.getAttribute("data-theme");
+    const inkWrap = document.createElement("div");
+    inkWrap.style.cssText = "position:absolute;left:-9999px;top:0;background:var(--surface)";
+    const inkProbe = document.createElement("span");
+    inkWrap.appendChild(inkProbe);
+    document.body.appendChild(inkWrap);
+    const inkPairs = [["--accent-ink", "--accent-soft"], ["--success-ink", "--success-soft"], ["--danger-ink", "--danger-soft"], ["--warn-ink", "--warn-soft"], ["--info-ink", "--info-soft"], ["--muted-ink", "--accent-soft"]];
+    const inkFailures = [];
+    for (const th of inkThemes) {
+      for (const mode of ["light", "dark"]) {
+        inkRoot.setAttribute("data-ctheme", th);
+        inkRoot.setAttribute("data-theme", mode);
+        const baseBg = parseCssColor(getComputedStyle(inkWrap).backgroundColor);
+        for (const [fgVar, bgVar] of inkPairs) {
+          inkProbe.style.color = `var(${fgVar})`;
+          inkProbe.style.backgroundColor = `var(${bgVar})`;
+          const pcs = getComputedStyle(inkProbe);
+          const fg = parseCssColor(pcs.color);
+          const soft = parseCssColor(pcs.backgroundColor);
+          if (!fg || !soft || !baseBg) { inkFailures.push(`${th}/${mode} ${fgVar} unparsed`); continue; }
+          const bg = overColor(soft, baseBg);
+          const ink = fg.a < 1 ? overColor(fg, bg) : fg;
+          const ratio = contrastRatio(ink, bg);
+          if (ratio < 4.5) inkFailures.push(`${th}/${mode} ${fgVar} ${ratio.toFixed(2)}`);
+        }
+      }
+    }
+    inkWrap.remove();
+    if (prevInkCtheme != null) inkRoot.setAttribute("data-ctheme", prevInkCtheme); else inkRoot.removeAttribute("data-ctheme");
+    if (prevInkTheme != null) inkRoot.setAttribute("data-theme", prevInkTheme); else inkRoot.removeAttribute("data-theme");
+    ok("contrast: status ink tokens reach 4.5:1 in all 12 theme/mode pairs", inkFailures.length === 0, inkFailures.slice(0, 6).join("; "));
+
   } catch (e) {
     fail++;
     lines.push("FATAL " + e.message + "\n" + (e.stack || "").split("\n").slice(0, 4).join("\n"));

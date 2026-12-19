@@ -96,7 +96,7 @@
 .avatar-opt { position: relative; display: inline-flex; align-items: center; justify-content: center; aspect-ratio: 1 / 1; min-height: 52px; padding: 4px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); color: var(--text-dim); cursor: pointer; transition: background .15s, color .15s, border-color .15s, box-shadow .15s; }
 .avatar-opt:hover { background: var(--surface-3); color: var(--text); border-color: var(--border-strong); transform: translateY(-1px); }
 .avatar-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.avatar-opt.is-active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft), 0 0 0 3px var(--accent); }
+.avatar-opt.is-active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); box-shadow: 0 0 0 2px var(--accent-soft), 0 0 0 3px var(--accent); }
 .avatar-opt.is-active::after { content: "\2713"; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: var(--accent-contrast); font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
 .avatar-opt .profile-avatar { width: 44px; height: 44px; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
 .profile-delete-list { margin: 0 0 14px; padding-left: 18px; font-size: 12.5px; color: var(--text-dim); line-height: 1.5; }
