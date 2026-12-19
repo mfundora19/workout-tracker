@@ -214,6 +214,7 @@ see [`app/data/README.md`](app/data/README.md).
     │   ├── PDF-REPORT-AUDIT.md
     │   └── planning/             ← saved proposals, not implemented
     ├── icons/                    ← local app icons (192, 512, maskable, apple-touch, SVG)
+    │   └── avatars/              ← 10 built-in profile avatar SVG illustrations (precached)
     ├── js/
     │   ├── app.js                ← bootstrap and wiring
     │   ├── charts.js             ← SVG charts (zero dependencies)

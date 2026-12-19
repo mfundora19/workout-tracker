@@ -45,6 +45,7 @@ no dependencies, offline-first. Private file rules live in `AGENTS.md`.
 |---|---|
 | `Store` | `app/js/store.js` (only file touching IndexedDB) |
 | `Profiles` | `app/js/profiles.js` (profile business rules, limit 5, delete word) |
+| `Avatars` | `app/js/avatars.js` (avatar registry: 10 stable ids, local SVG paths in `app/icons/avatars/`, label keys, legacy aliases, safe display fallback) |
 | `App` | `app/js/app.js` (boot, nav, delegation, year, quick-add) |
 | `UI` (+`state`) | `app/js/ui.js`, `app/js/ui/core.js`, `shared/*`, `views/*` |
 | `Stats`, `Insights` | `app/js/stats.js`, `insightsEngine.js` |
