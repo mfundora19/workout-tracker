@@ -22,7 +22,7 @@
 "use strict";
 
 const CACHE_PREFIX = "focus-app-";
-const CACHE_VERSION = "v34";
+const CACHE_VERSION = "v35";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 // Application shell precache list — keep in sync with index.html and lazy
@@ -49,7 +49,7 @@ const PRECACHE = [
   "./app/icons/avatars/avatar-09-shaker.svg",
   "./app/icons/avatars/avatar-10-weight-plate.svg",
 
-  "./app/css/app.css?v=108",
+  "./app/css/app.css?v=109",
   "./app/css/tokens.css?v=36",
   "./app/css/base.css?v=35",
   "./app/css/controls.css?v=36",
@@ -67,10 +67,10 @@ const PRECACHE = [
   "./app/css/responsive.css?v=35",
   "./app/css/milestones.css?v=1",
   "./app/css/motion.css?v=34",
-  "./app/css/onboarding.css?v=1",
+  "./app/css/onboarding.css?v=2",
   "./app/css/pwa.css?v=2",
 
-  "./app/js/onboarding.js?v=4",
+  "./app/js/onboarding.js?v=5",
   "./app/js/version.js?v=4",
   "./app/js/myWorkouts/exercise-library.js?v=7",
   "./app/js/i18n/i18n.js?v=1",
@@ -78,8 +78,8 @@ const PRECACHE = [
   "./app/js/i18n/es/terms.js?v=1",
   "./app/js/i18n/en/core.js?v=1",
   "./app/js/i18n/es/core.js?v=1",
-  "./app/js/i18n/en/shell.js?v=3",
-  "./app/js/i18n/es/shell.js?v=3",
+  "./app/js/i18n/en/shell.js?v=4",
+  "./app/js/i18n/es/shell.js?v=4",
   "./app/js/i18n/en/profiles.js?v=4",
   "./app/js/i18n/es/profiles.js?v=4",
   "./app/js/i18n/en/views1.js?v=1",
@@ -117,18 +117,18 @@ const PRECACHE = [
   "./app/js/ui/shared/components.js?v=2",
   "./app/js/ui/shared/dialogs.js?v=3",
   "./app/js/ui/shared/forms.js?v=8",
-  "./app/js/ui/views/dashboard.js?v=14",
+  "./app/js/ui/views/dashboard.js?v=15",
   "./app/js/ui/views/calendar.js?v=17",
-  "./app/js/ui/views/tools.js?v=6",
-  "./app/js/ui/views/settings.js?v=11",
+  "./app/js/ui/views/tools.js?v=7",
+  "./app/js/ui/views/settings.js?v=12",
   "./app/js/ui/views/profiles.js?v=4",
   "./app/js/ui/views/progress.js?v=7",
-  "./app/js/ui/views/data.js?v=13",
+  "./app/js/ui/views/data.js?v=14",
   "./app/js/ui/views/analytics.js?v=6",
-  "./app/js/ui/views/myworkouts.js?v=54",
+  "./app/js/ui/views/myworkouts.js?v=55",
   "./app/js/ui.js?v=45",
   "./app/js/pwa.js?v=5",
-  "./app/js/app.js?v=63",
+  "./app/js/app.js?v=64",
 
   // Lazy-loaded local libraries and modules (optional features offline).
   "./app/lib/xlsx.full.min.js",

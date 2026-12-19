@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=105">
+<link rel="stylesheet" href="../css/app.css?v=109">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -15,8 +15,8 @@
 <script src="../js/i18n/es/terms.js?v=1"></script>
 <script src="../js/i18n/en/core.js?v=1"></script>
 <script src="../js/i18n/es/core.js?v=1"></script>
-  <script src="../js/i18n/en/shell.js?v=3"></script>
-  <script src="../js/i18n/es/shell.js?v=3"></script>
+  <script src="../js/i18n/en/shell.js?v=4"></script>
+  <script src="../js/i18n/es/shell.js?v=4"></script>
   <script src="../js/i18n/en/profiles.js?v=4"></script>
   <script src="../js/i18n/es/profiles.js?v=4"></script>
 <script src="../js/i18n/en/views1.js?v=1"></script>
@@ -36,7 +36,7 @@
 <script src="../js/i18n/en/content.js?v=1"></script>
 <script src="../js/i18n/es/content.js?v=1"></script>
 <script src="../js/i18n/catalog.js?v=1"></script>
-<script src="../js/onboarding.js?v=4"></script>
+<script src="../js/onboarding.js?v=5"></script>
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=6"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=2"></script>
@@ -65,15 +65,15 @@
 <script src="../js/ui/shared/components.js?v=2"></script>
 <script src="../js/ui/shared/dialogs.js?v=3"></script>
 <script src="../js/ui/shared/forms.js?v=8"></script>
-<script src="../js/ui/views/dashboard.js?v=14"></script>
+<script src="../js/ui/views/dashboard.js?v=15"></script>
 <script src="../js/ui/views/calendar.js?v=17"></script>
-<script src="../js/ui/views/tools.js?v=6"></script>
-  <script src="../js/ui/views/settings.js?v=11"></script>
+<script src="../js/ui/views/tools.js?v=7"></script>
+  <script src="../js/ui/views/settings.js?v=12"></script>
   <script src="../js/ui/views/profiles.js?v=4"></script>
 <script src="../js/ui/views/progress.js?v=7"></script>
-  <script src="../js/ui/views/data.js?v=13"></script>
+  <script src="../js/ui/views/data.js?v=14"></script>
   <script src="../js/ui/views/analytics.js?v=6"></script>
-  <script src="../js/ui/views/myworkouts.js?v=54"></script>
+  <script src="../js/ui/views/myworkouts.js?v=55"></script>
 <script src="../js/ui.js?v=45"></script>
 <script src="../js/pwa.js?v=5"></script>
 <script>
@@ -865,10 +865,38 @@ async function initStore() {
       starterAfterWipe.seeded === false && Focus.Store.mwExercises.length === 0 && Focus.Store.mwGroups.length === 0 && Focus.Store.mwPlans.length === 0,
       JSON.stringify(starterAfterWipe));
     const onboardingSteps = Focus.Onboarding && typeof Focus.Onboarding.getSteps === "function" ? Focus.Onboarding.getSteps() : [];
-    const onboardingMw = onboardingSteps.find(function (s) { return s.element === '.nav-item[data-view="myworkouts"]'; });
-    ok("onboarding My Workouts stop mentions going to Data to delete all workouts and start fresh",
-      !!onboardingMw && /Data/i.test(onboardingMw.text) && /delete all workouts/i.test(onboardingMw.text) && /like new/i.test(onboardingMw.text),
-      onboardingMw && onboardingMw.text);
+    const onboardingSections = {};
+    onboardingSteps.forEach(function (s) { if (s.view) onboardingSections[s.view] = (onboardingSections[s.view] || 0) + 1; });
+    const requiredOnboardingSections = ["dashboard", "progress", "calendar", "analytics", "myworkouts", "tools", "data", "settings"];
+    ok("onboarding tour covers all eight app sections with 2-3 feature highlights each",
+      requiredOnboardingSections.every(function (v) { return onboardingSections[v] >= 2 && onboardingSections[v] <= 3; }) && Object.keys(onboardingSections).length === requiredOnboardingSections.length,
+      JSON.stringify(onboardingSections));
+    ok("onboarding tour opens with welcome and ends with completion",
+      !!onboardingSteps.length && onboardingSteps[0].section === "welcome" && onboardingSteps[onboardingSteps.length - 1].section === "done" && !onboardingSteps[0].element && !onboardingSteps[onboardingSteps.length - 1].element,
+      onboardingSteps.length + " steps");
+    const onboardingMw = onboardingSteps.filter(function (s) { return s.section === "myworkouts"; });
+    ok("onboarding My Workouts highlights tabs, weekly plans and day cards with real selectors",
+      onboardingMw.length === 3 && onboardingMw.every(function (s) { return !!s.element && !!s.title && !!s.text; }) &&
+      onboardingMw.some(function (s) { return /data-tour-target="mw-tabs"/.test(s.element); }) &&
+      onboardingMw.some(function (s) { return s.element === "#mwPlanPicker"; }) &&
+      onboardingMw.some(function (s) { return /data-tour-target="mw-day"/.test(s.element); }),
+      onboardingMw.map(function (s) { return s.element; }).join(", "));
+    const onboardingI18n = (function () {
+      const prior = Focus.I18n.getLanguage();
+      let good = true, detail = "";
+      try {
+        ["en", "es"].forEach(function (lang) {
+          Focus.I18n.init(lang);
+          const steps = Focus.Onboarding.getSteps();
+          if (steps.length !== onboardingSteps.length || steps.some(function (s) { return !s.title || !s.text || /onboarding\./.test(s.title + s.text); })) { good = false; detail = lang; }
+        });
+        Focus.I18n.init("es");
+        const esSteps = Focus.Onboarding.getSteps();
+        if (esSteps[0].title !== "Bienvenido a Focus" || esSteps[1].title !== "Registro rápido" || esSteps[esSteps.length - 1].title !== "Todo listo") { good = false; detail = "copy"; }
+      } finally { Focus.I18n.init(prior); }
+      return { ok: good, detail: detail };
+    })();
+    ok("onboarding step copy is localized in English and Spanish", onboardingI18n.ok, onboardingI18n.detail);
 
     // --- My Workouts exercises: CRUD + case-insensitive duplicates ---
     const exPull = await MW.createExercise({ name: "Pull Ups", muscles: ["Back"], difficulty: 4 });
