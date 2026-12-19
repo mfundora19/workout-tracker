@@ -1518,13 +1518,16 @@
           Focus.UI.confirmWorkoutToRest(target.dataset.date);
           break;
         }
-        case "openmonth":
+        case "openmonth": {
           Focus.UI.state.calMode = "month";
           Focus.UI.state.calMonth = Number(target.dataset.month);
           Focus.UI.state.calDay = null;
           if (App.currentView === "calendar") renderCurrent();
           else showView("calendar");
+          const monthLabel = document.getElementById("calMonthLabel");
+          if (monthLabel) { try { monthLabel.focus({ preventScroll: true }); } catch (e) { monthLabel.focus(); } }
           break;
+        }
         case "cal-year":
           Focus.UI.state.calMode = "year";
           Focus.UI.state.calDay = null;

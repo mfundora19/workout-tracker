@@ -3490,6 +3490,22 @@ async function initStore() {
     ok("no arm emoji chips remain anywhere", document.querySelectorAll(".act-chip").length === 0);
     ok("best month gets a Best chip in Calendar", document.querySelector("#calendarBody .month-foot .best-chip").textContent.includes("Best"), "best=" + document.querySelectorAll("#calendarBody .month-foot .best-chip").length);
     ok("calendar year view shows the Best month chip too", document.querySelectorAll("#calendarBody .month-foot .best-chip").length === 1);
+    const qaMonthCards = document.querySelectorAll("#calendarBody .month-card[data-action=\"openmonth\"]");
+    ok("month cards are keyboard buttons with accessible names", qaMonthCards.length > 0 && [...qaMonthCards].every((c) => c.getAttribute("role") === "button" && c.getAttribute("tabindex") === "0" && (c.getAttribute("aria-label") || "").trim().length > 0), "cards=" + qaMonthCards.length);
+    const qaFirstMonth = qaMonthCards[0];
+    const qaFirstMonthNum = qaFirstMonth.dataset.month;
+    qaFirstMonth.focus();
+    qaFirstMonth.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    ok("Enter on a month card opens that month and focuses the month label", Focus.UI.state.calMode === "month" && Focus.UI.state.calMonth === Number(qaFirstMonthNum) && document.activeElement === document.getElementById("calMonthLabel"), "mode=" + Focus.UI.state.calMode + " month=" + Focus.UI.state.calMonth + " focus=" + (document.activeElement && document.activeElement.id));
+    Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
+    const qaSecondMonth = document.querySelector("#calendarBody .month-card[data-action=\"openmonth\"]");
+    const qaSecondMonthNum = qaSecondMonth.dataset.month;
+    qaSecondMonth.focus();
+    qaSecondMonth.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    ok("Space on a month card opens that month", Focus.UI.state.calMode === "month" && Focus.UI.state.calMonth === Number(qaSecondMonthNum), "mode=" + Focus.UI.state.calMode + " month=" + Focus.UI.state.calMonth);
+    Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
     await Focus.Store.setSettings({ goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } });
 
     // --- dashboard quick add: measurement mode ---
