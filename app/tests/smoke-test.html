@@ -554,6 +554,21 @@ async function initStore() {
     ok("dd/mm/yyyy parsed", Focus.Store.normalizeWorkoutRow({ date: "15/01/2026" }) && Focus.Store.normalizeWorkoutRow({ date: "15/01/2026" }).date === "2026-01-15");
     ok("excel serial date parsed", Focus.Store.normalizeWorkoutRow({ date: 45629 }) && Focus.Store.normalizeWorkoutRow({ date: 45629 }).date === "2024-12-03");
     ok("blank measurement value rejected (not 0)", Focus.Store.normalizeMeasurementRow({ date: "2026-01-01", type: "Weight", value: "" }) === null);
+    ok("negative/zero/non-finite measurements rejected", [-5, 0, "-0.1", "Infinity", "x"].every((v) => Focus.Store.normalizeMeasurementRow({ date: "2026-01-01", type: "Weight", value: v, unit: "kg" }) === null));
+    ok("positive measurement still accepted", Focus.Store.normalizeMeasurementRow({ date: "2026-01-01", type: "Weight", value: "72.5", unit: "kg" }).value === 72.5);
+    const rejPlan = Focus.Store.planImport([{ date: "2026-01-01", type: "Run", duration: -1 }], [{ date: "2026-01-01", type: "Weight", value: 0, unit: "kg" }]);
+    ok("planImport reports rejected rows with reasons", rejPlan.totals.invalid === 2 && rejPlan.workouts.rejected.length === 1 && rejPlan.workouts.rejected[0].reason.includes("duration") && rejPlan.measurements.rejected.length === 1 && rejPlan.measurements.rejected[0].reason.includes("greater than 0"), JSON.stringify(rejPlan));
+    const prefValid = Focus.Store.planBackupSettings({ height: 175, heightUnit: "cm", age: 32, neck: 38, neckUnit: "cm", backupReminderDays: 14, backupReminderUnit: "days", goals: { calPerDay: 2100, durPerDay: 45, workoutsPerWeek: 4, weight: 72, goalWeightUnit: "kg" } });
+    ok("backup settings accept in-range profile and goal values", prefValid.values.height === 175 && prefValid.values.age === 32 && prefValid.values.goals.workoutsPerWeek === 4 && prefValid.values.goals.calPerDay === 2100 && prefValid.values.goals.durPerDay === 45 && prefValid.values.goals.weight === 72, JSON.stringify(prefValid));
+    const prefBad = Focus.Store.planBackupSettings({ height: 999, age: 5, neck: -4, backupReminderDays: 999, backupReminderUnit: "years", goals: { calPerDay: 99999, durPerDay: 1, workoutsPerWeek: 99, weight: 5, goalWeightUnit: "kg" } });
+    ok("backup settings skip out-of-range values and non-integers", !("height" in prefBad.values) && !("age" in prefBad.values) && !("neck" in prefBad.values) && !("backupReminderDays" in prefBad.values) && !("goals" in prefBad.values), JSON.stringify(prefBad));
+    const beforeAdvM = Focus.Store.measurements.length;
+    const beforeAdvGoals = JSON.stringify(Focus.Store.settings.goals);
+    const advRes = await Focus.Store.importBackup({ app: "focus", version: 2, workouts: [], measurements: [{ id: "qa-adv-m-28", date: "2026-03-03", type: "Weight", value: -5, unit: "kg", notes: "qa adversarial meas" }], settings: { height: -20, age: "x", weightUnit: "stone", theme: "<script>", goals: { calPerDay: -1, workoutsPerWeek: 99 } } });
+    ok("malformed backup rejects negative measurement and invalid goals without touching data", advRes.invalid === 1 && advRes.rejected.length === 1 && Focus.Store.measurements.length === beforeAdvM && !Focus.Store.measurements.some((x) => x.id === "qa-adv-m-28") && JSON.stringify(Focus.Store.settings.goals) === beforeAdvGoals && Focus.Store.settings.height !== -20 && Focus.Store.settings.weightUnit !== "stone", JSON.stringify({ res: { invalid: advRes.invalid, rejected: advRes.rejected }, goals: Focus.Store.settings.goals }));
+    const protoPayload = JSON.parse('{"app":"focus","version":2,"workouts":[],"measurements":[],"__proto__":{"qaPolluted28":"yes"},"constructor":{"prototype":{"qaPolluted28b":"yes"}}}');
+    await Focus.Store.importBackup(protoPayload);
+    ok("backup import does not pollute Object.prototype", ({}).qaPolluted28 === undefined && ({}).qaPolluted28b === undefined, 'polluted');
     ok("ids are trimmed on import", Focus.Store.normalizeWorkoutRow({ id: "  id-x  ", date: "2026-01-01" }).id === "id-x");
 
     // --- multi-type workouts ---
