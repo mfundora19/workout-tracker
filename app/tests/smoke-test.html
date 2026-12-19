@@ -4842,6 +4842,7 @@ async function initStore() {
     qaModal.querySelector("[data-close]").click();
     await new Promise((r) => setTimeout(r, 40));
     ok("close/cancel modal button restores focus to opener", document.getElementById("modalBackdrop").hidden === true && document.activeElement === qaModalOpener, document.activeElement && (document.activeElement.id || document.activeElement.tagName));
+    ok("closed modal clears dangling naming attributes", !qaModal.hasAttribute("aria-labelledby") && !qaModal.hasAttribute("aria-label"), qaModal.outerHTML.slice(0, 120));
     qaModalOpener.remove();
 
     // --- #30: status ink tokens keep WCAG AA text contrast in all 12 theme/mode pairs ---
