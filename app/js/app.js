@@ -1140,6 +1140,9 @@
         case "mw-day-notes":
           Focus.UI.mwOpenDayNotes(target.dataset.plan, Number(target.dataset.day));
           break;
+        case "mw-day-nickname":
+          Focus.UI.mwOpenDayNickname(target.dataset.plan, Number(target.dataset.day));
+          break;
         case "mw-day-copy":
           Focus.UI.mwOpenDayCopy(target.dataset.plan, Number(target.dataset.day));
           break;

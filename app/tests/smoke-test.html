@@ -21,10 +21,10 @@
 <script src="../js/i18n/es/views1.js?v=1"></script>
   <script src="../js/i18n/en/views2.js?v=2"></script>
   <script src="../js/i18n/es/views2.js?v=2"></script>
-<script src="../js/i18n/en/myworkouts.js?v=1"></script>
-<script src="../js/i18n/es/myworkouts.js?v=1"></script>
-<script src="../js/i18n/en/domain1.js?v=1"></script>
-<script src="../js/i18n/es/domain1.js?v=1"></script>
+<script src="../js/i18n/en/myworkouts.js?v=3"></script>
+<script src="../js/i18n/es/myworkouts.js?v=3"></script>
+<script src="../js/i18n/en/domain1.js?v=2"></script>
+<script src="../js/i18n/es/domain1.js?v=2"></script>
 <script src="../js/i18n/en/domain2.js?v=1"></script>
 <script src="../js/i18n/es/domain2.js?v=1"></script>
 <script src="../js/i18n/en/excel.js?v=1"></script>
@@ -38,10 +38,10 @@
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=5"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=2"></script>
-  <script src="../js/myWorkouts/validation.js?v=5"></script>
-  <script src="../js/myWorkouts/models.js?v=5"></script>
-  <script src="../js/store.js?v=38"></script>
-  <script src="../js/myWorkouts/service.js?v=6"></script>
+  <script src="../js/myWorkouts/validation.js?v=6"></script>
+  <script src="../js/myWorkouts/models.js?v=6"></script>
+  <script src="../js/store.js?v=39"></script>
+  <script src="../js/myWorkouts/service.js?v=7"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=21"></script>
 <script src="../js/insightsEngine.js?v=3"></script>
@@ -68,7 +68,7 @@
 <script src="../js/ui/views/progress.js?v=7"></script>
 <script src="../js/ui/views/data.js?v=11"></script>
   <script src="../js/ui/views/analytics.js?v=6"></script>
-  <script src="../js/ui/views/myworkouts.js?v=52"></script>
+  <script src="../js/ui/views/myworkouts.js?v=54"></script>
 <script src="../js/ui.js?v=45"></script>
 <script src="../js/pwa.js?v=5"></script>
 <script>
@@ -882,6 +882,8 @@ function dump() {
     ok("second override same day stacks", tmpNote.ok && MW.effectiveDay(planA.plan.id, 1, curWeek).overridesApplied === 2);
     const permNote = await MW.saveDayMutation(planA.plan.id, 1, { op: "set-notes", payload: { notes: "heavy" }, target: "day" }, true);
     ok("permanent write drops only superseded overrides", permNote.ok && MW.templateDay(planA.plan.id, 1).notes === "heavy" && MW.planDayOverrides(planA.plan.id, curWeek, 1).length === 0);
+    const nickBackup = await MW.saveDayMutation(planA.plan.id, 0, { op: "set-nickname", payload: { nickname: "  Back   day  " }, target: "day" }, true);
+    ok("permanent day nickname is normalized in the plan template", nickBackup.ok && MW.templateDay(planA.plan.id, 0).nickname === "Back day");
     const bkMW = Focus.Store.exportBackup();
     ok("backup carries planning data", bkMW.myworkouts && bkMW.myworkouts.plans.length >= 1 && bkMW.myworkouts.exercises.length === 4, "plans=" + bkMW.myworkouts.plans.length);
     const bkRound = await Focus.Store.importBackup(JSON.parse(JSON.stringify(bkMW)));
@@ -891,7 +893,7 @@ function dump() {
     await Focus.Store.mwDeletePlan(planA.plan.id);
     ok("deleting the default plan clears it", Focus.Store.getMwDefaultPlanId() === null);
     await Focus.Store.importBackup(JSON.parse(JSON.stringify(bkMW)));
-    ok("restored backup keeps the default plan", Focus.Store.getMwDefaultPlanId() === bkDefault && !!Focus.Store.mwGetPlan(bkDefault), "default=" + Focus.Store.getMwDefaultPlanId());
+    ok("restored backup keeps the default plan and day nicknames", Focus.Store.getMwDefaultPlanId() === bkDefault && !!Focus.Store.mwGetPlan(bkDefault) && MW.templateDay(planA.plan.id, 0).nickname === "Back day", "default=" + Focus.Store.getMwDefaultPlanId());
     ok("planning never touches training records", Focus.Store.workouts.length === 92, "n=" + Focus.Store.workouts.length);
     // UI shell renders the plan, seven days and today marker
     const mwHost = document.createElement("div");
@@ -1334,14 +1336,18 @@ function dump() {
     const mwWait = () => new Promise((r) => setTimeout(r, 80));
     Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwPlanId = mwP5.plan.id;
     Focus.UI.renderMyWorkouts();
-    ok("every day offers group, exercise, day copy, rest, notes and clear controls with hover hints", (() => {
-      const acts = ["mw-day-add-group", "mw-day-add-ex", "mw-day-copy", "mw-day-rest", "mw-day-notes", "mw-day-clear"];
+    ok("every day offers group, exercise, day copy, rest, notes and clear controls, with Nickname beside Clear", (() => {
+      const acts = ["mw-day-add-group", "mw-day-add-ex", "mw-day-copy", "mw-day-rest", "mw-day-notes", "mw-day-nickname", "mw-day-clear"];
       const cards = Array.from(document.querySelectorAll("#myWorkoutsBody .mw-day"));
-      return acts.every((a) => document.querySelectorAll('[data-action="' + a + '"]').length === 7) &&
+      return acts.every((a) => document.querySelectorAll('#myWorkoutsBody .mw-day-controls [data-action="' + a + '"]').length === 7) &&
         cards.length === 7 && cards.every((card) => {
           const btns = Array.from(card.querySelectorAll(".mw-day-controls .mini-btn"));
+          const end = card.querySelector(".mw-day-controls-end");
+          const endBtns = end ? Array.from(end.querySelectorAll(".mini-btn")) : [];
           return btns.map((b) => b.dataset.action).join(",") === acts.join(",") &&
-            btns.every((b) => (b.getAttribute("title") || "").trim().length > 0);
+            btns.every((b) => (b.getAttribute("title") || "").trim().length > 0) &&
+            !!end && endBtns.length === 2 && endBtns[0].dataset.action === "mw-day-nickname" &&
+            endBtns[1].dataset.action === "mw-day-clear" && endBtns[1].classList.contains("mw-day-clear");
         });
     })());
     ok("daily plan days render as horizontal expandable cards with prominent weekdays",
@@ -1615,6 +1621,71 @@ function dump() {
     document.getElementById("mwDayNotesForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await mwWait();
     ok("checked notes save into the template", MW.templateDay(mwP5.plan.id, 2).notes === "deload focus");
+    // day nickname: UI dialog, normalization, scope and header badge order
+    ok("new plan days start with an empty nickname", MW.templateDay(mwP5.plan.id, 2).nickname === "");
+    Focus.UI.mwOpenDayNickname(mwP5.plan.id, 2);
+    ok("nickname dialog offers a 30-character input, hint and scope checkbox",
+      !!document.getElementById("mwDayNicknameForm") && document.getElementById("mwDayNicknameText").maxLength === 30 &&
+      (document.getElementById("mwDayNicknameText").getAttribute("placeholder") || "").length > 0 &&
+      !!document.getElementById("mwPermBox") && document.querySelector('#mwDayNicknameForm button[type="submit"]').textContent.trim() === "Save nickname");
+    document.getElementById("mwDayNicknameText").value = "  Back   day  ";
+    document.getElementById("mwPermBox").checked = true;
+    document.getElementById("mwDayNicknameForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await mwWait();
+    ok("checked nickname saves normalized into the template", MW.templateDay(mwP5.plan.id, 2).nickname === "Back day");
+    Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwPlanId = mwP5.plan.id;
+    Focus.UI.renderMyWorkouts();
+    ok("nickname badge is a button in the day header and hides the Nickname control", (() => {
+      const card = document.querySelector('#myWorkoutsBody .mw-day[data-mw-day="2"]');
+      const badge = card && card.querySelector(".mw-day-head-actions .mw-nick-badge");
+      return !!badge && badge.tagName === "BUTTON" && badge.dataset.action === "mw-day-nickname" &&
+        badge.dataset.plan === mwP5.plan.id && badge.dataset.day === "2" &&
+        badge.textContent === "Back day" && (badge.getAttribute("title") || "").includes("Back day") &&
+        !card.querySelector('.mw-day-controls [data-action="mw-day-nickname"]') &&
+        !!card.querySelector(".mw-day-controls-end .mw-day-clear");
+    })());
+    const mwTodayForNick = Focus.MyWorkoutsDates.todayDayIndex();
+    await MW.saveDayMutation(mwP5.plan.id, mwTodayForNick, { op: "set-nickname", payload: { nickname: "PR day" }, target: "day" }, false);
+    Focus.UI.renderMyWorkouts();
+    ok("Today badge sits left of the nickname badge and chevron", (() => {
+      const card = document.querySelector("#myWorkoutsBody .mw-day.is-today");
+      const actions = card ? Array.from(card.querySelectorAll(".mw-day-head-actions > *")) : [];
+      return actions.length === 3 && actions[0].classList.contains("mw-today-badge") &&
+        actions[1].classList.contains("mw-nick-badge") && actions[1].textContent === "PR day" &&
+        actions[2].classList.contains("mw-day-chev");
+    })());
+    ok("temporary nickname leaves the template untouched",
+      MW.effectiveDay(mwP5.plan.id, mwTodayForNick).day.nickname === "PR day" &&
+      (mwTodayForNick === 2 ? MW.templateDay(mwP5.plan.id, 2).nickname === "Back day" : MW.templateDay(mwP5.plan.id, mwTodayForNick).nickname === ""));
+    const mwNickEditDay = [3, 4, 5, 6].find((i) => i !== mwTodayForNick);
+    await MW.saveDayMutation(mwP5.plan.id, mwNickEditDay, { op: "set-nickname", payload: { nickname: "Leg day" }, target: "day" }, true);
+    Focus.UI.renderMyWorkouts();
+    const mwNickEditCard = document.querySelector('#myWorkoutsBody .mw-day[data-mw-day="' + mwNickEditDay + '"]');
+    const mwNickEditBadge = mwNickEditCard && mwNickEditCard.querySelector(".mw-day-head-actions .mw-nick-badge");
+    ok("set nickname hides its control and leaves Clear at the right end", !!mwNickEditCard &&
+      !mwNickEditCard.querySelector('.mw-day-controls [data-action="mw-day-nickname"]') &&
+      Array.from(mwNickEditCard.querySelectorAll(".mw-day-controls-end .mini-btn")).map((b) => b.dataset.action).join(",") === "mw-day-clear" &&
+      !!mwNickEditBadge && mwNickEditBadge.tagName === "BUTTON");
+    Focus.UI.mwOpenDayNickname(mwNickEditBadge.dataset.plan, Number(mwNickEditBadge.dataset.day));
+    ok("opening the nickname dialog from a set nickname shows it prefilled", (() => {
+      const inp = document.getElementById("mwDayNicknameText");
+      return !!document.getElementById("mwDayNicknameForm") && !!inp && inp.value === "Leg day" &&
+        document.querySelector('#mwDayNicknameForm button[type="submit"]').textContent.trim() === "Save nickname";
+    })());
+    document.getElementById("mwDayNicknameText").value = "   ";
+    document.getElementById("mwPermBox").checked = true;
+    document.getElementById("mwDayNicknameForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await mwWait();
+    Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwPlanId = mwP5.plan.id;
+    Focus.UI.renderMyWorkouts();
+    ok("saving an empty nickname from the badge removes it and restores the control", (() => {
+      const card = document.querySelector('#myWorkoutsBody .mw-day[data-mw-day="' + mwNickEditDay + '"]');
+      const end = card && card.querySelector(".mw-day-controls-end");
+      const endBtns = end ? Array.from(end.querySelectorAll(".mini-btn")) : [];
+      return MW.templateDay(mwP5.plan.id, mwNickEditDay).nickname === "" &&
+        !!card && !card.querySelector(".mw-nick-badge") &&
+        endBtns.map((b) => b.dataset.action).join(",") === "mw-day-nickname,mw-day-clear";
+    })());
     // temporary remove of a template item
     Focus.UI.mwOpenDayRemove(mwP5.plan.id, 1, mwExItemId, "MW5 Row");
     document.getElementById("mwPermBox").checked = false;
@@ -1627,6 +1698,7 @@ function dump() {
     await MW.saveDayMutation(mwP5c.plan.id, 3, { op: "add-item", payload: { item: MW.buildGroupDayItem(mwG5b.group.id) }, target: "day" }, true);
     await MW.saveDayMutation(mwP5c.plan.id, 3, { op: "add-item", payload: { item: MW.buildExerciseDayItem(mwE5b.exercise.id, { sets: 2, mode: "reps", reps: 6 }) }, target: "day" }, true);
     await MW.saveDayMutation(mwP5c.plan.id, 3, { op: "set-notes", payload: { notes: "copy source notes" }, target: "day" }, true);
+    await MW.saveDayMutation(mwP5c.plan.id, 3, { op: "set-nickname", payload: { nickname: "Pull day" }, target: "day" }, true);
     Focus.UI.state.mwTab = "daily"; Focus.UI.state.mwPlanId = mwP5c.plan.id;
     Focus.UI.renderMyWorkouts();
     Focus.UI.mwOpenDayCopy(mwP5c.plan.id, 0);
@@ -1646,7 +1718,7 @@ function dump() {
       mwCopyEff.items.length === 2 && mwCopyEff.items[0].kind === "group" && mwCopyEff.items[0].instance.groupId === mwG5b.group.id &&
       mwCopyEff.items[1].kind === "exercise" && mwCopyEff.items[1].refId === mwE5b.exercise.id &&
       mwCopyEff.items[1].config.sets === 2 && mwCopyEff.items[1].config.reps === 6 &&
-      mwCopyEff.notes === "copy source notes" && mwCopyEff.rest === false &&
+      mwCopyEff.notes === "copy source notes" && mwCopyEff.nickname === "Pull day" && mwCopyEff.rest === false &&
       MW.templateDay(mwP5c.plan.id, 0).items.length === 0 &&
       MW.planDayOverrides(mwP5c.plan.id, MW.weekIdNow(), 0).length === 1 &&
       document.getElementById("modalBackdrop").hidden);
@@ -1662,6 +1734,7 @@ function dump() {
       mwCopyTpl1.items[0].itemId !== mwCopyTpl3.items[0].itemId && mwCopyTpl1.items[1].itemId !== mwCopyTpl3.items[1].itemId &&
       mwCopyTpl1.items[0].instance.items[0].refId !== mwCopyTpl3.items[0].instance.items[0].refId &&
       mwCopyTpl1.notes === "copy source notes" && mwCopyTpl3.notes === "copy source notes" &&
+      mwCopyTpl1.nickname === "Pull day" && mwCopyTpl3.nickname === "Pull day" &&
       MW.planDayOverrides(mwP5c.plan.id, MW.weekIdNow(), 1).length === 0);
     Focus.UI.mwOpenDayCopy(mwP5c.plan.id, 1);
     document.getElementById("mwDayCopySource").value = "2";
@@ -1716,6 +1789,7 @@ function dump() {
       MW.templateDay(mwP5c.plan.id, 2).items.length === 1);
     await MW.saveDayMutation(mwP5c.plan.id, 5, { op: "set-rest", payload: { rest: true }, target: "day" }, true);
     await MW.saveDayMutation(mwP5c.plan.id, 5, { op: "set-notes", payload: { notes: "rest note" }, target: "day" }, true);
+    await MW.saveDayMutation(mwP5c.plan.id, 5, { op: "set-nickname", payload: { nickname: "Recovery" }, target: "day" }, true);
     Focus.UI.mwOpenDayClear(mwP5c.plan.id, 5);
     document.getElementById("mwPermBox").checked = true;
     document.getElementById("mwDayClearForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -1725,9 +1799,15 @@ function dump() {
     document.getElementById("mwScopeConfirmBtn").click();
     await mwWait();
     const mwClearTpl5 = MW.templateDay(mwP5c.plan.id, 5);
-    ok("confirmed permanent Clear removes rest and notes from the day",
-      mwClearTpl5.rest === false && mwClearTpl5.notes === "" && mwClearTpl5.items.length === 0 &&
+    ok("confirmed permanent Clear removes rest, notes and nickname from the day",
+      mwClearTpl5.rest === false && mwClearTpl5.notes === "" && mwClearTpl5.nickname === "" && mwClearTpl5.items.length === 0 &&
       MW.effectiveDay(mwP5c.plan.id, 5).day.rest === false);
+    const nickOnlySet = await MW.saveDayMutation(mwP5c.plan.id, 4, { op: "set-nickname", payload: { nickname: "Legday" }, target: "day" }, true);
+    const nickOnlyBlocked = await MW.saveDayMutation(mwP5c.plan.id, 4, { op: "clear-day", payload: {}, target: "day" }, true);
+    ok("Clear asks first when a day only has a nickname",
+      nickOnlySet.ok && !nickOnlyBlocked.ok && nickOnlyBlocked.needsConfirm && nickOnlyBlocked.code === "PLAN_DAY_CLEAR_CONFLICT" && MW.templateDay(mwP5c.plan.id, 4).nickname === "Legday", JSON.stringify(nickOnlyBlocked));
+    const nickOnlyCleared = await MW.saveDayMutation(mwP5c.plan.id, 4, { op: "clear-day", payload: {}, target: "day", confirmed: true }, true);
+    ok("confirmed Clear removes a nickname-only day", nickOnlyCleared.ok && MW.templateDay(mwP5c.plan.id, 4).nickname === "");
     Focus.UI.mwOpenDayClear(mwP5c.plan.id, 6);
     document.getElementById("mwPermBox").checked = false;
     document.getElementById("mwDayClearForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));

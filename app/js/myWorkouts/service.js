@@ -423,16 +423,22 @@
     return JSON.parse(JSON.stringify(p.days[dayIndex]));
   }
 
+  /** Day nickname: plain quick-reference text, single-spaced, max 30 chars. */
+  function normNick(v) {
+    return String(v == null ? "" : v).trim().replace(/\s+/g, " ").slice(0, 30);
+  }
+
   /**
    * Effective day = template with this week's overrides applied in order.
    * Returns { day, overridesApplied, weekId }.
    */
   function effectiveDay(planId, dayIndex, weekId) {
     var wid = weekId || weekIdNow();
-    var base = templateDay(planId, dayIndex) || { rest: false, notes: "", items: [] };
+    var base = templateDay(planId, dayIndex) || { rest: false, notes: "", nickname: "", items: [] };
     var ops = planDayOverrides(planId, wid, dayIndex);
     var day = base;
     ops.forEach(function (o) { day = applyOp(day, o); });
+    day.nickname = normNick(day.nickname);
     normalizeOrder(day);
     return { day: day, overridesApplied: ops.length, weekId: wid };
   }
@@ -474,9 +480,14 @@
         day.notes = String(p.notes || "").slice(0, 1000);
         break;
       }
+      case "set-nickname": {
+        day.nickname = normNick(p.nickname);
+        break;
+      }
       case "clear-day": {
         day.rest = false;
         day.notes = "";
+        day.nickname = "";
         day.items = [];
         break;
       }
@@ -484,6 +495,7 @@
         var src = p.day || {};
         day.rest = src.rest === true;
         day.notes = String(src.notes || "").slice(0, 1000);
+        day.nickname = normNick(src.nickname);
         day.items = day.rest ? [] : JSON.parse(JSON.stringify(src.items || []));
         break;
       }
@@ -582,13 +594,13 @@
       }
       return copy;
     });
-    return { rest: rest, notes: String(src.notes || "").slice(0, 1000), items: items };
+    return { rest: rest, notes: String(src.notes || "").slice(0, 1000), nickname: normNick(src.nickname), items: items };
   }
 
   /**
    * Save a day mutation either permanently (template) or as a current-week
    * override. `mut` describes the change; `permanent` is the checkbox state.
-   * Supported mut kinds: set-rest, set-notes, copy-day, clear-day, add-item, remove-item,
+   * Supported mut kinds: set-rest, set-notes, set-nickname, copy-day, clear-day, add-item, remove-item,
    * update-item, move-item, add-instance-item, remove-instance-item,
    * update-instance-item, move-instance-item, replace-instance-item.
    */
@@ -630,7 +642,7 @@
 
     if (permanent) {
       var next = JSON.parse(JSON.stringify(plan.days));
-      var probe = JSON.parse(JSON.stringify(next[dayIndex] || { rest: false, notes: "", items: [] }));
+      var probe = JSON.parse(JSON.stringify(next[dayIndex] || { rest: false, notes: "", nickname: "", items: [] }));
       var opRec = M().newOverride(planId, weekIdNow(), dayIndex, mut.op, mut.payload || {}, mut.target || "day");
       applyOp(probe, opRec);
       var dv = V().validatePlanDay(probe);
@@ -700,7 +712,7 @@
         return pass({});
       }
       case "clear-day": {
-        if ((eff.items || []).length || eff.rest === true || String(eff.notes || "").trim()) {
+        if ((eff.items || []).length || eff.rest === true || String(eff.notes || "").trim() || String(eff.nickname || "").trim()) {
           if (!mut.confirmed) {
             var clearScope = tr(permanent ? "domain1.service.scopePlan" : "domain1.service.scopeWeek", null, permanent ? "this plan" : "this week");
             return fail("PLAN_DAY_CLEAR_CONFLICT",

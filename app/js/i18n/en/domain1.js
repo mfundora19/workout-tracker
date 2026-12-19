@@ -29,6 +29,7 @@
     "domain1.validation.weeklyOverrideDayInvalid": "An override must target one of the seven weekdays.",
     "domain1.validation.weeklyOverrideUnknownOp": "Unknown override operation.",
     "domain1.validation.weeklyOverrideRestBool": "A rest change must be true or false.",
+    "domain1.validation.weeklyOverrideNicknameInvalid": "A day nickname must be text.",
     "domain1.validation.weeklyOverrideCopyDayInvalid": "Copy day needs a valid source day.",
 
     "domain1.models.notConfigured": "Not configured",
@@ -56,7 +57,7 @@
     "domain1.service.copiedDayGroupMissing": "A group in the copied day no longer exists.",
     "domain1.service.copiedDayExerciseMissing": "An exercise in the copied day no longer exists.",
     "domain1.service.copyDayConflict": "This day already holds planned training. Copying another day replaces those entries for {scope}.",
-    "domain1.service.clearDayConflict": "This day has planned training, planned rest or notes. Clearing removes them for {scope}.",
+    "domain1.service.clearDayConflict": "This day has planned training, planned rest, notes or a nickname. Clearing removes them for {scope}.",
     "domain1.service.addOnRestConflict": "This day is a planned rest day. Adding training switches it back to a training day.",
     "domain1.service.pickGroupOrExercise": "Pick a workout group or an individual exercise.",
     "domain1.service.groupAlreadyInDay": "This group is already in this day.",

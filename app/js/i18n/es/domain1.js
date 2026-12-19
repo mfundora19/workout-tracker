@@ -29,6 +29,7 @@
     "domain1.validation.weeklyOverrideDayInvalid": "Una modificación temporal debe aplicarse a uno de los siete días de la semana.",
     "domain1.validation.weeklyOverrideUnknownOp": "Operación de modificación temporal desconocida.",
     "domain1.validation.weeklyOverrideRestBool": "El cambio de descanso debe ser verdadero o falso.",
+    "domain1.validation.weeklyOverrideNicknameInvalid": "El apodo de un día debe ser texto.",
     "domain1.validation.weeklyOverrideCopyDayInvalid": "Copiar día necesita un día de origen válido.",
 
     "domain1.models.notConfigured": "Sin configurar",
@@ -56,7 +57,7 @@
     "domain1.service.copiedDayGroupMissing": "Un grupo del día copiado ya no existe.",
     "domain1.service.copiedDayExerciseMissing": "Un ejercicio del día copiado ya no existe.",
     "domain1.service.copyDayConflict": "Este día ya tiene entrenamiento planificado. Al copiar otro día se reemplazarán esas entradas de {scope}.",
-    "domain1.service.clearDayConflict": "Este día tiene entrenamiento planificado, descanso planificado o notas. Al borrarlo se eliminarán esas entradas de {scope}.",
+    "domain1.service.clearDayConflict": "Este día tiene entrenamiento planificado, descanso planificado, notas o un apodo. Al borrarlo se eliminarán esas entradas de {scope}.",
     "domain1.service.addOnRestConflict": "Este día es de descanso planificado. Al añadir entrenamiento volverá a ser un día de entrenamiento.",
     "domain1.service.pickGroupOrExercise": "Elige un grupo de entrenamiento o un ejercicio individual.",
     "domain1.service.groupAlreadyInDay": "Este grupo ya está en este día.",

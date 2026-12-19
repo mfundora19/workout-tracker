@@ -278,18 +278,19 @@
     var d = day || {};
     var rest = d.rest === true;
     var notes = String(d.notes || "").trim().slice(0, 1000);
+    var nickname = String(d.nickname || "").trim().replace(/\s+/g, " ").slice(0, 30);
     var items = Array.isArray(d.items) ? d.items : [];
     if (rest && items.length) {
       return fail("PLANNED_REST_CONFLICT", tr("domain1.validation.plannedRestConflict", null, "A planned rest day cannot hold groups or exercises. Remove them first, or switch the day back to training."), "rest");
     }
-    return { ok: true, code: "OK", value: { rest: rest, notes: notes, items: items } };
+    return { ok: true, code: "OK", value: { rest: rest, notes: notes, nickname: nickname, items: items } };
   }
 
   /* ---------------- overrides ---------------- */
 
   var OVERRIDE_OPS = [
     "add-item", "remove-item", "update-item", "move-item",
-    "set-rest", "set-notes", "copy-day", "clear-day",
+    "set-rest", "set-notes", "set-nickname", "copy-day", "clear-day",
     "add-instance-item", "remove-instance-item", "update-instance-item",
     "move-instance-item", "replace-instance-item"
   ];
@@ -313,6 +314,12 @@
     if (input.op === "set-rest") {
       var v = input.payload && input.payload.rest;
       if (v !== true && v !== false) return fail("PLANNED_REST_CONFLICT", tr("domain1.validation.weeklyOverrideRestBool", null, "A rest change must be true or false."), "rest");
+    }
+    if (input.op === "set-nickname") {
+      var nick = input.payload && input.payload.nickname;
+      if (nick != null && typeof nick !== "string") {
+        return fail("WEEKLY_OVERRIDE_INVALID", tr("domain1.validation.weeklyOverrideNicknameInvalid", null, "A day nickname must be text."), "nickname");
+      }
     }
     if (input.op === "copy-day") {
       var src = input.payload && input.payload.day;
