@@ -2,15 +2,15 @@
   "use strict";
   I.register("es", {
     "profiles.avatar.dumbbell": "Mancuerna",
+    "profiles.avatar.trophy": "Trofeo",
+    "profiles.avatar.running": "Zapatilla",
     "profiles.avatar.barbell": "Barra",
     "profiles.avatar.kettlebell": "Pesa rusa",
-    "profiles.avatar.shoe": "Zapatilla",
-    "profiles.avatar.trophy": "Trofeo",
-    "profiles.avatar.bicycle": "Bicicleta",
+    "profiles.avatar.squat": "Sentadilla",
+    "profiles.avatar.pushup": "Flexión",
     "profiles.avatar.stopwatch": "Cronómetro",
-    "profiles.avatar.heart": "Corazón",
-    "profiles.avatar.flame": "Llama",
-    "profiles.avatar.medal": "Medalla",
+    "profiles.avatar.shaker": "Botella de batido",
+    "profiles.avatar.weightPlate": "Disco de pesa",
 
     "profiles.switcher.title": "Perfiles",
     "profiles.switcher.manage": "Gestionar perfiles",

@@ -2,15 +2,15 @@
   "use strict";
   I.register("en", {
     "profiles.avatar.dumbbell": "Dumbbell",
+    "profiles.avatar.trophy": "Trophy",
+    "profiles.avatar.running": "Running shoe",
     "profiles.avatar.barbell": "Barbell",
     "profiles.avatar.kettlebell": "Kettlebell",
-    "profiles.avatar.shoe": "Running shoe",
-    "profiles.avatar.trophy": "Trophy",
-    "profiles.avatar.bicycle": "Bicycle",
+    "profiles.avatar.squat": "Squat",
+    "profiles.avatar.pushup": "Push-up",
     "profiles.avatar.stopwatch": "Stopwatch",
-    "profiles.avatar.heart": "Heart",
-    "profiles.avatar.flame": "Flame",
-    "profiles.avatar.medal": "Medal",
+    "profiles.avatar.shaker": "Shaker bottle",
+    "profiles.avatar.weightPlate": "Weight plate",
 
     "profiles.switcher.title": "Profiles",
     "profiles.switcher.manage": "Manage Profiles",

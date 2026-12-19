@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=103">
+<link rel="stylesheet" href="../css/app.css?v=104">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -17,8 +17,8 @@
 <script src="../js/i18n/es/core.js?v=1"></script>
   <script src="../js/i18n/en/shell.js?v=2"></script>
   <script src="../js/i18n/es/shell.js?v=2"></script>
-  <script src="../js/i18n/en/profiles.js?v=3"></script>
-  <script src="../js/i18n/es/profiles.js?v=3"></script>
+  <script src="../js/i18n/en/profiles.js?v=4"></script>
+  <script src="../js/i18n/es/profiles.js?v=4"></script>
 <script src="../js/i18n/en/views1.js?v=1"></script>
 <script src="../js/i18n/es/views1.js?v=1"></script>
     <script src="../js/i18n/en/views2.js?v=4"></script>
@@ -43,7 +43,8 @@
   <script src="../js/myWorkouts/validation.js?v=6"></script>
   <script src="../js/myWorkouts/models.js?v=6"></script>
   <script src="../js/store.js?v=41"></script>
-  <script src="../js/profiles.js?v=2"></script>
+  <script src="../js/avatars.js?v=1"></script>
+  <script src="../js/profiles.js?v=3"></script>
   <script src="../js/myWorkouts/service.js?v=7"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=21"></script>
@@ -68,7 +69,7 @@
 <script src="../js/ui/views/calendar.js?v=17"></script>
 <script src="../js/ui/views/tools.js?v=6"></script>
   <script src="../js/ui/views/settings.js?v=11"></script>
-  <script src="../js/ui/views/profiles.js?v=3"></script>
+  <script src="../js/ui/views/profiles.js?v=4"></script>
 <script src="../js/ui/views/progress.js?v=7"></script>
   <script src="../js/ui/views/data.js?v=12"></script>
   <script src="../js/ui/views/analytics.js?v=6"></script>
@@ -108,7 +109,7 @@ function dump() {
 async function initStore() {
   await Focus.Store.init();
   if (Focus.Store.needsProfileSetup) {
-    const boot = await Focus.Profiles.createFirstProfile({ name: "Smoke Tester", avatar: "dumbbell" });
+    const boot = await Focus.Profiles.createFirstProfile({ name: "Smoke Tester", avatar: "avatar-01-dumbbell" });
     if (!boot.ok) throw new Error("profile setup failed: " + (boot.message || boot.code));
   }
   if (Focus.I18n) Focus.I18n.init(Focus.Store.settings.language === "es" ? "es" : "en");
@@ -4462,7 +4463,37 @@ async function initStore() {
 
     // ================= Multi-profile system =================
     const P = Focus.Profiles;
+    const AV = Focus.Avatars;
     ok("profiles: ten built-in avatars with stable unique ids", Array.isArray(P.AVATARS) && P.AVATARS.length === 10 && new Set(P.AVATARS).size === 10, JSON.stringify(P.AVATARS));
+    ok("avatars: registry lists ten stable ids, local SVG paths, label keys and legacy aliases",
+      !!AV && AV.IDS.length === 10 && new Set(AV.IDS).size === 10 &&
+      AV.IDS.every((id) => /^avatar-\d{2}-[a-z-]+$/.test(id) && AV.file(id) === "app/icons/avatars/" + id + ".svg" && !!AV.byId(id) && !!AV.labelKey(id)) &&
+      AV.canonical("dumbbell") === "avatar-01-dumbbell" && AV.canonical("trophy") === "avatar-02-trophy" && AV.canonical("shoe") === "avatar-03-running" &&
+      AV.canonical("barbell") === "avatar-04-barbell" && AV.canonical("kettlebell") === "avatar-05-kettlebell" && AV.canonical("stopwatch") === "avatar-08-stopwatch" &&
+      AV.canonical("bicycle") === "" && AV.canonical("heart") === "" && AV.canonical("nope") === "",
+      JSON.stringify({ ids: AV.IDS, bogus: AV.canonical("bicycle") }));
+    ok("avatars: every avatar has localized English and Spanish names", (() => {
+      const labelKeys = AV.IDS.map((id) => AV.labelKey(id));
+      Focus.I18n.init("en");
+      const enNames = labelKeys.map((k) => Focus.I18n.t(k));
+      Focus.I18n.init("es");
+      const esNames = labelKeys.map((k) => Focus.I18n.t(k));
+      Focus.I18n.init("en");
+      const good = (names) => names.every((n) => n && !n.startsWith("profiles.") && n !== names[0] || names.indexOf(n) === names.lastIndexOf(n)) && new Set(names).size === 10;
+      return enNames.every((n) => n && !n.startsWith("profiles.")) && esNames.every((n) => n && !n.startsWith("profiles.")) && new Set(enNames).size === 10 && new Set(esNames).size === 10 && enNames[0] === "Dumbbell" && esNames[0] === "Mancuerna" && esNames[7] === "Cronómetro";
+    })());
+    const svgChecks = await Promise.all(AV.IDS.map(async (id) => {
+      try {
+        const res = await fetch("/" + AV.file(id));
+        const text = await res.text();
+        return res.ok && text.indexOf("<svg") >= 0 && text.indexOf('viewBox="0 0 256 256"') >= 0 && text.indexOf("http") === text.indexOf("http://www.w3.org/2000/svg");
+      } catch (e) { return false; }
+    }));
+    ok("avatars: all ten local SVG files load as standalone 256 square illustrations without external requests", svgChecks.every(Boolean), JSON.stringify(svgChecks));
+    const fallbackMap = AV.resolveMap([{ id: "r1", avatar: "dumbbell" }, { id: "r2", avatar: "bicycle" }, { id: "r3", avatar: "heart" }, { id: "r4", avatar: "avatar-01-dumbbell" }]);
+    ok("avatars: legacy ids map to the new collection and retired ids get unique safe fallbacks without changing stored records",
+      fallbackMap[0] === "avatar-01-dumbbell" && fallbackMap[1] !== fallbackMap[0] && fallbackMap[2] !== fallbackMap[0] && fallbackMap[2] !== fallbackMap[1] && fallbackMap[3] !== fallbackMap[0] && new Set(fallbackMap).size === 4,
+      JSON.stringify(fallbackMap));
     ok("profiles: maximum is five", P.MAX_PROFILES === 5);
     // Switcher DOM host (the app shell provides these elements in index.html).
     document.body.insertAdjacentHTML("beforeend", '<div class="sidebar-foot"><button class="icon-btn avatar-btn" id="profileSwitcherBtn" aria-expanded="false"></button><div class="profile-pop" id="profilePopover" role="menu" hidden></div></div>');
@@ -4515,6 +4546,7 @@ async function initStore() {
       const firstRes = await P.createFirstProfile({ name: "Alex", avatar: "barbell" });
       const firstId = firstRes.ok && firstRes.profile ? firstRes.profile.id : null;
       ok("migration: first profile is created, active and ready", firstRes.ok === true && !!firstId && P.count() === 1 && Focus.Store.activeProfileId === firstId && Focus.Store.ready === true, JSON.stringify({ ok: firstRes.ok, id: firstId, count: P.count() }));
+      ok("avatars: legacy alias input is stored as the canonical avatar id", firstRes.ok === true && firstRes.profile.avatar === "avatar-04-barbell", JSON.stringify(firstRes.profile && firstRes.profile.avatar));
       ok("migration: all legacy workouts, measurements, rests and My Workouts belong to the first profile with ids intact",
         Focus.Store.workouts.length === 2 && Focus.Store.workouts.every((w) => w.profileId === firstId) && Focus.Store.workouts.some((w) => w.id === "legacy-w1" && w.notes === "legacy note") &&
         Focus.Store.measurements.length === 1 && Focus.Store.measurements[0].id === "legacy-m1" && Focus.Store.measurements[0].profileId === firstId &&
@@ -4546,10 +4578,10 @@ async function initStore() {
 
     // --- Profile creation, isolation, switching and settings independence ---
     const profA = P.getActive();
-    ok("avatars: avatars taken by a profile are not offered to the next profile", P.availableAvatars().length === 9 && P.availableAvatars().indexOf("barbell") === -1 && P.avatarTaken("barbell", null) === true && P.avatarTaken("barbell", profA.id) === false, JSON.stringify(P.availableAvatars()));
-    const taken = await P.createProfile({ name: "Copycat", avatar: "barbell" });
+    ok("avatars: avatars taken by a profile are not offered to the next profile", P.availableAvatars().length === 9 && P.availableAvatars().indexOf("avatar-04-barbell") === -1 && P.avatarTaken("avatar-04-barbell", null) === true && P.avatarTaken("avatar-04-barbell", profA.id) === false && P.avatarTaken("barbell", null) === true, JSON.stringify(P.availableAvatars()));
+    const taken = await P.createProfile({ name: "Copycat", avatar: "avatar-04-barbell" });
     ok("avatars: creating a profile with an avatar already in use is rejected", taken.ok === false && taken.code === "AVATAR_TAKEN" && P.count() === 1, JSON.stringify(taken));
-    const addB = await P.createProfile({ name: "Beta", avatar: "trophy" });
+    const addB = await P.createProfile({ name: "Beta", avatar: "avatar-02-trophy" });
     const profB = addB.profile;
     ok("profiles: an additional empty profile can be created", addB.ok === true && !!profB && profB.name === "Beta" && P.count() === 2, JSON.stringify({ ok: addB.ok, count: P.count() }));
     const swB = await P.switchProfile(profB.id);
@@ -4627,10 +4659,10 @@ async function initStore() {
     await P.switchProfile(profA.id);
 
     // --- Profile limit (UI and business logic) ---
-    const c3 = await P.createProfile({ name: "Gamma", avatar: "shoe" });
-    const c4 = await P.createProfile({ name: "Delta", avatar: "kettlebell" });
-    const c5 = await P.createProfile({ name: "Epsilon", avatar: "dumbbell" });
-    const c6 = await P.createProfile({ name: "Zeta", avatar: "heart" });
+    const c3 = await P.createProfile({ name: "Gamma", avatar: "avatar-03-running" });
+    const c4 = await P.createProfile({ name: "Delta", avatar: "avatar-05-kettlebell" });
+    const c5 = await P.createProfile({ name: "Epsilon", avatar: "avatar-01-dumbbell" });
+    const c6 = await P.createProfile({ name: "Zeta", avatar: "avatar-09-shaker" });
     ok("avatars: five profiles use five different avatars and leave five free", new Set(P.list().map((x) => x.avatar)).size === 5 && P.availableAvatars().length === 5, JSON.stringify(P.list().map((x) => x.avatar)));
     const profC = c3.profile, profD = c4.profile, profE = c5.profile;
     ok("profiles: up to five profiles can be created", c3.ok === true && c4.ok === true && c5.ok === true && P.count() === 5, JSON.stringify({ n: P.count(), c3: c3.code, c4: c4.code, c5: c5.code }));
@@ -4641,6 +4673,14 @@ async function initStore() {
     ok("profiles UI: Settings > Profiles lists all profiles and hides Create at the limit",
       !!profHtml.querySelector(".profiles-card") && profHtml.querySelectorAll(".profile-row").length === 5 && !profHtml.querySelector('[data-action="profile-create"]') && !!profHtml.querySelector(".profile-limit-note"),
       JSON.stringify({ rows: profHtml.querySelectorAll(".profile-row").length }));
+    ok("avatars UI: profile avatars render as local SVG images with localized labels",
+      profHtml.querySelectorAll(".profile-row .profile-avatar img").length === 5 &&
+      Array.from(profHtml.querySelectorAll(".profile-row .profile-avatar img")).every((img) => /^app\/icons\/avatars\/avatar-\d{2}-[a-z-]+\.svg$/.test(img.getAttribute("src"))) &&
+      typeof Focus.UI.avatarHTML === "function" &&
+      Focus.UI.avatarHTML("avatar-01-dumbbell").indexOf('src="app/icons/avatars/avatar-01-dumbbell.svg"') >= 0 &&
+      Focus.UI.avatarHTML("avatar-01-dumbbell", "Dumbbell").indexOf('role="img" aria-label="Dumbbell"') >= 0 &&
+      Focus.UI.avatarHTML("unknown").indexOf("avatar-01-dumbbell") >= 0,
+      JSON.stringify({ imgs: profHtml.querySelectorAll(".profile-row .profile-avatar img").length }));
     Focus.UI.renderProfileSwitcher();
     const swBtn = document.getElementById("profileSwitcherBtn");
     ok("profiles UI: sidebar switcher shows the active profile avatar and stays collapsed by default",
@@ -4652,13 +4692,15 @@ async function initStore() {
       JSON.stringify({ items: pop.querySelectorAll('[data-action="profile-switch"]').length }));
     Focus.UI.closeProfilePopover();
 
-    ok("avatars: editing a profile keeps its own avatar available and hides the other used ones", P.availableAvatars(profC.id).length === 6 && P.availableAvatars(profC.id).indexOf("shoe") >= 0 && P.availableAvatars(profC.id).indexOf("trophy") === -1, JSON.stringify(P.availableAvatars(profC.id)));
-    const updTaken = await P.updateProfile(profC.id, { name: "Gamma Renamed", avatar: "trophy" });
-    ok("profile editing: taking an avatar used by another profile is rejected", updTaken.ok === false && updTaken.code === "AVATAR_TAKEN" && P.getById(profC.id).avatar === "shoe", JSON.stringify(updTaken));
-    const updC = await P.updateProfile(profC.id, { name: "Gamma Renamed", avatar: "bicycle" });
-    ok("profile editing: name and avatar change without changing the profile id", updC.ok === true && updC.profile.id === profC.id && updC.profile.name === "Gamma Renamed" && updC.profile.avatar === "bicycle");
-    const updBad = await P.updateProfile(profC.id, { name: "   ", avatar: "bicycle" });
+    ok("avatars: editing a profile keeps its own avatar available and hides the other used ones", P.availableAvatars(profC.id).length === 6 && P.availableAvatars(profC.id).indexOf("avatar-03-running") >= 0 && P.availableAvatars(profC.id).indexOf("avatar-02-trophy") === -1, JSON.stringify(P.availableAvatars(profC.id)));
+    const updTaken = await P.updateProfile(profC.id, { name: "Gamma Renamed", avatar: "avatar-02-trophy" });
+    ok("profile editing: taking an avatar used by another profile is rejected", updTaken.ok === false && updTaken.code === "AVATAR_TAKEN" && P.getById(profC.id).avatar === "avatar-03-running", JSON.stringify(updTaken));
+    const updC = await P.updateProfile(profC.id, { name: "Gamma Renamed", avatar: "avatar-06-squat" });
+    ok("profile editing: name and avatar change without changing the profile id", updC.ok === true && updC.profile.id === profC.id && updC.profile.name === "Gamma Renamed" && updC.profile.avatar === "avatar-06-squat", JSON.stringify(updC.code));
+    const updBad = await P.updateProfile(profC.id, { name: "   ", avatar: "avatar-06-squat" });
     ok("profile editing: an empty name is rejected", updBad.ok === false && updBad.code === "NAME_REQUIRED");
+    const updLegacyName = await P.updateProfile(profA.id, { name: "Alex" });
+    ok("profile editing: a legacy profile without a new avatar keeps its mapped avatar", updLegacyName.ok === true && updLegacyName.profile.id === profA.id && updLegacyName.profile.avatar === "avatar-04-barbell", JSON.stringify(updLegacyName.code));
 
     // --- Profile deletion (confirmation, isolation, last-profile protection) ---
     await P.switchProfile(profC.id);
@@ -4683,7 +4725,7 @@ async function initStore() {
       !allKeys2.some((k) => typeof k === "string" && k.indexOf("mw:" + profC.id + ":") === 0) &&
       Focus.Store.workouts.some((w) => w.notes === "imported legacy"),
       JSON.stringify({ ok: delC.ok, count: P.count(), active: Focus.Store.activeProfileId }));
-    ok("avatars: deleting a profile frees its avatar for the next profile", P.availableAvatars().indexOf("bicycle") >= 0 && P.availableAvatars().indexOf("shoe") >= 0 && P.availableAvatars().length === 6 && P.avatarTaken("bicycle", null) === false, JSON.stringify(P.availableAvatars()));
+    ok("avatars: deleting a profile frees its avatar for the next profile", P.availableAvatars().indexOf("avatar-06-squat") >= 0 && P.availableAvatars().indexOf("avatar-03-running") >= 0 && P.availableAvatars().length === 6 && P.avatarTaken("avatar-06-squat", null) === false, JSON.stringify(P.availableAvatars()));
     await P.deleteProfile(profD.id, "eliminar");
     await P.deleteProfile(profE.id, "eliminar");
     const delActiveB = await P.deleteProfile(profB.id, "eliminar");

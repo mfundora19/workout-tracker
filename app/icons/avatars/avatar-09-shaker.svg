@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="av09-title av09-desc">
+  <title id="av09-title">Shaker</title>
+  <desc id="av09-desc">A modern protein shaker bottle on a fresh lime and green background with soft bubbles.</desc>
+  <defs>
+    <clipPath id="av09-clip"><circle cx="128" cy="128" r="128"/></clipPath>
+    <clipPath id="av09-body-clip"><rect x="92" y="100" width="72" height="109" rx="22"/></clipPath>
+    <linearGradient id="av09-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A6E257"/>
+      <stop offset="1" stop-color="#48A845"/>
+    </linearGradient>
+    <linearGradient id="av09-body" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E3F1D5"/>
+    </linearGradient>
+    <linearGradient id="av09-liquid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#DCF3A5"/>
+      <stop offset="1" stop-color="#A3DA5E"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#av09-clip)">
+    <rect width="256" height="256" fill="url(#av09-bg)"/>
+    <circle cx="76" cy="72" r="56" fill="#FFF6DC" opacity=".22"/>
+    <circle cx="196" cy="196" r="48" fill="#2F7D36" opacity=".22"/>
+    <g fill="none" stroke="#F4FCE8" stroke-opacity=".38">
+      <circle cx="200" cy="70" r="12" stroke-width="3"/>
+      <circle cx="220" cy="104" r="6" stroke-width="2.5"/>
+      <circle cx="54" cy="164" r="9" stroke-width="3"/>
+      <circle cx="44" cy="126" r="4" stroke-width="2.5"/>
+    </g>
+    <g fill="#F4FCE8" opacity=".26">
+      <circle cx="184" cy="52" r="6"/>
+      <circle cx="68" cy="188" r="5"/>
+      <circle cx="212" cy="146" r="4"/>
+    </g>
+    <ellipse cx="128" cy="217" rx="50" ry="8" fill="#205021" opacity=".40"/>
+    <g transform="rotate(-5 128 150)">
+      <rect x="86" y="86" width="84" height="16" rx="8" fill="#1B3325"/>
+      <rect x="100" y="44" width="28" height="22" rx="9" fill="#35604A"/>
+      <rect x="90" y="60" width="76" height="32" rx="12" fill="#2A4A38"/>
+      <rect x="140" y="52" width="24" height="15" rx="7.5" fill="#A6E65A"/>
+      <rect x="98" y="66" width="22" height="6" rx="3" fill="#4C7C61" opacity=".85"/>
+      <rect x="92" y="100" width="72" height="109" rx="22" fill="url(#av09-body)"/>
+      <g clip-path="url(#av09-body-clip)">
+        <path d="M92 126 C102 120 112 128 126 124 C140 120 150 126 164 122 V209 H92 Z" fill="url(#av09-liquid)"/>
+        <path d="M92 126 C102 120 112 128 126 124 C140 120 150 126 164 122" fill="none" stroke="#F2FBD3" stroke-width="4" opacity=".8"/>
+        <rect x="92" y="192" width="72" height="17" fill="#8FC451" opacity=".45"/>
+        <rect x="102" y="110" width="10" height="84" rx="5" fill="#FFFFFF" opacity=".70"/>
+        <rect x="116" y="116" width="4" height="46" rx="2" fill="#FFFFFF" opacity=".35"/>
+        <g stroke="#7FA66B" stroke-width="2.5" stroke-linecap="round" opacity=".7">
+          <path d="M146 138 H155"/>
+          <path d="M146 154 H155"/>
+          <path d="M146 170 H155"/>
+        </g>
+      </g>
+      <rect x="92" y="100" width="72" height="109" rx="22" fill="none" stroke="#C9DEB8" stroke-width="2"/>
+    </g>
+    <circle cx="128" cy="128" r="124" fill="none" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="3"/>
+  </g>
+</svg>

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="av02-title av02-desc">
+  <title id="av02-title">Trophy</title>
+  <desc id="av02-desc">A golden sports trophy on a deep navy background with soft rings and small stars.</desc>
+  <defs>
+    <clipPath id="av02-clip"><circle cx="128" cy="128" r="128"/></clipPath>
+    <radialGradient id="av02-bg" cx=".35" cy=".3" r=".9">
+      <stop offset="0" stop-color="#254072"/>
+      <stop offset="1" stop-color="#0D1A38"/>
+    </radialGradient>
+    <linearGradient id="av02-cup" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFE79A"/>
+      <stop offset=".5" stop-color="#F2B238"/>
+      <stop offset="1" stop-color="#C67C12"/>
+    </linearGradient>
+    <linearGradient id="av02-stem" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFD877"/>
+      <stop offset="1" stop-color="#D28C1B"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#av02-clip)">
+    <rect width="256" height="256" fill="url(#av02-bg)"/>
+    <circle cx="128" cy="114" r="86" fill="#FFD98A" opacity=".12"/>
+    <circle cx="128" cy="118" r="96" fill="none" stroke="#F4C766" stroke-opacity=".20" stroke-width="2"/>
+    <circle cx="128" cy="118" r="110" fill="none" stroke="#F4C766" stroke-opacity=".09" stroke-width="2"/>
+    <g fill="#F8D98C">
+      <path d="M54 56l2.2 6.2 6.2 2.2-6.2 2.2L54 72.8l-2.2-6.2-6.2-2.2 6.2-2.2z" opacity=".75"/>
+      <path d="M202 66l1.8 5 5 1.8-5 1.8-1.8 5-1.8-5-5-1.8 5-1.8z" opacity=".60"/>
+      <path d="M44 158l1.5 4.2 4.2 1.5-4.2 1.5-1.5 4.2-1.5-4.2-4.2-1.5 4.2-1.5z" opacity=".50"/>
+      <path d="M210 150l1.5 4.2 4.2 1.5-4.2 1.5-1.5 4.2-1.5-4.2-4.2-1.5 4.2-1.5z" opacity=".55"/>
+    </g>
+    <ellipse cx="128" cy="216" rx="58" ry="9" fill="#040C20" opacity=".50"/>
+    <g transform="rotate(-7 128 128)">
+      <path d="M84 82 C62 84 56 98 62 114 C67 126 78 132 90 130" fill="none" stroke="url(#av02-stem)" stroke-width="9" stroke-linecap="round"/>
+      <path d="M172 82 C194 84 200 98 194 114 C189 126 178 132 166 130" fill="none" stroke="url(#av02-stem)" stroke-width="9" stroke-linecap="round"/>
+      <path d="M84 72 H172 V94 C172 124 156 146 128 146 C100 146 84 124 84 94 Z" fill="url(#av02-cup)"/>
+      <rect x="80" y="64" width="96" height="14" rx="7" fill="#FFE79A"/>
+      <rect x="90" y="72" width="76" height="5" rx="2.5" fill="#B9740F" opacity=".45"/>
+      <path d="M99 90 C99 112 106 128 120 137" fill="none" stroke="#FFF2C4" stroke-opacity=".55" stroke-width="6" stroke-linecap="round"/>
+      <path d="M128 97 L131.6 105.5 L140.4 114 L131.3 114.5 L128 123 L124.7 114.5 L115.6 114 L124.4 105.5 Z" fill="#FFF4D6"/>
+      <rect x="120" y="144" width="16" height="22" fill="url(#av02-stem)"/>
+      <rect x="113" y="142" width="30" height="8" rx="4" fill="#FFD877"/>
+      <rect x="115" y="162" width="26" height="8" rx="4" fill="#E7A62D"/>
+      <rect x="94" y="170" width="68" height="12" rx="6" fill="#FFD877"/>
+      <rect x="92" y="182" width="72" height="30" rx="8" fill="#1A2C52"/>
+      <rect x="98" y="182" width="60" height="5" rx="2.5" fill="#F4C766" opacity=".9"/>
+      <rect x="108" y="196" width="40" height="8" rx="4" fill="#F4C766" opacity=".85"/>
+    </g>
+    <circle cx="128" cy="128" r="124" fill="none" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="3"/>
+  </g>
+</svg>
