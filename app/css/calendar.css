@@ -13,6 +13,7 @@
 }
 .month-card { display: flex; flex-direction: column; cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; }
 .month-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--shadow-md); }
+.month-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-color: var(--accent); }
 .month-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
 .month-head strong { font-size: 13.5px; white-space: nowrap; flex-shrink: 0; }
 .month-head span { font-size: 12px; color: var(--accent); font-weight: 700; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -21,7 +22,7 @@
    keeps them flush against the card's bottom edge even when the card is taller
    than its calendar grid (e.g. a short 4-week February). */
 .month-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 6px; margin-top: auto; padding-top: 8px; min-height: 20px; }
-.best-chip { font-size: 10.5px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 99px; padding: 1px 7px; white-space: nowrap; }
+.best-chip { font-size: 10.5px; font-weight: 700; color: var(--accent-ink); background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 99px; padding: 1px 7px; white-space: nowrap; }
 .heat { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .heat .day {
   aspect-ratio: 1; border-radius: 4px;
@@ -56,8 +57,6 @@ html[data-ctheme="pulse"]:not([data-theme="dark"]) .heat .day.has-workout.lvl-4 
 html[data-theme="dark"] .day-cell.lvl-2 .dnum,
 html[data-theme="dark"] .day-cell.lvl-2 .kcal,
 html[data-theme="dark"] .heat .day.has-workout.lvl-2 { color: #fff; }
-/* Dark mode, medium lime tint (monokai year cells): black numbers. */
-html[data-theme="dark"][data-ctheme="monokai"] .heat .day.has-workout.lvl-2 { color: #000; }
 /* Dark mode, strong tint: the theme contrast ink — dark ink on bright
    gradients, white on deep ones — except ember/forest (black) and
    classic/pulse (white), where the contrast ink falls short. */
@@ -131,8 +130,8 @@ html[data-theme="dark"][data-ctheme="pulse"] .heat .day.has-workout.lvl-4 { colo
 .day-cell .goal-badge { width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 9.5px; line-height: 1; background: var(--surface-3); border: 1px solid var(--border); filter: grayscale(1); opacity: .5; }
 .day-cell .goal-badge.met { background: var(--warn); border-color: var(--warn); filter: none; opacity: 1; box-shadow: 0 1px 4px rgba(0, 0, 0, .28); }
 .day-cell .goal-badge.time.met { background: var(--info); border-color: var(--info); }
-.goal-chip { display: inline-block; font-size: 10.5px; font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: 99px; padding: 2px 8px; white-space: nowrap; }
-.goal-chip.time { color: var(--info); background: var(--info-soft); }
+.goal-chip { display: inline-block; font-size: 10.5px; font-weight: 700; color: var(--warn-ink); background: var(--warn-soft); border-radius: 99px; padding: 2px 8px; white-space: nowrap; }
+.goal-chip.time { color: var(--info-ink); background: var(--info-soft); }
 /* Current month in the year heat-grid gets a colored border + glow only. */
 .month-card.is-current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 8px 22px -10px var(--accent); }
 .goal-summary { margin: 4px 0 10px; font-size: 12.5px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
@@ -228,7 +227,8 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
 .day-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; container-type: inline-size; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .month-summary { container-type: inline-size; }
 .day-panel > *, .month-summary > * { min-width: 0; }
-.day-panel h3 { margin: 0 0 2px; font-size: 16px; }
+.day-panel h2, .day-panel h3 { margin: 0 0 2px; font-size: 16px; }
+.month-summary h2, .month-summary h3 { margin: 1em 0; font-size: 1.17em; font-weight: 700; }
 .day-panel .chart-empty { padding: 10px 4px; }
 .day-note-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .day-note-preview { flex: 1; min-width: 0; font-size: 12px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -274,7 +274,8 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
 .day-wk-list .wk-item .wk-actions { flex: none; margin-left: auto; }
 .wk-actions { display: flex; gap: 6px; }
 .mini-btn {
-  width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border);
+  width: 30px; height: 30px; min-width: 28px; min-height: 24px; flex: 0 0 auto;
+  border-radius: 8px; border: 1px solid var(--border);
   background: var(--surface); color: var(--text-dim); display: flex; align-items: center; justify-content: center;
   transition: all .15s;
 }

@@ -22,7 +22,7 @@
 "use strict";
 
 const CACHE_PREFIX = "focus-app-";
-const CACHE_VERSION = "v33";
+const CACHE_VERSION = "v34";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 // Application shell precache list — keep in sync with index.html and lazy
@@ -49,7 +49,7 @@ const PRECACHE = [
   "./app/icons/avatars/avatar-09-shaker.svg",
   "./app/icons/avatars/avatar-10-weight-plate.svg",
 
-  "./app/css/app.css?v=107",
+  "./app/css/app.css?v=108",
   "./app/css/tokens.css?v=36",
   "./app/css/base.css?v=35",
   "./app/css/controls.css?v=36",
@@ -58,7 +58,7 @@ const PRECACHE = [
   "./app/css/lists.css?v=35",
   "./app/css/overlays.css?v=36",
   "./app/css/analytics.css?v=35",
-  "./app/css/data.css?v=37",
+  "./app/css/data.css?v=38",
   "./app/css/tools.css?v=38",
   "./app/css/progress.css?v=35",
   "./app/css/settings.css?v=41",
@@ -78,14 +78,14 @@ const PRECACHE = [
   "./app/js/i18n/es/terms.js?v=1",
   "./app/js/i18n/en/core.js?v=1",
   "./app/js/i18n/es/core.js?v=1",
-  "./app/js/i18n/en/shell.js?v=2",
-  "./app/js/i18n/es/shell.js?v=2",
+  "./app/js/i18n/en/shell.js?v=3",
+  "./app/js/i18n/es/shell.js?v=3",
   "./app/js/i18n/en/profiles.js?v=4",
   "./app/js/i18n/es/profiles.js?v=4",
   "./app/js/i18n/en/views1.js?v=1",
   "./app/js/i18n/es/views1.js?v=1",
-  "./app/js/i18n/en/views2.js?v=4",
-  "./app/js/i18n/es/views2.js?v=4",
+  "./app/js/i18n/en/views2.js?v=5",
+  "./app/js/i18n/es/views2.js?v=5",
   "./app/js/i18n/en/myworkouts.js?v=3",
   "./app/js/i18n/es/myworkouts.js?v=3",
   "./app/js/i18n/en/domain1.js?v=2",
@@ -123,12 +123,12 @@ const PRECACHE = [
   "./app/js/ui/views/settings.js?v=11",
   "./app/js/ui/views/profiles.js?v=4",
   "./app/js/ui/views/progress.js?v=7",
-  "./app/js/ui/views/data.js?v=12",
+  "./app/js/ui/views/data.js?v=13",
   "./app/js/ui/views/analytics.js?v=6",
   "./app/js/ui/views/myworkouts.js?v=54",
   "./app/js/ui.js?v=45",
   "./app/js/pwa.js?v=5",
-  "./app/js/app.js?v=62",
+  "./app/js/app.js?v=63",
 
   // Lazy-loaded local libraries and modules (optional features offline).
   "./app/lib/xlsx.full.min.js",

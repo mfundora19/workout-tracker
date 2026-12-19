@@ -146,6 +146,7 @@
 
     "shell.reset.allDeleted": "All local data deleted. The app is now empty.",
     "shell.reset.trainingDeleted": "Training data and settings deleted. My Workouts was kept.",
+    "shell.reset.profileDeleted": "Your profile and all its data were deleted.",
     "shell.reset.deleteFailed": "Delete failed: {error}",
     "shell.deleteMw.title": "Delete all workout configuration?",
     "shell.deleteMw.message": "Every exercise, workout group and weekly plan in My Workouts will be permanently deleted in this browser. Logged workouts, measurements, rests and settings stay untouched. Prebuilt starter content will not return.",

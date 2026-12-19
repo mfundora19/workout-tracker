@@ -242,7 +242,11 @@ created by earlier preview builds (single `myworkouts` key or schema v4
   never returns and an empty app stays empty after reloads and app updates.
   Data → Advanced exposes both actions. Delete all local data requires typing
   `delete` and offers a checkbox (unchecked by default) to also delete My
-  Workouts.
+  Workouts, plus an unchecked *Also delete my profile* checkbox that deletes
+  only the active profile with all of its data (other profiles stay intact).
+  With the profile checkbox ticked the confirmation word becomes `eliminar`,
+  `Profiles.deleteProfile` performs the deletion, and the option is disabled
+  for the last remaining profile.
 
 - **Backup:** planning data travels in the JSON backup under the
   `myworkouts` key and restores by id (add/update, never delete), verified by

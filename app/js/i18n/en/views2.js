@@ -217,7 +217,11 @@
     "views2.data.deleteAll.desc": "This permanently deletes logged workouts, measurements, rest days and your settings. My Workouts (exercises, groups and plans) is kept unless you check the box below. Export a backup first if you are not sure.",
     "views2.data.deleteAll.alsoTitle": "Also delete My Workouts",
     "views2.data.deleteAll.alsoDesc": "Deletes every exercise, workout group and weekly plan too. Leave this unchecked to keep My Workouts.",
+    "views2.data.deleteAll.profileTitle": "Also delete my profile",
+    "views2.data.deleteAll.profileDesc": "Deletes only your profile ({name}) and all of its data: workouts, measurements, rest days, My Workouts and settings. Other profiles stay intact.",
+    "views2.data.deleteAll.profileLastNote": "This is your only profile, so it cannot be deleted.",
     "views2.data.deleteAll.confirmPrompt": "Type <b>delete</b> to confirm",
+    "views2.data.deleteAll.confirmPromptProfile": "Type <b>eliminar</b> to confirm",
     "views2.data.deleteAll.confirmBtn": "Delete everything",
 
     "views2.data.mwPreview.empty": "Nothing to import — this My Workouts file is empty.",
