@@ -28,6 +28,18 @@
   /* Curated color-theme ids (mirrors Focus.UI.COLOR_THEMES). */
   const CTHEMES = ["ember", "focus-classic", "monokai", "pulse", "forest", "cyan"];
 
+  /* Shared numeric bounds for Settings and backup validation. */
+  const SETTING_LIMITS = {
+    height: { cm: { min: 100, max: 250 }, in: { min: 39, max: 98 } },
+    neck: { cm: { min: 20, max: 60 }, in: { min: 8, max: 24 } },
+    age: { min: 10, max: 100 },
+    calPerDay: { min: 50, max: 20000 },
+    durPerDay: { min: 5, max: 720 },
+    workoutsPerWeek: { min: 1, max: 7 },
+    weight: { kg: { min: 30, max: 300 }, lb: { min: 66, max: 660 } },
+    backup: { days: { min: 1, max: 365 }, weeks: { min: 1, max: 52 }, years: { min: 1, max: 10 } }
+  };
+
   let db = null;
   const state = {
     workouts: [],
@@ -1513,8 +1525,8 @@
      */
         planImport(workoutRows, measurementRows) {
     const plan = {
-      workouts: { added: [], updated: [], skipped: 0, invalid: 0, conflicts: [] },
-      measurements: { added: [], updated: [], skipped: 0, invalid: 0 }
+      workouts: { added: [], updated: [], skipped: 0, invalid: 0, conflicts: [], rejected: [] },
+      measurements: { added: [], updated: [], skipped: 0, invalid: 0, rejected: [] }
     };
     // A workout and a rest day can never share a date: rows that would
     // create that overlap are conflicts, never silent overwrites. They are
@@ -1528,9 +1540,19 @@
       const wById = new Map(state.workouts.map((w) => [w.id, w]));
       const wByKey = new Map(state.workouts.map((w) => [workoutKey(w), w]));
       const wByPartial = partialIndex(state.workouts, workoutPartialKey);
-      for (const r of workoutRows) {
+      for (let wi = 0; wi < workoutRows.length; wi++) {
+        const r = workoutRows[wi];
         const norm = normalizeWorkoutRow(r);
-        if (!norm) { plan.workouts.invalid++; continue; }
+        if (!norm) {
+          plan.workouts.invalid++;
+          plan.workouts.rejected.push({
+            kind: "workout", index: wi,
+            date: r && r.date != null ? String(r.date) : "",
+            type: r && r.type != null ? String(r.type) : "",
+            reason: invalidWorkoutReason(r)
+          });
+          continue;
+        }
         if (norm.id && wById.has(norm.id)) {
           const existing = wById.get(norm.id);
           const conflict = restConflict(norm, existing);
@@ -1567,9 +1589,19 @@
       const mById = new Map(state.measurements.map((m) => [m.id, m]));
       const mByKey = new Map(state.measurements.map((m) => [measKey(m), m]));
       const mByPartial = partialIndex(state.measurements, measPartialKey);
-      for (const r of measurementRows) {
+      for (let mi = 0; mi < measurementRows.length; mi++) {
+        const r = measurementRows[mi];
         const norm = normalizeMeasurementRow(r);
-        if (!norm) { plan.measurements.invalid++; continue; }
+        if (!norm) {
+          plan.measurements.invalid++;
+          plan.measurements.rejected.push({
+            kind: "measurement", index: mi,
+            date: r && r.date != null ? String(r.date) : "",
+            type: r && r.type != null ? String(r.type) : "",
+            reason: invalidMeasurementReason(r)
+          });
+          continue;
+        }
         if (norm.id && mById.has(norm.id)) {
           const existing = mById.get(norm.id);
           if (measDiffers(existing, norm)) plan.measurements.updated.push({ existing, norm });
@@ -1609,7 +1641,7 @@
      */
         async importRecords(workoutRows, measurementRows) {
     const plan = this.planImport(workoutRows, measurementRows);
-    const result = { added: 0, updated: 0, skipped: 0, invalid: 0, conflicts: plan.workouts.conflicts.length, workouts: [], measurements: [] };
+    const result = { added: 0, updated: 0, skipped: 0, invalid: 0, conflicts: plan.workouts.conflicts.length, rejected: plan.workouts.rejected.concat(plan.measurements.rejected), workouts: [], measurements: [] };
 
       const addedW = plan.workouts.added.map((n) => makeWorkout(n));
       const addedM = plan.measurements.added.map((n) => makeMeasurement(n));
@@ -1876,10 +1908,19 @@
   function sanitizeBackupSettings(raw) {
     const out = {};
     if (!raw || typeof raw !== "object") return out;
-    const num = (v) => {
+    const lim = SETTING_LIMITS;
+    // null/empty clears the field; an out-of-range or non-finite value is
+    // skipped (undefined) so the local value stays untouched.
+    const inRange = (v, range, integer) => {
       if (v == null || v === "") return null;
       const n = Number(v);
-      return Number.isFinite(n) && n > 0 ? n : null;
+      if (!Number.isFinite(n) || n < range.min || n > range.max) return undefined;
+      if (integer && !Number.isInteger(n)) return undefined;
+      return n;
+    };
+    const putLimited = (key, v, range, integer) => {
+      const n = inRange(v, range, integer);
+      if (n !== undefined) out[key] = n;
     };
     const put = (key, value) => { out[key] = value; };
     const putEnum = (key, allowed) => {
@@ -1898,9 +1939,14 @@
     putEnum("language", ["en", "es"]);
     putEnum("backupReminderUnit", ["days", "weeks", "years"]);
     if (/^\d{2}:\d{2}$/.test(raw.workoutReminderTime || "")) put("workoutReminderTime", raw.workoutReminderTime);
-    ["height", "age", "neck", "backupReminderDays"].forEach((k) => {
-      if (k in raw) put(k, num(raw[k]));
-    });
+    const current = state.settings || {};
+    const hUnit = ["cm", "in"].includes(raw.heightUnit) ? raw.heightUnit : (["cm", "in"].includes(current.heightUnit) ? current.heightUnit : "cm");
+    const nUnit = ["cm", "in"].includes(raw.neckUnit) ? raw.neckUnit : (["cm", "in"].includes(current.neckUnit) ? current.neckUnit : "cm");
+    const bUnit = ["days", "weeks", "years"].includes(raw.backupReminderUnit) ? raw.backupReminderUnit : (["days", "weeks", "years"].includes(current.backupReminderUnit) ? current.backupReminderUnit : "days");
+    if ("height" in raw) putLimited("height", raw.height, lim.height[hUnit], false);
+    if ("neck" in raw) putLimited("neck", raw.neck, lim.neck[nUnit], false);
+    if ("age" in raw) putLimited("age", raw.age, lim.age, true);
+    if ("backupReminderDays" in raw) putLimited("backupReminderDays", raw.backupReminderDays, lim.backup[bUnit], true);
     ["animations", "backupReminder", "workoutReminder"].forEach((k) => {
       if (typeof raw[k] === "boolean") put(k, raw[k]);
     });
@@ -1915,13 +1961,23 @@
     if (raw.dayNotes && typeof raw.dayNotes === "object") put("dayNotes", sanitizeDayNotes(raw.dayNotes));
     if (raw.goals && typeof raw.goals === "object") {
       const g = raw.goals;
-      out.goals = {
-        calPerDay: num(g.calPerDay),
-        durPerDay: num(g.durPerDay),
-        workoutsPerWeek: num(g.workoutsPerWeek),
-        weight: num(g.weight),
-        goalWeightUnit: ["kg", "lb"].includes(g.goalWeightUnit) ? g.goalWeightUnit : null
+      const goals = Object.assign({}, current.goals || {});
+      let goalsChanged = false;
+      const gUnit = ["kg", "lb"].includes(g.goalWeightUnit) ? g.goalWeightUnit
+        : (["kg", "lb"].includes(goals.goalWeightUnit) ? goals.goalWeightUnit : (current.weightUnit === "kg" ? "kg" : "lb"));
+      const putGoal = (key, range, integer) => {
+        if (!(key in g)) return;
+        const n = inRange(g[key], range, integer);
+        if (n === undefined) return;
+        goals[key] = n;
+        goalsChanged = true;
       };
+      putGoal("calPerDay", lim.calPerDay, true);
+      putGoal("durPerDay", lim.durPerDay, true);
+      putGoal("workoutsPerWeek", lim.workoutsPerWeek, true);
+      putGoal("weight", lim.weight[gUnit], false);
+      if (goalsChanged && ["kg", "lb"].includes(g.goalWeightUnit)) goals.goalWeightUnit = g.goalWeightUnit;
+      if (goalsChanged) out.goals = goals;
     }
     if (raw.recovery && typeof raw.recovery === "object") {
       const R = (window.Focus && window.Focus.Recovery) || null;
@@ -2207,14 +2263,38 @@
     };
   }
 
+  function invalidWorkoutReason(r) {
+    if (!r || typeof r !== "object") return "Workout row is not an object";
+    if (!normalizeDate(r.date)) return "Missing or invalid workout date";
+    if (r.duration != null && r.duration !== "") {
+      const d = Number(r.duration);
+      if (!isFinite(d) || d < 0) return "Workout duration must be zero or greater";
+    }
+    if (r.calories != null && r.calories !== "") {
+      const c = Number(r.calories);
+      if (!isFinite(c) || c < 0) return "Workout calories must be zero or greater";
+    }
+    return "Invalid workout row";
+  }
+
+  function invalidMeasurementReason(r) {
+    if (!r || typeof r !== "object") return "Measurement row is not an object";
+    if (!normalizeDate(r.date)) return "Missing or invalid measurement date";
+    if (r.value == null || r.value === "") return "Measurement value is required";
+    const v = Number(r.value);
+    if (!isFinite(v) || v <= 0) return "Measurement value must be greater than 0";
+    return "Invalid measurement row";
+  }
+
   function normalizeMeasurementRow(r) {
     if (!r || typeof r !== "object") return null;
     const date = normalizeDate(r.date);
     if (!date) return null;
-    // A blank Value is invalid — never silently convert it to 0.
+    // A blank Value is invalid — never silently convert it to 0. Physical
+    // measurements must also be positive and finite.
     if (r.value == null || r.value === "") return null;
     const value = Number(r.value);
-    if (!isFinite(value)) return null;
+    if (!isFinite(value) || value <= 0) return null;
     const type = r.type != null && String(r.type).trim() !== "" ? String(r.type).trim() : "Weight";
     return {
       id: typeof r.id === "string" && r.id.trim() ? r.id.trim() : undefined,
@@ -2282,6 +2362,7 @@
     return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
   }
 
+  Store.SETTING_LIMITS = SETTING_LIMITS;
   Store.normalizeWorkoutRow = normalizeWorkoutRow;
   Store.normalizeMeasurementRow = normalizeMeasurementRow;
   Store.normalizeTypes = normalizeTypes;

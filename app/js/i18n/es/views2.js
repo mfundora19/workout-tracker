@@ -217,7 +217,11 @@
     "views2.data.deleteAll.desc": "Esto elimina permanentemente los entrenamientos, mediciones, días de descanso y tus ajustes registrados. Mis entrenamientos (ejercicios, grupos y planes) se conserva a menos que marques la casilla de abajo. Exporta una copia primero si no estás seguro.",
     "views2.data.deleteAll.alsoTitle": "Eliminar también Mis entrenamientos",
     "views2.data.deleteAll.alsoDesc": "Borra también todos los ejercicios, grupos de entrenamiento y planes semanales. Deja esta casilla desmarcada para conservar Mis entrenamientos.",
+    "views2.data.deleteAll.profileTitle": "Eliminar también mi perfil",
+    "views2.data.deleteAll.profileDesc": "Elimina solo tu perfil ({name}) y todos sus datos: entrenamientos, mediciones, días de descanso, Mis entrenamientos y ajustes. Los demás perfiles no se tocan.",
+    "views2.data.deleteAll.profileLastNote": "Este es tu único perfil, así que no se puede eliminar.",
     "views2.data.deleteAll.confirmPrompt": "Escribe <b>delete</b> para confirmar",
+    "views2.data.deleteAll.confirmPromptProfile": "Escribe <b>eliminar</b> para confirmar",
     "views2.data.deleteAll.confirmBtn": "Eliminar todo",
 
     "views2.data.mwPreview.empty": "No hay nada que importar: este archivo de Mis entrenamientos está vacío.",

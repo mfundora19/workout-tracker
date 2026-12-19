@@ -76,7 +76,7 @@
       document.getElementById("progressTable").innerHTML = `
         <div class="empty-state card">
           <div class="es-icon">${ICONS.scale}</div>
-          <h3>${esc(tr("views1.progress.empty.title"))}</h3>
+          <h2>${esc(tr("views1.progress.empty.title"))}</h2>
           <p>${esc(tr("views1.progress.empty.body"))}</p>
           <button class="btn btn-primary" data-action="add-measurement">${ICONS.plus} ${esc(tr("views1.progress.empty.cta"))}</button>
         </div>`;
@@ -143,7 +143,7 @@
     statsCard.innerHTML = `
       <div class="progress-story">
       <div class="card progress-journey">
-        <div class="card-title"><h3>${esc(tr("views1.progress.journey.title", { type: typeLabel }))}</h3><span class="sub">${esc(tr("views1.progress.journey.sub", { count: analysis.count, readings: tr("views1.progress.readings", { count: analysis.count, n: St().fmtNum(analysis.count) }), first: St().prettyDate(analysis.first.date), latest: St().prettyDate(analysis.latest.date) }))}</span></div>
+        <div class="card-title"><h2>${esc(tr("views1.progress.journey.title", { type: typeLabel }))}</h2><span class="sub">${esc(tr("views1.progress.journey.sub", { count: analysis.count, readings: tr("views1.progress.readings", { count: analysis.count, n: St().fmtNum(analysis.count) }), first: St().prettyDate(analysis.first.date), latest: St().prettyDate(analysis.latest.date) }))}</span></div>
         <p class="progress-narrative">${headline}</p>
         <div class="journey-hero">
           <div class="jh-current"><span>${esc(tr("views1.progress.current"))}</span><b>${St().fmtNum(analysis.latest.value, 1)}${unit ? ` <small>${esc(unit)}</small>` : ""}</b><em>${esc(St().prettyDate(analysis.latest.date))}</em></div>
@@ -152,7 +152,7 @@
         ${detailRows.length ? `<details class="progress-more"><summary>${esc(tr("views1.progress.details.summary"))}</summary><dl>${detailRows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join("")}</dl></details>` : ""}
       </div>
       <div class="card progress-insights">
-        <div class="card-title"><h3>${esc(tr("views1.progress.insights.title"))}</h3><span class="sub">${esc(tr("views1.progress.insights.sub", { count: insights.length, findings: tr("views1.progress.findings", { count: insights.length, n: St().fmtNum(insights.length) }) }))}</span></div>
+        <div class="card-title"><h2>${esc(tr("views1.progress.insights.title"))}</h2><span class="sub">${esc(tr("views1.progress.insights.sub", { count: insights.length, findings: tr("views1.progress.findings", { count: insights.length, n: St().fmtNum(insights.length) }) }))}</span></div>
         <div class="ins-cards">
           ${insights.map(insightCardHTML).join("")}
         </div>
@@ -363,7 +363,7 @@
     const rowsHTML = (rows) => rows.map(([k, v]) => `<div class="ins-row"><dt>${k}</dt><dd>${v}</dd></div>`).join("");
     const groupsHTML = card.details.map((g) => `<div class="ins-group"><p class="ins-group-h">${esc(g.heading)}</p><dl class="ins-dl">${rowsHTML(g.rows)}</dl></div>`).join("");
     return `<article class="ins-card" data-insight="${esc(card.key)}">
-      <div class="ins-head"><h4>${esc(card.title)}</h4></div>
+      <div class="ins-head"><h3>${esc(card.title)}</h3></div>
       <p class="ins-main">${card.main}</p>
       <details class="ins-details"><summary>${esc(tr("views1.progress.insight.viewDetails"))}</summary><div class="ins-detail-body">${groupsHTML}</div></details>
     </article>`;
@@ -388,7 +388,7 @@
     const seriesReading = tr("views1.progress.series.reading");
     const seriesTrend = tr("views1.progress.series.trend");
     const seriesProjection = tr("views1.progress.series.projection");
-    card.innerHTML = `<div class="card"><div class="card-title"><h3>${esc(title)}</h3><span class="sub">${esc(tr("views1.progress.chart.sub", { count: analysis.count, readings: tr("views1.progress.readings", { count: analysis.count, n: St().fmtNum(analysis.count) }), trendProjection: analysis.count > 1 ? " · " + tr("views1.progress.chart.trendPlusProjection") : "" }))}</span></div><div class="chart-wrap prog-chart-wrap"><div id="progChart"></div></div><div class="prog-bottom-row"><div class="progress-chart-legend" aria-label="${esc(tr("views1.progress.chart.legendAria"))}"><span><i class="actual"></i>${esc(seriesReading)}</span>${analysis.count > 1 ? `<span><i class="fit"></i>${esc(seriesTrend)}</span><span><i class="forecast"></i>${esc(seriesProjection)}</span>` : ""}</div><label class="prog-horizon">${esc(tr("views1.progress.chart.view"))} <select id="progHorizon" aria-label="${esc(tr("views1.progress.chart.horizonAria"))}">${horizonOpts.map(([v, l]) => `<option value="${v}"${horizon === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label></div><p class="prog-window-note" id="progWindowNote"></p></div>`;
+    card.innerHTML = `<div class="card"><div class="card-title"><h2>${esc(title)}</h2><span class="sub">${esc(tr("views1.progress.chart.sub", { count: analysis.count, readings: tr("views1.progress.readings", { count: analysis.count, n: St().fmtNum(analysis.count) }), trendProjection: analysis.count > 1 ? " · " + tr("views1.progress.chart.trendPlusProjection") : "" }))}</span></div><div class="chart-wrap prog-chart-wrap"><div id="progChart"></div></div><div class="prog-bottom-row"><div class="progress-chart-legend" aria-label="${esc(tr("views1.progress.chart.legendAria"))}"><span><i class="actual"></i>${esc(seriesReading)}</span>${analysis.count > 1 ? `<span><i class="fit"></i>${esc(seriesTrend)}</span><span><i class="forecast"></i>${esc(seriesProjection)}</span>` : ""}</div><label class="prog-horizon">${esc(tr("views1.progress.chart.view"))} <select id="progHorizon" aria-label="${esc(tr("views1.progress.chart.horizonAria"))}">${horizonOpts.map(([v, l]) => `<option value="${v}"${horizon === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label></div><p class="prog-window-note" id="progWindowNote"></p></div>`;
     const sel = document.getElementById("progHorizon");
     if (sel) sel.addEventListener("change", () => { Focus.UI.state.progHorizon = sel.value; renderProgress(); });
     const plot = document.getElementById("progChart");
@@ -569,7 +569,7 @@
     const el = document.getElementById("progressCompCard");
     if (!el) return;
     if (composition.bmi == null && composition.bodyFat == null) {
-      el.innerHTML = `<div class="card data-card comp-card"><div class="card-title"><h3>${esc(tr("views1.progress.comp.title"))}</h3><span class="sub">${esc(tr("views1.progress.comp.subEmpty"))}</span></div><p class="chart-empty">${esc(composition.interpretation)}</p></div>`;
+      el.innerHTML = `<div class="card data-card comp-card"><div class="card-title"><h2>${esc(tr("views1.progress.comp.title"))}</h2><span class="sub">${esc(tr("views1.progress.comp.subEmpty"))}</span></div><p class="chart-empty">${esc(composition.interpretation)}</p></div>`;
       return;
     }
     const meter = (value, max, color) => `<div class="composition-meter" role="meter" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}"><span style="width:${Math.max(0, Math.min(100, value / max * 100))}%;background:${color}"></span></div>`;
@@ -581,7 +581,7 @@
     const mass = composition.leanMass == null ? "" : `${massInfo("lean", tr("views1.progress.comp.leanMass"), composition.leanMass)}${massInfo("fat", tr("views1.progress.comp.fatMass"), composition.fatMass)}`;
     const threshold = (I() && I().formatNumber) ? I().formatNumber(0.5, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "0.5";
     const waistRatio = composition.waistHeightRatio == null ? "" : `<div class="stat-mini"><div class="l">${esc(tr("views1.progress.comp.waistHeight"))} <button type="button" class="info-btn" data-comp-info="waist" aria-label="${esc(tr("views1.progress.comp.aboutWaist"))}">${ICONS.info}</button></div><div class="v">${St().fmtNum(composition.waistHeightRatio, 2)} <small>${esc(tr(composition.waistHeightRatio < 0.5 ? "views1.progress.comp.belowThreshold" : "views1.progress.comp.atOrAboveThreshold", { threshold }))}</small></div></div>`;
-    el.innerHTML = `<div class="card data-card comp-card"><div class="card-title"><h3>${esc(tr("views1.progress.comp.title"))}</h3><span class="sub">${esc(tr("views1.progress.comp.sub"))}</span></div><div class="comp-grid">${bmi}${bf}</div><div class="composition-extras">${mass}${waistRatio}</div><p class="comp-note">${esc(composition.interpretation)}</p></div>`;
+    el.innerHTML = `<div class="card data-card comp-card"><div class="card-title"><h2>${esc(tr("views1.progress.comp.title"))}</h2><span class="sub">${esc(tr("views1.progress.comp.sub"))}</span></div><div class="comp-grid">${bmi}${bf}</div><div class="composition-extras">${mass}${waistRatio}</div><p class="comp-note">${esc(composition.interpretation)}</p></div>`;
     bindCompInfoButtons(el, () => ({ sex: profileSex(), bmi: composition.bmi, composition }));
   }
 
@@ -602,7 +602,7 @@
     const recent = allRecs.slice(0, 4);
     const rowHTML = (r) => measurementRowHTML(r, analysis.type);
     const typeLabel = measLabel(analysis.type);
-    document.getElementById("progressTable").innerHTML = `<div class="card"><div class="card-title"><h3>${esc(tr("views1.progress.table.title", { type: typeLabel }))}</h3><button class="btn btn-sm btn-ghost" data-action="view-all-measurements" data-type="${esc(analysis.type)}">${ICONS.eye} ${esc(tr("views1.progress.table.viewAll", { count: allRecs.length, n: St().fmtNum(allRecs.length) }))}</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>${esc(tr("views1.progress.table.date"))}</th><th>${esc(tr("views1.progress.table.value"))}</th><th>${esc(tr("views1.progress.table.notes"))}</th><th style="width:110px"></th></tr></thead><tbody>${recent.map(rowHTML).join("")}</tbody></table></div>${allRecs.length > 4 ? `<p class="progress-table-note">${esc(tr("views1.progress.table.showing", { count: allRecs.length, shown: St().fmtNum(4), total: St().fmtNum(allRecs.length) }))}</p>` : ""}</div>`;
+    document.getElementById("progressTable").innerHTML = `<div class="card"><div class="card-title"><h2>${esc(tr("views1.progress.table.title", { type: typeLabel }))}</h2><button class="btn btn-sm btn-ghost" data-action="view-all-measurements" data-type="${esc(analysis.type)}">${ICONS.eye} ${esc(tr("views1.progress.table.viewAll", { count: allRecs.length, n: St().fmtNum(allRecs.length) }))}</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>${esc(tr("views1.progress.table.date"))}</th><th>${esc(tr("views1.progress.table.value"))}</th><th>${esc(tr("views1.progress.table.notes"))}</th><th style="width:110px"></th></tr></thead><tbody>${recent.map(rowHTML).join("")}</tbody></table></div>${allRecs.length > 4 ? `<p class="progress-table-note">${esc(tr("views1.progress.table.showing", { count: allRecs.length, shown: St().fmtNum(4), total: St().fmtNum(allRecs.length) }))}</p>` : ""}</div>`;
   }
 
   function openMeasurementList(type) {

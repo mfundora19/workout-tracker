@@ -114,7 +114,7 @@ profiles, so export a backup before moving or clearing browser data.
 - 📊 **Excel workbook** opens cleanly in Google Sheets and re-imports exactly. Human sheet names, headers and CSV headers follow the selected language; `_AppData` and import round-trips keep canonical internal values.
 - 📄 **PDF annual report** with charts, comparisons and key takeaways, built locally. Report text follows the selected language; filenames stay stable.
 - ⏰ A friendly **backup reminder** nudges you when your last backup goes stale (only after you have logged data).
-- 🗂️ **Advanced:** restore the built-in historical data, **Delete all local data** (keeps My Workouts unless you tick *Also delete My Workouts*; type `delete` to confirm) or **Delete all workout configuration**.
+- 🗂️ **Advanced:** restore the built-in historical data, **Delete all local data** (keeps My Workouts unless you tick *Also delete My Workouts*; tick *Also delete my profile* to delete only the current profile and all of its data while other profiles stay intact, then type `eliminar` to confirm) or **Delete all workout configuration**.
 - 🧾 **Fresh installs start empty.** The historical workbook data included with the app (**92 workouts, 61,005 kcal, Jan–Aug 2026** and **58 body measurements**) is available on demand through **Data → Advanced → Restore built-in historical data**; identical records are skipped.
 
 <details>

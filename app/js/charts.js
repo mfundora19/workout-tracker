@@ -9,6 +9,7 @@
   "use strict";
 
   const NS = "http://www.w3.org/2000/svg";
+  let gradientSeq = 0;
 
   const I = () => window.Focus && window.Focus.I18n;
   const tr = (key, params) => { const i = I(); return i ? i.t(key, params) : key; };
@@ -329,8 +330,9 @@
 
     const defs = el("defs", {});
     const hasNull = series.some((s) => s.values.some((v) => v == null));
+    const gradientBase = (opts.fillId || "chart") + "-" + (++gradientSeq);
     series.forEach((s, si) => {
-      const gid = "grad-" + (opts.fillId || "chart") + "-" + si;
+      const gid = "grad-" + gradientBase + "-" + si;
       const g = el("linearGradient", { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 });
       g.appendChild(el("stop", { offset: "0%", "stop-color": colors[si], "stop-opacity": 0.28 }));
       g.appendChild(el("stop", { offset: "100%", "stop-color": colors[si], "stop-opacity": 0.01 }));

@@ -155,7 +155,7 @@
         "</div></div>";
     }).join("");
     return '<div class="card data-card profiles-card">' +
-      "<h3>" + esc(tr("profiles.settings.title", null, "Profiles")) + "</h3>" +
+      "<h2>" + esc(tr("profiles.settings.title", null, "Profiles")) + "</h2>" +
       '<p class="desc">' + esc(tr("profiles.settings.desc", null, "Each profile keeps its own workouts, measurements, goals, preferences and theme on this device. Profiles are not accounts and have no password.")) + "</p>" +
       '<div class="profile-list" role="list">' + rows + "</div>" +
       (atLimit

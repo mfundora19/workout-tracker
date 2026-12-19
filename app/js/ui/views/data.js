@@ -108,7 +108,7 @@
     document.getElementById("dataBody").innerHTML = `
       <div class="data-grid">
         <div class="card data-card">
-          <div class="data-card-head">${icon("activity")}<div><h3>${esc(tr("views2.data.yourData.title"))}</h3><p class="desc">${esc(historyDesc)}</p></div></div>
+          <div class="data-card-head">${icon("activity")}<div><h2>${esc(tr("views2.data.yourData.title"))}</h2><p class="desc">${esc(historyDesc)}</p></div></div>
           <div class="data-stats">
             <div class="s"><b>${St().fmtNum(days)}</b><span>${esc(tr("views2.data.yourData.workoutDays"))}</span></div>
             <div class="s"><b>${St().fmtNum(history.restDays)}</b><span>${esc(tr("views2.data.yourData.restingDays"))}</span></div>
@@ -119,7 +119,7 @@
         </div>
 
         <div class="card data-card">
-          <div class="data-card-head">${icon("clock")}<div><h3>${esc(tr("views2.data.backupStatus.title"))}</h3><p class="desc">${esc(tr("views2.data.backupStatus.desc"))}</p></div></div>
+          <div class="data-card-head">${icon("clock")}<div><h2>${esc(tr("views2.data.backupStatus.title"))}</h2><p class="desc">${esc(tr("views2.data.backupStatus.desc"))}</p></div></div>
           <div class="data-status">
             <div class="st"><b>${esc(pretty(set.lastBackupAt))}</b><span>${esc(tr("views2.data.backupStatus.lastBackup"))}</span></div>
             <div class="st"><b>${esc(pretty(set.lastImportAt))}</b><span>${esc(tr("views2.data.backupStatus.lastImport"))}</span></div>
@@ -129,7 +129,7 @@
         </div>
       </div>
 
-      <div class="card data-card">          <div class="data-card-head">${icon("download")}<div><h3>${esc(tr("views2.data.export.title"))}</h3><p class="desc">${esc(tr("views2.data.export.desc"))}</p></div></div>
+      <div class="card data-card">          <div class="data-card-head">${icon("download")}<div><h2>${esc(tr("views2.data.export.title"))}</h2><p class="desc">${esc(tr("views2.data.export.desc"))}</p></div></div>
         <div class="export-btns">
           <button class="btn btn-primary" data-action="export-backup">${ICONS.database} ${esc(tr("views2.data.export.jsonBackup"))}</button>
           <button class="btn" data-action="export-excel">${ICONS.download} ${esc(tr("views2.data.export.excelWorkbook"))}</button>
@@ -144,7 +144,7 @@
       </div>
 
       <div class="card data-card">
-        <div class="data-card-head">${icon("upload")}<div><h3>${esc(tr("views2.data.import.title"))}</h3><p class="desc">${esc(tr("views2.data.import.desc"))}</p></div></div>
+        <div class="data-card-head">${icon("upload")}<div><h2>${esc(tr("views2.data.import.title"))}</h2><p class="desc">${esc(tr("views2.data.import.desc"))}</p></div></div>
         <div class="import-grid">
           <div class="import-drop" id="dropJson" tabindex="0" role="button" aria-label="${esc(tr("views2.data.import.jsonAria"))}">
             ${ICONS.database}
@@ -162,12 +162,12 @@
       </div>
 
       <div class="card data-card safety">
-        <div class="data-card-head">${icon("check")}<div><h3>${esc(tr("views2.data.safety.title"))}</h3><p class="desc">${esc(tr("views2.data.safety.desc"))}</p></div></div>
+        <div class="data-card-head">${icon("check")}<div><h2>${esc(tr("views2.data.safety.title"))}</h2><p class="desc">${esc(tr("views2.data.safety.desc"))}</p></div></div>
         <p class="desc">${esc(tr("views2.data.safety.body"))}</p>
       </div>
 
       <div class="card data-card advanced">
-        <div class="data-card-head">${icon("eye")}<div><h3>${esc(tr("views2.data.advanced.title"))}</h3><p class="desc">${esc(tr("views2.data.advanced.desc"))}</p></div></div>
+        <div class="data-card-head">${icon("eye")}<div><h2>${esc(tr("views2.data.advanced.title"))}</h2><p class="desc">${esc(tr("views2.data.advanced.desc"))}</p></div></div>
         <div class="adv-row">
           <div><b>${esc(tr("views2.data.advanced.restoreSeed"))}</b><p class="desc">${esc(tr("views2.data.advanced.restoreSeedDesc"))}</p></div>
           <button class="btn btn-sm btn-ghost" data-action="restore-seed">${esc(tr("views2.data.advanced.restore"))}</button>
@@ -265,8 +265,15 @@
   }
 
   /** Delete-all confirmation: the user must type "delete" and can also
-   *  opt in to deleting My Workouts configuration (kept by default). */
+   *  opt in to deleting My Workouts configuration (kept by default) or the
+   *  active profile with all of its data. Deleting the profile keeps the
+   *  same rule as profile deletion: type "eliminar" exactly, only the active
+   *  profile is erased, and the option is disabled for the last profile. */
   function showDeleteAllModal(onConfirm) {
+    const P = window.Focus && Focus.Profiles;
+    const canDeleteProfile = !!(P && typeof P.count === "function" && P.count() > 1);
+    const activeProf = (window.Focus && Focus.Store && typeof Focus.Store.getActiveProfile === "function") ? Focus.Store.getActiveProfile() : null;
+    const profName = (activeProf && activeProf.name) ? activeProf.name : "—";
     openModal(`
       <h2>${esc(tr("views2.data.deleteAll.title"))}</h2>
       <p class="modal-sub">${esc(tr("views2.data.deleteAll.desc"))}</p>
@@ -274,7 +281,11 @@
         <input type="checkbox" id="resetDeleteMw">
         <span><b>${esc(tr("views2.data.deleteAll.alsoTitle"))}</b><small>${esc(tr("views2.data.deleteAll.alsoDesc"))}</small></span>
       </label>
-      <label class="danger-confirm-field" for="resetConfirmText">${tr("views2.data.deleteAll.confirmPrompt")}
+      <label class="danger-check" for="resetDeleteProfile">
+        <input type="checkbox" id="resetDeleteProfile"${canDeleteProfile ? "" : " disabled"}>
+        <span><b>${esc(tr("views2.data.deleteAll.profileTitle"))}</b><small>${esc(tr(canDeleteProfile ? "views2.data.deleteAll.profileDesc" : "views2.data.deleteAll.profileLastNote", { name: profName }))}</small></span>
+      </label>
+      <label class="danger-confirm-field" for="resetConfirmText"><span id="resetConfirmPrompt">${tr("views2.data.deleteAll.confirmPrompt")}</span>
         <input type="text" id="resetConfirmText" class="input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="delete">
       </label>
       <div class="modal-actions">
@@ -283,16 +294,30 @@
       </div>`, {
       onOpen: (m) => {
         const cb = m.querySelector("#resetDeleteMw");
+        const profCb = m.querySelector("#resetDeleteProfile");
         const text = m.querySelector("#resetConfirmText");
         const btn = m.querySelector("#resetConfirmBtn");
-        if (!cb || !text || !btn) return;
-        const sync = () => { btn.disabled = text.value !== "delete"; };
+        const prompt = m.querySelector("#resetConfirmPrompt");
+        if (!cb || !profCb || !text || !btn) return;
+        const deletingProfile = () => canDeleteProfile && profCb.checked === true;
+        const sync = () => {
+          const prof = deletingProfile();
+          const word = prof ? "eliminar" : "delete";
+          if (prompt) prompt.innerHTML = tr(prof ? "views2.data.deleteAll.confirmPromptProfile" : "views2.data.deleteAll.confirmPrompt");
+          text.placeholder = word;
+          cb.disabled = prof;
+          if (prof) cb.checked = false;
+          btn.disabled = text.value !== word;
+        };
         text.addEventListener("input", sync);
+        profCb.addEventListener("change", sync);
         btn.addEventListener("click", () => {
-          if (text.value !== "delete") return;
-          const deleteMyWorkouts = !!cb.checked;
+          const prof = deletingProfile();
+          const word = prof ? "eliminar" : "delete";
+          if (text.value !== word) return;
+          const deleteMyWorkouts = !prof && !!cb.checked;
           closeModal();
-          if (typeof onConfirm === "function") onConfirm({ deleteMyWorkouts });
+          if (typeof onConfirm === "function") onConfirm({ deleteMyWorkouts, deleteProfile: prof });
         });
         sync();
         setTimeout(() => { try { text.focus(); } catch (e) { /* ignore */ } }, 40);
@@ -392,6 +417,8 @@
       : (t.conflicts ? tr("views2.data.preview.close") : tr("views2.data.preview.restoreSettings"));
 
     const sample = [
+      ...(pW.rejected || []).slice(0, 4).map((r) => ({ ...r, state: "invalid" })),
+      ...(pM.rejected || []).slice(0, 4).map((r) => ({ ...r, state: "invalid" })),
       ...pW.added.slice(0, 5).map((r) => ({ ...r, kind: "workout", state: "new" })),
       ...pM.added.slice(0, 5).map((r) => ({ ...r, kind: "measurement", state: "new" })),
       ...pW.updated.slice(0, 4).map((u) => ({ ...u.norm, kind: "workout", state: "update" })),
@@ -421,10 +448,10 @@
             <thead><tr><th></th><th>${esc(tr("views2.data.preview.colType"))}</th><th>${esc(tr("views2.data.preview.colDate"))}</th><th>${esc(tr("views2.data.preview.colDetail"))}</th></tr></thead>
             <tbody>${sample.map((r) => `
               <tr>
-                <td>${r.state === "update" ? "↻" : r.state === "conflict" ? "⛔" : "+"}</td>
-                <td>${r.kind === "workout" ? esc(tr("views2.data.preview.kindWorkout")) : "📏 " + esc(typeLabel(r.type))}</td>
-                <td>${esc(shortDate(r.date) || r.date)}</td>
-                <td>${r.state === "conflict" ? esc(r.reason || tr("views2.data.preview.restConflict")) : r.kind === "workout" ? esc(workoutTypeLabel(r.type || "")) + (r.calories != null ? " · " + esc(fmtNum(r.calories)) + " kcal" : "") : esc(fmtNum(r.value, { maximumFractionDigits: 3 })) + " " + esc(r.unit || "")}</td>
+                <td>${r.state === "update" ? "↻" : r.state === "conflict" ? "⛔" : r.state === "invalid" ? "⚠" : "+"}</td>
+                <td>${r.kind === "workout" ? esc(tr("views2.data.preview.kindWorkout")) : "📏 " + esc(typeLabel(r.type || ""))}</td>
+                <td>${esc(shortDate(r.date) || r.date || "—")}</td>
+                <td>${r.state === "conflict" ? esc(r.reason || tr("views2.data.preview.restConflict")) : r.state === "invalid" ? esc(r.reason || tr("views2.data.preview.errors", { count: 1 })) : r.kind === "workout" ? esc(workoutTypeLabel(r.type || "")) + (r.calories != null ? " · " + esc(fmtNum(r.calories)) + " kcal" : "") : esc(fmtNum(r.value, { maximumFractionDigits: 3 })) + " " + esc(r.unit || "")}</td>
               </tr>`).join("")}
             </tbody>
           </table>
