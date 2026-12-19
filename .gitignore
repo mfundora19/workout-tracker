@@ -18,3 +18,11 @@ nul
 NUL
 
 /freebuff-sites-build/
+
+# Private AI agent instructions
+AGENTS.md
+**/AGENTS.md
+
+# Local-only security reports
+SECURITY-REPORT-LOCAL.md
+SECURITY-REPORT-LOCAL-*.md
