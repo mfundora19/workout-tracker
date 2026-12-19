@@ -1743,7 +1743,8 @@
       .map((it, i) => sanitizeMwPlanItem(it, i)).filter(Boolean)
       .map((it, i) => Object.assign(it, { order: i }));
     const rest = d.rest === true;
-    return { rest: rest && items.length ? false : rest, notes: String(d.notes || "").slice(0, 1000), items };
+    const nickname = String(d.nickname || "").trim().replace(/\s+/g, " ").slice(0, 30);
+    return { rest: rest && items.length ? false : rest, notes: String(d.notes || "").slice(0, 1000), nickname, items };
   }
 
   function sanitizeMwPlan(raw) {

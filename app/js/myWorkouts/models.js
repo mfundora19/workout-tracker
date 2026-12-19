@@ -86,7 +86,7 @@
   }
 
   function emptyDay() {
-    return { rest: false, notes: "", items: [] };
+    return { rest: false, notes: "", nickname: "", items: [] };
   }
 
   function newPlan(clean) {

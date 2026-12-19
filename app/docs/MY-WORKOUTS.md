@@ -131,7 +131,18 @@ flag and notes; empty days are allowed.
   (for example `Wednesday`) on the left, a compact summary, and a chevron to open
   the day's notes, items and controls. The current weekday gets a `Today`
   badge, an accent mark and a highlighted border, and starts expanded; the
-  other days start collapsed.
+  other days start collapsed. On that day, the `Today` badge sits to the left
+  of the nickname badge so the nickname stays next to the chevron.
+- **Day nicknames:** each day can carry a short plain-text quick-reference
+  nickname (up to 30 characters, for example `Backday`). It appears as a badge
+  in the day header, immediately before the chevron; on the current weekday the
+  `Today` badge sits to its left. Set it from the `Nickname` control in the
+  day's control row. Once a day has a nickname, that control disappears and the
+  header badge itself opens the dialog to edit it; saving an empty value
+  removes the nickname and brings the `Nickname` control back. Nicknames are
+  user content and are never translated. Saving follows the normal scope:
+  permanent in the plan template by default, or current week only when the
+  scope checkbox is unchecked.
 - Each group copy inside a day is its own expandable subcard. Its header shows
   only the group name and a chevron; expanding it lists all exercises in the
   group copy with their settings and notes. Group subcards in today's card
@@ -178,17 +189,19 @@ reorder/remove), so several
   result rows, and the exercises already in the copy into an accent-bordered
   `Selected` card with a live count. The `Workouts` card lists every remaining
   library exercise in A–Z order (no row cap), filtered by name or muscle.
-- Day cards offer the controls `+ Group`, `+ Exercise`, `Day copy`, `Rest` and
-  `Notes`; each control shows a short explanation on hover. `Day copy` opens
-  a dialog to pick any other day of the plan and copies its workout into the
-  current day (groups, exercises with their settings, planned rest and notes),
-  replacing the current contents. It uses the same permanent/this-week scope
-  checkbox and asks for confirmation when the target day already has entries;
-  copied entries get new item ids so the copy is independent from the source.
-  `Clear` sits at the right end of the same control row, with the same size
-  and padding, and empties the day quickly: it removes groups, exercises,
-  planned rest and notes. It uses the same scope checkbox and asks for
-  confirmation when the day has training, planned rest or notes.
+- Day cards offer the controls `+ Group`, `+ Exercise`, `Day copy`, `Rest`,
+  `Notes`, `Nickname` and `Clear`; each control shows a short explanation on
+  hover. `Nickname` appears only on days without a nickname and sits at the
+  right end, immediately left of `Clear`. `Day copy` opens a dialog to pick any other day of the plan and copies
+  its workout into the current day (groups, exercises with their settings,
+  planned rest, notes and nickname), replacing the current contents. It uses
+  the same permanent/this-week scope checkbox and asks for confirmation when the
+  target day already has entries; copied entries get new item ids so the copy is
+  independent from the source. `Clear` sits at the right end of the same
+  control row, with the same size and padding, and empties the day quickly: it
+  removes groups, exercises, planned rest, notes and nickname. It uses the same
+  scope checkbox and asks for confirmation when the day has training, planned
+  rest, notes or a nickname.
 - **Planned Rest Day** is a label only: no REST record, no quota use, no
   statistics. It is exclusive with training entries — setting rest over
   entries (or adding training to a rest day) asks for confirmation first.

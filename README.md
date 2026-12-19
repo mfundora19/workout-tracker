@@ -32,7 +32,7 @@
 - 📅 **Calendar** — year heatmap and month view with a day panel, planned rest and missed-day states, formatted notes and day notes, goal markers, best training day and a monthly summary card.
 - 📏 **Body Progress** — any measurement, any frequency, with trend charts (1M / 3M / 6M / 1Y), projections, insights, body composition (BMI, estimated body fat, lean/fat mass, waist-to-height) and full reading history.
 - 📈 **Analytics** — monthly workouts, duration and calories, averages, day-of-week mix, workout types, Active / Rest / Missed chart, daily goal hit rates and year-over-year comparison for any two years.
-- 💪 **My Workouts** — a 71-exercise starter library, reusable workout groups with sets, reps or duration, weight and notes, favorites and archive, and weekly plans with expandable days, pickers, day copy and temporary week tweaks.
+- 💪 **My Workouts** — a 71-exercise starter library, reusable workout groups with sets, reps or duration, weight and notes, favorites and archive, and weekly plans with expandable days, day nicknames, pickers, day copy and temporary week tweaks.
 - 🛌 **Weekly Recovery** — planned rest days with a weekly allowance (0–6) linked to your weekly workouts goal, derived missed days and a missed-days streak that only a workout resets.
 - 🎯 **Goals** — daily calories, daily duration, weekly workouts (linked to rest days: 5 workout days = 2 rest days) and target weight.
 - 🧰 **Tools** — BMI + body-fat estimator, TDEE calculator (Mifflin-St Jeor) and weight converter.
@@ -88,7 +88,7 @@ Body Progress, BMI and body fat, Tools, yearly views and comparisons.
 
 - **Three tabs:** **Daily Plans** (weekly plan templates), **Workout Groups** (reusable exercise combinations) and **Exercises** (your library).
 - **Starter package:** a fresh install ships with **71 curated exercises**, **9 starter workout groups** and the default weekly plan **Workouts**. It is seeded once; user edits are never overwritten, and deleted starter content never returns.
-- **Workout plans** are seven-day templates with expandable day cards. Add groups or standalone exercises with pickers, customize group copies per plan, and move, copy, clear or mark days as planned rest. Changes are permanent by default, or temporary for the current week only.
+- **Workout plans** are seven-day templates with expandable day cards. Give any day a short nickname (for example **Backday**) that shows in the day header next to the chevron, to the right of the **Today** badge on the current weekday. Tap the nickname to edit or remove it. Add groups or standalone exercises with pickers, customize group copies per plan, and move, copy, clear or mark days as planned rest. Changes are permanent by default, or temporary for the current week only.
 - **Workout groups** store their own sets, reps or duration, weight (kg/lb) and per-exercise notes. Exercises, groups and plans support search, filters, favorites, archive and rich notes.
 
 📖 **Full guide:** [`app/docs/MY-WORKOUTS.md`](app/docs/MY-WORKOUTS.md) — every

@@ -221,6 +221,7 @@ and do not introduce variant terms for the same concept.
 | Sets | **Series** | Never `Sets`. |
 | Reps / Repetitions | **Repeticiones** | Short chart label may use `Reps` only if space requires it; prefer `Repeticiones`. |
 | Rest | **Descanso** | Recovery status and rest days; use `Descanso` consistently. |
+| Nickname | **Apodo** | Short quick-reference label for a plan day; user-typed nicknames are never translated. |
 | Recovery | **Recuperación** | Recovery system/view. |
 | Dashboard | **Panel** | Navigation and page title. |
 | Calendar | **Calendario** | Navigation and page title. |

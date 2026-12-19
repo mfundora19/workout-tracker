@@ -218,12 +218,14 @@
     var open = Object.prototype.hasOwnProperty.call(openMap, key) ? openMap[key] === true : isToday;
     var detailsId = "mwDayDetails-" + idx;
     var temp = eff.overridesApplied > 0;
+    var nick = day.nickname ? String(day.nickname) : "";
     var head = "<div class=\"mw-row-main mw-day-head\" data-action=\"mw-day-toggle\" data-day-key=\"" + esc(key) + "\" role=\"button\" tabindex=\"0\" aria-expanded=\"" + (open ? "true" : "false") + "\" aria-controls=\"" + detailsId + "\">" +
       "<div class=\"mw-day-title\"><span class=\"mw-day-mark\" aria-hidden=\"true\">" + esc(markText) + "</span>" +
       "<div class=\"mw-day-title-text\"><b class=\"mw-day-name\">" + esc(name) + "</b>" +
       "<p class=\"desc mw-day-summary\">" + esc(daySummaryText(day)) + (day.notes ? " <span class=\"mw-day-flag\" title=\"" + esc(T("myworkouts.day.hasNotes")) + "\" aria-label=\"" + esc(T("myworkouts.day.hasNotes")) + "\">📝</span>" : "") + "</p></div></div>" +
       "<div class=\"mw-row-actions mw-day-head-actions\">" +
       (isToday ? "<span class=\"badge mw-today-badge\">" + esc(T("myworkouts.day.today")) + "</span>" : "") +
+      (nick ? "<button type=\"button\" class=\"badge mw-nick-badge\" data-action=\"mw-day-nickname\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"" + esc(T("myworkouts.day.nicknameBadgeTitle", { nickname: nick })) + "\">" + esc(nick) + "</button>" : "") +
       icon("chevron", "mw-day-chev") +
       "</div></div>";
     var body;
@@ -244,8 +246,10 @@
         ? "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-rest\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" data-rest=\"0\" title=\"" + esc(T("myworkouts.day.clearRestTitle")) + "\">" + esc(T("myworkouts.day.clearRest")) + "</button>"
         : "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-rest\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" data-rest=\"1\" title=\"" + esc(T("myworkouts.day.restTitle")) + "\">" + esc(T("myworkouts.day.rest")) + "</button>") +
       "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-notes\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"" + esc(T("myworkouts.day.notesTitle")) + "\">" + esc(T("myworkouts.day.notes")) + "</button>" +
+      "<div class=\"mw-day-controls-end\">" +
+      (nick ? "" : "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-nickname\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"" + esc(T("myworkouts.day.nicknameTitle")) + "\">" + esc(T("myworkouts.day.nickname")) + "</button>") +
       "<button type=\"button\" class=\"mini-btn danger mw-day-clear\" data-action=\"mw-day-clear\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"" + esc(T("myworkouts.day.clearTitle")) + "\">" + esc(T("myworkouts.day.clear")) + "</button>" +
-      "</div>";
+      "</div></div>";
     return "<div class=\"card mw-row mw-day" + (isToday ? " is-today" : "") + (temp ? " has-temp" : "") + (day.rest ? " is-rest" : "") + (open ? " is-open" : "") + "\" data-mw-day=\"" + idx + "\" data-day-key=\"" + esc(key) + "\"" + (temp ? " title=\"" + esc(T("myworkouts.day.tempTitle")) + "\"" : "") + ">" +
       head +
       "<div class=\"mw-day-details\" id=\"" + detailsId + "\" aria-hidden=\"" + (open ? "false" : "true") + "\"><div class=\"mw-day-details-inner\">" + body + ctrls + "</div></div></div>";
@@ -832,6 +836,21 @@
       onOpen: function (m) { wireScopeConfirm(); wireRichText(m); },
       onSubmit: function (f, ctl) {
         submitDayMutation(planId, dayIndex, { op: "set-notes", payload: { notes: f.querySelector("#mwDayNotesText").value }, target: "day" }, ctl);
+      }
+    });
+  }
+
+  function openDayNickname(planId, dayIndex) {
+    var eff = MW().effectiveDay(planId, dayIndex);
+    Focus.UI.openModal("\n      <h2>" + esc(T("myworkouts.day.nicknameHeading")) + "</h2>\n      <form id=\"mwDayNicknameForm\">\n        <p class=\"modal-sub\">" + esc(scopeDayName(planId, dayIndex)) + ".</p>\n        <div class=\"field\"><label for=\"mwDayNicknameText\">" + esc(T("myworkouts.day.nickname")) + "</label>\n          <input class=\"input\" id=\"mwDayNicknameText\" type=\"text\" maxlength=\"30\" autocomplete=\"off\" placeholder=\"" + esc(T("myworkouts.day.nicknamePlaceholder")) + "\" value=\"" + esc(eff.day.nickname || "") + "\"></div>\n        <p class=\"mw-hint\">" + esc(T("myworkouts.day.nicknameHint")) + "</p>" +
+        scopeShellHTML("", esc(T("myworkouts.day.saveNickname"))) + "\n      </form>", {
+      onOpen: function () {
+        wireScopeConfirm();
+        var inp = document.getElementById("mwDayNicknameText");
+        if (inp) inp.focus();
+      },
+      onSubmit: function (f, ctl) {
+        submitDayMutation(planId, dayIndex, { op: "set-nickname", payload: { nickname: f.querySelector("#mwDayNicknameText").value }, target: "day" }, ctl);
       }
     });
   }
@@ -2055,7 +2074,7 @@
     mwOpenPlanForm: openPlanForm, mwDeletePlan: deletePlanFlow, mwDuplicatePlan: duplicatePlanFlow,
     mwOpenDayAdd: openDayAdd, mwPickDayAdd: pickDayAdd, mwOpenDayEditEx: openDayEditExercise,
     mwOpenDayMove: openDayMove, mwOpenDayRemove: openDayRemove, mwOpenDayRest: openDayRest, mwOpenDayNotes: openDayNotes,
-    mwOpenDayCopy: openDayCopy, mwOpenDayClear: openDayClear,
+    mwOpenDayNickname: openDayNickname, mwOpenDayCopy: openDayCopy, mwOpenDayClear: openDayClear,
     mwOpenInstanceEditor: openInstanceEditor, mwInstBlankRowHTML: blankInstanceRowHTML, mwInstMoveRow: moveInstRow,
     mwRefreshInstAddResults: refreshInstAddResults,
     mwDayExBlankRowHTML: blankDayExRowHTML, mwDayExMove: moveDayExRow, mwDayExRemove: removeDayExRow,
