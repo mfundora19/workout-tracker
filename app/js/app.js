@@ -175,6 +175,40 @@
         document.title = I().t("meta.title");
       }
       renderCurrent();
+    },
+
+    /** After switching or deleting a profile: apply the new active profile's
+     *  preferences, refresh every data view and restore its last valid view. */
+    refreshAfterProfileChange() {
+      const st = Focus.Store;
+      const UI = Focus.UI;
+      if (UI && UI.state) {
+        UI.state.mwPlanId = null; UI.state.calDay = null;
+        UI.state.anaA = null; UI.state.anaB = null; UI.state.progType = null;
+        UI.state.calMonth = new Date().getMonth() + 1;
+      }
+      const years = S().availableYears(st.workouts, st.measurements);
+      let y = st.settings.selectedYear;
+      if (!y || !years.includes(Number(y))) y = years[0] || new Date().getFullYear();
+      populateYearSelect(y);
+      st.settings.selectedYear = y;
+      App.applyPreferences();
+      const s = st.settings;
+      const view = (s && typeof s.lastView === "string" && VIEW_META[s.lastView]) ? s.lastView : "dashboard";
+      if (UI && typeof UI.renderProfileSwitcher === "function") UI.renderProfileSwitcher();
+      showView(view);
+    },
+    async switchProfile(id) {
+      const res = await Focus.Profiles.switchProfile(id);
+      if (!res || !res.ok) {
+        Focus.UI.toast((res && res.message) || t("profiles.err.switchFailed"), "warn", 5000);
+        return res;
+      }
+      if (!res.unchanged) {
+        App.refreshAfterProfileChange();
+        Focus.UI.toast(t("profiles.toast.switched", { name: res.profile.name }), "success");
+      }
+      return res;
     }
   };
 
@@ -267,6 +301,24 @@
     clearTimeout(noticeTimer);
     hideBootNotice();
 
+    // No profile yet: create the first profile before any view or tour.
+    // Existing installations migrate all personal data into this profile.
+    if (Focus.Store.needsProfileSetup) {
+      const setupLang = Focus.Store.setupLanguage === "es" ? "es" : "en";
+      const tr0 = I();
+      if (tr0) {
+        tr0.init(setupLang);
+        tr0.applyTranslations(document);
+        try { document.title = tr0.t("meta.title"); } catch (e) { /* non-fatal */ }
+      }
+      if (Focus.UI && typeof Focus.UI.openProfileSetup === "function") {
+        Focus.UI.openProfileSetup(Focus.Store.needsProfileSetup, () => {
+          try { window.location.reload(); } catch (e) { /* file:// safe */ }
+        });
+      }
+      return;
+    }
+
     // Localization: default English, restore the saved preference, and wire
     // persistence + immediate in-place refresh before the first render.
     const tr = I();
@@ -306,6 +358,8 @@
     initYearControl();
     initQuickAdd();
     initGlobalDelegation();
+    if (Focus.UI && typeof Focus.UI.initProfilesUI === "function") Focus.UI.initProfilesUI();
+    if (Focus.UI && typeof Focus.UI.renderProfileSwitcher === "function") Focus.UI.renderProfileSwitcher();
 
     // default year: last one in settings, else latest year with data, else this year
     const years = S().availableYears(Focus.Store.workouts, Focus.Store.measurements);
@@ -464,6 +518,10 @@
       btn.addEventListener("click", () => showView(btn.dataset.view));
     });
     document.getElementById("quickAddBtn").addEventListener("click", () => Focus.UI.openWorkoutForm({ date: S().todayISO() }));
+    const pbtn = document.getElementById("profileSwitcherBtn");
+    if (pbtn) pbtn.addEventListener("click", () => {
+      if (Focus.UI && typeof Focus.UI.toggleProfilePopover === "function") Focus.UI.toggleProfilePopover();
+    });
   }
 
   function showView(name) {
@@ -485,6 +543,11 @@
     document.getElementById("topbarRight").hidden = name === "settings" || name === "data" || name === "myworkouts";
     if (location.hash !== "#/" + name) {
       try { history.replaceState(null, "", "#/" + name); } catch (e) { /* file:// safe */ }
+    }
+    // Remember the last valid view of the active profile (never modals or
+    // onboarding screens: only real navigable views reach showView).
+    if (Focus.Store && Focus.Store.ready && VIEW_META[name] && Focus.Store.getActiveProfile()) {
+      Promise.resolve(Focus.Store.setSetting("lastView", name)).catch(() => { /* best effort */ });
     }
     renderCurrent();
     // Surface the backup-reminder banner when the dashboard is shown (gated by
@@ -770,6 +833,33 @@
         case "goto":
           showView(target.dataset.view);
           break;
+        case "profiles-toggle":
+          if (Focus.UI && typeof Focus.UI.toggleProfilePopover === "function") Focus.UI.toggleProfilePopover();
+          break;
+        case "profiles-manage":
+          if (Focus.UI && typeof Focus.UI.closeProfilePopover === "function") Focus.UI.closeProfilePopover();
+          Focus.UI.state.settingsTab = "profiles";
+          showView("settings");
+          break;
+        case "profile-switch": {
+          const pid = target.dataset.id;
+          if (Focus.UI && typeof Focus.UI.closeProfilePopover === "function") Focus.UI.closeProfilePopover();
+          if (pid && window.Focus.Profiles) App.switchProfile(pid);
+          break;
+        }
+        case "profile-create":
+          if (Focus.UI && typeof Focus.UI.openProfileForm === "function") Focus.UI.openProfileForm(null);
+          break;
+        case "profile-edit": {
+          const profEdit = window.Focus.Profiles && window.Focus.Profiles.getById(id);
+          if (profEdit && Focus.UI.openProfileForm) Focus.UI.openProfileForm(profEdit);
+          break;
+        }
+        case "profile-delete": {
+          const profDel = window.Focus.Profiles && window.Focus.Profiles.getById(id);
+          if (profDel && Focus.UI.openDeleteProfileModal) Focus.UI.openDeleteProfileModal(profDel);
+          break;
+        }
         case "set-language": {
           const lang = target.dataset.language;
           if (lang === "en" || lang === "es") App.setLanguage(lang);

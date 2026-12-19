@@ -117,6 +117,7 @@
    * nothing is dropped, only regrouped. */
   const SETTINGS_TABS = [
     ["profile", "views2.settings.tab.profile"],
+    ["profiles", "views2.settings.tab.profiles"],
     ["preferences", "views2.settings.tab.preferences"],
     ["goals", "views2.settings.tab.goals"],
     ["recovery", "views2.settings.tab.recovery"],
@@ -321,6 +322,7 @@
         ${SETTINGS_TABS.map(([id, labelKey]) => `<button type="button" class="chip ${tab === id ? "is-active" : ""}" role="tab" aria-selected="${tab === id}" data-action="settings-tab" data-tab="${id}">${esc(tr(labelKey))}</button>`).join("")}
       </div>
       <div class="settings-grid">
+        ${tab === "profiles" && typeof Focus.UI.profilesSettingsHTML === "function" ? Focus.UI.profilesSettingsHTML() : ""}
         ${tab === "preferences" ? `<div class="card data-card">
           <h3>${esc(tr("views2.settings.preferences.title"))}</h3>
           <p class="desc">${esc(tr("views2.settings.preferences.desc"))}</p>
