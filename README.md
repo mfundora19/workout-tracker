@@ -14,6 +14,8 @@
 
 **No installation. No accounts. No tracking.** Open `index.html` in your browser and start training. 🔥
 
+⭐ If Focus keeps your training private, local, and fully yours, [drop a star on GitHub ⭐](https://github.com/mfundora19/workout-tracker) to support a local-first project built on no accounts, no clouds, and no tracking — just you, your data, and a little community love! 💪✨
+
 - ✨ [Features](#-features)
 - 🚀 [Getting started](#-getting-started)
 - 📖 [How workouts work](#-how-workouts-work)
