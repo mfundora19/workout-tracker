@@ -6,7 +6,6 @@
     "shell.boot.noticeBody": "Puede que otra pestaña antigua de Focus siga usando la base de datos. Cierra todas las demás pestañas o ventanas de Focus y recarga esta página. Si esta es la única pestaña de Focus, solo tienes que recargar. Tus datos están a salvo.",
     "shell.boot.reload": "Recargar",
     "shell.boot.storageUnavailable": "Almacenamiento no disponible: {error}",
-    "shell.boot.importedSeed": "📊 Se importaron tus datos históricos desde Workout Calendar.xlsx",
 
     "shell.common.delete": "Eliminar",
     "shell.common.cancel": "Cancelar",
@@ -152,13 +151,6 @@
     "shell.deleteMw.message": "Todos los ejercicios, grupos de entrenamiento y planes semanales de Mis entrenamientos se eliminarán permanentemente en este navegador. Los entrenamientos registrados, las mediciones, los descansos y los ajustes no se tocan. El contenido inicial predefinido no volverá.",
     "shell.deleteMw.confirm": "Eliminar configuración",
     "shell.deleteMw.deleted": "Configuración de Mis entrenamientos eliminada. Mis entrenamientos quedó vacío.",
-
-    "shell.seed.unavailable": "No hay datos integrados disponibles",
-    "shell.seed.restoreTitle": "¿Restaurar los datos históricos integrados?",
-    "shell.seed.restoreMessage": "Esto vuelve a importar los entrenamientos y mediciones extraídos de tu Workout Calendar.xlsx. Los registros idénticos existentes se omiten: no se duplica ni elimina nada.",
-    "shell.seed.restoreConfirm": "Restaurar datos",
-    "shell.seed.restored": "Restaurados: {added} nuevos ({skipped} duplicados omitidos)",
-    "shell.seed.loadFailed": "No se pudo cargar el archivo de datos integrados.",
 
     "shell.rich.toolbarAria": "Formato de texto",
     "shell.rich.boldTitle": "Negrita (Ctrl+B)",

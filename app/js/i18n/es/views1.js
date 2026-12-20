@@ -150,7 +150,7 @@
     "views1.quick.customOption": "Personalizada…",
     "views1.quick.customTypePlaceholder": "Tipo personalizado",
     "views1.quick.value": "Valor",
-    "views1.quick.valuePlaceholder": "p. ej. 149,2",
+    "views1.quick.valuePlaceholder": "p. ej. 70,5",
     "views1.quick.unit": "Unidad",
     "views1.quick.removeMeasurement": "Eliminar esta medición",
     "views1.quick.restInfo.fallback": "Los días de descanso pausan el entrenamiento sin romper la constancia.",

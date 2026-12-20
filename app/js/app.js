@@ -214,14 +214,13 @@
 
   /* ---------------- on-demand vendor libs ---------------- */
 
-  /* Heavy scripts (SheetJS, pdfmake, seed data) are NOT render-blocking
-   * anymore: they load lazily the first time an export/import/restore needs
-   * them, so boot paints with the right theme right away. Files are local,
-   * so the one-time load is fast and works fully offline. The PDF runtime is
-   * loaded by Focus.PdfLoader only after the user confirms an export. */
+  /* Heavy scripts (SheetJS, pdfmake) are NOT render-blocking anymore: they
+   * load lazily the first time an export/import needs them, so boot paints
+   * with the right theme right away. Files are local, so the one-time load
+   * is fast and works fully offline. The PDF runtime is loaded by
+   * Focus.PdfLoader only after the user confirms an export. */
   const LIB_URLS = {
-    xlsx: ["app/lib/xlsx.full.min.js"],
-    seed: ["app/js/seed-data.js"]
+    xlsx: ["app/lib/xlsx.full.min.js"]
   };
   const libState = {};
   function loadScript(src) {
@@ -238,8 +237,7 @@
   async function ensureLibs(names) {
     for (const n of names) {
       if (n === "xlsx" && window.XLSX) continue;
-      if (n === "seed" && window.FocusSeed) continue;
-      for (const src of LIB_URLS[n]) await loadScript(src);
+      for (const src of LIB_URLS[n] || []) await loadScript(src);
     }
   }
   App.ensureLibs = ensureLibs;
@@ -341,16 +339,6 @@
     App._suppressBackupReminder = !returningUser;
     if (Focus.Store.settings.appOpenedBefore !== true) {
       try { await Focus.Store.setSetting("appOpenedBefore", true); } catch (e) { /* best effort */ }
-    }
-
-    let seeded = null;
-    try {
-      seeded = await Focus.Store.seedIfNeeded();
-    } catch (e) {
-      console.warn("[Focus] seed import skipped:", e);
-    }
-    if (seeded && seeded.added) {
-      Focus.UI.toast(t("shell.boot.importedSeed"), "success", 5000);
     }
 
     initTheme();
@@ -976,7 +964,7 @@
         }
         case "pick-emoji": {
           const picker = target.dataset.picker;
-          const emoji = (target.dataset.emoji || "💪").trim().slice(0, 12) || "💪";
+          const emoji = Focus.Store.sanitizeTypeEmoji(target.dataset.emoji || "💪") || "💪";
           const hidden = document.getElementById(picker + "CustomEmoji");
           if (hidden) hidden.value = emoji;
           const current = document.getElementById(picker + "EmojiValue");
@@ -1026,7 +1014,7 @@
           const customTypes = [...(stg.customTypes || []).filter((x) => x !== name), name];
           const removedTypes = (stg.removedTypes || []).filter((x) => x !== name);
           const emojiSel = document.getElementById(picker + "CustomEmoji");
-          const emoji = (emojiSel && emojiSel.value ? emojiSel.value : "💪").trim().slice(0, 12) || "💪";
+          const emoji = Focus.Store.sanitizeTypeEmoji(emojiSel && emojiSel.value ? emojiSel.value : "💪") || "💪";
           const meta = Object.assign({}, stg.customTypeMeta || {});
           meta[name] = { emoji };
           Focus.Store.setSettings({ customTypes, removedTypes, customTypeMeta: meta });
@@ -1717,9 +1705,6 @@
           });
           break;
         }
-        case "restore-seed":
-          restoreSeed();
-          break;
         case "reset-all":
           Focus.UI.showDeleteAllModal(({ deleteMyWorkouts, deleteProfile }) => {
             if (deleteProfile) {
@@ -1863,24 +1848,6 @@
         e.preventDefault();
         openDayISO(cell.dataset.day);
       }
-    });
-  }
-
-  function restoreSeed() {
-    ensureLibs(["seed"]).then(() => {
-      const seed = window.FocusSeed;
-      if (!seed) { Focus.UI.toast(t("shell.seed.unavailable"), "warn"); return; }
-      Focus.UI.confirmDialog({
-        title: t("shell.seed.restoreTitle"),
-        message: t("shell.seed.restoreMessage"),
-        confirmLabel: t("shell.seed.restoreConfirm"),
-        danger: false,
-        onConfirm: () => Focus.Store.importRecords(seed.workouts, seed.measurements).then((res) => {
-          Focus.UI.toast(t("shell.seed.restored", { added: res.added, skipped: res.skipped }), "success", 4500);
-        })
-      });
-    }).catch(() => {
-      Focus.UI.toast(t("shell.seed.loadFailed"), "error", 5000);
     });
   }
 

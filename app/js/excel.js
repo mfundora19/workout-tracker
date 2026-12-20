@@ -515,6 +515,23 @@
    *   errors: [string], meta: {schemaVersion, app, exportDate} }
    * `source` tells the UI which path was used so it can explain the behavior.
    */
+  const MAX_SHEET_ROWS = 50000;
+  const MAX_SHEET_COLS = 100;
+  function checkSheetBounds(wb) {
+    for (const name of wb.SheetNames) {
+      const ws = wb.Sheets[name];
+      if (!ws || !ws["!ref"]) continue;
+      let range = null;
+      try { range = XLSX.utils.decode_range(ws["!ref"]); } catch (e) { continue; }
+      if (!range || !range.s || !range.e) continue;
+      const rows = range.e.r - range.s.r + 1;
+      const cols = range.e.c - range.s.c + 1;
+      if (rows > MAX_SHEET_ROWS || cols > MAX_SHEET_COLS) {
+        throw new Error(t("error.sheetTooLarge"));
+      }
+    }
+  }
+
   function parseWorkbook(data) {
     let wb;
     try {
@@ -525,6 +542,7 @@
     if (!wb || !wb.SheetNames || !wb.SheetNames.length) {
       throw new Error(t("error.notWorkbook"));
     }
+    checkSheetBounds(wb);
 
     // Priority 1: the _AppData sheet is authoritative when present and valid.
     const appDataName = wb.SheetNames.find((n) => String(n).toLowerCase() === "_appdata");

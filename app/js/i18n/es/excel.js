@@ -80,6 +80,7 @@
     "excel.error.appDataWorkoutDup": "Fila {row} de Entrenamientos en _AppData: ID duplicado «{id}»; se omitió.",
     "excel.error.appDataMeasurementRow": "Fila {row} de Mediciones en _AppData: registro no válido; se omitió.",
     "excel.error.appDataMeasurementDup": "Fila {row} de Mediciones en _AppData: ID duplicado «{id}»; se omitió.",
+    "excel.error.sheetTooLarge": "Este libro tiene una hoja demasiado grande para importar (límite: 50.000 filas y 100 columnas).",
     "excel.error.schemaVersion": "Este libro usa la versión de esquema «{found}» (esta app espera «{expected}»). Se intentó importar de todos modos; conserva una copia de seguridad."
   });
 })(window.Focus.I18n);

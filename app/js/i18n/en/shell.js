@@ -6,7 +6,6 @@
     "shell.boot.noticeBody": "An older Focus tab may still hold the database. Close every other Focus tab or window, then reload this page. If this is the only Focus tab, just reload. Your data stays safe.",
     "shell.boot.reload": "Reload",
     "shell.boot.storageUnavailable": "Storage unavailable: {error}",
-    "shell.boot.importedSeed": "📊 Imported your historical data from Workout Calendar.xlsx",
 
     "shell.common.delete": "Delete",
     "shell.common.cancel": "Cancel",
@@ -152,13 +151,6 @@
     "shell.deleteMw.message": "Every exercise, workout group and weekly plan in My Workouts will be permanently deleted in this browser. Logged workouts, measurements, rests and settings stay untouched. Prebuilt starter content will not return.",
     "shell.deleteMw.confirm": "Delete configuration",
     "shell.deleteMw.deleted": "My Workouts configuration deleted. My Workouts is now empty.",
-
-    "shell.seed.unavailable": "No built-in data available",
-    "shell.seed.restoreTitle": "Restore built-in historical data?",
-    "shell.seed.restoreMessage": "This re-imports the workouts and measurements extracted from your Workout Calendar.xlsx. Existing identical records are skipped — nothing is duplicated or deleted.",
-    "shell.seed.restoreConfirm": "Restore data",
-    "shell.seed.restored": "Restored: {added} new ({skipped} duplicates skipped)",
-    "shell.seed.loadFailed": "Could not load the built-in data file.",
 
     "shell.rich.toolbarAria": "Text formatting",
     "shell.rich.boldTitle": "Bold (Ctrl+B)",

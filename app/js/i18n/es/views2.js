@@ -192,9 +192,6 @@
 
     "views2.data.advanced.title": "Avanzado",
     "views2.data.advanced.desc": "Herramientas que la mayoría de la gente no necesitará.",
-    "views2.data.advanced.restoreSeed": "Restaurar datos históricos integrados",
-    "views2.data.advanced.restoreSeedDesc": "Vuelve a importar los registros incluidos con la app. Los registros idénticos se omiten.",
-    "views2.data.advanced.restore": "Restaurar",
     "views2.data.advanced.deleteAll": "Eliminar todos los datos locales",
     "views2.data.advanced.deleteAllDesc": "Borra los entrenamientos, mediciones, descansos y ajustes registrados. Mis entrenamientos se conserva a menos que también elijas eliminarlo. Exporta una copia primero.",
     "views2.data.advanced.deleteAllBtn": "Eliminar todo",
@@ -291,6 +288,11 @@
     "views2.data.toast.excelReader": "No se pudo cargar el lector de Excel.",
     "views2.data.toast.invalidBackup": "Este archivo no es una copia de Focus válida.",
     "views2.data.toast.invalidJson": "JSON no válido: {error}",
+    "views2.data.toast.invalidJsonGeneric": "Este archivo no es JSON válido.",
+    "views2.data.toast.importUnsupported": "Tipo de archivo no compatible. Elige una copia JSON de Focus (.json) o un libro de Excel (.xlsx o .xls).",
+    "views2.data.toast.importEmpty": "Este archivo está vacío.",
+    "views2.data.toast.importTooLarge": "Este archivo es demasiado grande para importar. El tamaño máximo es {max} MB.",
+    "views2.data.toast.tooManyRecords": "Este archivo tiene más de {max} registros. Divídelo en archivos más pequeños e impórtalos por separado.",
     "views2.data.toast.importFailed": "Error al importar: {error}",
     "views2.data.err.loadWrapper": "No se pudo cargar {src}",
 

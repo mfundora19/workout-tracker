@@ -45,7 +45,7 @@
    * Export buttons only exist in this view, so the load starts before the
    * user can click them. */
   var DATA_WRAPPER_URLS = [
-    "app/js/excel.js?v=1",
+    "app/js/excel.js?v=2",
     "app/js/pdf/pdf-options.js?v=1",
     "app/js/pdf/pdf-theme.js?v=3",
     "app/js/pdf/pdf-loader.js?v=3",
@@ -75,6 +75,56 @@
     }, Promise.resolve(true)).catch(function (e) { dataWrappersLoading = null; throw e; });
     return dataWrappersLoading;
   }
+
+  /* Import guardrails (centralized): files are validated before any read or
+   * parse. A Focus JSON backup for the largest supported record set stays
+   * well below 10 MB, and Excel workbooks get the same cap plus sheet bounds
+   * in excel.js (50,000 rows / 100 columns). The record cap keeps preview,
+   * planning and IndexedDB writes bounded without blocking normal backups. */
+  var IMPORT_LIMITS = {
+    jsonMaxBytes: 10 * 1024 * 1024,
+    excelMaxBytes: 10 * 1024 * 1024,
+    maxRecords: 20000,
+    maxMb: 10
+  };
+  var JSON_MIMES = ["application/json", "text/json", "text/plain", "application/octet-stream", ""];
+  var EXCEL_MIMES = [
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.ms-excel",
+    "application/octet-stream",
+    ""
+  ];
+  function fileExtension(name) {
+    var m = /\.([a-z0-9]+)$/i.exec(String(name || ""));
+    return m ? m[1].toLowerCase() : "";
+  }
+  /** Returns "" when the file is acceptable, else a message code. Checks
+   *  extension and advisory MIME type before reading any bytes. */
+  function validateImportFile(file, kind) {
+    if (!file) return "empty";
+    var ext = fileExtension(file.name);
+    var mime = String(file.type || "").toLowerCase();
+    if (kind === "json") {
+      if (ext !== "json" || JSON_MIMES.indexOf(mime) === -1) return "type";
+      if (!(file.size > 0)) return "empty";
+      if (file.size > IMPORT_LIMITS.jsonMaxBytes) return "tooLarge";
+    } else if (kind === "excel") {
+      if ((ext !== "xlsx" && ext !== "xls") || EXCEL_MIMES.indexOf(mime) === -1) return "type";
+      if (!(file.size > 0)) return "empty";
+      if (file.size > IMPORT_LIMITS.excelMaxBytes) return "tooLarge";
+    } else {
+      return "type";
+    }
+    return "";
+  }
+  function importValidationMessage(code) {
+    if (code === "type") return tr("views2.data.toast.importUnsupported");
+    if (code === "empty") return tr("views2.data.toast.importEmpty");
+    if (code === "tooLarge") return tr("views2.data.toast.importTooLarge", { max: IMPORT_LIMITS.maxMb });
+    return tr("views2.data.toast.importFailed", { error: "" });
+  }
+  function countRecords(list) { return Array.isArray(list) ? list.length : 0; }
+  function overRecordLimit(n) { return n > IMPORT_LIMITS.maxRecords; }
 
   /* =====================================================================
    * DATA
@@ -168,10 +218,6 @@
 
       <div class="card data-card advanced">
         <div class="data-card-head">${icon("eye")}<div><h2>${esc(tr("views2.data.advanced.title"))}</h2><p class="desc">${esc(tr("views2.data.advanced.desc"))}</p></div></div>
-        <div class="adv-row">
-          <div><b>${esc(tr("views2.data.advanced.restoreSeed"))}</b><p class="desc">${esc(tr("views2.data.advanced.restoreSeedDesc"))}</p></div>
-          <button class="btn btn-sm btn-ghost" data-action="restore-seed">${esc(tr("views2.data.advanced.restore"))}</button>
-        </div>
         <div class="adv-row danger">
           <div><b>${esc(tr("views2.data.advanced.deleteAll"))}</b><p class="desc">${esc(tr("views2.data.advanced.deleteAllDesc"))}</p></div>
           <button class="btn btn-sm btn-danger" data-action="reset-all">${ICONS.trash} ${esc(tr("views2.data.advanced.deleteAllBtn"))}</button>
@@ -182,44 +228,63 @@
         </div>
       </div>`;
 
-    wireDrop(document.getElementById("dropExcel"), document.getElementById("fileExcel"), (file) => {
-      file.arrayBuffer().then((buf) => {
-        ensureDataWrappers().then(() => Focus.App.ensureLibs(["xlsx"])).then(() => {
-          try {
-            const parsed = Focus.Excel.parseWorkbook(buf);
-            if (!parsed.workouts.length && !parsed.measurements.length) {
-              toast(parsed.errors.length ? tr("views2.data.toast.allRowsInvalid", { error: parsed.errors[0] }) : tr("views2.data.toast.noRows"), "error", 5500);
-              return;
-            }
-            showImportPreview(parsed.workouts, parsed.measurements, parsed.errors, parsed);
-          } catch (e) {
-            toast(e.message || tr("views2.data.toast.excelRead"), "error", 5000);
-          }
-        }).catch(() => {
-          toast(tr("views2.data.toast.excelReader"), "error", 5000);
-        });
-      });
-    });
-    wireDrop(document.getElementById("dropJson"), document.getElementById("fileJson"), (file) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const obj = JSON.parse(reader.result);
-          const kind = Focus.Store.detectJsonKind(obj);
-          if (kind === "myworkouts") {
-            showMyWorkoutsImportPreview(obj);
-            return;
-          }
-          if (kind !== "backup") {
-            toast(tr("views2.data.toast.invalidBackup"), "error", 5000);
-            return;
-          }
-          showImportPreview(obj.workouts, obj.measurements, [], { source: "json", meta: {}, backupData: obj });
-        } catch (e) {
-          toast(tr("views2.data.toast.invalidJson", { error: e.message }), "error", 5000);
+    wireDrop(document.getElementById("dropExcel"), document.getElementById("fileExcel"), async (file) => {
+      const bad = validateImportFile(file, "excel");
+      if (bad) { toast(importValidationMessage(bad), "error", 5500); return; }
+      let buf;
+      try { buf = await file.arrayBuffer(); }
+      catch (e) { toast(tr("views2.data.toast.excelRead"), "error", 5000); return; }
+      try {
+        await ensureDataWrappers();
+        await Focus.App.ensureLibs(["xlsx"]);
+      } catch (e) {
+        toast(tr("views2.data.toast.excelReader"), "error", 5000);
+        return;
+      }
+      try {
+        const parsed = Focus.Excel.parseWorkbook(buf);
+        if (overRecordLimit(parsed.workouts.length + parsed.measurements.length)) {
+          toast(tr("views2.data.toast.tooManyRecords", { max: fmtNum(IMPORT_LIMITS.maxRecords) }), "error", 5500);
+          return;
         }
-      };
-      reader.readAsText(file, "utf-8");
+        if (!parsed.workouts.length && !parsed.measurements.length) {
+          toast(parsed.errors.length ? tr("views2.data.toast.allRowsInvalid", { error: parsed.errors[0] }) : tr("views2.data.toast.noRows"), "error", 5500);
+          return;
+        }
+        showImportPreview(parsed.workouts, parsed.measurements, parsed.errors, parsed);
+      } catch (e) {
+        toast((e && e.message) || tr("views2.data.toast.excelRead"), "error", 5000);
+      }
+    });
+    wireDrop(document.getElementById("dropJson"), document.getElementById("fileJson"), async (file) => {
+      const bad = validateImportFile(file, "json");
+      if (bad) { toast(importValidationMessage(bad), "error", 5500); return; }
+      let text;
+      try { text = await file.text(); }
+      catch (e) { toast(tr("views2.data.toast.importFailed", { error: "" }), "error", 5000); return; }
+      let obj;
+      try { obj = JSON.parse(text); }
+      catch (e) { toast(tr("views2.data.toast.invalidJsonGeneric"), "error", 5000); return; }
+      const kind = Focus.Store.detectJsonKind(obj);
+      if (kind === "myworkouts") {
+        const mw = obj.myworkouts || {};
+        const total = countRecords(mw.exercises) + countRecords(mw.groups) + countRecords(mw.plans) + countRecords(mw.overrides);
+        if (overRecordLimit(total)) {
+          toast(tr("views2.data.toast.tooManyRecords", { max: fmtNum(IMPORT_LIMITS.maxRecords) }), "error", 5500);
+          return;
+        }
+        showMyWorkoutsImportPreview(obj);
+        return;
+      }
+      if (kind !== "backup") {
+        toast(tr("views2.data.toast.invalidBackup"), "error", 5000);
+        return;
+      }
+      if (overRecordLimit(countRecords(obj.workouts) + countRecords(obj.measurements) + countRecords(obj.rests))) {
+        toast(tr("views2.data.toast.tooManyRecords", { max: fmtNum(IMPORT_LIMITS.maxRecords) }), "error", 5500);
+        return;
+      }
+      showImportPreview(obj.workouts, obj.measurements, [], { source: "json", meta: {}, backupData: obj });
     });
   }
 
@@ -491,6 +556,7 @@
   /* ---------------- public ---------------- */
 
   Object.assign(Focus.UI, {
-    renderData, showImportPreview, showMyWorkoutsImportPreview, showPdfModal, showDeleteAllModal, wireDrop, ensureDataWrappers
+    renderData, showImportPreview, showMyWorkoutsImportPreview, showPdfModal, showDeleteAllModal, wireDrop, ensureDataWrappers,
+    validateImportFile, importValidationMessage, IMPORT_LIMITS
   });
 })(window.Focus);
