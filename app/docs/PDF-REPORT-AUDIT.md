@@ -72,7 +72,7 @@ reference for future maintenance.
 
 `app/tests/smoke-test.html` covered:
 - PDF blob creation and filename with/without comparison.
-- Full seed year page count and zero layout warnings.
+- Full synthetic year page count and zero layout warnings.
 - Empty year, no-measurements year, and single-workout scenario.
 - Stats calculations, measurement insights, comparison insights, and chart
   output.

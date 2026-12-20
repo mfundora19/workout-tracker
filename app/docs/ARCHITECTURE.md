@@ -15,7 +15,7 @@ no dependencies, offline-first. Private file rules live in `AGENTS.md`.
    `needsProfileSetup` (`"new"` or `"migration"`), init i18n with
    `setupLanguage` and show `Focus.UI.openProfileSetup()` before any view or
    tour, then stop (finish reloads the app) → restore and apply `Focus.I18n`
-   language (persist handler + `onChange` refresh hook) → `seedIfNeeded()` →
+   language (persist handler + `onChange` refresh hook) →
    `initProfilesUI/renderProfileSwitcher`, `initTheme/initNav/initYearControl/
    initQuickAdd/initGlobalDelegation` → `showView(lastView || dashboard)` →
    reminder timer → `Focus.Pwa.init()` (non-blocking SW registration; skipped
@@ -57,7 +57,7 @@ no dependencies, offline-first. Private file rules live in `AGENTS.md`.
 | `Pwa` | `app/js/pwa.js` (SW registration, update notice, optional storage protection) + root `sw.js` (app-shell cache) |
 | `I18n` | `app/js/i18n/i18n.js` (engine + `Intl` formatting + missing-key diagnostics), `app/js/i18n/catalog.js` (built-in content/display resolver), `app/js/i18n/{en,es}/*.js` dictionaries. See `app/docs/LOCALIZATION.md`. |
 
-Heavy vendor libs (`app/lib/xlsx*`, `app/vendor/pdfmake/0.3.16/*`, `seed-data.js`) load lazily via `Focus.App.ensureLibs()` / `Focus.PdfLoader` — never add them to `index.html`. PDF modules are lazy-loaded by `data.js` when the Data view opens; pdfmake itself loads only on export confirmation. Every lazy URL used offline must stay in `sw.js` `PRECACHE` with its exact `?v=`; bump `CACHE_VERSION` when any cached file changes.
+Heavy vendor libs (`app/lib/xlsx*`, `app/vendor/pdfmake/0.3.16/*`) load lazily via `Focus.App.ensureLibs()` / `Focus.PdfLoader` — never add them to `index.html`. PDF modules are lazy-loaded by `data.js` when the Data view opens; pdfmake itself loads only on export confirmation. Every lazy URL used offline must stay in `sw.js` `PRECACHE` with its exact `?v=`; bump `CACHE_VERSION` when any cached file changes.
 
 ## Data: in-memory write-through cache
 

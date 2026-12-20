@@ -157,7 +157,7 @@ When changing the app:
    The precache covers `index.html`, the manifest, icons, `app.css` and all
    its CSS imports, every blocking script in `index.html` (including the
    `app/js/i18n/` engine, catalog and every language dictionary), and the lazy
-   loaders used by `app.js` (`xlsx.full.min.js`, `seed-data.js`), `data.js`
+   loaders used by `app.js` (`xlsx.full.min.js`), `data.js`
    (`excel.js`, PDF modules), `pdf-loader.js` (`pdfmake.min.js`,
    `fonts_barlow.js`) and `onboarding.js` (`driver.js.iife.js`, `driver.css`).
    When adding a language, add its dictionary scripts to `index.html` and this
@@ -229,7 +229,7 @@ Run from the project root (Git Bash on Windows):
 
 - `quick-check.mjs`: JS syntax, `?v=` refs, manifest fields/icons, every
   `PRECACHE` file exists, and every required shell, head-asset and
-  lazy-loader URL (Excel, seed, PDF modules/runtime, onboarding Driver.js)
+  lazy-loader URL (Excel, PDF modules/runtime, onboarding Driver.js)
   is precached exactly.
 - `run-smoke.mjs`: existing logic/UI suite (must be `fail=0`), now including
   PWA registration guardrails, About offline status and Storage protection UI.
