@@ -636,14 +636,22 @@
     const measurements = [];
     const errors = [];
     let mode = null;          // "w" | "m" (changed only at section markers)
+    let headerPending = false; // the first non-blank row after a marker is the column header
     let rowNum = 0;
     const seenIds = new Set();
+    const isHeaderRow = (row, m) => {
+      const a = fold(row[0]);
+      const b = fold(row[1]);
+      if (a !== "id" || b !== "date") return false;
+      const c = fold(row[2]);
+      return m === "w" ? c === "workout type" : c === "measurement type";
+    };
 
     for (const row of aoa) {
       rowNum++;
       const first = row[0] == null ? "" : String(row[0]).trim();
-      if (first === "[Workouts]") { mode = "w"; continue; }
-      if (first === "[Measurements]") { mode = "m"; continue; }
+      if (first === "[Workouts]") { mode = "w"; headerPending = true; continue; }
+      if (first === "[Measurements]") { mode = "m"; headerPending = true; continue; }
       if (!mode) {
         if (first) meta[first] = row[1] == null ? "" : String(row[1]);
         continue;
@@ -652,6 +660,14 @@
       // stray blank row in an edited file can never silently drop the records
       // that follow it. Blocks only change at their section markers.
       if (!row.some((c) => c != null && c !== "")) continue;
+      // Focus exports a canonical column-header row right after each section
+      // marker. It is structure, not a user record, so it must not count as an
+      // invalid row. A malformed header or any other bad row still reports an
+      // error through the normal validation below.
+      if (headerPending) {
+        headerPending = false;
+        if (isHeaderRow(row, mode)) continue;
+      }
 
       if (mode === "w") {
         const w = Focus.Store.normalizeWorkoutRow({

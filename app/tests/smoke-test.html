@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=109">
+<link rel="stylesheet" href="../css/app.css?v=110">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -42,7 +42,7 @@
 <script src="../js/myWorkouts/dateUtils.js?v=2"></script>
   <script src="../js/myWorkouts/validation.js?v=6"></script>
   <script src="../js/myWorkouts/models.js?v=6"></script>
-  <script src="../js/store.js?v=41"></script>
+  <script src="../js/store.js?v=42"></script>
   <script src="../js/avatars.js?v=1"></script>
   <script src="../js/profiles.js?v=3"></script>
   <script src="../js/myWorkouts/service.js?v=7"></script>
@@ -52,7 +52,7 @@
 <script src="../js/progressEngine.js?v=9"></script>
 <script src="../js/tdeeEngine.js?v=2"></script>
   <script src="../js/charts.js?v=28"></script>
-<script src="../js/excel.js"></script>
+<script src="../js/excel.js?v=1"></script>
 <script src="../js/pdf/pdf-options.js?v=1"></script>
 <script src="../js/pdf/pdf-theme.js?v=3"></script>
 <script src="../js/pdf/pdf-loader.js?v=3"></script>
@@ -71,7 +71,7 @@
   <script src="../js/ui/views/settings.js?v=12"></script>
   <script src="../js/ui/views/profiles.js?v=4"></script>
 <script src="../js/ui/views/progress.js?v=7"></script>
-  <script src="../js/ui/views/data.js?v=14"></script>
+  <script src="../js/ui/views/data.js?v=15"></script>
   <script src="../js/ui/views/analytics.js?v=6"></script>
   <script src="../js/ui/views/myworkouts.js?v=55"></script>
 <script src="../js/ui.js?v=45"></script>
@@ -645,7 +645,22 @@ async function initStore() {
     const parsedN = Focus.Excel.parseWorkbook(bufN);
     ok("parse detects appdata source", parsedN.source === "appdata", parsedN.source);
     ok("appdata parse: 92 workouts + 58 measurements", parsedN.workouts.length === 92 && parsedN.measurements.length === 58, parsedN.workouts.length + "/" + parsedN.measurements.length);
+    ok("appdata parse: exported workbook has no false invalid-row errors", parsedN.errors.length === 0, JSON.stringify(parsedN.errors));
     ok("appdata meta reports schema 1.0", parsedN.meta && parsedN.meta.schemaVersion === "1.0", JSON.stringify(parsedN.meta));
+    // A genuinely malformed record row must still be reported (structural header rows are skipped).
+    const badAppAoa = XLSX.utils.sheet_to_json(wbN.Sheets["_AppData"], { header: 1, defval: null, raw: true });
+    const badInsertAt = badAppAoa.findIndex((r) => r && r[0] === "[Measurements]");
+    badAppAoa.splice(badInsertAt, 0, ["bad-row-id", "not-a-date", "Chest", 20, 100, "invalid row"]);
+    const badAppWb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(badAppWb, XLSX.utils.aoa_to_sheet(badAppAoa), "_AppData");
+    const badAppParsed = Focus.Excel.parseWorkbook(XLSX.write(badAppWb, { type: "array", bookType: "xlsx" }));
+    ok("appdata parse: a genuine malformed row is still reported while valid rows import", badAppParsed.source === "appdata" && badAppParsed.workouts.length === 92 && badAppParsed.errors.length === 1 && /row/i.test(badAppParsed.errors[0]), JSON.stringify({ source: badAppParsed.source, errors: badAppParsed.errors, w: badAppParsed.workouts.length }));
+    // Empty structural _AppData (markers + headers only) produces no invalid-row warnings.
+    const emptyAppAoa = [["INTERNAL APPLICATION DATA — DO NOT EDIT"], [], ["Schema Version", "1.0"], ["Application", "Focus"], ["Export Date", new Date().toISOString()], [], ["[Workouts]"], ["ID", "Date", "Workout Type", "Duration (min)", "Calories", "Notes", "Created At", "Updated At"], [], ["[Measurements]"], ["ID", "Date", "Measurement Type", "Value", "Unit", "Notes", "Created At", "Updated At"]];
+    const emptyAppWb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(emptyAppWb, XLSX.utils.aoa_to_sheet(emptyAppAoa), "_AppData");
+    const emptyAppParsed = Focus.Excel.parseWorkbook(XLSX.write(emptyAppWb, { type: "array", bookType: "xlsx" }));
+    ok("appdata parse: empty structural workbook yields zero rows and zero errors", emptyAppParsed.workouts.length === 0 && emptyAppParsed.measurements.length === 0 && emptyAppParsed.errors.length === 0, JSON.stringify({ errors: emptyAppParsed.errors, source: emptyAppParsed.source }));
 
     const deepEq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const wFields = (w) => ({ id: w.id, date: w.date, type: w.type, duration: w.duration, calories: w.calories, notes: w.notes, createdAt: w.createdAt, updatedAt: w.updatedAt });
@@ -4756,6 +4771,40 @@ async function initStore() {
     await P.switchProfile(profB.id);
     ok("profile isolation: Beta's imported record is intact after Alpha's import", Focus.Store.workouts.some((w) => w.id === bOnlyId && w.notes === "imported legacy" && w.profileId === profB.id));
     await P.switchProfile(profA.id);
+
+    // --- Import identity: same-day records sharing partial keys never overwrite ---
+    await P.switchProfile(profB.id);
+    const srcW1 = await Focus.Store.addWorkout({ date: "2024-01-15", type: "Chest", duration: 30, calories: 200, notes: "collision A" });
+    const srcW2 = await Focus.Store.addWorkout({ date: "2024-01-15", type: "Chest", duration: 30, calories: 250, notes: "collision B" });
+    const srcM1 = await Focus.Store.addMeasurement({ date: "2024-01-15", type: "Weight", value: 80, unit: "kg", notes: "collision M1" });
+    const srcM2 = await Focus.Store.addMeasurement({ date: "2024-01-15", type: "Weight", value: 80.5, unit: "kg", notes: "collision M2" });
+    const srcRowsW = [srcW1, srcW2].map((w) => Object.assign({}, w));
+    const srcRowsM = [srcM1, srcM2].map((m) => Object.assign({}, m));
+    await P.switchProfile(profA.id);
+    const collisionPlan = Focus.Store.planImport(srcRowsW, srcRowsM);
+    ok("import identity: duplicate same-day backup rows plan as separate adds", collisionPlan.workouts.added.length === 2 && collisionPlan.workouts.updated.length === 0 && collisionPlan.measurements.added.length === 2 && collisionPlan.measurements.updated.length === 0 && collisionPlan.totals.added === 4 && collisionPlan.totals.updated === 0, JSON.stringify(collisionPlan.totals));
+    const collisionRes = await Focus.Store.importBackup({ app: "focus", kind: "backup", version: 2, workouts: srcRowsW, measurements: srcRowsM, rests: [], settings: {} });
+    const alphaW = Focus.Store.workouts.filter((w) => w.date === "2024-01-15");
+    const alphaM = Focus.Store.measurements.filter((m) => m.date === "2024-01-15");
+    ok("import identity: both same-day workouts and measurements land in the target profile", collisionRes.added === 4 && collisionRes.updated === 0 && alphaW.length === 2 && alphaM.length === 2 && alphaW.map((w) => w.notes).sort().join(",") === "collision A,collision B" && alphaM.map((m) => m.notes).sort().join(",") === "collision M1,collision M2" && alphaW.every((w) => w.profileId === profA.id) && alphaM.every((m) => m.profileId === profA.id), JSON.stringify({ res: { added: collisionRes.added, updated: collisionRes.updated }, w: alphaW.map((w) => w.notes), m: alphaM.map((m) => m.notes) }));
+    ok("import identity: ids belonging to another profile get fresh target ids", alphaW.every((w) => w.id !== srcW1.id && w.id !== srcW2.id && w.id !== srcRowsW[0].id && w.id !== srcRowsW[1].id) && alphaM.every((m) => m.id !== srcM1.id && m.id !== srcM2.id), JSON.stringify({ target: [alphaW.map((w) => w.id), alphaM.map((m) => m.id)], source: [srcW1.id, srcW2.id, srcM1.id, srcM2.id] }));
+    const collisionPlanAgain = Focus.Store.planImport(srcRowsW, srcRowsM);
+    ok("import identity: re-importing the same backup rows is a clean skip", collisionPlanAgain.totals.added === 0 && collisionPlanAgain.totals.updated === 0 && collisionPlanAgain.totals.skipped === 4, JSON.stringify(collisionPlanAgain.totals));
+    const existingDestW = Focus.Store.workouts.find((w) => w.profileId === profA.id && w.id && w.duration != null && w.date !== "2024-01-15");
+    const existingDestM = Focus.Store.measurements.find((m) => m.profileId === profA.id && m.id && m.date !== "2024-01-15");
+    const ambWPlan = existingDestW ? Focus.Store.planImport([{ date: existingDestW.date, type: existingDestW.type, duration: existingDestW.duration, calories: 123456, notes: "amb W1" }, { date: existingDestW.date, type: existingDestW.type, duration: existingDestW.duration, calories: 234567, notes: "amb W2" }], []) : null;
+    const ambMPlan = existingDestM ? Focus.Store.planImport([], [{ date: existingDestM.date, type: existingDestM.type, unit: existingDestM.unit, value: 901.5, notes: "amb M1" }, { date: existingDestM.date, type: existingDestM.type, unit: existingDestM.unit, value: 902.5, notes: "amb M2" }]) : null;
+    ok("import identity: ambiguous same-partial batch leaves destination records untouched and adds both rows", !!existingDestW && !!existingDestM && ambWPlan.workouts.added.length === 2 && ambWPlan.workouts.updated.length === 0 && ambMPlan.measurements.added.length === 2 && ambMPlan.measurements.updated.length === 0, JSON.stringify({ w: ambWPlan && ambWPlan.totals, m: ambMPlan && ambMPlan.totals }));
+    await P.switchProfile(profB.id);
+    const betaStillW = Focus.Store.workouts.filter((w) => [srcW1.id, srcW2.id].indexOf(w.id) >= 0);
+    const betaStillM = Focus.Store.measurements.filter((m) => [srcM1.id, srcM2.id].indexOf(m.id) >= 0);
+    ok("import identity: source profile records keep ids, values and ownership after target import", betaStillW.length === 2 && betaStillM.length === 2 && betaStillW.find((w) => w.id === srcW1.id).calories === 200 && betaStillW.find((w) => w.id === srcW2.id).calories === 250 && betaStillM.find((m) => m.id === srcM1.id).value === 80 && betaStillM.find((m) => m.id === srcM2.id).value === 80.5 && betaStillW.every((w) => w.profileId === profB.id) && betaStillM.every((m) => m.profileId === profB.id), JSON.stringify({ w: betaStillW.map((w) => ({ id: w.id, cal: w.calories })), m: betaStillM.map((m) => ({ id: m.id, v: m.value })) }));
+    for (const w of [srcW1, srcW2]) await Focus.Store.deleteWorkout(w.id);
+    for (const m of [srcM1, srcM2]) await Focus.Store.deleteMeasurement(m.id);
+    await P.switchProfile(profA.id);
+    for (const w of collisionRes.workouts) await Focus.Store.deleteWorkout(w.id);
+    for (const m of collisionRes.measurements) await Focus.Store.deleteMeasurement(m.id);
+    ok("import identity: cleanup removes only the disposable collision records", !Focus.Store.workouts.some((w) => w.date === "2024-01-15") && !Focus.Store.measurements.some((m) => m.date === "2024-01-15"), JSON.stringify({ w: Focus.Store.workouts.filter((w) => w.date === "2024-01-15").length, m: Focus.Store.measurements.filter((m) => m.date === "2024-01-15").length }));
 
     // --- Profile limit (UI and business logic) ---
     const c3 = await P.createProfile({ name: "Gamma", avatar: "avatar-03-running" });

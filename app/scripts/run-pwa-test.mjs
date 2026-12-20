@@ -666,6 +666,156 @@ try {
   await sleep(120);
   check("mobile + reduced motion: expanded tour popover/buttons/Skip fit 390px viewport without overlap or horizontal scroll", mobileTour.reduced === true && mobileTour.innerWidth === 390 && mobileTour.popoverInside && mobileTour.skipInside && mobileTour.nextInside && mobileTour.prevInside && mobileTour.buttonsOverlap === false && mobileTour.noHorizontalScroll && mobileTour.skipVisible && mobileTour.skipText === "Skip tour" && mobileTour.title === "Welcome to Focus" && mobileTour.afterSkip.active === false && mobileTour.afterSkip.popover === false && mobileTour.afterSkip.view === "settings" && mobileTour.afterSkip.tab === "preferences" && mobileTour.afterSkip.focusReplay === true, JSON.stringify(mobileTour));
 
+  /* Compact sidebar navigation: accessible names, hover/focus tooltips,
+   * responsive layout and theme contrast across supported widths. */
+  const navExpected = { dashboard: "Dashboard", progress: "Body Progress", calendar: "Calendar", analytics: "Analytics", myworkouts: "My Workouts", tools: "Tools", data: "Data", settings: "Settings" };
+  const navViewports = [];
+  await cdp.send("Accessibility.enable").catch(() => {});
+  for (const width of [1440, 1280, 1024, 1023, 768, 480, 375]) {
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 820, deviceScaleFactor: 1, mobile: false });
+    await sleep(140);
+    const info = await evalJS(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const items = Array.from(document.querySelectorAll('.nav-item'));
+      const compact = matchMedia('(max-width: 1024px)').matches;
+      const labels = items.map((b) => {
+        const s = b.querySelector('span');
+        const ir = b.querySelector('svg').getBoundingClientRect();
+        const br = b.getBoundingClientRect();
+        return { view: b.dataset.view, aria: (b.getAttribute('aria-label') || '').trim(), text: s ? s.textContent.trim() : '', spanDisplay: s ? getComputedStyle(s).display : '', iconVisible: ir.width > 0 && ir.height > 0, visible: br.width > 0 && br.height > 0 };
+      });
+      const tips = [];
+      for (const b of items) {
+        b.focus();
+        await sleep(60);
+        const tip = document.getElementById('navTooltip');
+        const r = tip ? tip.getBoundingClientRect() : null;
+        tips.push({ view: b.dataset.view, hidden: tip ? tip.hidden : null, text: tip ? tip.textContent.trim() : '', position: tip ? getComputedStyle(tip).position : '', inside: !!(r && r.width > 0 && r.height > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5) });
+        b.blur();
+        await sleep(10);
+      }
+      const tipAfter = document.getElementById('navTooltip');
+      const navRect = document.querySelector('.nav').getBoundingClientRect();
+      const sidebarRect = document.getElementById('sidebar').getBoundingClientRect();
+      return { innerWidth: innerWidth, compact: compact, items: items.length, labels: labels, tips: tips, tipHiddenAfterBlur: !!(tipAfter && tipAfter.hidden), outside: document.documentElement.scrollWidth <= innerWidth + 1, navVisible: navRect.width > 0 && navRect.height > 0, sidebarWidth: Math.round(sidebarRect.width) };
+    })()`);
+    let axNames = [];
+    try {
+      const ax = await cdp.send("Accessibility.getFullAXTree");
+      axNames = (ax.nodes || []).filter((n) => n.role && n.role.value === "button" && !n.ignored && n.name && n.name.value).map((n) => String(n.name.value).trim());
+    } catch (e) { axNames = []; }
+    navViewports.push(Object.assign({ width }, info, { axNames }));
+  }
+  const navLayoutBad = navViewports.filter((v) => {
+    const compact = v.width <= 1024;
+    return v.innerWidth !== v.width || v.compact !== compact || v.items !== 8 || !v.navVisible || v.sidebarWidth <= 0 || !v.outside ||
+      v.labels.length !== 8 || v.labels.some((l) => l.aria !== navExpected[l.view] || l.text !== navExpected[l.view] || !l.iconVisible || !l.visible || (compact ? l.spanDisplay !== "none" : l.spanDisplay === "none"));
+  });
+  check("compact nav: sidebar layout and accessible names work at 1440/1280/1024/1023/768/480/375", navLayoutBad.length === 0, JSON.stringify(navLayoutBad.slice(0, 2)));
+  const navTipBad = navViewports.filter((v) => v.width <= 1024 && v.tips.some((tip) => tip.hidden !== false || tip.text !== navExpected[tip.view] || tip.position !== "fixed" || !tip.inside));
+  check("compact nav: keyboard focus shows the localized tooltip inside the viewport at every compact width", navTipBad.length === 0 && navViewports.every((v) => v.tipHiddenAfterBlur), JSON.stringify(navTipBad.slice(0, 2)));
+  const navAxBad = navViewports.filter((v) => Object.keys(navExpected).some((view) => !v.axNames.includes(navExpected[view])));
+  check("compact nav: browser accessibility tree exposes all eight navigation button names", navAxBad.length === 0, JSON.stringify(navAxBad.map((v) => ({ width: v.width, names: v.axNames.filter((n) => Object.values(navExpected).includes(n)) })).slice(0, 2)));
+
+  const navHover = [];
+  for (const width of [1024, 375]) {
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 820, deviceScaleFactor: 1, mobile: false });
+    await sleep(130);
+    await evalJS(`(() => { const b = document.querySelector('.nav-item[data-view="dashboard"]'); b.scrollIntoView({ block: 'nearest', inline: 'center' }); return true; })()`);
+    await sleep(160);
+    const pt = await evalJS(`(() => { const b = document.querySelector('.nav-item[data-view="dashboard"]'); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: pt.x, y: pt.y });
+    await sleep(110);
+    const hovered = await evalJS(`(() => { const t = document.getElementById('navTooltip'); const r = t.getBoundingClientRect(); return { hidden: t.hidden, text: t.textContent.trim(), inside: r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 }; })()`);
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: Math.min(width - 4, 300), y: 780 });
+    await sleep(80);
+    const hiddenAfterLeave = await evalJS("document.getElementById('navTooltip').hidden");
+    navHover.push({ width, hovered, hiddenAfterLeave });
+  }
+  check("compact nav: pointer hover shows the tooltip and leaving hides it", navHover.every((r) => !r.hovered.hidden && r.hovered.text === "Dashboard" && r.hovered.inside && r.hiddenAfterLeave), JSON.stringify(navHover));
+
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 820, deviceScaleFactor: 1, mobile: false });
+  await sleep(130);
+  const navTheme = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const root = document.documentElement;
+    const prevTheme = root.getAttribute('data-theme');
+    const prevCtheme = root.getAttribute('data-ctheme');
+    const btn = document.querySelector('.nav-item[data-view="dashboard"]');
+    const tip = document.getElementById('navTooltip');
+    const rows = [];
+    btn.focus();
+    await sleep(40);
+    for (const ctheme of ['ember', 'focus-classic', 'monokai', 'pulse', 'forest', 'cyan']) {
+      for (const mode of ['dark', 'light']) {
+        root.setAttribute('data-ctheme', ctheme);
+        root.setAttribute('data-theme', mode);
+        await sleep(15);
+        const cs = getComputedStyle(tip);
+        const r = tip.getBoundingClientRect();
+        rows.push({ ctheme: ctheme, mode: mode, fg: cs.color, bg: cs.backgroundColor, inside: !tip.hidden && r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 });
+      }
+    }
+    if (prevTheme == null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', prevTheme);
+    if (prevCtheme == null) root.removeAttribute('data-ctheme'); else root.setAttribute('data-ctheme', prevCtheme);
+    btn.blur();
+    return { rows: rows };
+  })()`);
+  const parseRgb = (s) => {
+    const m = /rgba?\(([^)]+)\)/i.exec(String(s || ""));
+    if (!m) return null;
+    const p = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number);
+    return p.length >= 3 && p.slice(0, 3).every((n) => !Number.isNaN(n)) ? { r: p[0], g: p[1], b: p[2] } : null;
+  };
+  const relLum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+  const navThemeRows = (navTheme.rows || []).map((r) => {
+    const fg = parseRgb(r.fg), bg = parseRgb(r.bg);
+    const l1 = fg ? relLum(fg) : NaN, l2 = bg ? relLum(bg) : NaN;
+    return { ctheme: r.ctheme, mode: r.mode, contrast: Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2)), inside: r.inside, fg: r.fg, bg: r.bg };
+  });
+  const navThemeBad = navThemeRows.filter((r) => !r.inside || !Number.isFinite(r.contrast) || r.contrast < 4.5);
+  check("compact nav: tooltip keeps readable contrast in all 6 themes x dark/light and stays inside viewport", navThemeRows.length === 12 && navThemeBad.length === 0, JSON.stringify({ bad: navThemeBad, rows: navThemeRows }));
+
+  const navEs = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const esExpected = { dashboard: 'Panel', progress: 'Progreso corporal', calendar: 'Calendario', analytics: 'Analítica', myworkouts: 'Mis entrenamientos', tools: 'Herramientas', data: 'Datos', settings: 'Ajustes' };
+    await Focus.App.setLanguage('es');
+    await sleep(200);
+    const items = Array.from(document.querySelectorAll('.nav-item'));
+    const labels = items.map((b) => ({ view: b.dataset.view, aria: (b.getAttribute('aria-label') || '').trim(), text: document.querySelector('.nav-item[data-view="' + b.dataset.view + '"] span').textContent.trim() }));
+    const tips = [];
+    for (const b of items) {
+      b.focus();
+      await sleep(60);
+      const t = document.getElementById('navTooltip');
+      const r = t.getBoundingClientRect();
+      tips.push({ view: b.dataset.view, hidden: t.hidden, text: t.textContent.trim(), inside: r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 });
+      b.blur();
+      await sleep(8);
+    }
+    return { lang: Focus.I18n.getLanguage(), stored: Focus.Store.settings.language, labels: labels, tips: tips, expected: esExpected, missing: Focus.I18n.getMissingKeys().es || [] };
+  })()`);
+  const navEsBad = navEs.labels.filter((l) => l.aria !== navEs.expected[l.view] || l.text !== navEs.expected[l.view]);
+  const navEsTipBad = navEs.tips.filter((t) => t.hidden || t.text !== navEs.expected[t.view] || !t.inside);
+  check("compact nav: Spanish accessible names and focus tooltips are localized with no missing keys", navEs.lang === "es" && navEs.stored === "es" && navEs.missing.length === 0 && navEsBad.length === 0 && navEsTipBad.length === 0, JSON.stringify({ bad: navEsBad, tips: navEsTipBad.slice(0, 2), missing: navEs.missing }));
+
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 375, height: 820, deviceScaleFactor: 1, mobile: false });
+  await sleep(130);
+  const navEsPhone = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const checkTip = async (view) => { const b = document.querySelector('.nav-item[data-view="' + view + '"]'); b.focus(); await sleep(70); const t = document.getElementById('navTooltip'); const r = t.getBoundingClientRect(); const out = { hidden: t.hidden, text: t.textContent.trim(), inside: r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 }; b.blur(); await sleep(10); return out; };
+    const settingsTip = await checkTip('settings');
+    const dashboardTip = await checkTip('dashboard');
+    await Focus.App.setLanguage('en');
+    await sleep(200);
+    const en = Array.from(document.querySelectorAll('.nav-item')).map((b) => ({ view: b.dataset.view, aria: (b.getAttribute('aria-label') || '').trim() }));
+    return { settingsTip: settingsTip, dashboardTip: dashboardTip, lang: Focus.I18n.getLanguage(), stored: Focus.Store.settings.language, en: en, missing: Focus.I18n.getMissingKeys().en || [] };
+  })()`);
+  const navEnBad = navEsPhone.en.filter((l) => l.aria !== navExpected[l.view]);
+  check("compact nav: Spanish tooltips stay inside a 375px phone viewport and English is restored", navEsPhone.settingsTip.hidden === false && navEsPhone.settingsTip.text === "Ajustes" && navEsPhone.settingsTip.inside && navEsPhone.dashboardTip.hidden === false && navEsPhone.dashboardTip.text === "Panel" && navEsPhone.dashboardTip.inside && navEsPhone.lang === "en" && navEsPhone.stored === "en" && navEsPhone.missing.length === 0 && navEnBad.length === 0, JSON.stringify({ settings: navEsPhone.settingsTip, dashboard: navEsPhone.dashboardTip, en: navEnBad, lang: navEsPhone.lang }));
+  await cdp.send("Emulation.clearDeviceMetricsOverride");
+  await sleep(130);
+
   // Restore the URL hash without entering Dashboard now, so the existing
   // offline reload check still exercises its once-per-day backup reminder.
   await evalJS("history.replaceState(null, '', '#/dashboard'), true");

@@ -513,10 +513,71 @@
 
   /* ---------------- navigation ---------------- */
 
+  /* Compact sidebar tooltips. At <=1024px the sidebar is icon-only, so each
+   * button keeps its localized accessible name and shows the same label as a
+   * fixed-position tooltip on hover and keyboard focus. */
+  let navTipEl = null;
+  let navTipBtn = null;
+  function compactNav() {
+    try { return window.matchMedia("(max-width: 1024px)").matches; } catch (e) { return false; }
+  }
+  function hideNavTip() {
+    navTipBtn = null;
+    if (navTipEl) navTipEl.hidden = true;
+  }
+  function showNavTip(btn) {
+    if (!btn || !compactNav()) { hideNavTip(); return; }
+    const span = btn.querySelector("span");
+    const label = (btn.getAttribute("aria-label") || "").trim() || (span ? span.textContent.trim() : "");
+    if (!label) { hideNavTip(); return; }
+    if (!navTipEl) navTipEl = document.getElementById("navTooltip");
+    if (!navTipEl) return;
+    navTipEl.textContent = label;
+    navTipEl.hidden = false;
+    navTipBtn = btn;
+    const br = btn.getBoundingClientRect();
+    const tr = navTipEl.getBoundingClientRect();
+    const gap = 10;
+    let left;
+    let top;
+    if (br.right + gap + tr.width <= window.innerWidth - 8) {
+      left = br.right + gap;
+      top = br.top + (br.height - tr.height) / 2;
+    } else {
+      left = br.left + (br.width - tr.width) / 2;
+      top = br.bottom + gap;
+      if (top + tr.height > window.innerHeight - 8) top = br.top - tr.height - gap;
+    }
+    left = Math.max(8, Math.min(left, window.innerWidth - tr.width - 8));
+    top = Math.max(8, Math.min(top, window.innerHeight - tr.height - 8));
+    navTipEl.style.left = left + "px";
+    navTipEl.style.top = top + "px";
+  }
+
   function initNav() {
     document.querySelectorAll(".nav-item").forEach((btn) => {
       btn.addEventListener("click", () => showView(btn.dataset.view));
+      btn.addEventListener("pointerenter", () => showNavTip(btn));
+      btn.addEventListener("pointerleave", () => { if (navTipBtn === btn) hideNavTip(); });
+      btn.addEventListener("focus", () => showNavTip(btn));
+      btn.addEventListener("blur", () => { if (navTipBtn === btn) hideNavTip(); });
+      btn.addEventListener("click", () => { if (navTipBtn === btn) hideNavTip(); });
     });
+    // Focusing a compact nav item can scroll the nav strip or the page. Keep
+    // the tooltip attached to a focused/hovered button; otherwise dismiss it.
+    const onNavScroll = () => {
+      if (!navTipBtn) return;
+      const btn = navTipBtn;
+      requestAnimationFrame(() => {
+        if (navTipBtn !== btn) return;
+        if (document.activeElement === btn || btn.matches(":hover")) showNavTip(btn);
+        else hideNavTip();
+      });
+    };
+    const nav = document.querySelector(".nav");
+    if (nav) nav.addEventListener("scroll", onNavScroll, { passive: true });
+    window.addEventListener("scroll", onNavScroll, { passive: true });
+    window.addEventListener("resize", hideNavTip, { passive: true });
     document.getElementById("quickAddBtn").addEventListener("click", () => Focus.UI.openWorkoutForm({ date: S().todayISO() }));
     const pbtn = document.getElementById("profileSwitcherBtn");
     if (pbtn) pbtn.addEventListener("click", () => {
