@@ -477,10 +477,10 @@ try {
       hasPdfmake: await has('./app/vendor/pdfmake/0.3.16/fonts_barlow.js'),
       hasXlsx: await has('./app/lib/xlsx.full.min.js'),
       hasDriver: await has('./app/vendor/driver.js/driver.js.iife.js'),
-      hasSeed: await has('./app/js/seed-data.js')
+      hasSeedData: await has('./app/js/seed-data.js')
     };
   })()`);
-  check("cache focus-app-shell holds the full app shell and lazy libraries", cacheInfo.keys.includes(CACHE_V1) && cacheInfo.count >= 72 && cacheInfo.hasIndex && cacheInfo.hasCss && cacheInfo.hasPdfmake && cacheInfo.hasXlsx && cacheInfo.hasDriver && cacheInfo.hasSeed, JSON.stringify(cacheInfo));
+  check("cache focus-app-shell holds the full app shell and lazy libraries", cacheInfo.keys.includes(CACHE_V1) && cacheInfo.count >= 72 && cacheInfo.hasIndex && cacheInfo.hasCss && cacheInfo.hasPdfmake && cacheInfo.hasXlsx && cacheInfo.hasDriver && !cacheInfo.hasSeedData, JSON.stringify(cacheInfo));
   const idbFresh = await inspectIdb();
   check("IndexedDB schema upgraded (focus-tracker v4 with profiles, appmeta and rests_p)", idbFresh.version === 4 && idbFresh.stores.join(",") === "appmeta,measurements,profiles,rests,rests_p,settings,workouts" && idbFresh.profiles === 1 && idbFresh.meta >= 2 && idbFresh.legacyRests === 0, JSON.stringify(idbFresh));
 
