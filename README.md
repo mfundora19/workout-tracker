@@ -215,8 +215,7 @@ Git; the repository ignores backup files in `app/data/` and root `data/`.
     │   ├── MY-WORKOUTS.md        ← How My Workouts work
     │   ├── ARCHITECTURE.md · EXPORT-GUIDELINES.md · LOCALIZATION.md · PWA-OFFLINE.md
     │   ├── RECOVERY-SYSTEM.md · TDEE-CALCULATOR.md · THEMES.md · ONBOARDING.md
-    │   ├── PDF-REPORT-AUDIT.md
-    │   └── planning/             ← saved proposals, not implemented
+    │   └── PDF-REPORT-AUDIT.md
     ├── icons/                    ← local app icons (192, 512, maskable, apple-touch, SVG)
     │   └── avatars/              ← 10 built-in profile avatar SVG illustrations (precached)
     ├── js/
