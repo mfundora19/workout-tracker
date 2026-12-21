@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=118">
+<link rel="stylesheet" href="../css/app.css?v=119">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -3776,6 +3776,34 @@ async function initStore() {
       ok("non-clickable calendar cells keep selectable text",
         selState(".heat .day:not([data-calinfo])") !== "none" && selState(".day-cell:not([data-day])") !== "none",
         JSON.stringify({ heat: selState(".heat .day:not([data-calinfo])"), day: selState(".day-cell:not([data-day])") }));
+      selProbe.remove();
+    }
+
+    // --- text selection policy: Data, Progress controls and My Workouts ---
+    {
+      const selProbe = document.createElement("div");
+      selProbe.innerHTML =
+        '<div class="import-drop" role="button">Import</div>' +
+        '<label class="pdf-opt-check"><input type="checkbox"><span>PDF log</span></label>' +
+        '<label class="danger-check"><input type="checkbox"><span>Delete</span></label>' +
+        '<label class="mw-check"><input type="checkbox"><span>Remember</span></label>' +
+        '<div class="mw-day-head" role="button">Monday</div>' +
+        '<div class="mw-day-group-head" role="button">Group</div>' +
+        '<div class="mw-gr-head" role="button">Group name</div>' +
+        '<div class="mw-ex-head" role="button">Exercise name</div>' +
+        '<label class="prog-horizon">View <select><option>3M</option></select></label>';
+      document.body.appendChild(selProbe);
+      const selState = (sel) => {
+        const el = selProbe.querySelector(sel);
+        return el ? getComputedStyle(el).userSelect : "missing";
+      };
+      const selTargets = [".import-drop", ".pdf-opt-check", ".danger-check", ".mw-check", ".mw-day-head", ".mw-day-group-head", ".mw-gr-head", ".mw-ex-head", ".prog-horizon"];
+      ok("clickable import, option labels, progress view and My Workouts headers are not selectable",
+        selTargets.every((sel) => selState(sel) === "none"),
+        JSON.stringify(selTargets.map((sel) => [sel, selState(sel)])));
+      ok("checkboxes and selects inside non-selectable labels remain usable",
+        [".pdf-opt-check input", ".danger-check input", ".mw-check input", ".prog-horizon select"].every((sel) => { const v = selState(sel); return v !== "none" && v !== "missing"; }),
+        JSON.stringify([".pdf-opt-check input", ".danger-check input", ".mw-check input", ".prog-horizon select"].map((sel) => [sel, selState(sel)])));
       selProbe.remove();
     }
     await Focus.Store.setSettings({ goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } });

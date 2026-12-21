@@ -98,6 +98,8 @@ html:not(.no-anim) .mw-plan-options[open] > .mw-plan-menu {
 .mw-day { padding: 12px 14px; min-width: 0; }
 .mw-day.is-today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 18px -7px var(--accent); }
 .mw-day-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; border-radius: var(--radius-sm); }
+/* Clickable expand/collapse headers and checkbox rows: dragging must not select labels. */
+.mw-day-head, .mw-day-group-head, .mw-gr-head, .mw-ex-head, .mw-check { -webkit-user-select: none; user-select: none; }
 .mw-day-head:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
 .mw-day-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; }
 .mw-day-mark { flex: none; width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-dim); font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; transition: background .18s ease, border-color .18s ease, color .18s ease; }

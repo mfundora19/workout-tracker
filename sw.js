@@ -22,7 +22,7 @@
 "use strict";
 
 const CACHE_PREFIX = "focus-app-";
-const CACHE_VERSION = "v47";
+const CACHE_VERSION = "v48";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 // Application shell precache list — keep in sync with index.html and lazy
@@ -49,7 +49,7 @@ const PRECACHE = [
   "./app/icons/avatars/avatar-09-shaker.svg",
   "./app/icons/avatars/avatar-10-weight-plate.svg",
 
-  "./app/css/app.css?v=118",
+  "./app/css/app.css?v=119",
   "./app/css/tokens.css?v=36",
   "./app/css/base.css?v=36",
   "./app/css/controls.css?v=36",
@@ -58,11 +58,11 @@ const PRECACHE = [
   "./app/css/lists.css?v=36",
   "./app/css/overlays.css?v=37",
   "./app/css/analytics.css?v=35",
-  "./app/css/data.css?v=38",
+  "./app/css/data.css?v=39",
   "./app/css/tools.css?v=38",
-  "./app/css/progress.css?v=35",
+  "./app/css/progress.css?v=36",
   "./app/css/settings.css?v=41",
-  "./app/css/myworkouts.css?v=54",
+  "./app/css/myworkouts.css?v=55",
   "./app/css/dashboard.css?v=36",
   "./app/css/responsive.css?v=35",
   "./app/css/milestones.css?v=1",
