@@ -7,8 +7,10 @@
  * Streak definition (documented in README):
  *   A "workout day" is a calendar day with at least one workout. Multiple
  *   workouts on the same day still count as ONE workout day.
- *   The current streak counts consecutive workout days ending today (or
- *   yesterday if today has no workout yet).
+ *   An "active day" is a calendar day with at least one workout OR a logged
+ *   Rest Day. Streaks count consecutive active days: a logged Rest Day counts
+ *   and never breaks a streak; only a day with neither record (missed) breaks
+ *   it. The current streak ends today, or yesterday if today has no record yet.
  * ========================================================================= */
 (function () {
   "use strict";
@@ -113,6 +115,26 @@
   function workoutDays(workouts) {
     const set = new Set(workouts.map((w) => w.date));
     return Array.from(set).sort();
+  }
+
+  /** Valid ISO dates from optional rest records ({date}), ISO strings or a Set. */
+  function restDaySet(rests) {
+    const set = new Set();
+    if (!rests) return set;
+    const add = (r) => {
+      const d = typeof r === "string" ? r : (r && r.date);
+      if (validISODate(d)) set.add(d);
+    };
+    if (typeof rests.forEach === "function") rests.forEach(add);
+    return set;
+  }
+
+  /** Union of workout dates and logged Rest Day dates (each calendar day once). */
+  function activityDaySet(workouts, rests) {
+    const set = new Set();
+    if (workouts) workouts.forEach((w) => { if (w && validISODate(w.date)) set.add(w.date); });
+    restDaySet(rests).forEach((d) => set.add(d));
+    return set;
   }
 
   /**
@@ -232,15 +254,22 @@
     return periodRecoveryStats(workouts, range.start, range.end, refDateISO);
   }
 
-  /** Year-level totals + derived stats. */
-  function yearlyStats(workouts, year) {
-    const monthly = monthlyStats(workouts, year);
+  /**
+   * Year-level totals + derived stats. When rests are supplied, rest days
+   * count as active days in totals, best/worst month and longest streak;
+   * workout counts, days and calories stay workout-only.
+   */
+  function yearlyStats(workouts, year, rests) {
+    const monthly = monthlyStats(workouts, year, rests);
     const inYear = workouts.filter((w) => yearOf(w.date) === year);
     const days = new Set(inYear.map((w) => w.date));
+    const activityDates = new Set(days);
+    restDaySet(rests).forEach((d) => { if (yearOf(d) === year) activityDates.add(d); });
     const totals = {
       year,
       workouts: inYear.length,
       days: days.size,
+      activeDays: activityDates.size,
       calories: monthly.reduce((s, m) => s + m.calories, 0),
       duration: monthly.reduce((s, m) => s + m.duration, 0)
     };
@@ -248,24 +277,25 @@
     totals.avgDur = totals.workouts ? totals.duration / totals.workouts : 0;
     totals.avgWorkoutsPerMonth = totals.workouts / 12;
     totals.avgCalPerMonth = totals.calories / 12;
-    totals.monthsWithData = monthly.filter((m) => m.days > 0).length;
 
-    const withData = monthly.filter((m) => m.days > 0);
-    totals.bestMonth = withData.length ? withData.reduce((a, b) => (a.days >= b.days ? a : b)) : null;
-    totals.worstMonth = withData.length ? withData.reduce((a, b) => (a.days <= b.days ? a : b)) : null;
-    totals.longestStreak = longestStreakInSet(days);
+    const withData = monthly.filter((m) => m.activeDays > 0);
+    totals.monthsWithData = withData.length;
+    totals.bestMonth = withData.length ? withData.reduce((a, b) => (a.activeDays >= b.activeDays ? a : b)) : null;
+    totals.worstMonth = withData.length ? withData.reduce((a, b) => (a.activeDays <= b.activeDays ? a : b)) : null;
+    totals.longestStreak = longestStreakInSet(activityDates);
     return totals;
   }
 
 
   /* ---------------- streaks ---------------- */
 
-  function streaks(workouts, refDateISO) {
-    const days = new Set(workouts.map((w) => w.date));
+  function streaks(workouts, refDateISO, rests) {
+    const days = activityDaySet(workouts, rests);
     const ref = refDateISO || todayISO();
 
-    // current streak: walk backwards from today; if today is not a workout
-    // day, start from yesterday (the streak is still "alive" until the day ends).
+    // current streak: walk backwards from today through active days (workout
+    // or logged rest). If today has neither yet, start from yesterday (the
+    // streak stays alive until the day ends).
     let anchor = days.has(ref) ? ref : addDays(ref, -1);
     let current = 0;
     while (days.has(anchor)) {
@@ -273,7 +303,7 @@
       anchor = addDays(anchor, -1);
     }
 
-    // longest streak across all data
+    // longest streak of consecutive active days across all data
     const sorted = Array.from(days).sort();
     let longest = 0, run = 0, prev = null;
     for (const d of sorted) {
@@ -306,17 +336,23 @@
   /**
    * Stats for the configured week vs the previous week (Monday–Sunday by
    * default). Returns { cur, prev, start, end } where each week has
-   * { workouts, days, calories, duration }.
+   * { workouts, days, activeDays, calories, duration }. `days` counts workout
+   * days; `activeDays` also counts logged Rest Days when rests are supplied.
    */
-  function weeklyStats(workouts, refDateISO, weekStartsOn) {
+  function weeklyStats(workouts, refDateISO, weekStartsOn, rests) {
     const ref = refDateISO || todayISO();
     const start = addDays(ref, -weekStartOffset(ref, weekStartsOn));
+    const restDates = restDaySet(rests);
     const week = (weekStart) => {
       const end = addDays(weekStart, 6);
       const rows = workouts.filter((w) => w.date >= weekStart && w.date <= end);
+      const workoutDates = new Set(rows.map((w) => w.date));
+      const activityDates = new Set(workoutDates);
+      restDates.forEach((d) => { if (d >= weekStart && d <= end) activityDates.add(d); });
       return {
         workouts: rows.length,
-        days: new Set(rows.map((w) => w.date)).size,
+        days: workoutDates.size,
+        activeDays: activityDates.size,
         calories: rows.reduce((s, w) => s + (w.calories || 0), 0),
         duration: rows.reduce((s, w) => s + (w.duration || 0), 0)
       };
@@ -328,19 +364,24 @@
 
   /**
    * Per-month aggregates for a year.
-   * Returns array of 12: { month: 1..12, workouts, days, calories, duration,
-   *   avgCal, avgDur, restDays, bestStreak }
+   * Returns array of 12: { month: 1..12, workouts, days, activeDays, calories,
+   *   duration, avgCal, avgDur, restDays, bestStreak }. `days` remains the
+   * workout-day count; `activeDays` adds logged Rest Days when rests are given,
+   * and `bestStreak` runs over those active days.
    */
-  function monthlyStats(workouts, year) {
+  function monthlyStats(workouts, year, rests) {
     const agg = dayAggregates(workouts);
+    const restDates = restDaySet(rests);
     const out = [];
     for (let m = 1; m <= 12; m++) {
       const prefix = year + "-" + String(m).padStart(2, "0");
       const monthDays = [];
+      const activityDates = new Set();
       for (let d = 1; d <= daysInMonth(year, m); d++) {
         const iso = prefix + "-" + String(d).padStart(2, "0");
-        if (agg.has(iso)) monthDays.push(iso);
+        if (agg.has(iso)) { monthDays.push(iso); activityDates.add(iso); }
       }
+      restDates.forEach((iso) => { if (iso.slice(0, 7) === prefix) activityDates.add(iso); });
       let workoutsN = 0, calories = 0, duration = 0;
       for (const iso of monthDays) {
         const a = agg.get(iso);
@@ -354,6 +395,7 @@
         label: monthShortName(m - 1),
         workouts: workoutsN,
         days: wd,
+        activeDays: activityDates.size,
         restDays: daysInMonth(year, m) - wd,
         calories,
         duration,
@@ -363,7 +405,7 @@
         avgDur: workoutsN ? duration / workoutsN : null,
         avgCalPerDay: wd ? calories / wd : null,
         avgDurPerDay: wd ? duration / wd : null,
-        bestStreak: longestStreakInSet(new Set(monthDays))
+        bestStreak: longestStreakInSet(activityDates)
       });
     }
     return out;
@@ -1901,7 +1943,7 @@
     get MONTHS_SHORT() { return EN_MONTHS_SHORT.map((_, i) => monthShortName(i)); },
     get MONTHS_LONG() { return EN_MONTHS_LONG.map((_, i) => monthLongName(i)); },
     parse, toISO, isoDate, addDays, todayISO, yearOf, monthOf, dayOf, dayOfYear, daysInMonth, weekdayOf,
-    dayAggregates, workoutDays, streaks, weeklyStats, monthlyStats, yearlyStats, compareYears,
+    dayAggregates, workoutDays, restDaySet, activityDaySet, streaks, weeklyStats, monthlyStats, yearlyStats, compareYears,
     validISODate,
     periodRecoveryStats, trainingRecoveryStats, trainingRecoveryMonthStats, workoutHistoryStats, bestTrainingDay, monthRange,
     typeBreakdown, measurementStats, normalizeMeasurementRecords, measurementUnitKind, latestMeasurementInMonth, latestNOfType,

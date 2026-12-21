@@ -22,15 +22,22 @@ anywhere.
   tables and group/plan details. A small toolbar and help icon list the three
   markers. User notes are never translated.
 
-## Workout days and streaks
+## Workout days, active days and streaks
 
-- A **workout day** is a calendar day with at least one workout. For streaks,
-  two workouts on the same day still count as **one** day.
-- **Current streak**: consecutive workout days ending today — or yesterday if
-  today has no workout yet, so the streak stays alive until today ends.
-- **Longest streak** covers your whole history. The Dashboard also shows
-  consistency rate, frequency (YTD), and this week vs last week / this month vs
-  last month comparisons.
+- A **workout day** is a calendar day with at least one workout. Multiple
+  workouts on the same day still count as **one** day.
+- An **active day** is a calendar day with at least one workout or a logged
+  **Rest Day**. Rest days count as active days and never break a streak.
+- **Current streak**: consecutive active days ending today — or yesterday if
+  today has no record yet, so the streak stays alive until today ends. Only a
+  day with neither a workout nor a Rest Day (missed) breaks it.
+- **Longest streak** covers your whole history and counts active days.
+- On the Dashboard, **Active days**, **Best month** (most active days in a
+  month), the **This week / This month** active-day counts and their streak
+  tiles use the same active-day rule, so logged Rest Days count there too.
+  **Avg session duration** and workout totals stay workout-only. The Dashboard
+  also shows consistency rate, frequency (YTD), and this week vs last week /
+  this month vs last month comparisons.
 
 ## Quick add and adding workouts
 

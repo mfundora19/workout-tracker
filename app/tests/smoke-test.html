@@ -19,8 +19,8 @@
   <script src="../js/i18n/es/shell.js?v=5"></script>
   <script src="../js/i18n/en/profiles.js?v=4"></script>
   <script src="../js/i18n/es/profiles.js?v=4"></script>
-<script src="../js/i18n/en/views1.js?v=2"></script>
-<script src="../js/i18n/es/views1.js?v=2"></script>
+<script src="../js/i18n/en/views1.js?v=3"></script>
+<script src="../js/i18n/es/views1.js?v=3"></script>
     <script src="../js/i18n/en/views2.js?v=6"></script>
 <script src="../js/i18n/es/views2.js?v=6"></script>
 <script src="../js/i18n/en/myworkouts.js?v=3"></script>
@@ -47,8 +47,8 @@
   <script src="../js/profiles.js?v=3"></script>
   <script src="../js/myWorkouts/service.js?v=7"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
-<script src="../js/stats.js?v=21"></script>
-<script src="../js/insightsEngine.js?v=5"></script>
+<script src="../js/stats.js?v=22"></script>
+<script src="../js/insightsEngine.js?v=6"></script>
 <script src="../js/progressEngine.js?v=9"></script>
 <script src="../js/tdeeEngine.js?v=2"></script>
   <script src="../js/charts.js?v=28"></script>
@@ -65,7 +65,7 @@
 <script src="../js/ui/shared/components.js?v=2"></script>
 <script src="../js/ui/shared/dialogs.js?v=3"></script>
 <script src="../js/ui/shared/forms.js?v=9"></script>
-<script src="../js/ui/views/dashboard.js?v=15"></script>
+<script src="../js/ui/views/dashboard.js?v=16"></script>
 <script src="../js/ui/views/calendar.js?v=17"></script>
 <script src="../js/ui/views/tools.js?v=7"></script>
   <script src="../js/ui/views/settings.js?v=12"></script>
@@ -289,6 +289,17 @@ async function initStore() {
     const apr = S.monthlyStats(Focus.Store.workouts, 2026)[3];
     ok("April: " + TD.totals.bestMonthDays + " days / " + TD.totals.bestMonthCalories + " kcal", apr.days === TD.totals.bestMonthDays && apr.calories === TD.totals.bestMonthCalories, JSON.stringify(apr));
 
+    // --- rest days count as active days in yearly totals, best month and longest streak ---
+    const mixWorkouts = [{ date: "2026-01-01" }, { date: "2026-01-02" }, { date: "2026-02-01" }, { date: "2026-02-02" }, { date: "2026-02-03" }];
+    const mixRests = [{ date: "2026-01-03" }, { date: "2026-01-04" }];
+    const yrNoRest = S.yearlyStats(mixWorkouts, 2026);
+    const yrRest = S.yearlyStats(mixWorkouts, 2026, mixRests);
+    const janRest = S.monthlyStats(mixWorkouts, 2026, mixRests)[0];
+    ok("year totals and best month count rest days as active days",
+      yrRest.activeDays === 7 && yrRest.days === 5 && yrRest.bestMonth && yrRest.bestMonth.label === "Jan" && yrRest.bestMonth.activeDays === 4 && yrRest.bestMonth.days === 2 && yrNoRest.bestMonth && yrNoRest.bestMonth.label === "Feb" && janRest.activeDays === 4 && janRest.days === 2 && janRest.bestStreak === 4,
+      JSON.stringify({ active: yrRest.activeDays, days: yrRest.days, best: yrRest.bestMonth && yrRest.bestMonth.label, noRestBest: yrNoRest.bestMonth && yrNoRest.bestMonth.label, jan: { a: janRest.activeDays, d: janRest.days, s: janRest.bestStreak } }));
+    ok("year longest streak includes rest days", yrRest.longestStreak === 4 && yrNoRest.longestStreak === 3, yrRest.longestStreak + "/" + yrNoRest.longestStreak);
+
     // --- streaks ---
     const st = S.streaks(Focus.Store.workouts, "2026-08-11");
     // Fixture Aug 10-11 -> streak from Aug 11 backwards = 2.
@@ -321,6 +332,20 @@ async function initStore() {
       "got " + S.restStreakEnd("2026-08-01", "2026-08-31", "2026-09-10") + "/" +
         S.restStreakEnd("2026-09-01", "2026-09-30", "2026-09-10") + "/" +
         S.restStreakEnd("2026-10-01", "2026-10-31", "2026-09-10"));
+
+    // --- rest days count as active days in streaks (Dec 7-20 example) ---
+    const decWorkouts = [
+      { date: "2026-12-04" },
+      { date: "2026-12-07" }, { date: "2026-12-09" }, { date: "2026-12-12" },
+      { date: "2026-12-13" }, { date: "2026-12-15" }, { date: "2026-12-18" }, { date: "2026-12-20" }
+    ];
+    const decRests = ["2026-12-08", "2026-12-10", "2026-12-11", "2026-12-14", "2026-12-16", "2026-12-17", "2026-12-19"];
+    const decSt = S.streaks(decWorkouts, "2026-12-21", decRests);
+    ok("rest days count in current streak (Dec 7-20 = 14, today pending)", decSt.current === 14 && decSt.longest === 14, JSON.stringify(decSt));
+    const decGap = S.streaks(decWorkouts, "2026-12-21", decRests.filter((d) => d !== "2026-12-14"));
+    ok("a missing day breaks the streak even with rest days", decGap.current === 6 && decGap.longest === 7, JSON.stringify(decGap));
+    const decObjSt = S.streaks(decWorkouts, "2026-12-21", decRests.map((date) => ({ date })));
+    ok("streak accepts rest records and counts today's rest day", decObjSt.current === 14 && S.streaks(decWorkouts, "2026-12-21", decRests.concat(["2026-12-21"])).current === 15, JSON.stringify(decObjSt));
 
     // --- recovery analytics (deduplicated workout days) ---
     const recovery = S.trainingRecoveryStats([
@@ -4199,6 +4224,35 @@ async function initStore() {
     document.dispatchEvent(new Event("visibilitychange"));
     window.dispatchEvent(new Event("focus"));
     ok("focus/visibility refocus runs without errors", document.getElementById("dashGrid").textContent.includes("Missed days streak"));
+
+    // --- dashboard streaks, month card, and totals count rest days as active days ---
+    const dashRestsBefore = Focus.Store.rests.slice();
+    const dashRestDates = ["2026-08-02", "2026-08-04", "2026-08-05", "2026-08-06", "2026-08-08", "2026-08-09", "2026-08-12"];
+    Focus.Store.rests.push(...dashRestDates.map((date) => ({ date })));
+    Focus.UI.renderDashboard();
+    const dashRows = [...document.querySelectorAll("#dashGrid .stat-row")];
+    const dashRowVal = (label) => {
+      const r = dashRows.find((x) => x.querySelector(".l") && x.querySelector(".l").textContent.includes(label));
+      return r ? r.querySelector(".v").textContent.replace(/\s+/g, " ").trim() : "";
+    };
+    ok("dashboard totals count rest days and pick the best month by active days",
+      dashRowVal("Active days").startsWith("50") && dashRowVal("Avg active days / month").startsWith("4.2") && dashRowVal("Best month").startsWith("Aug (12d)"),
+      [dashRowVal("Active days"), dashRowVal("Avg active days / month"), dashRowVal("Best month")].join(" | "));
+    ok("dashboard Streaks card counts rest days in current and longest streaks",
+      dashRowVal("Current streak").startsWith("12 days") && dashRowVal("Longest streak").startsWith("12 days"),
+      dashRowVal("Current streak") + " | " + dashRowVal("Longest streak"));
+    const periodCardsNow = document.querySelectorAll(".period-card");
+    const tileVal = (card, label) => {
+      const t = [...card.querySelectorAll(".stat-mini")].find((x) => x.querySelector(".l").textContent === label);
+      return t ? t.querySelector(".v").textContent.replace(/\s+/g, " ").trim() : "";
+    };
+    ok("This month and This week cards count rest days in their active days and streak tiles",
+      /^12\s*active days/.test(periodCardsNow[1].querySelector(".period-value").textContent.replace(/\s+/g, " ").trim()) && tileVal(periodCardsNow[1], "Current streak").startsWith("12 days") && tileVal(periodCardsNow[1], "Best streak").startsWith("12 days") && tileVal(periodCardsNow[0], "Week streak").startsWith("3 days"),
+      [periodCardsNow[1].querySelector(".period-value").textContent, tileVal(periodCardsNow[1], "Current streak"), tileVal(periodCardsNow[1], "Best streak"), tileVal(periodCardsNow[0], "Week streak")].join(" | ").replace(/\s+/g, " "));
+    Focus.Store.rests.splice(0, Focus.Store.rests.length, ...dashRestsBefore);
+    Focus.UI.renderDashboard();
+    ok("dashboard rest-day test cleanup restores rests", Focus.Store.rests.length === dashRestsBefore.length && !Focus.Store.restDateSet().has("2026-08-12"));
+
     // --- editing a workout date honors dependent rests ---
     Focus.Store.settings.recovery.activationDate = "2026-08-07";
     await Focus.Store.addRest({ date: "2026-08-08", notes: "move probe" });

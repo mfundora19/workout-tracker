@@ -22,7 +22,7 @@
 "use strict";
 
 const CACHE_PREFIX = "focus-app-";
-const CACHE_VERSION = "v38";
+const CACHE_VERSION = "v39";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 // Application shell precache list — keep in sync with index.html and lazy
@@ -82,8 +82,8 @@ const PRECACHE = [
   "./app/js/i18n/es/shell.js?v=5",
   "./app/js/i18n/en/profiles.js?v=4",
   "./app/js/i18n/es/profiles.js?v=4",
-  "./app/js/i18n/en/views1.js?v=2",
-  "./app/js/i18n/es/views1.js?v=2",
+  "./app/js/i18n/en/views1.js?v=3",
+  "./app/js/i18n/es/views1.js?v=3",
   "./app/js/i18n/en/views2.js?v=6",
   "./app/js/i18n/es/views2.js?v=6",
   "./app/js/i18n/en/myworkouts.js?v=3",
@@ -108,8 +108,8 @@ const PRECACHE = [
   "./app/js/profiles.js?v=3",
   "./app/js/myWorkouts/service.js?v=7",
   "./app/js/myWorkouts/index.js?v=1",
-  "./app/js/stats.js?v=21",
-  "./app/js/insightsEngine.js?v=5",
+  "./app/js/stats.js?v=22",
+  "./app/js/insightsEngine.js?v=6",
   "./app/js/progressEngine.js?v=9",
   "./app/js/tdeeEngine.js?v=2",
   "./app/js/charts.js?v=28",
@@ -117,7 +117,7 @@ const PRECACHE = [
   "./app/js/ui/shared/components.js?v=2",
   "./app/js/ui/shared/dialogs.js?v=3",
   "./app/js/ui/shared/forms.js?v=9",
-  "./app/js/ui/views/dashboard.js?v=15",
+  "./app/js/ui/views/dashboard.js?v=16",
   "./app/js/ui/views/calendar.js?v=17",
   "./app/js/ui/views/tools.js?v=7",
   "./app/js/ui/views/settings.js?v=12",
