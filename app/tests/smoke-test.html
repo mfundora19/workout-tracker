@@ -520,6 +520,29 @@ async function initStore() {
     ok("chartWindow centralizes history plus future per view", PE.chartWindow("2026-12-11","2026-12-11","3M").startISO === "2026-10-01" && PE.chartWindow("2026-12-11","2026-12-11","3M").projEndISO === "2027-01-31", JSON.stringify(PE.chartWindow("2026-12-11","2026-12-11","3M")));
     const winY = PE.monthWindow("2026-03-15", "1Y");
     ok("chart window 1Y rolls twelve months", winY.startISO === "2025-04-01" && winY.endISO === "2026-04-30", JSON.stringify(winY));
+    // --- historical chart navigation: previous blocks of N months + first month of current ---
+    const hist3 = PE.historyWindow("2026-12-11", "3M", 1);
+    ok("3M previous window shows the 3 previous months + first current month", hist3.startISO === "2026-07-01" && hist3.histEndISO === "2026-10-31" && hist3.offset === 1, JSON.stringify(hist3));
+    const hist6 = PE.historyWindow("2026-12-11", "6M", 1);
+    ok("6M previous window shows the 6 previous months + first current month", hist6.startISO === "2026-01-01" && hist6.histEndISO === "2026-07-31", JSON.stringify(hist6));
+    const hist1y = PE.historyWindow("2026-12-11", "1Y", 1);
+    ok("1Y previous window shows the 12 previous months + first current month", hist1y.startISO === "2025-01-01" && hist1y.histEndISO === "2026-01-31", JSON.stringify(hist1y));
+    const hist1m = PE.historyWindow("2026-12-11", "1M", 1);
+    ok("1M previous window shows the previous month + current month", hist1m.startISO === "2026-11-01" && hist1m.histEndISO === "2026-12-31", JSON.stringify(hist1m));
+    const hist3b = PE.historyWindow("2026-12-11", "3M", 2);
+    ok("second 3M step shows the next previous block + overlap month", hist3b.startISO === "2026-04-01" && hist3b.histEndISO === "2026-07-31", JSON.stringify(hist3b));
+    const histWin3 = PE.chartWindow("2026-12-11", "2026-12-11", "3M", 1);
+    ok("historical chart window drops future projection", histWin3.startISO === "2026-07-01" && histWin3.endISO === "2026-10-31" && histWin3.projEndISO === "2026-10-31" && histWin3.offset === 1, JSON.stringify(histWin3));
+    const nav3 = PE.chartNavigation([{ date: "2026-11-15" }], "2026-12-11", "3M", 0);
+    ok("chart navigation allows one empty previous view, then stops", nav3.offset === 0 && nav3.canPrev && !nav3.canNext && nav3.maxOffset === 1 && nav3.prevWindow.startISO === "2026-07-01" && nav3.prevWindow.histEndISO === "2026-10-31", JSON.stringify({ offset: nav3.offset, max: nav3.maxOffset, prev: nav3.prevWindow }));
+    const nav3prev = PE.chartNavigation([{ date: "2026-11-15" }], "2026-12-11", "3M", 1);
+    ok("at the empty previous view: no older view, next returns toward current", nav3prev.offset === 1 && !nav3prev.canPrev && nav3prev.canNext && nav3prev.nextWindow.startISO === "2026-10-01", JSON.stringify({ offset: nav3prev.offset, next: nav3prev.nextWindow }));
+    const nav3deep = PE.chartNavigation([{ date: "2026-11-15" }, { date: "2026-08-15" }], "2026-12-11", "3M", 99);
+    ok("navigation walks back through populated windows and clamps to the one empty view", nav3deep.maxOffset === 2 && nav3deep.offset === 2 && !nav3deep.canPrev && nav3deep.canNext && nav3deep.window.startISO === "2026-04-01" && nav3deep.window.histEndISO === "2026-07-31", JSON.stringify({ max: nav3deep.maxOffset, offset: nav3deep.offset, win: nav3deep.window }));
+    const nav1y = PE.chartNavigation([{ date: "2026-12-01" }], "2026-12-11", "1Y", 0);
+    ok("1Y navigation allows 2025 empty view but stops before 2024", nav1y.maxOffset === 1 && nav1y.prevWindow.startISO === "2025-01-01" && nav1y.prevWindow.histEndISO === "2026-01-31", JSON.stringify({ max: nav1y.maxOffset, prev: nav1y.prevWindow }));
+    const nav6mEmpty = PE.chartNavigation([{ date: "2024-01-01" }], "2026-06-15", "6M", 0);
+    ok("6M current empty still allows exactly one previous view", nav6mEmpty.maxOffset === 1 && nav6mEmpty.offset === 0 && nav6mEmpty.canPrev && nav6mEmpty.prevWindow.startISO === "2025-07-01" && nav6mEmpty.prevWindow.histEndISO === "2026-01-31", JSON.stringify({ max: nav6mEmpty.maxOffset, prev: nav6mEmpty.prevWindow }));
     // View display rules stay centralized.
     ok("backtest needs 4+ readings", PE.backtestMetric([{ id: "b1", date: "2026-01-01", type: "Weight", value: 150, unit: "lb" }], "Weight") === null);
     const bt = PE.backtestMetric([{ id: "b1", date: "2026-01-01", type: "Weight", value: 160, unit: "lb" }, { id: "b2", date: "2026-02-01", type: "Weight", value: 158, unit: "lb" }, { id: "b3", date: "2026-03-01", type: "Weight", value: 156, unit: "lb" }, { id: "b4", date: "2026-04-01", type: "Weight", value: 154, unit: "lb" }, { id: "b5", date: "2026-05-01", type: "Weight", value: 152, unit: "lb" }, { id: "b6", date: "2026-06-01", type: "Weight", value: 150, unit: "lb" }], "Weight");
