@@ -66,12 +66,15 @@ anywhere.
 - **Month view** shows each day colored by intensity and recovery state.
   Clicking a day opens the **day panel** with its workouts, notes, rest day,
   measurements and quick actions.
-- With no day selected, the **month summary card** shows only two tiles in
-  this order: **workout days** and **Ave Kcal/Day** (average calories per
-  workout day), centred. Below them it shows goal days, best training day,
-  and buttons to add a workout or measurement. Selecting a day keeps its day
-  panel open when you click inside that panel; the month summary returns when
-  you click outside the day panel.
+- With no day selected, the **month summary card** shows six tiles in this
+  order: **workout days**, **Ave Kcal/Day** (average calories per workout
+  day), rest vs missed days, calories, duration, and best workout streak
+  (consecutive active days: workouts + logged Rest Days, broken by a missed
+  day), centred. The best streak tile shows the number of days above the
+  `BEST · WORKOUT STREAK` label. Below them it shows goal days, best training
+  day, and buttons to add a workout or measurement. Selecting a day keeps its
+  day panel open when you click inside that panel; the month summary returns
+  when you click outside the day panel.
 - Calendar days use these states: workout (heat intensity), **planned
   recovery** (Rest Day), **Missed** (ended with no workout or rest), and future
   days (not classified yet). Legend entries explain every color.

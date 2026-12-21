@@ -3640,14 +3640,20 @@ async function initStore() {
     const calSummaryValues = calSummaryTiles.map((t) => t.querySelector("b") ? t.querySelector("b").textContent.trim() : "");
     const calSummaryLabels = calSummaryTiles.map((t) => t.querySelector("span") ? t.querySelector("span").textContent.trim() : "");
     const calDecStats = S.monthlyStats(Focus.Store.workouts, 2026)[11];
-    ok("calendar month summary keeps only workout days then Ave Kcal/Day",
-      calSummaryTiles.length === 2 &&
+    ok("calendar month summary keeps workout days, Ave Kcal/Day and the other four tiles",
+      calSummaryTiles.length === 6 &&
       calSummaryLabels[0] === "workout days" && calSummaryLabels[1] === "Ave Kcal/Day" &&
+      calSummaryLabels[2] === "rest · missed" && calSummaryLabels[3] === "kcal" &&
+      calSummaryLabels[4] === "duration" && calSummaryLabels[5] === "BEST · WORKOUT STREAK" &&
       calSummaryValues[0] === S.fmtNum(calDecStats.days) &&
-      calSummaryValues[1] === S.fmtNum(calDecStats.avgCalPerDay),
-      calSummaryTiles.map((t) => t.textContent.replace(/\s+/g, " ").trim()).join(" | "));
+      calSummaryValues[1] === S.fmtNum(calDecStats.avgCalPerDay) &&
+      /^\d+ · \d+$/.test(calSummaryValues[2]) &&
+      calSummaryValues[3] === S.fmtNum(calDecStats.calories) &&
+      calSummaryValues[4] === (calDecStats.duration ? S.fmtDuration(calDecStats.duration) : "—") &&
+      calSummaryValues[5] === "14 Days",
+      calSummaryLabels.join(" | ") + " :: " + calSummaryValues.join(" | "));
     ok("calendar month summary tiles are centred",
-      calSummaryTiles.length === 2 && calSummaryTiles.every((t) => {
+      calSummaryTiles.length === 6 && calSummaryTiles.every((t) => {
         const v = t.querySelector("b"), l = t.querySelector("span");
         return getComputedStyle(t).alignItems === "center" && !!v && !!l &&
           getComputedStyle(v).textAlign === "center" && getComputedStyle(l).textAlign === "center";
