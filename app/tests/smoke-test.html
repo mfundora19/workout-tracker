@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=116">
+<link rel="stylesheet" href="../css/app.css?v=117">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -3718,6 +3718,39 @@ async function initStore() {
     Focus.UI.renderCalendar();
     ok("calendar workout-card layout test cleanup restores workouts",
       Focus.Store.workouts.length === layoutWorkoutsBefore.length && !Focus.Store.workouts.some((w) => w.id === "lay-single" || w.id === "lay-multi" || w.id === "lay-three"));
+
+    // --- text selection policy: controls and navigation ---
+    {
+      const selProbe = document.createElement("div");
+      selProbe.innerHTML =
+        '<div class="sidebar"><button type="button" class="nav-item">Dashboard</button><span class="brand-text">Focus</span></div>' +
+        '<button type="button" class="btn">Save</button>' +
+        '<details><summary>More</summary></details>' +
+        '<div class="seg"><span class="seg-btn">Year</span></div>' +
+        '<span class="chip">Chip</span>' +
+        '<span class="badge mw-today-badge">Today</span>' +
+        '<span class="type-badge badge">Abs</span>' +
+        '<span class="tpt-badge">HIIT</span>' +
+        '<span class="delta up">+10%</span>' +
+        '<div class="profile-pop"><button type="button" class="profile-pop-item">Profile</button></div>' +
+        '<div class="sidebar"><input class="input" value="Keep"><textarea class="textarea">Keep</textarea></div>' +
+        '<div class="topbar-right"><select class="year-select"><option>2026</option></select></div>';
+      document.body.appendChild(selProbe);
+      const selState = (sel) => {
+        const el = selProbe.querySelector(sel);
+        return el ? getComputedStyle(el).userSelect : "missing";
+      };
+      const selNone = (sel) => selState(sel) === "none";
+      const selKeepsText = (sel) => { const v = selState(sel); return v !== "none" && v !== "missing"; };
+      const selControls = [".sidebar", ".sidebar .nav-item", ".btn", "summary", ".seg-btn", ".chip", ".badge", ".type-badge", ".tpt-badge", ".delta", ".profile-pop-item"];
+      ok("non-selectable interactive chrome covers controls, navigation and pills",
+        selControls.every(selNone),
+        JSON.stringify(selControls.map((sel) => [sel, selState(sel)])));
+      ok("editable fields remain selectable inside chrome",
+        selKeepsText("input") && selKeepsText("textarea") && selKeepsText("select"),
+        JSON.stringify(["input", "textarea", "select"].map((sel) => [sel, selState(sel)])));
+      selProbe.remove();
+    }
     await Focus.Store.setSettings({ goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } });
 
     // --- dashboard quick add: measurement mode ---
