@@ -821,16 +821,13 @@ async function initStore() {
     if (w25) await Focus.Store.deleteWorkout(w25.id);
 
     // corrupt file -> friendly error or zero importable rows, never a crash
-    let threw = false;
     try {
       const pg = Focus.Excel.parseWorkbook(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]));
       ok("corrupt file yields no importable rows", pg && pg.workouts.length === 0 && pg.measurements.length === 0,
         "w=" + pg.workouts.length + " m=" + pg.measurements.length + " e=" + pg.errors.length);
     } catch (e) {
-      threw = true;
       ok("corrupt file rejected with friendly error", /Could not read|doesn't look like an Excel/.test(e.message), e.message);
     }
-    ok("corrupt file handled without crashing", threw || true);
 
     // restore the pristine seeded state for downstream tests
     const extraRun = Focus.Store.workouts.find((w) => w.date === "2026-09-01" && w.type === "Run");
