@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=112">
+<link rel="stylesheet" href="../css/app.css?v=113">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -66,7 +66,7 @@
 <script src="../js/ui/shared/dialogs.js?v=3"></script>
 <script src="../js/ui/shared/forms.js?v=9"></script>
 <script src="../js/ui/views/dashboard.js?v=16"></script>
-<script src="../js/ui/views/calendar.js?v=19"></script>
+<script src="../js/ui/views/calendar.js?v=20"></script>
 <script src="../js/ui/views/tools.js?v=7"></script>
   <script src="../js/ui/views/settings.js?v=12"></script>
   <script src="../js/ui/views/profiles.js?v=4"></script>
@@ -3649,6 +3649,7 @@ async function initStore() {
     const layoutWorkoutsBefore = Focus.Store.workouts.slice();
     Focus.Store.workouts.push(
       { id: "lay-single", date: "2026-08-09", type: "Abs, HIIT", duration: 20, calories: 200, notes: "" },
+      { id: "lay-three", date: "2026-08-06", type: "Abs, Biceps, HIIT", duration: 25, calories: 250, notes: "" },
       { id: "lay-multi", date: "2026-08-06", type: "Abs, Biceps, Bike, Chest", duration: 30, calories: 350, notes: "" }
     );
     Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 8; Focus.UI.state.calDay = "2026-08-09";
@@ -3668,7 +3669,7 @@ async function initStore() {
       JSON.stringify({ multi: singleItem && singleItem.classList.contains("is-multiline"), align: singleItem && getComputedStyle(singleItem).alignItems, dir: singleActions && getComputedStyle(singleActions).flexDirection, badges: singleBadges.length, centerDiff: singleCenterDiff }));
     Focus.UI.state.calDay = "2026-08-06";
     Focus.UI.renderCalendar();
-    const multiItem = document.querySelector("#dayPanel .day-wk-list .wk-item");
+    const multiItem = Array.from(document.querySelectorAll("#dayPanel .day-wk-list .wk-item")).find((it) => it.querySelectorAll(".type-badges .badge").length === 4);
     const multiActions = multiItem ? multiItem.querySelector(".wk-actions") : null;
     const multiBtns = multiActions ? Array.from(multiActions.querySelectorAll(".mini-btn")) : [];
     const multiBadges = multiItem ? Array.from(multiItem.querySelectorAll(".type-badges .badge")) : [];
@@ -3686,11 +3687,23 @@ async function initStore() {
       multiBadges.length === 4 && multiRows >= 2 &&
       parseFloat(getComputedStyle(multiItem).paddingTop) >= 8 && multiCenterDiff <= 2,
       JSON.stringify({ multi: multiItem && multiItem.classList.contains("is-multiline"), align: multiItem && getComputedStyle(multiItem).alignItems, dir: multiActions && getComputedStyle(multiActions).flexDirection, btns: multiBtns.length, rows: multiRows, pad: multiItem && getComputedStyle(multiItem).paddingTop, centerDiff: multiCenterDiff }));
+    const threeItem = Array.from(document.querySelectorAll("#dayPanel .day-wk-list .wk-item")).find((it) => {
+      const b = it.querySelector(".type-badges");
+      return b && b.children.length === 3;
+    });
+    const threeActions = threeItem ? threeItem.querySelector(".wk-actions") : null;
+    const threeBadges = threeItem ? Array.from(threeItem.querySelectorAll(".type-badges .badge")) : [];
+    const threeRows = new Set(threeBadges.map((b) => Math.round(b.getBoundingClientRect().top))).size;
+    const threeDir = threeActions ? getComputedStyle(threeActions).flexDirection : "";
+    ok("calendar three-badge card never shows one line with vertical actions",
+      !!threeItem && (threeRows === 1 ? threeDir === "row" : threeRows >= 2 && threeDir === "column") &&
+      (threeRows !== 1 || !threeItem.classList.contains("is-multiline")),
+      JSON.stringify({ rows: threeRows, dir: threeDir, multi: threeItem && threeItem.classList.contains("is-multiline") }));
     Focus.Store.workouts.splice(0, Focus.Store.workouts.length, ...layoutWorkoutsBefore);
     Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null; Focus.UI.state.calMonth = 8;
     Focus.UI.renderCalendar();
     ok("calendar workout-card layout test cleanup restores workouts",
-      Focus.Store.workouts.length === layoutWorkoutsBefore.length && !Focus.Store.workouts.some((w) => w.id === "lay-single" || w.id === "lay-multi"));
+      Focus.Store.workouts.length === layoutWorkoutsBefore.length && !Focus.Store.workouts.some((w) => w.id === "lay-single" || w.id === "lay-multi" || w.id === "lay-three"));
     await Focus.Store.setSettings({ goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } });
 
     // --- dashboard quick add: measurement mode ---

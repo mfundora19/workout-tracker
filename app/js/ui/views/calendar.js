@@ -326,9 +326,8 @@
     const scope = root || document;
     scope.querySelectorAll(".day-wk-list .wk-item").forEach((item) => {
       const badges = item.querySelector(".type-badges");
-      const note = item.querySelector(".wk-note-preview");
-      let multi = !!note;
-      if (!multi && badges && badges.children.length > 1) {
+      let multi = false;
+      if (badges && badges.children.length > 1) {
         const firstTop = badges.children[0].getBoundingClientRect().top;
         multi = Array.from(badges.children).some((c) =>
           Math.abs(c.getBoundingClientRect().top - firstTop) > 1
