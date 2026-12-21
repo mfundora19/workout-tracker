@@ -1,25 +1,24 @@
 # 💪 Focus — Workout & Fitness Tracker
 
-### 🌐 [Open the Focus web app — Start Tracking](https://focus-fitness.pages.dev/)
+<p align="center">
+  <a href="https://focus-fitness.pages.dev/"><strong>🌐 Try Focus online</strong></a><br>
+  <sub>Open Focus in your browser and start tracking in seconds.</sub>
+</p>
 
-**Focus is available online at [focus-fitness.pages.dev](https://focus-fitness.pages.dev/).**
-Open the website in your browser and start tracking right away — no install
-needed.
-
-[![Offline-ready](https://img.shields.io/badge/offline-ready-brightgreen)](app/docs/PWA-OFFLINE.md)
-[![No accounts](https://img.shields.io/badge/accounts-none-blue)](#-privacy--data)
-[![No cloud sync](https://img.shields.io/badge/cloud%20sync-none-blue)](#-privacy--data)
-[![No tracking](https://img.shields.io/badge/tracking-none-blue)](#-privacy--data)
-[![Vanilla JS](https://img.shields.io/badge/built%20with-vanilla%20JS-yellow)](app/docs/ARCHITECTURE.md)
-[![GPLv3](https://img.shields.io/badge/license-GPLv3-lightgrey)](LICENSE)
+<p align="center">
+  <img src="https://img.shields.io/badge/offline-ready-brightgreen" alt="Offline ready">
+  <img src="https://img.shields.io/badge/accounts-none-blue" alt="No accounts">
+  <img src="https://img.shields.io/badge/cloud%20sync-none-blue" alt="No cloud sync">
+  <img src="https://img.shields.io/badge/tracking-none-blue" alt="No tracking">
+  <img src="https://img.shields.io/badge/built_with-vanilla%20JS-yellow" alt="Vanilla JavaScript">
+  <img src="https://img.shields.io/badge/license-GPLv3-lightgrey" alt="GPL v3">
+</p>
 
 **Your training. Your data. Your device.**
 
-Focus is a private, local-first fitness tracker for your workouts, body
-measurements and yearly progress. It has no accounts and no cloud sync: your
-records stay in your own browser, on your own device.
+Focus is a private, local-first fitness tracker designed to help you manage workouts, training plans, body measurements and fitness progress. Your personal records stay in your browser, on your device — not in a Focus account or cloud database.
 
-Enjoying Focus? [Drop a ⭐ on GitHub](https://github.com/mfundora19/workout-tracker) — it helps the project grow.
+⭐ **Enjoying Focus? Leave the project a star on GitHub — it helps more people discover it!**
 
 ## 🖼️ Screenshots
 
@@ -32,94 +31,52 @@ Enjoying Focus? [Drop a ⭐ on GitHub](https://github.com/mfundora19/workout-tra
 
 ## ✨ Features
 
-- 📊 **Dashboard** — yearly totals, streaks, week/month comparisons, personal
-  records, milestones, recent activity and a mini calendar.
-- 📅 **Calendar** — year heatmap and month view with day details, planned rest
-  and missed-day states, notes, goal markers and a monthly summary.
-- 🏋️ **Workout logging** — log one or more workouts per day, each with several
-  types (preset or custom), duration, calories and formatted notes. Use
-  **Quick add** on the Dashboard or add directly from the Calendar.
-- 📋 **Workout planning (My Workouts)** — a 71-exercise starter library,
-  reusable workout groups with sets, reps or duration, weight and notes, and
-  weekly plans with day nicknames, group/exercise pickers, day copy and
-  temporary week tweaks. Search, favorites and archive included.
-- 📈 **Analytics & Body Progress** — monthly workout, duration and calorie
-  charts, workout-type mix, day-of-week patterns and year-over-year
-  comparison. Track any body measurement with trends (1M / 3M / 6M / 1Y),
-  projections and body composition estimates.
-- 🎯 **Goals & Recovery** — daily calories and duration, weekly workouts, target
-  weight, and planned Rest Days with a weekly allowance linked to your weekly
-  goal. Rest days keep your streak alive; only a workout resets a missed-day
-  run.
-- 🧰 **Tools** — BMI and body-fat estimator, TDEE calculator and weight converter.
-- ⚙️ **Personalization** — up to 5 local profiles per device, dark / light /
-  system mode, six color themes, English and Español, units, week start,
-  animations and an optional first-run tour. Built-in content is localized;
-  your own notes and custom content stay exactly as you wrote them.
-- 💾 **Data & reports** — full JSON backups and restore, My Workouts JSON, Excel
-  workbooks, CSV exports, a locally generated PDF annual report, a backup
-  reminder and optional storage protection.
+- 📊 **Dashboard & Calendar** — activity overview, yearly statistics, streaks, personal records, calendar and activity heatmap.
+- 🏋️ **Workouts & Planning** — workout logging, exercise library, reusable workout groups and customizable weekly training plans.
+- 📈 **Analytics & Body Progress** — training trends, monthly and yearly comparisons, body measurements and progress estimates.
+- 🎯 **Goals & Recovery** — daily and weekly targets, weight goals and planned rest days.
+- 🧰 **Fitness Tools** — BMI and body-fat estimates, TDEE calculator and weight converter.
+- ⚙️ **Personalization** — up to five local profiles, dark/light themes, six color palettes, English and Spanish, and customizable settings.
+- 💾 **Data & Reports** — JSON backups and restoration, Excel workbooks, CSV exports and locally generated annual PDF reports.
 
-## 🚀 Getting started
+## 🚀 Getting Started
 
 ### 🌐 Use Focus online
 
-Open **[focus-fitness.pages.dev](https://focus-fitness.pages.dev/)** in a
-modern browser (Chrome, Edge, Firefox or Safari).
+Use the **Try Focus online** link at the top of this README.
 
-- The first visit needs an internet connection to download the application.
-- After that first load, Focus works offline: the service worker caches the
-  application files so the app keeps opening without a network.
-- Installing Focus as an app (PWA) is optional. It works fully in a normal
-  browser tab.
+The first visit requires an internet connection. Once the application has successfully cached its resources, Focus can reopen and work offline. Installing it as a PWA is optional.
 
 ### 💻 Run locally
 
-1. Download or clone this repository (or copy the project folder to a USB
-   stick).
-2. Double-click **`index.html`** — it opens in your browser.
-3. Start training. No server, build step, terminal or install is needed.
+1. Download or clone this repository.
+2. Open **`index.html`** in a compatible browser.
+3. Start tracking — no server, build step or installation required.
 
-The local copy skips the service worker and works offline from the first
-launch. Keep in mind that browser storage is separate for each address: the
-online version, the local `file://` copy, other domains and other browsers
-each have their own data. Use **Data → Export JSON backup** and **Import** to
-move records between them.
-
-📖 Technical details: [PWA and offline behavior](app/docs/PWA-OFFLINE.md).
+The local copy works offline from the first launch. Browser storage is separate between the hosted application, local copies, browsers and devices. Use JSON backup and import to move your records between them.
 
 ## 🔒 Privacy & Data
 
-- 💾 **Local storage only.** Workouts, measurements, rests, goals and settings
-  are stored in your browser's IndexedDB on your device. Focus has no user
-  accounts and never syncs personal records to a cloud service.
-- 🌐 **Static hosting only.** The website serves the application files (HTML,
-  CSS, JavaScript, icons). It is not a database: personal fitness records are
-  never uploaded to it, and Focus includes no analytics or telemetry.
-- 📱 **Separate storage per browser and device.** Each browser, device and
-  address has its own local data, and there is no automatic synchronization
-  between them.
-- 📥 **Backups are in your hands.** Create JSON backups and restore them when
-  needed. Clearing browser storage, or moving to another device without a
-  backup, can mean data loss.
+- 💾 **Stored locally.** Workouts, measurements, goals and settings are saved in your browser's IndexedDB on your device.
+- ☁️ **No cloud sync.** Focus does not require accounts, upload personal records or synchronize your data to a remote database.
+- 🌐 **Static hosting.** The hosted website delivers application files only. It is not a database for your personal fitness records.
+- 📱 **Your data, your environments.** Each browser, device and application address has separate local storage. There is no automatic synchronization.
+- 📥 **Your backups matter.** Export a JSON backup to protect or transfer your data. Clearing browser storage without a backup can result in data loss.
+- 🔒 **No in-app tracking.** Focus includes no analytics or telemetry.
 
 ## 📚 Documentation
 
-- 📖 [Documentation index](app/docs/README.md) — all guides and references.
-- 🏋️ [How workouts work](app/docs/WORKOUTS.md) — logging, Quick add, Calendar,
-  Recovery, goals, measurements, Body Progress and Tools.
-- 📋 [How My Workouts work](app/docs/MY-WORKOUTS.md) — exercises, groups, weekly
-  plans and the starter package.
-- 👤 [Local profiles](app/docs/PROFILES.md) — multiple people per device,
-  isolation and backups.
-- 📲 [PWA and offline behavior](app/docs/PWA-OFFLINE.md) — caching, updates and
-  `file://` compatibility.
-- 🏗️ [Architecture](app/docs/ARCHITECTURE.md) — code map and boot order.
-- 🔀 [Git workflow](app/docs/GIT-WORKFLOW.md) — branches, pull requests and
-  releases.
+- 📖 [Documentation index](app/docs/README.md) — guides and references.
+- 🏋️ [How workouts work](app/docs/WORKOUTS.md) — workout logging, calendar, goals, recovery and tools.
+- 📋 [My Workouts guide](app/docs/MY-WORKOUTS.md) — exercises, groups and weekly plans.
+- 👤 [Local profiles](app/docs/PROFILES.md) — profile management and data isolation.
+- 📲 [PWA & offline behavior](app/docs/PWA-OFFLINE.md) — caching, updates and offline functionality.
+- 🏗️ [Architecture](app/docs/ARCHITECTURE.md) — application structure and technical overview.
+- 🔀 [Git workflow](app/docs/GIT-WORKFLOW.md) — branches, pull requests and releases.
 
-## 📄 Technology & License
+---
 
-Built with vanilla HTML, CSS and JavaScript — no frameworks, no dependencies,
-no build step. Export libraries are bundled locally in the repository. Focus
-is free software, licensed under the [GNU GPL v3](LICENSE).
+<p align="center">
+  Built with ❤️ using vanilla HTML, CSS and JavaScript.<br>
+  Licensed under the <a href="LICENSE">GNU General Public License v3.0</a>.
+</p>
