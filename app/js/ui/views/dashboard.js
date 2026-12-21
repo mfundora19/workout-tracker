@@ -99,9 +99,9 @@
     return hits;
   }
 
-  function recordsMilestonesCardHTML(year, today, all, weekStartsOn) {
+  function recordsMilestonesCardHTML(year, today, all, weekStartsOn, rests) {
     const rec = In().personalRecords(all, { weekStartsOn });
-    const ms = In().annualMilestones(all, year, { weekStartsOn, refISO: today });
+    const ms = In().annualMilestones(all, year, { weekStartsOn, refISO: today, rests });
     const hits = milestoneHits(year, ms);
     const recItem = (label, value, sub) => `
       <div class="rec-item">
@@ -195,12 +195,13 @@
     const year = Focus.App.year();
     const today = St().todayISO();
     const all = Store().workouts;
-    const yStats = St().yearlyStats(all, year);
+    const restSetNow = (Store().restDateSet) ? Store().restDateSet() : new Set();
+    const yStats = St().yearlyStats(all, year, restSetNow);
     const month = Number(today.slice(5, 7));
     // One monthly pass per render is shared by the month grid and "This month".
-    const months = St().monthlyStats(all, year);
+    const months = St().monthlyStats(all, year, restSetNow);
     const mStats = months[month - 1];
-    const { current: streak, longest } = St().streaks(all);
+    const { current: streak, longest } = St().streaks(all, today, restSetNow);
     // Centralized recovery figures (one source of truth). Missed Days Streak
     // is the current uninterrupted MISSED run after the latest workout —
     // REST never clears it, week/month boundaries never reset it, and today
@@ -210,7 +211,6 @@
     const missedNow = (R && recCtx) ? R.computeMissedStreak(recCtx) : { streak: 0 };
     const yearRec = (R && recCtx) ? R.yearRecoveryStats(year, recCtx) : { restDays: 0, missedDays: 0 };
     const recActivation = recCtx ? recCtx.activationDate : null;
-    const restSetNow = (Store().restDateSet) ? Store().restDateSet() : new Set();
     const recWeekStartsOn = Store().settings.weekStartsOn;
     const consistencyR = (R && recCtx) ? R.consistentWeeks(all, restSetNow, year, { weekStartsOn: recWeekStartsOn, refISO: today, activationDate: recActivation }) : null;
 
@@ -218,7 +218,7 @@
     const h = new Date().getHours();
     const greet = h < 12 ? tr("views1.dashboard.greeting.morning") : h < 18 ? tr("views1.dashboard.greeting.afternoon") : tr("views1.dashboard.greeting.evening");
     const hasData = yStats.workouts > 0;
-    const activeDays = tr("views1.activeDays", { count: Number(yStats.days), n: St().fmtNum(yStats.days) });
+    const activeDays = tr("views1.activeDays", { count: Number(yStats.activeDays), n: St().fmtNum(yStats.activeDays) });
     const caloriesTxt = yStats.workouts
       ? tr("views1.dashboard.greeting.caloriesBurned", { kcal: St().fmtNum(yStats.calories) })
       : tr("views1.dashboard.greeting.noCalories");
@@ -235,15 +235,15 @@
 
     // Personal Records & Dynamic Annual Milestones: full width, right below Quick Add.
     const weekStartsOn = Store().settings.weekStartsOn;
-    parts.push(recordsMilestonesCardHTML(year, today, all, weekStartsOn));
+    parts.push(recordsMilestonesCardHTML(year, today, all, weekStartsOn, restSetNow));
 
     // --- KPI stat cards (4, one row on desktop) ---
     const best = yStats.bestMonth;
     const prevYear = year - 1;
-    const prev = St().yearlyStats(all, prevYear);
-    const cmpDelta = yStats.days - prev.days;
+    const prev = St().yearlyStats(all, prevYear, restSetNow);
+    const cmpDelta = yStats.activeDays - prev.activeDays;
     const avgDur = In().avgSessionDuration(all, year);
-    const consistency = (R && recCtx) ? consistencyR : In().consistencyRate(all, year, { weekStartsOn: recWeekStartsOn, refISO: today });
+    const consistency = (R && recCtx) ? consistencyR : In().consistencyRate(all, year, { weekStartsOn: recWeekStartsOn, refISO: today, rests: restSetNow });
     const freq = recoveryFrequency(all, restSetNow, year, today, recActivation);
     // The year-vs-year card only makes sense when the previous year has
     // workouts; otherwise it would show a wall of zeros.
@@ -253,11 +253,11 @@
       ${statCard({
         title: tr("views1.dashboard.totals.title", { year }), icon: "trophy", cls: "",
         rows: [
-          { label: tr("views1.dashboard.activeDays"), value: St().fmtNum(yStats.days), tip: tr("views1.dashboard.totals.activeDaysTip") },
+          { label: tr("views1.dashboard.activeDays"), value: St().fmtNum(yStats.activeDays), tip: tr("views1.dashboard.totals.activeDaysTip") },
           { label: tr("views1.dashboard.avgSession"), value: avgDur ? St().fmtDuration(Math.round(avgDur.minutes / avgDur.days)) : "—", tip: tr("views1.dashboard.totals.avgSessionTip") },
           { label: tr("views1.dashboard.duration"), value: yStats.duration ? St().fmtDuration(yStats.duration) : "—" },
-          { label: tr("views1.dashboard.avgActiveDaysMonth"), value: St().fmtNum(yStats.days / 12, 1) },
-          { label: tr("views1.dashboard.bestMonth"), value: best ? tr("views1.dashboard.bestMonthValue", { month: best.label, days: St().fmtNum(best.days) }) : "—" },
+          { label: tr("views1.dashboard.avgActiveDaysMonth"), value: St().fmtNum(yStats.activeDays / 12, 1) },
+          { label: tr("views1.dashboard.bestMonth"), value: best ? tr("views1.dashboard.bestMonthValue", { month: best.label, days: St().fmtNum(best.activeDays) }) : "—" },
           { label: tr("views1.dashboard.restDays"), value: St().fmtNum(yearRec.restDays), tip: tr("views1.dashboard.totals.restDaysTip", { year }) },
           { label: tr("views1.dashboard.missedDays"), value: St().fmtNum(yearRec.missedDays), tip: tr("views1.dashboard.totals.missedDaysTip", { year }) },
         ]
@@ -267,14 +267,14 @@
         rows: [
           { label: tr("views1.dashboard.currentStreak"), value: streak ? daysText(streak) : daysText(0), emoji: streak ? "🔥" : "", tip: tr("views1.dashboard.streaks.currentTip") },
           { label: tr("views1.dashboard.longestStreak"), value: longest ? daysText(longest) : "—", tip: tr("views1.dashboard.streaks.longestTip") },
-          { label: tr("views1.dashboard.consistencyRate"), value: (yStats.days || yearRec.restDays) && consistency ? fmtPctInt(consistency.pct) : "—", tip: tr("views1.dashboard.streaks.consistencyTip") },
+          { label: tr("views1.dashboard.consistencyRate"), value: (yStats.activeDays || yearRec.restDays) && consistency ? fmtPctInt(consistency.pct) : "—", tip: tr("views1.dashboard.streaks.consistencyTip") },
           { label: tr("views1.dashboard.frequency"), value: freq != null ? tr("views1.dashboard.pctOfDays", { pct: fmtPctInt(freq) }) : "—", tip: tr("views1.dashboard.streaks.frequencyTip") }
         ]
       })}
       ${hasPrev ? statCard({
         title: tr("views1.dashboard.yearVs", { year, prevYear }), icon: "activity", cls: "",
         rows: [
-          { label: tr("views1.dashboard.activeDays"), value: tr("views1.dashboard.compareValue", { a: St().fmtNum(yStats.days), b: St().fmtNum(prev.days) }), delta: cmpDelta },
+          { label: tr("views1.dashboard.activeDays"), value: tr("views1.dashboard.compareValue", { a: St().fmtNum(yStats.activeDays), b: St().fmtNum(prev.activeDays) }), delta: cmpDelta },
           { label: tr("views1.dashboard.calories"), value: tr("views1.dashboard.compareValue", { a: St().fmtNum(yStats.calories), b: St().fmtNum(prev.calories) }), delta: yStats.calories - prev.calories },
           { label: tr("views1.dashboard.duration"), value: tr("views1.dashboard.compareValue", { a: yStats.duration ? St().fmtDuration(yStats.duration) : "—", b: prev.duration ? St().fmtDuration(prev.duration) : "—" }) },
           { label: tr("views1.dashboard.longestStreak"), value: tr("views1.dashboard.compareValue", { a: St().fmtNum(yStats.longestStreak), b: St().fmtNum(prev.longestStreak) }) },
@@ -286,10 +286,12 @@
     // --- This week / This month (large comparison KPI cards) ---
     // "This week" is scoped to the selected year, matching "This month".
     const yearWk = all.filter((w) => St().yearOf(w.date) === year);
-    const wk = St().weeklyStats(yearWk, today, weekStartsOn);
+    const yearRests = new Set(Array.from(restSetNow).filter((d) => St().yearOf(d) === year));
+    const wk = St().weeklyStats(yearWk, today, weekStartsOn, yearRests);
     const weekEndLabel = (I() && I().weekdayLong) ? I().weekdayLong(weekStartsOn === "sunday" ? 6 : 0) : (weekStartsOn === "sunday" ? "Saturday" : "Sunday");
-    // Longest run of consecutive workout days inside each week window.
-    const wkStreak = (start, end) => St().longestStreakInSet(new Set(yearWk.filter((w) => w.date >= start && w.date <= end).map((w) => w.date)));
+    // Longest run of consecutive active days (workout or logged rest) inside each week window.
+    const yearActivity = St().activityDaySet(yearWk, yearRests);
+    const wkStreak = (start, end) => St().longestStreakInSet(new Set(Array.from(yearActivity).filter((d) => d >= start && d <= end)));
     const wkStreaks = {
       cur: wkStreak(wk.start, wk.end),
       prev: wkStreak(St().addDays(wk.start, -7), St().addDays(wk.end, -7))
@@ -306,7 +308,7 @@
       cur: bestDayOf(yearWk.filter((w) => w.date >= wk.start && w.date <= wk.end)),
       prev: bestDayOf(yearWk.filter((w) => w.date >= St().addDays(wk.start, -7) && w.date <= St().addDays(wk.end, -7)))
     };
-    const prevMonth = month > 1 ? months[month - 2] : St().monthlyStats(all, year - 1)[11];
+    const prevMonth = month > 1 ? months[month - 2] : St().monthlyStats(all, year - 1, restSetNow)[11];
     const curDaysInPeriod = St().daysInMonth(year, month);
     const prevDaysInPeriod = month > 1 ? St().daysInMonth(year, month - 1) : St().daysInMonth(year - 1, 12);
     const prevMonthYear = month > 1 ? year : year - 1;
@@ -321,8 +323,8 @@
       ${periodCard({
         title: tr("views1.dashboard.thisWeek"),
         sub: tr("views1.dashboard.period.weekSub", { start: St().shortDate(wk.start), end: St().shortDate(wk.end), day: weekEndLabel }),
-        value: wk.cur.days,
-        pct: St().pctVsPrev(wk.cur.days, wk.prev.days),
+        value: wk.cur.activeDays,
+        pct: St().pctVsPrev(wk.cur.activeDays, wk.prev.activeDays),
         vs: tr("views1.dashboard.vs.lastWeek"),
         period: "week",
         cur: periodMetrics(wk.cur, { daysInPeriod: 7, bestStreak: wkStreaks.cur, bestDay: wkBest.cur, currentStreak: wkStreaks.cur }),
@@ -333,8 +335,8 @@
       ${periodCard({
         title: tr("views1.dashboard.thisMonth"),
         sub: monthName + " " + year,
-        value: mStats.days,
-        pct: St().pctVsPrev(mStats.days, prevMonth.days),
+        value: mStats.activeDays,
+        pct: St().pctVsPrev(mStats.activeDays, prevMonth.activeDays),
         vs: tr("views1.dashboard.vs.lastMonth"),
         period: "month",
         cur: periodMetrics(mStats, { daysInPeriod: curDaysInPeriod, bestDay: moBest.cur, currentStreak: streak }),
@@ -591,8 +593,9 @@
    */
   function periodCard({ title, sub, value, pct, vs, period, cur, prev, streakLabel, missedStreak }) {
     // Hover tip (revealed after 2s on a pill): the previous period's actual value.
-    const tip = prev.days
-      ? { label: tr("views1.dashboard.last." + period), value: activeDaysPhrase(prev.days) }
+    const prevDays = prev.activeDays != null ? prev.activeDays : prev.days;
+    const tip = prevDays
+      ? { label: tr("views1.dashboard.last." + period), value: activeDaysPhrase(prevDays) }
       : null;
     return `
       <div class="card period-card">
@@ -632,6 +635,7 @@
     return {
       workouts: s.workouts,
       days: s.days,
+      activeDays: s.activeDays != null ? s.activeDays : s.days,
       calories: s.calories,
       duration: s.duration,
       avgCal: s.days ? s.calories / s.days : null,

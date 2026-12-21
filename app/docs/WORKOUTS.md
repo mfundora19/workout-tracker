@@ -22,13 +22,24 @@ anywhere.
   tables and group/plan details. A small toolbar and help icon list the three
   markers. User notes are never translated.
 
-## Workout days and streaks
+## Workout days, active days and streaks
 
-- A **workout day** is a calendar day with at least one workout. For streaks,
-  two workouts on the same day still count as **one** day.
-- **Current streak**: consecutive workout days ending today — or yesterday if
-  today has no workout yet, so the streak stays alive until today ends.
-- **Longest streak** covers your whole history. The Dashboard also shows
+- A **workout day** is a calendar day with at least one workout. Multiple
+  workouts on the same day still count as **one** day.
+- An **active day** is a calendar day with at least one workout or a logged
+  **Rest Day**. Rest days count as active days and never break a streak.
+- **Current streak**: consecutive active days ending today — or yesterday if
+  today has no record yet, so the streak stays alive until today ends. Only a
+  day with neither a workout nor a Rest Day (missed) breaks it.
+- **Longest streak** covers your whole history and counts active days.
+- The same active-day rule applies everywhere streaks or active-day totals are
+  calculated: **Dashboard** (Active days, Best month, weekly/monthly comparisons,
+  consistency and streak tiles), **Calendar** (year heatmap best month, month
+  summary best workout streak), **Analytics** (monthly and year-over-year
+  stats), and the **PDF/Excel reports** (longest/current streak, active days,
+  consistency, best month and year comparison). Logged Rest Days count; a day
+  with neither a workout nor a Rest Day breaks the streak. **Avg session
+  duration** and workout totals stay workout-only. The Dashboard also shows
   consistency rate, frequency (YTD), and this week vs last week / this month vs
   last month comparisons.
 
@@ -56,8 +67,13 @@ anywhere.
   Clicking a day opens the **day panel** with its workouts, notes, rest day,
   measurements and quick actions.
 - With no day selected, the **month summary card** shows the month's workouts,
-  workout days, rest vs missed days, calories, duration, best workout streak,
-  goal days, best training day, and buttons to add a workout or measurement.
+  workout days, rest vs missed days, calories, duration, best workout streak
+  (consecutive active days: workouts + logged Rest Days, broken by a missed
+  day), goal days, best training day, and buttons to add a workout or
+  measurement. The best streak tile shows the number of days above the
+  `BEST · WORKOUT STREAK` label, centred. Selecting a day keeps its day panel
+  open when you click inside that panel; the month summary returns when you
+  click outside the day panel.
 - Calendar days use these states: workout (heat intensity), **planned
   recovery** (Rest Day), **Missed** (ended with no workout or rest), and future
   days (not classified yet). Legend entries explain every color.

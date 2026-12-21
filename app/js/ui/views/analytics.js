@@ -49,8 +49,9 @@
     }
     const a = state.anaA, b = state.anaB;
     const year = Focus.App.year();
-    const ms = St().monthlyStats(all, year);
-    const cmp = hasCmp ? St().compareYears(all, a, b) : null;
+    const restSetNow = (Store().restDateSet) ? Store().restDateSet() : new Set();
+    const ms = St().monthlyStats(all, year, restSetNow);
+    const cmp = hasCmp ? St().compareYears(all, a, b, restSetNow) : null;
 
     document.getElementById("analyticsCompare").innerHTML = hasCmp ? `
       <span class="lbl">${esc(tr("views1.analytics.compare"))}</span>

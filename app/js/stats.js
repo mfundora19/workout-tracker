@@ -7,8 +7,10 @@
  * Streak definition (documented in README):
  *   A "workout day" is a calendar day with at least one workout. Multiple
  *   workouts on the same day still count as ONE workout day.
- *   The current streak counts consecutive workout days ending today (or
- *   yesterday if today has no workout yet).
+ *   An "active day" is a calendar day with at least one workout OR a logged
+ *   Rest Day. Streaks count consecutive active days: a logged Rest Day counts
+ *   and never breaks a streak; only a day with neither record (missed) breaks
+ *   it. The current streak ends today, or yesterday if today has no record yet.
  * ========================================================================= */
 (function () {
   "use strict";
@@ -113,6 +115,26 @@
   function workoutDays(workouts) {
     const set = new Set(workouts.map((w) => w.date));
     return Array.from(set).sort();
+  }
+
+  /** Valid ISO dates from optional rest records ({date}), ISO strings or a Set. */
+  function restDaySet(rests) {
+    const set = new Set();
+    if (!rests) return set;
+    const add = (r) => {
+      const d = typeof r === "string" ? r : (r && r.date);
+      if (validISODate(d)) set.add(d);
+    };
+    if (typeof rests.forEach === "function") rests.forEach(add);
+    return set;
+  }
+
+  /** Union of workout dates and logged Rest Day dates (each calendar day once). */
+  function activityDaySet(workouts, rests) {
+    const set = new Set();
+    if (workouts) workouts.forEach((w) => { if (w && validISODate(w.date)) set.add(w.date); });
+    restDaySet(rests).forEach((d) => set.add(d));
+    return set;
   }
 
   /**
@@ -232,15 +254,22 @@
     return periodRecoveryStats(workouts, range.start, range.end, refDateISO);
   }
 
-  /** Year-level totals + derived stats. */
-  function yearlyStats(workouts, year) {
-    const monthly = monthlyStats(workouts, year);
+  /**
+   * Year-level totals + derived stats. When rests are supplied, rest days
+   * count as active days in totals, best/worst month and longest streak;
+   * workout counts, days and calories stay workout-only.
+   */
+  function yearlyStats(workouts, year, rests) {
+    const monthly = monthlyStats(workouts, year, rests);
     const inYear = workouts.filter((w) => yearOf(w.date) === year);
     const days = new Set(inYear.map((w) => w.date));
+    const activityDates = new Set(days);
+    restDaySet(rests).forEach((d) => { if (yearOf(d) === year) activityDates.add(d); });
     const totals = {
       year,
       workouts: inYear.length,
       days: days.size,
+      activeDays: activityDates.size,
       calories: monthly.reduce((s, m) => s + m.calories, 0),
       duration: monthly.reduce((s, m) => s + m.duration, 0)
     };
@@ -248,24 +277,25 @@
     totals.avgDur = totals.workouts ? totals.duration / totals.workouts : 0;
     totals.avgWorkoutsPerMonth = totals.workouts / 12;
     totals.avgCalPerMonth = totals.calories / 12;
-    totals.monthsWithData = monthly.filter((m) => m.days > 0).length;
 
-    const withData = monthly.filter((m) => m.days > 0);
-    totals.bestMonth = withData.length ? withData.reduce((a, b) => (a.days >= b.days ? a : b)) : null;
-    totals.worstMonth = withData.length ? withData.reduce((a, b) => (a.days <= b.days ? a : b)) : null;
-    totals.longestStreak = longestStreakInSet(days);
+    const withData = monthly.filter((m) => m.activeDays > 0);
+    totals.monthsWithData = withData.length;
+    totals.bestMonth = withData.length ? withData.reduce((a, b) => (a.activeDays >= b.activeDays ? a : b)) : null;
+    totals.worstMonth = withData.length ? withData.reduce((a, b) => (a.activeDays <= b.activeDays ? a : b)) : null;
+    totals.longestStreak = longestStreakInSet(activityDates);
     return totals;
   }
 
 
   /* ---------------- streaks ---------------- */
 
-  function streaks(workouts, refDateISO) {
-    const days = new Set(workouts.map((w) => w.date));
+  function streaks(workouts, refDateISO, rests) {
+    const days = activityDaySet(workouts, rests);
     const ref = refDateISO || todayISO();
 
-    // current streak: walk backwards from today; if today is not a workout
-    // day, start from yesterday (the streak is still "alive" until the day ends).
+    // current streak: walk backwards from today through active days (workout
+    // or logged rest). If today has neither yet, start from yesterday (the
+    // streak stays alive until the day ends).
     let anchor = days.has(ref) ? ref : addDays(ref, -1);
     let current = 0;
     while (days.has(anchor)) {
@@ -273,7 +303,7 @@
       anchor = addDays(anchor, -1);
     }
 
-    // longest streak across all data
+    // longest streak of consecutive active days across all data
     const sorted = Array.from(days).sort();
     let longest = 0, run = 0, prev = null;
     for (const d of sorted) {
@@ -306,17 +336,23 @@
   /**
    * Stats for the configured week vs the previous week (Monday–Sunday by
    * default). Returns { cur, prev, start, end } where each week has
-   * { workouts, days, calories, duration }.
+   * { workouts, days, activeDays, calories, duration }. `days` counts workout
+   * days; `activeDays` also counts logged Rest Days when rests are supplied.
    */
-  function weeklyStats(workouts, refDateISO, weekStartsOn) {
+  function weeklyStats(workouts, refDateISO, weekStartsOn, rests) {
     const ref = refDateISO || todayISO();
     const start = addDays(ref, -weekStartOffset(ref, weekStartsOn));
+    const restDates = restDaySet(rests);
     const week = (weekStart) => {
       const end = addDays(weekStart, 6);
       const rows = workouts.filter((w) => w.date >= weekStart && w.date <= end);
+      const workoutDates = new Set(rows.map((w) => w.date));
+      const activityDates = new Set(workoutDates);
+      restDates.forEach((d) => { if (d >= weekStart && d <= end) activityDates.add(d); });
       return {
         workouts: rows.length,
-        days: new Set(rows.map((w) => w.date)).size,
+        days: workoutDates.size,
+        activeDays: activityDates.size,
         calories: rows.reduce((s, w) => s + (w.calories || 0), 0),
         duration: rows.reduce((s, w) => s + (w.duration || 0), 0)
       };
@@ -328,19 +364,24 @@
 
   /**
    * Per-month aggregates for a year.
-   * Returns array of 12: { month: 1..12, workouts, days, calories, duration,
-   *   avgCal, avgDur, restDays, bestStreak }
+   * Returns array of 12: { month: 1..12, workouts, days, activeDays, calories,
+   *   duration, avgCal, avgDur, restDays, bestStreak }. `days` remains the
+   * workout-day count; `activeDays` adds logged Rest Days when rests are given,
+   * and `bestStreak` runs over those active days.
    */
-  function monthlyStats(workouts, year) {
+  function monthlyStats(workouts, year, rests) {
     const agg = dayAggregates(workouts);
+    const restDates = restDaySet(rests);
     const out = [];
     for (let m = 1; m <= 12; m++) {
       const prefix = year + "-" + String(m).padStart(2, "0");
       const monthDays = [];
+      const activityDates = new Set();
       for (let d = 1; d <= daysInMonth(year, m); d++) {
         const iso = prefix + "-" + String(d).padStart(2, "0");
-        if (agg.has(iso)) monthDays.push(iso);
+        if (agg.has(iso)) { monthDays.push(iso); activityDates.add(iso); }
       }
+      restDates.forEach((iso) => { if (iso.slice(0, 7) === prefix) activityDates.add(iso); });
       let workoutsN = 0, calories = 0, duration = 0;
       for (const iso of monthDays) {
         const a = agg.get(iso);
@@ -354,6 +395,7 @@
         label: monthShortName(m - 1),
         workouts: workoutsN,
         days: wd,
+        activeDays: activityDates.size,
         restDays: daysInMonth(year, m) - wd,
         calories,
         duration,
@@ -363,7 +405,7 @@
         avgDur: workoutsN ? duration / workoutsN : null,
         avgCalPerDay: wd ? calories / wd : null,
         avgDurPerDay: wd ? duration / wd : null,
-        bestStreak: longestStreakInSet(new Set(monthDays))
+        bestStreak: longestStreakInSet(activityDates)
       });
     }
     return out;
@@ -546,9 +588,9 @@
    *   totals: {workouts:{a,b,diff,pct}, calories:{...}, duration:{...}, avgCal:{...}},
    *   leader: {workouts, calories} }
    */
-  function compareYears(workouts, yearA, yearB) {
-    const ma = monthlyStats(workouts, yearA);
-    const mb = monthlyStats(workouts, yearB);
+  function compareYears(workouts, yearA, yearB, rests) {
+    const ma = monthlyStats(workouts, yearA, rests);
+    const mb = monthlyStats(workouts, yearB, rests);
     const months = [];
     let cumA = { workouts: 0, calories: 0, duration: 0 };
     let cumB = { workouts: 0, calories: 0, duration: 0 };
@@ -564,20 +606,22 @@
         cumB: { workouts: cumB.workouts, calories: cumB.calories, duration: cumB.duration }
       });
     }
-    const ta = yearlyStats(workouts, yearA);
-    const tb = yearlyStats(workouts, yearB);
+    const ta = yearlyStats(workouts, yearA, rests);
+    const tb = yearlyStats(workouts, yearB, rests);
     const diffPct = (v) => (v.b === 0 ? (v.a === 0 ? 0 : 100) : ((v.a - v.b) / v.b) * 100);
     const totals = {
       workouts: { a: ta.workouts, b: tb.workouts, diff: ta.workouts - tb.workouts, pct: diffPct({ a: ta.workouts, b: tb.workouts }) },
       calories: { a: ta.calories, b: tb.calories, diff: ta.calories - tb.calories, pct: diffPct({ a: ta.calories, b: tb.calories }) },
       duration: { a: ta.duration, b: tb.duration, diff: ta.duration - tb.duration, pct: diffPct({ a: ta.duration, b: tb.duration }) },
       avgCal: { a: ta.avgCal, b: tb.avgCal, diff: ta.avgCal - tb.avgCal, pct: diffPct({ a: ta.avgCal, b: tb.avgCal }) },
-      days: { a: ta.days, b: tb.days, diff: ta.days - tb.days, pct: diffPct({ a: ta.days, b: tb.days }) }
+      days: { a: ta.days, b: tb.days, diff: ta.days - tb.days, pct: diffPct({ a: ta.days, b: tb.days }) },
+      activeDays: { a: ta.activeDays, b: tb.activeDays, diff: ta.activeDays - tb.activeDays, pct: diffPct({ a: ta.activeDays, b: tb.activeDays }) }
     };
     const leader = {
       workouts: ta.workouts >= tb.workouts ? "a" : "b",
       calories: ta.calories >= tb.calories ? "a" : "b",
-      days: ta.days >= tb.days ? "a" : "b"
+      days: ta.days >= tb.days ? "a" : "b",
+      activeDays: ta.activeDays >= tb.activeDays ? "a" : "b"
     };
     return { yearA, yearB, months, totals, leader };
   }
@@ -960,10 +1004,11 @@
 
   /** Derived monthly analysis used by several insight generators. */
   function monthlyAnalysis(ms) {
-    const withData = ms.filter((m) => m.days > 0);
+    const activeOf = (m) => (m.activeDays != null ? m.activeDays : m.days);
+    const withData = ms.filter((m) => activeOf(m) > 0);
     if (!withData.length) return null;
     const by = (fn) => withData.slice().sort((a, b) => fn(b) - fn(a));
-    const best = by((m) => m.days)[0];
+    const best = by(activeOf)[0];
     const mostCal = by((m) => m.calories)[0];
     const mostConsistent = by((m) => m.bestStreak)[0];
     const moms = [];
@@ -976,13 +1021,13 @@
   }
 
   /** Overall volume, concentration and peaks/troughs for a year. */
-  function volumeInsights(workouts, year) {
-    const ys = yearlyStats(workouts, year);
+  function volumeInsights(workouts, year, rests) {
+    const ys = yearlyStats(workouts, year, rests);
     const out = [];
     if (ys.workouts <= 0) return out;
     const perMonth = ys.monthsWithData ? Math.round(ys.workouts / ys.monthsWithData) : 0;
     const workoutsPhrase = tr("domain2.count.workout", { count: ys.workouts }, plural(ys.workouts, "workout"));
-    const activeDaysPhrase = tr("domain2.count.activeDay", { count: ys.days }, plural(ys.days, "active day"));
+    const activeDaysPhrase = tr("domain2.count.activeDay", { count: ys.activeDays }, plural(ys.activeDays, "active day"));
     const perMonthPhrase = tr("domain2.count.workout", { count: perMonth }, plural(perMonth, "workout"));
     out.push(mkInsight("volume", "workouts",
       tr("domain2.ins.volume.title", { workouts: workoutsPhrase, year }, workoutsPhrase + " in " + year),
@@ -993,14 +1038,15 @@
       ys.workouts >= 48 ? "positive" : ys.workouts < 12 ? "negative" : "neutral",
       { magnitude: ys.workouts }));
     if (ys.monthsWithData === 1) {
-      const only = monthlyStats(workouts, year).find((m) => m.days > 0);
+      const only = monthlyStats(workouts, year, rests).find((m) => (m.activeDays != null ? m.activeDays : m.days) > 0);
       const month = only ? only.label : (isEn() ? "one month" : "un mes");
       out.push(mkInsight("pattern", "concentration",
         tr("domain2.ins.concentration.title", { month }, "All training fell in " + month),
         tr("domain2.ins.concentration.body", null, "The rest of the year has no recorded workouts — a regular weekly rhythm would smooth this out."),
         "warn"));
     } else if (ys.monthsWithData >= 2 && ys.bestMonth && ys.worstMonth && ys.bestMonth.label !== ys.worstMonth.label) {
-      const peakDays = tr("domain2.count.workoutDay", { count: ys.bestMonth.days }, plural(ys.bestMonth.days, "workout day"));
+      const bestActive = ys.bestMonth.activeDays != null ? ys.bestMonth.activeDays : ys.bestMonth.days;
+      const peakDays = tr("domain2.count.activeDay", { count: bestActive }, plural(bestActive, "active day"));
       out.push(mkInsight("peak", "activity",
         tr("domain2.ins.peak.title", { month: ys.bestMonth.label }, "Strongest month: " + ys.bestMonth.label),
         tr("domain2.ins.peak.body", { month: ys.bestMonth.label, days: peakDays },
@@ -1016,8 +1062,8 @@
   }
 
   /** Month-to-month progress signals (best/worst, jumps, consistency). */
-  function monthlyInsights(workouts, year) {
-    const ma = monthlyAnalysis(monthlyStats(workouts, year));
+  function monthlyInsights(workouts, year, rests) {
+    const ma = monthlyAnalysis(monthlyStats(workouts, year, rests));
     const out = [];
     if (!ma) return out;
     // The current month is still in progress — never present a partial month's
@@ -1062,7 +1108,7 @@
   }
 
   /** Year-over-year comparison insights (only meaningful when both years have data). */
-  function comparisonInsights(workouts, cmp) {
+  function comparisonInsights(workouts, cmp, rests) {
     const out = [];
     if (!cmp) return out;
     const totals = cmp.totals;
@@ -1095,7 +1141,7 @@
         { magnitude: Math.round(row.diff) }));
     };
     add("workouts", "workouts", (v) => String(v), "workouts", (v) => String(v));
-    add("days", "activeDays", (v) => String(v), "activeDays", (v) => String(v));
+    add(totals.activeDays ? "activeDays" : "days", "activeDays", (v) => String(v), "activeDays", (v) => String(v));
     add("calories", "kcal", (v) => fmtNum(v), "calories", (v) => fmtNum(v) + " kcal");
     add("duration", "minTraining", (v) => fmtNum(v), "duration", (v) => fmtNum(v) + " min");
     // Which months drove the change?
@@ -1122,9 +1168,9 @@
           "warn"));
       }
     }
-    // Consistency change (months with at least one workout day).
-    const mA = monthlyStats(workouts, cmp.yearA).filter((m) => m.days > 0).length;
-    const mB = monthlyStats(workouts, cmp.yearB).filter((m) => m.days > 0).length;
+    // Consistency change (months with at least one active day).
+    const mA = monthlyStats(workouts, cmp.yearA, rests).filter((m) => (m.activeDays != null ? m.activeDays : m.days) > 0).length;
+    const mB = monthlyStats(workouts, cmp.yearB, rests).filter((m) => (m.activeDays != null ? m.activeDays : m.days) > 0).length;
     if (mA !== mB) {
       const aPhrase = tr("domain2.count.month", { count: mA }, plural(mA, "month"));
       const bPhrase = tr("domain2.count.month", { count: mB }, plural(mB, "month"));
@@ -1176,10 +1222,8 @@
   }
 
   /** Consistency signals: frequency, streaks, longest inactivity gap. */
-  function consistencyInsights(workouts, year) {
-    const inYear = workouts.filter((w) => yearOf(w.date) === year);
-    const days = new Set(inYear.map((w) => w.date));
-    const sorted = Array.from(days).sort();
+  function consistencyInsights(workouts, year, rests) {
+    const sorted = Array.from(activityDaySet(workouts, rests)).filter((d) => yearOf(d) === year).sort();
     const out = [];
     if (!sorted.length) return out;
     const totalDays = dayOfYear(year + "-12-31");
@@ -1222,7 +1266,7 @@
           shortDate(best.from) + "** to **" + shortDate(best.to) + "**."),
         "positive"));
     }
-    const cur = streaks(workouts, todayISO()).current;
+    const cur = streaks(workouts, todayISO(), rests).current;
     if (cur >= 3) {
       out.push(mkInsight("consistency", "streak",
         tr("domain2.ins.currentStreak.title", { days: fmtNum(cur) }, "Current streak: " + cur + " days"),
@@ -1238,14 +1282,15 @@
    * The current, still-incomplete month is worded "so far" when it is the
    * quietest, so captions never overstate a partial month.
    */
-  function chartCaptions(workouts, year) {
-    const ms = monthlyStats(workouts, year);
-    const withData = ms.filter((m) => m.days > 0);
+  function chartCaptions(workouts, year, rests) {
+    const ms = monthlyStats(workouts, year, rests);
+    const withData = ms.filter((m) => (m.activeDays != null ? m.activeDays : m.days) > 0);
     const out = { workouts: "", calories: "", duration: "" };
     if (!withData.length) return out;
     const now = todayISO();
     const isCurMonth = (m) => yearOf(now) === year && monthOf(now) === m.month;
-    const best = withData.reduce((a, b) => (a.days >= b.days ? a : b));
+    const activeOf = (m) => (m.activeDays != null ? m.activeDays : m.days);
+    const best = withData.reduce((a, b) => (activeOf(a) >= activeOf(b) ? a : b));
     const quiet = withData.reduce((a, b) => (a.workouts <= b.workouts ? a : b));
     const mostCal = withData.reduce((a, b) => (a.calories >= b.calories ? a : b));
     const mostDur = withData.reduce((a, b) => (a.duration >= b.duration ? a : b));
@@ -1257,7 +1302,8 @@
     }
     const wParts = [];
     if (best) {
-      const daysPhrase = tr("domain2.count.workoutDay", { count: best.days }, plural(best.days, "workout day"));
+      const bestActive = activeOf(best);
+      const daysPhrase = tr("domain2.count.activeDay", { count: bestActive }, plural(bestActive, "active day"));
       wParts.push(tr("domain2.captions.workouts.peak", { month: best.label, days: daysPhrase },
         "Training peaked in **" + best.label + "** with **" + daysPhrase + "**."));
     }
@@ -1289,8 +1335,8 @@
   }
 
   /** Cover-page narrative: 2-3 short paragraphs that only state what the data shows. */
-  function execSummary(workouts, measurements, year, compareYear) {
-    const ys = yearlyStats(workouts, year);
+  function execSummary(workouts, measurements, year, compareYear, rests) {
+    const ys = yearlyStats(workouts, year, rests);
     const paras = [];
     if (ys.workouts <= 0) {
       paras.push({
@@ -1301,7 +1347,7 @@
     }
     const perMonth = ys.monthsWithData ? Math.round(ys.workouts / ys.monthsWithData) : 0;
     const workoutsPhrase = tr("domain2.count.workout", { count: ys.workouts }, plural(ys.workouts, "workout"));
-    const activeDaysPhrase = tr("domain2.count.activeDay", { count: ys.days }, plural(ys.days, "active day"));
+    const activeDaysPhrase = tr("domain2.count.activeDay", { count: ys.activeDays }, plural(ys.activeDays, "active day"));
     const perMonthPhrase = tr("domain2.count.workout", { count: perMonth }, plural(perMonth, "workout"));
     const concentration = ys.monthsWithData < 12
       ? tr("domain2.exec.year.concentration", { months: fmtNum(ys.monthsWithData) }, " — training was concentrated in **" + ys.monthsWithData + " of 12 months**")
@@ -1316,7 +1362,7 @@
       "** per active month" + concentration + ". " + energy);
     paras.push({ title: tr("domain2.exec.year.title", null, "The year in numbers"), body: s });
     if (compareYear && compareYear !== year) {
-      const cmp = compareYears(workouts, year, compareYear);
+      const cmp = compareYears(workouts, year, compareYear, rests);
       const p = cmp.totals.workouts;
       const pct = pctChange(p.a, p.b);
       const change = pct == null
@@ -1338,7 +1384,7 @@
       }
       paras.push({ title: tr("domain2.exec.compare.title", null, "Year over year"), body: c });
     }
-    const cons = consistencyInsights(workouts, year);
+    const cons = consistencyInsights(workouts, year, rests);
     if (cons.length) {
       paras.push({ title: tr("domain2.exec.consistency.title", null, "Consistency"), body: cons.map((i) => i.body).join(" ") });
     }
@@ -1346,19 +1392,20 @@
   }
 
   /** 3-7 closing takeaways, ordered by importance. */
-  function keyTakeaways(workouts, measurements, year, compareYear) {
+  function keyTakeaways(workouts, measurements, year, compareYear, rests) {
     const out = [];
-    const ys = yearlyStats(workouts, year);
+    const ys = yearlyStats(workouts, year, rests);
     if (ys.workouts > 0) {
       const workoutsPhrase = tr("domain2.count.workout", { count: ys.workouts }, plural(ys.workouts, "workout"));
-      const activeDaysPhrase = tr("domain2.count.activeDay", { count: ys.days }, plural(ys.days, "active day"));
+      const activeDaysPhrase = tr("domain2.count.activeDay", { count: ys.activeDays }, plural(ys.activeDays, "active day"));
       out.push(mkInsight("milestone", "workouts",
         tr("domain2.takeaways.workouts.title", { workouts: workoutsPhrase }, workoutsPhrase + " logged"),
         tr("domain2.takeaways.workouts.body", { activeDays: activeDaysPhrase, year },
           "Across **" + activeDaysPhrase + "** in " + year + "."), "positive"));
     }
     if (ys.bestMonth && ys.monthsWithData >= 2) {
-      const daysPhrase = tr("domain2.count.activeDay", { count: ys.bestMonth.days }, plural(ys.bestMonth.days, "active day"));
+      const bestActive = ys.bestMonth.activeDays != null ? ys.bestMonth.activeDays : ys.bestMonth.days;
+      const daysPhrase = tr("domain2.count.activeDay", { count: bestActive }, plural(bestActive, "active day"));
       out.push(mkInsight("peak", "activity",
         tr("domain2.takeaways.peak.title", { month: ys.bestMonth.label }, "Peak month: " + ys.bestMonth.label),
         tr("domain2.takeaways.peak.body", { days: daysPhrase }, "Your busiest month, with **" + daysPhrase + "**."), "positive"));
@@ -1369,7 +1416,7 @@
         tr("domain2.takeaways.streak.body", null, "Your longest run of consecutive training days this year."), "positive"));
     }
     if (compareYear && compareYear !== year) {
-      const cmp = compareYears(workouts, year, compareYear);
+      const cmp = compareYears(workouts, year, compareYear, rests);
       const p = cmp.totals.workouts;
       const pct = pctChange(p.a, p.b);
       if (pct != null && pct !== 0) {
@@ -1570,9 +1617,12 @@
     const totalYearDays = dayOfYear(yearEnd);
     const elapsedDays = isPastYear ? totalYearDays : isCurrentYear ? dayOfYear(ref) : 0;
     const weekStartsOn = options.weekStartsOn === "sunday" ? "sunday" : "monday";
+    const restSetOptions = restDaySet(options.rests || options.restDaySet);
+    const restInYear = Array.from(restSetOptions).filter((d) => yearOf(d) === year && d >= yearStart && d <= cutoff);
     const inYear = (workouts || []).filter((w) => w && typeof w.date === "string" && validISODate(w.date) &&
       yearOf(w.date) === year && w.date >= yearStart && w.date <= cutoff);
     const activeSet = new Set(inYear.map((w) => w.date));
+    restInYear.forEach((d) => activeSet.add(d));
     const activeDays = activeSet.size;
     const inactiveDays = Math.max(0, elapsedDays - activeDays);
 
@@ -1590,6 +1640,7 @@
       }
       const rows = inYear.filter((w) => monthOf(w.date) === m && w.date <= mCutoff);
       const mDays = new Set(rows.map((w) => w.date));
+      restInYear.forEach((d) => { if (monthOf(d) === m && d <= mCutoff) mDays.add(d); });
       const durationVals = rows.map((w) => validOptionalNumber(w.duration)).filter((v) => v != null);
       const calorieVals = rows.map((w) => validOptionalNumber(w.calories)).filter((v) => v != null);
       const dSum = durationVals.reduce((a, b) => a + b, 0);
@@ -1647,6 +1698,7 @@
       wCounts[idx] += 1;
       wActiveSets[idx].add(w.date);
     }
+    restInYear.forEach((d) => { wActiveSets[weekdayOf(d)].add(d); });
     const weekdayDistribution = order.map((idx) => ({
       weekday: idx,
       day: dayNamesByIdx[idx],
@@ -1667,7 +1719,9 @@
     const mostActiveMonth = withActivity.length
       ? withActivity.slice().sort((a, b) => (b.activeDays - a.activeDays) || (b.workouts - a.workouts) || (a.month - b.month))[0]
       : null;
-    const currentStreak = isCurrentYear ? streaks(workouts || [], ref).current : null;
+    const currentStreak = isCurrentYear
+      ? streaks(workouts || [], ref, Array.from(restSetOptions).filter((d) => d <= ref)).current
+      : null;
 
     return {
       year,
@@ -1713,15 +1767,22 @@
   }
 
   /** Summary of one date-bounded range, including per-month values. */
-  function summarizeWorkoutRange(workouts, year, startISO, endISO, monthCount) {
+  function summarizeWorkoutRange(workouts, year, startISO, endISO, monthCount, rests) {
     const rows = (workouts || []).filter((w) => w && typeof w.date === "string" && validISODate(w.date) &&
       yearOf(w.date) === year && w.date >= startISO && w.date <= endISO);
+    const restRange = Array.from(restDaySet(rests)).filter((d) => yearOf(d) === year && d >= startISO && d <= endISO);
     const days = new Set(rows.map((w) => w.date));
+    restRange.forEach((d) => days.add(d));
     const monthRows = Array.from({ length: monthCount }, () => []);
+    const monthRests = Array.from({ length: monthCount }, () => []);
     for (const w of rows) {
       const mi = monthOf(w.date) - 1;
       if (mi >= 0 && mi < monthCount) monthRows[mi].push(w);
     }
+    restRange.forEach((d) => {
+      const mi = monthOf(d) - 1;
+      if (mi >= 0 && mi < monthCount) monthRests[mi].push(d);
+    });
     let dSum = 0, dCount = 0, cSum = 0, cCount = 0;
     for (const w of rows) {
       const d = validOptionalNumber(w.duration);
@@ -1741,7 +1802,7 @@
         month: i + 1,
         label: monthShortName(i),
         workouts: mr.length,
-        activeDays: new Set(mr.map((w) => w.date)).size,
+        activeDays: new Set(mr.map((w) => w.date).concat(monthRests[i])).size,
         duration: mdCount ? mdSum : null,
         calories: mcCount ? mcSum : null,
         durationRecorded: mdCount,
@@ -1764,7 +1825,7 @@
    * year, both sides stop at the same month/day; complete years compare full
    * Jan 1 - Dec 31 ranges. Percentage change is null when the baseline is 0.
    */
-  function compareYearsEquivalent(workouts, yearA, yearB, throughISO) {
+  function compareYearsEquivalent(workouts, yearA, yearB, throughISO, rests) {
     const ref = todayISO();
     const refYear = yearOf(ref);
     const endA = validISODate(throughISO) ? throughISO
@@ -1776,8 +1837,8 @@
     const startA = yearA + "-01-01";
     const startB = yearB + "-01-01";
     const monthsToShow = monthA;
-    const a = summarizeWorkoutRange(workouts, yearA, startA, endA, monthsToShow);
-    const b = summarizeWorkoutRange(workouts, yearB, startB, endB, monthsToShow);
+    const a = summarizeWorkoutRange(workouts, yearA, startA, endA, monthsToShow, rests);
+    const b = summarizeWorkoutRange(workouts, yearB, startB, endB, monthsToShow, rests);
     const cumA = { workouts: 0, duration: 0, calories: 0 };
     const cumB = { workouts: 0, duration: 0, calories: 0 };
     const months = [];
@@ -1901,7 +1962,7 @@
     get MONTHS_SHORT() { return EN_MONTHS_SHORT.map((_, i) => monthShortName(i)); },
     get MONTHS_LONG() { return EN_MONTHS_LONG.map((_, i) => monthLongName(i)); },
     parse, toISO, isoDate, addDays, todayISO, yearOf, monthOf, dayOf, dayOfYear, daysInMonth, weekdayOf,
-    dayAggregates, workoutDays, streaks, weeklyStats, monthlyStats, yearlyStats, compareYears,
+    dayAggregates, workoutDays, restDaySet, activityDaySet, streaks, weeklyStats, monthlyStats, yearlyStats, compareYears,
     validISODate,
     periodRecoveryStats, trainingRecoveryStats, trainingRecoveryMonthStats, workoutHistoryStats, bestTrainingDay, monthRange,
     typeBreakdown, measurementStats, normalizeMeasurementRecords, measurementUnitKind, latestMeasurementInMonth, latestNOfType,

@@ -82,9 +82,10 @@
     return out;
   }
   function yearHeatGrid(all, year, interactive) {
-    const ms = St().monthlyStats(all, year);
-    // No workouts this year: no month cards, just the empty state.
-    if (ms.reduce((s, m) => s + m.days, 0) === 0) return emptyYearHTML(year);
+    const restSetNow = (Store().restDateSet) ? Store().restDateSet() : new Set();
+    const ms = St().monthlyStats(all, year, restSetNow);
+    // No active days this year: no month cards, just the empty state.
+    if (ms.reduce((s, m) => s + m.activeDays, 0) === 0) return emptyYearHTML(year);
     const R = window.Focus && window.Focus.Recovery;
     const recCtx = (R && Store().recoveryCtx) ? Store().recoveryCtx() : null;
     const g = Store().settings.goals || {};
@@ -96,8 +97,8 @@
     const curYear = St().yearOf(todayISO);
     const curMonth = St().monthOf(todayISO);
     const curDay = St().dayOf(todayISO);
-    // Index of the year's most consistent month (most workout days) for the 🔥 badge.
-    const bestIdx = ms.reduce((bi, m, i2) => (m.days > ms[bi].days ? i2 : bi), 0);
+    // Index of the year's most consistent month (most active days) for the 🔥 badge.
+    const bestIdx = ms.reduce((bi, m, i2) => (m.activeDays > ms[bi].activeDays ? i2 : bi), 0);
     // The single most intense day of the year (most calories) gets a subtle dot.
     let bestDayISO = null, bestCal = -1;
     for (let mo = 1; mo <= 12; mo++) {
@@ -137,7 +138,7 @@
       // The 🏆 Best badge marks the year's most consistent month and shows in
       // both the calendar and the analytics heatmap. The two goal chips
       // (calories 🔥 / time ⏱️) count days that hit each goal separately.
-      const isBest = m.days > 0 && i === bestIdx;
+      const isBest = m.activeDays > 0 && i === bestIdx;
       const foot = [
         isBest ? `<span class="best-chip" title="${esc(tr("views1.calendar.month.bestTitle"))}">🏆 ${esc(tr("views1.calendar.month.best"))}</span>` : "",
         g.calPerDay != null && calCnt ? `<span class="goal-chip cal" title="${esc(tr("views1.calendar.month.calGoalTitle"))}">🔥 ${St().fmtNum(calCnt)}</span>` : "",
@@ -238,13 +239,14 @@
     const year = Focus.App.year();
     const month = state.calMonth;
     const all = Store().workouts;
+    const restSetNow = (Store().restDateSet) ? Store().restDateSet() : new Set();
     const body = document.getElementById("calendarBody");
-    // No workouts anywhere this year: no month grid, just the empty state.
-    if (St().monthlyStats(all, year).reduce((s, m) => s + m.days, 0) === 0) {
+    // No active days anywhere this year: no month grid, just the empty state.
+    if (St().monthlyStats(all, year, restSetNow).reduce((s, m) => s + m.activeDays, 0) === 0) {
       body.innerHTML = emptyYearHTML(year);
       return;
     }
-    const mStats = St().monthlyStats(all, year)[month - 1];
+    const mStats = St().monthlyStats(all, year, restSetNow)[month - 1];
     const weekStartsOn = Store().settings.weekStartsOn;
     const today = St().todayISO();
     const sel = state.calDay;
@@ -283,7 +285,7 @@
           <div class="t"><b>${monthRecoveryCounts(year, month)}</b><span>${esc(tr("views1.calendar.summary.restMissed"))}</span></div>
           <div class="t"><b>${St().fmtNum(mStats.calories)}</b><span>kcal</span></div>
           <div class="t"><b>${mStats.duration ? St().fmtDuration(mStats.duration) : "—"}</b><span>${esc(tr("views1.calendar.summary.duration"))}</span></div>
-          <div class="t"><b>${mStats.bestStreak ? esc(tr("views1.daysShort", { days: St().fmtNum(mStats.bestStreak) })) : "—"}</b><span>${esc(tr("views1.calendar.summary.bestStreak"))}</span></div>
+          <div class="t"><b>${mStats.bestStreak ? esc(tr("views1.calendar.summary.bestStreakDays", { count: Number(mStats.bestStreak), n: St().fmtNum(mStats.bestStreak) })) : "—"}</b><span>${esc(tr("views1.calendar.summary.bestStreak"))}</span></div>
         </div>
         ${gLine}        ${(() => { const range = St().monthRange(year, month); const top = St().bestTrainingDay(all, range.start, range.end); const topTxt = top
           ? tr("views1.calendar.bestTrainingDay.value", { date: St().prettyDate(top.date), workouts: tr("views1.calendar.bestTrainingDay.workouts", { count: Number(top.workouts), n: St().fmtNum(top.workouts) }), kcal: St().fmtNum(top.calories) })
@@ -314,6 +316,25 @@
 
     body.querySelector("#calMonthPrev").onclick = () => { state.calMonth = prevM; if (month === 1) Focus.App.setYear(prevY); state.calDay = null; renderCalendar(); };
     body.querySelector("#calMonthNext").onclick = () => { state.calMonth = nextM; if (month === 12) Focus.App.setYear(nextY); state.calDay = null; renderCalendar(); };
+    syncWorkoutCardLayout(body);
+  }
+
+  /** One-line workout cards keep edit/delete side by side; cards whose type
+   *  badges wrap (or that show a note) stack them vertically to save width.
+   *  Measurements run after the panel is in the DOM so they use real widths. */
+  function syncWorkoutCardLayout(root) {
+    const scope = root || document;
+    scope.querySelectorAll(".day-wk-list .wk-item").forEach((item) => {
+      const badges = item.querySelector(".type-badges");
+      let multi = false;
+      if (badges && badges.children.length > 1) {
+        const firstTop = badges.children[0].getBoundingClientRect().top;
+        multi = Array.from(badges.children).some((c) =>
+          Math.abs(c.getBoundingClientRect().top - firstTop) > 1
+        );
+      }
+      item.classList.toggle("is-multiline", multi);
+    });
   }
 
 
@@ -472,6 +493,9 @@
     e.preventDefault();
     openMonthCard(card.dataset.month);
   });
+  window.addEventListener("resize", () => {
+    if (state.calMode === "month" && state.calDay) syncWorkoutCardLayout(document.getElementById("dayPanel"));
+  }, { passive: true });
 
   /* ---------------- public ---------------- */
 

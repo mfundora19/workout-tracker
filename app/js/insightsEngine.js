@@ -146,10 +146,13 @@
 
   /* ---------------- Annual base values ---------------- */
 
-  function activeDaySet(workouts, year) {
+  function activeDaySet(workouts, year, rests) {
     const set = new Set();
     for (const w of validWorkouts(workouts)) {
       if (S().yearOf(w.date) === year) set.add(w.date);
+    }
+    if (rests) {
+      S().activityDaySet([], rests).forEach((d) => { if (S().yearOf(d) === year) set.add(d); });
     }
     return set;
   }
@@ -166,14 +169,20 @@
     return { hours: sum / 60, minutes: sum, count: n };
   }
 
-  function activeWeekMapForYear(workouts, year, weekStartsOn) {
+  function activeWeekMapForYear(workouts, year, weekStartsOn, rests) {
     const map = new Map();
-    for (const w of validWorkouts(workouts)) {
-      if (S().yearOf(w.date) !== year) continue;
-      const ws = weekStartOf(w.date, weekStartsOn);
+    const add = (date) => {
+      const ws = weekStartOf(date, weekStartsOn);
       let e = map.get(ws);
       if (!e) { e = { start: ws, end: weekEndOf(ws), days: new Set() }; map.set(ws, e); }
-      e.days.add(w.date);
+      e.days.add(date);
+    };
+    for (const w of validWorkouts(workouts)) {
+      if (S().yearOf(w.date) !== year) continue;
+      add(w.date);
+    }
+    if (rests) {
+      S().activityDaySet([], rests).forEach((d) => { if (S().yearOf(d) === year) add(d); });
     }
     return map;
   }
@@ -217,7 +226,7 @@
     const endRef = S().yearOf(ref) > y ? y + "-12-31" : ref;
     if (endRef < y + "-01-01") return null;
     const buckets = weeksInYear(y, weekStartsOn);
-    const wmap = activeWeekMapForYear(workouts, y, weekStartsOn);
+    const wmap = activeWeekMapForYear(workouts, y, weekStartsOn, o.rests);
     let elapsed = 0, active = 0;
     for (const b of buckets) {
       if (b.start > endRef) continue;
@@ -356,9 +365,10 @@
     const o = opts || {};
     const weekStartsOn = o.weekStartsOn || "monday";
     const refISO = o.refISO || S().todayISO();
-    const daySet = activeDaySet(workouts, year);
+    const rests = o.rests || o.restDaySet || null;
+    const daySet = activeDaySet(workouts, year, rests);
     const hrs = trainingHours(workouts, year);
-    const wmap = activeWeekMapForYear(workouts, year, weekStartsOn);
+    const wmap = activeWeekMapForYear(workouts, year, weekStartsOn, rests);
     const daySel = selectDaysMilestone(daySet.size, year, daySet, refISO);
     const hourSel = selectHoursMilestone(hrs.hours, year, refISO);
     const weekSel = selectWeeksMilestone(wmap.size, year, Array.from(wmap.keys()), weekStartsOn, refISO);

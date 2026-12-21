@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=110">
+<link rel="stylesheet" href="../css/app.css?v=119">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -19,20 +19,20 @@
   <script src="../js/i18n/es/shell.js?v=5"></script>
   <script src="../js/i18n/en/profiles.js?v=4"></script>
   <script src="../js/i18n/es/profiles.js?v=4"></script>
-<script src="../js/i18n/en/views1.js?v=2"></script>
-<script src="../js/i18n/es/views1.js?v=2"></script>
+<script src="../js/i18n/en/views1.js?v=4"></script>
+<script src="../js/i18n/es/views1.js?v=4"></script>
     <script src="../js/i18n/en/views2.js?v=6"></script>
 <script src="../js/i18n/es/views2.js?v=6"></script>
 <script src="../js/i18n/en/myworkouts.js?v=3"></script>
 <script src="../js/i18n/es/myworkouts.js?v=3"></script>
 <script src="../js/i18n/en/domain1.js?v=2"></script>
 <script src="../js/i18n/es/domain1.js?v=2"></script>
-<script src="../js/i18n/en/domain2.js?v=1"></script>
-<script src="../js/i18n/es/domain2.js?v=1"></script>
+<script src="../js/i18n/en/domain2.js?v=2"></script>
+<script src="../js/i18n/es/domain2.js?v=2"></script>
 <script src="../js/i18n/en/excel.js?v=2"></script>
 <script src="../js/i18n/es/excel.js?v=2"></script>
-<script src="../js/i18n/en/pdf.js?v=1"></script>
-<script src="../js/i18n/es/pdf.js?v=1"></script>
+<script src="../js/i18n/en/pdf.js?v=2"></script>
+<script src="../js/i18n/es/pdf.js?v=2"></script>
 <script src="../js/i18n/en/content.js?v=1"></script>
 <script src="../js/i18n/es/content.js?v=1"></script>
 <script src="../js/i18n/catalog.js?v=1"></script>
@@ -47,32 +47,32 @@
   <script src="../js/profiles.js?v=3"></script>
   <script src="../js/myWorkouts/service.js?v=7"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
-<script src="../js/stats.js?v=21"></script>
-<script src="../js/insightsEngine.js?v=5"></script>
+<script src="../js/stats.js?v=23"></script>
+<script src="../js/insightsEngine.js?v=6"></script>
 <script src="../js/progressEngine.js?v=9"></script>
 <script src="../js/tdeeEngine.js?v=2"></script>
   <script src="../js/charts.js?v=28"></script>
-<script src="../js/excel.js?v=2"></script>
+<script src="../js/excel.js?v=3"></script>
 <script src="../js/pdf/pdf-options.js?v=1"></script>
 <script src="../js/pdf/pdf-theme.js?v=3"></script>
 <script src="../js/pdf/pdf-loader.js?v=3"></script>
-<script src="../js/pdf/pdf-report-data.js?v=2"></script>
+<script src="../js/pdf/pdf-report-data.js?v=3"></script>
 <script src="../js/pdf/pdf-charts.js?v=4"></script>
 <script src="../js/pdf/pdf-layout.js?v=4"></script>
 <script src="../js/pdf/pdf-document.js?v=5"></script>
-<script src="../js/pdf.js?v=5"></script>
+<script src="../js/pdf.js?v=6"></script>
 <script src="../js/ui/core.js?v=10"></script>
 <script src="../js/ui/shared/components.js?v=2"></script>
 <script src="../js/ui/shared/dialogs.js?v=3"></script>
 <script src="../js/ui/shared/forms.js?v=9"></script>
-<script src="../js/ui/views/dashboard.js?v=15"></script>
-<script src="../js/ui/views/calendar.js?v=17"></script>
+<script src="../js/ui/views/dashboard.js?v=16"></script>
+<script src="../js/ui/views/calendar.js?v=20"></script>
 <script src="../js/ui/views/tools.js?v=7"></script>
   <script src="../js/ui/views/settings.js?v=12"></script>
   <script src="../js/ui/views/profiles.js?v=4"></script>
 <script src="../js/ui/views/progress.js?v=7"></script>
-  <script src="../js/ui/views/data.js?v=16"></script>
-  <script src="../js/ui/views/analytics.js?v=7"></script>
+  <script src="../js/ui/views/data.js?v=17"></script>
+  <script src="../js/ui/views/analytics.js?v=8"></script>
   <script src="../js/ui/views/myworkouts.js?v=55"></script>
 <script src="../js/ui.js?v=45"></script>
 <script src="../js/pwa.js?v=5"></script>
@@ -289,6 +289,17 @@ async function initStore() {
     const apr = S.monthlyStats(Focus.Store.workouts, 2026)[3];
     ok("April: " + TD.totals.bestMonthDays + " days / " + TD.totals.bestMonthCalories + " kcal", apr.days === TD.totals.bestMonthDays && apr.calories === TD.totals.bestMonthCalories, JSON.stringify(apr));
 
+    // --- rest days count as active days in yearly totals, best month and longest streak ---
+    const mixWorkouts = [{ date: "2026-01-01" }, { date: "2026-01-02" }, { date: "2026-02-01" }, { date: "2026-02-02" }, { date: "2026-02-03" }];
+    const mixRests = [{ date: "2026-01-03" }, { date: "2026-01-04" }];
+    const yrNoRest = S.yearlyStats(mixWorkouts, 2026);
+    const yrRest = S.yearlyStats(mixWorkouts, 2026, mixRests);
+    const janRest = S.monthlyStats(mixWorkouts, 2026, mixRests)[0];
+    ok("year totals and best month count rest days as active days",
+      yrRest.activeDays === 7 && yrRest.days === 5 && yrRest.bestMonth && yrRest.bestMonth.label === "Jan" && yrRest.bestMonth.activeDays === 4 && yrRest.bestMonth.days === 2 && yrNoRest.bestMonth && yrNoRest.bestMonth.label === "Feb" && janRest.activeDays === 4 && janRest.days === 2 && janRest.bestStreak === 4,
+      JSON.stringify({ active: yrRest.activeDays, days: yrRest.days, best: yrRest.bestMonth && yrRest.bestMonth.label, noRestBest: yrNoRest.bestMonth && yrNoRest.bestMonth.label, jan: { a: janRest.activeDays, d: janRest.days, s: janRest.bestStreak } }));
+    ok("year longest streak includes rest days", yrRest.longestStreak === 4 && yrNoRest.longestStreak === 3, yrRest.longestStreak + "/" + yrNoRest.longestStreak);
+
     // --- streaks ---
     const st = S.streaks(Focus.Store.workouts, "2026-08-11");
     // Fixture Aug 10-11 -> streak from Aug 11 backwards = 2.
@@ -321,6 +332,41 @@ async function initStore() {
       "got " + S.restStreakEnd("2026-08-01", "2026-08-31", "2026-09-10") + "/" +
         S.restStreakEnd("2026-09-01", "2026-09-30", "2026-09-10") + "/" +
         S.restStreakEnd("2026-10-01", "2026-10-31", "2026-09-10"));
+
+    // --- rest days count as active days in streaks (Dec 7-20 example) ---
+    const decWorkouts = [
+      { date: "2026-12-04" },
+      { date: "2026-12-07" }, { date: "2026-12-09" }, { date: "2026-12-12" },
+      { date: "2026-12-13" }, { date: "2026-12-15" }, { date: "2026-12-18" }, { date: "2026-12-20" }
+    ];
+    const decRests = ["2026-12-08", "2026-12-10", "2026-12-11", "2026-12-14", "2026-12-16", "2026-12-17", "2026-12-19"];
+    const decSt = S.streaks(decWorkouts, "2026-12-21", decRests);
+    ok("rest days count in current streak (Dec 7-20 = 14, today pending)", decSt.current === 14 && decSt.longest === 14, JSON.stringify(decSt));
+    const decGap = S.streaks(decWorkouts, "2026-12-21", decRests.filter((d) => d !== "2026-12-14"));
+    ok("a missing day breaks the streak even with rest days", decGap.current === 6 && decGap.longest === 7, JSON.stringify(decGap));
+    const decObjSt = S.streaks(decWorkouts, "2026-12-21", decRests.map((date) => ({ date })));
+    ok("streak accepts rest records and counts today's rest day", decObjSt.current === 14 && S.streaks(decWorkouts, "2026-12-21", decRests.concat(["2026-12-21"])).current === 15, JSON.stringify(decObjSt));
+
+    // --- rest days count as active days in report analytics (PDF/Excel source) ---
+    const decAnalytics = S.workoutReportAnalytics(decWorkouts, 2026, { todayISO: "2026-12-21", rests: decRests });
+    const decAnalyticsNoRest = S.workoutReportAnalytics(decWorkouts, 2026, { todayISO: "2026-12-21" });
+    ok("report analytics streaks and active days include rest days",
+      decAnalytics.currentStreak === 14 && decAnalytics.longestStreak === 14 &&
+      decAnalytics.activeDays === 15 && decAnalytics.months[11].activeDays === 15 && decAnalytics.months[11].workouts === 8 &&
+      decAnalyticsNoRest.currentStreak === 1 && decAnalyticsNoRest.longestStreak === 2 &&
+      decAnalyticsNoRest.activeDays === 8 && decAnalyticsNoRest.months[11].activeDays === 8,
+      JSON.stringify({ with: { cur: decAnalytics.currentStreak, long: decAnalytics.longestStreak, dec: decAnalytics.months[11].activeDays, all: decAnalytics.activeDays }, without: { cur: decAnalyticsNoRest.currentStreak, long: decAnalyticsNoRest.longestStreak, dec: decAnalyticsNoRest.months[11].activeDays } }));
+    const decCmp = S.compareYearsEquivalent(decWorkouts, 2026, 2025, "2026-12-21", decRests);
+    ok("equivalent-period comparison counts rest days as active days",
+      decCmp.totals.days.a === 15 && decCmp.totals.days.b === 0 && decCmp.months[11].a.days === 15,
+      JSON.stringify({ a: decCmp.totals.days.a, b: decCmp.totals.days.b, dec: decCmp.months[11].a.days }));
+    const decPdfModel = Focus.PdfReportData.build({
+      workouts: decWorkouts, measurements: [], rests: decRests, settings: {}, year: 2026, todayISO: "2026-12-21"
+    });
+    ok("PDF report model uses active-day streaks with rest days",
+      decPdfModel.overview.analytics.currentStreak === 14 && decPdfModel.overview.analytics.longestStreak === 14 &&
+      decPdfModel.overview.analytics.activeDays === 15 && decPdfModel.monthly.months[11].activeDays === 15,
+      JSON.stringify({ cur: decPdfModel.overview.analytics.currentStreak, long: decPdfModel.overview.analytics.longestStreak, active: decPdfModel.overview.analytics.activeDays, dec: decPdfModel.monthly.months[11].activeDays }));
 
     // --- recovery analytics (deduplicated workout days) ---
     const recovery = S.trainingRecoveryStats([
@@ -3553,6 +3599,213 @@ async function initStore() {
     await new Promise((r) => setTimeout(r, 20));
     ok("Space on a month card opens that month", Focus.UI.state.calMode === "month" && Focus.UI.state.calMonth === Number(qaSecondMonthNum), "mode=" + Focus.UI.state.calMode + " month=" + Focus.UI.state.calMonth);
     Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
+
+    // --- calendar best workout streak + Excel report use active days with rests ---
+    const calRestBefore = Focus.Store.rests.slice();
+    const calWorkoutsBefore = Focus.Store.workouts.slice();
+    const calDecWorkouts = decWorkouts.map((w, i) => ({
+      id: "cal-dec-" + i, date: w.date, type: "Cardio", duration: 30, calories: 300, notes: "",
+      createdAt: w.date + "T10:00:00.000Z", updatedAt: w.date + "T10:00:00.000Z"
+    }));
+    Focus.Store.workouts.push(...calDecWorkouts);
+    Focus.Store.rests.push(...decRests.map((date) => ({ date, notes: "", createdAt: date + "T10:00:00.000Z", updatedAt: date + "T10:00:00.000Z" })));
+    Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 12; Focus.UI.state.calDay = null;
+    Focus.UI.renderCalendar();
+    const calBestTile = Array.from(document.querySelectorAll("#dayPanel .day-total .t")).pop();
+    const calBestValue = calBestTile ? calBestTile.querySelector("b") : null;
+    const calBestLabel = calBestTile ? calBestTile.querySelector("span") : null;
+    ok("calendar best workout streak counts rest days: 14 Days / BEST · WORKOUT STREAK",
+      !!(calBestTile && calBestValue && calBestLabel) &&
+      calBestValue.textContent.trim() === "14 Days" && calBestLabel.textContent.trim() === "BEST · WORKOUT STREAK",
+      calBestTile ? calBestTile.textContent.replace(/\s+/g, " ").trim() : "missing tile");
+    ok("calendar best streak tile is centred",
+      !!calBestTile && getComputedStyle(calBestTile).alignItems === "center" &&
+      getComputedStyle(calBestValue).textAlign === "center" && getComputedStyle(calBestLabel).textAlign === "center",
+      calBestTile ? [getComputedStyle(calBestTile).alignItems, getComputedStyle(calBestValue).textAlign, getComputedStyle(calBestLabel).textAlign].join("/") : "missing tile");
+    Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null;
+    Focus.UI.renderCalendar();
+    ok("calendar year best-month chip follows active days with rest days",
+      !!document.querySelector('#calendarBody .month-card[data-month="12"] .best-chip') &&
+      !document.querySelector('#calendarBody .month-card[data-month="8"] .best-chip'),
+      "best chips=" + document.querySelectorAll("#calendarBody .month-foot .best-chip").length);
+    const calXlBlob = Focus.Excel.exportExcel();
+    const calXlWb = XLSX.read(await calXlBlob.arrayBuffer(), { type: "array", cellDates: true });
+    const calOverviewAoa = XLSX.utils.sheet_to_json(calXlWb.Sheets["Overview"], { header: 1, defval: null });
+    const calLongRow = calOverviewAoa.find((r) => r && r[0] === "Longest Streak (days)");
+    const calMonthlyAoa = XLSX.utils.sheet_to_json(calXlWb.Sheets["Monthly Summary"], { header: 1, defval: null });
+    const calDecRow = calMonthlyAoa.find((r) => r && r[0] === 2026 && r[1] === "Dec");
+    ok("Excel report streaks count rest days as active days",
+      !!calLongRow && calLongRow[1] === 14 && !!calDecRow && calDecRow[calDecRow.length - 1] === 14,
+      JSON.stringify({ overview: calLongRow, dec: calDecRow }));
+    Focus.Store.workouts.splice(0, Focus.Store.workouts.length, ...calWorkoutsBefore);
+    Focus.Store.rests.splice(0, Focus.Store.rests.length, ...calRestBefore);
+    Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null; Focus.UI.state.calMonth = 8;
+    Focus.UI.renderCalendar();
+    ok("calendar rest-day test cleanup restores workouts and rests",
+      Focus.Store.workouts.length === calWorkoutsBefore.length && Focus.Store.rests.length === calRestBefore.length &&
+      !Focus.Store.restDateSet().has("2026-12-14"));
+
+    // --- calendar day panel: single-line cards center badges; multi-line cards stack actions ---
+    const layoutWorkoutsBefore = Focus.Store.workouts.slice();
+    Focus.Store.workouts.push(
+      { id: "lay-single", date: "2026-08-09", type: "Abs, HIIT", duration: 20, calories: 200, notes: "" },
+      { id: "lay-three", date: "2026-08-06", type: "Abs, Biceps, HIIT", duration: 25, calories: 250, notes: "" },
+      { id: "lay-multi", date: "2026-08-06", type: "Abs, Biceps, Bike, Chest", duration: 30, calories: 350, notes: "" }
+    );
+    Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 8; Focus.UI.state.calDay = "2026-08-09";
+    Focus.UI.renderCalendar();
+    const dayCard = document.querySelector("#dayPanel .day-panel");
+    const dayCardHeading = dayCard ? dayCard.querySelector("h2") : null;
+    const dayCardTotal = dayCard ? dayCard.querySelector(".day-total .t") : null;
+    const singleItem = document.querySelector("#dayPanel .day-wk-list .wk-item");
+    const singleActions = singleItem ? singleItem.querySelector(".wk-actions") : null;
+    const singleBadges = singleItem ? Array.from(singleItem.querySelectorAll(".type-badges .badge")) : [];
+    const singleCenterDiff = (singleItem && singleBadges[0]) ? (() => {
+      const r = singleItem.getBoundingClientRect(), b = singleBadges[0].getBoundingClientRect();
+      return Math.abs((b.top + b.bottom) / 2 - (r.top + r.bottom) / 2);
+    })() : 99;
+    ok("calendar single-line workout card centers its badges and keeps actions horizontal",
+      !!singleItem && !singleItem.classList.contains("is-multiline") &&
+      getComputedStyle(singleItem).alignItems === "center" &&
+      !!singleActions && getComputedStyle(singleActions).flexDirection === "row" &&
+      singleBadges.length === 2 && singleCenterDiff <= 2 &&
+      getComputedStyle(singleItem).userSelect === "none" &&
+      (!singleBadges[0] || getComputedStyle(singleBadges[0]).userSelect === "none") &&
+      !!dayCard && getComputedStyle(dayCard).userSelect === "none" &&
+      !!dayCardHeading && getComputedStyle(dayCardHeading).userSelect === "none" &&
+      !!dayCardTotal && getComputedStyle(dayCardTotal).userSelect === "none",
+      JSON.stringify({ multi: singleItem && singleItem.classList.contains("is-multiline"), align: singleItem && getComputedStyle(singleItem).alignItems, dir: singleActions && getComputedStyle(singleActions).flexDirection, badges: singleBadges.length, centerDiff: singleCenterDiff, select: singleItem && getComputedStyle(singleItem).userSelect, badgeSelect: singleBadges[0] && getComputedStyle(singleBadges[0]).userSelect, dayCardSelect: dayCard && getComputedStyle(dayCard).userSelect, headingSelect: dayCardHeading && getComputedStyle(dayCardHeading).userSelect, totalSelect: dayCardTotal && getComputedStyle(dayCardTotal).userSelect }));
+    Focus.UI.state.calDay = "2026-08-06";
+    Focus.UI.renderCalendar();
+    const multiItem = Array.from(document.querySelectorAll("#dayPanel .day-wk-list .wk-item")).find((it) => it.querySelectorAll(".type-badges .badge").length === 4);
+    const multiActions = multiItem ? multiItem.querySelector(".wk-actions") : null;
+    const multiBtns = multiActions ? Array.from(multiActions.querySelectorAll(".mini-btn")) : [];
+    const multiBadges = multiItem ? Array.from(multiItem.querySelectorAll(".type-badges .badge")) : [];
+    const multiRows = new Set(multiBadges.map((b) => Math.round(b.getBoundingClientRect().top))).size;
+    const multiBadgeWrap = multiItem ? multiItem.querySelector(".type-badges") : null;
+    const multiCenterDiff = (multiItem && multiBadgeWrap) ? (() => {
+      const r = multiItem.getBoundingClientRect(), b = multiBadgeWrap.getBoundingClientRect();
+      return Math.abs((b.top + b.bottom) / 2 - (r.top + r.bottom) / 2);
+    })() : 99;
+    const multiRightGap = (multiItem && multiBtns.length) ? multiItem.getBoundingClientRect().right - multiBtns[multiBtns.length - 1].getBoundingClientRect().right : 99;
+    const multiPadRight = multiItem ? parseFloat(getComputedStyle(multiItem).paddingRight) : -1;
+    const multiBorderRight = multiItem ? parseFloat(getComputedStyle(multiItem).borderRightWidth) : 0;
+    const multiActionsAlign = multiActions ? getComputedStyle(multiActions).alignItems : "";
+    ok("calendar multi-line workout card stacks edit above delete and centers its badges",
+      !!multiItem && multiItem.classList.contains("is-multiline") &&
+      getComputedStyle(multiItem).alignItems === "center" &&
+      !!multiActions && getComputedStyle(multiActions).flexDirection === "column" &&
+      ["flex-end", "end", "flow-end"].includes(multiActionsAlign) &&
+      multiBtns.length === 2 && multiBtns[0].getBoundingClientRect().bottom <= multiBtns[1].getBoundingClientRect().top + 1 &&
+      multiBadges.length === 4 && multiRows >= 2 &&
+      parseFloat(getComputedStyle(multiItem).paddingTop) >= 8 && multiCenterDiff <= 2 &&
+      Math.abs(multiRightGap - (multiPadRight + multiBorderRight)) <= 1,
+      JSON.stringify({ multi: multiItem && multiItem.classList.contains("is-multiline"), align: multiItem && getComputedStyle(multiItem).alignItems, dir: multiActions && getComputedStyle(multiActions).flexDirection, actionsAlign: multiActionsAlign, btns: multiBtns.length, rows: multiRows, pad: multiItem && getComputedStyle(multiItem).paddingTop, centerDiff: multiCenterDiff, rightGap: multiRightGap, padRight: multiPadRight, borderRight: multiBorderRight }));
+    const threeItem = Array.from(document.querySelectorAll("#dayPanel .day-wk-list .wk-item")).find((it) => {
+      const b = it.querySelector(".type-badges");
+      return b && b.children.length === 3;
+    });
+    const threeActions = threeItem ? threeItem.querySelector(".wk-actions") : null;
+    const threeBadges = threeItem ? Array.from(threeItem.querySelectorAll(".type-badges .badge")) : [];
+    const threeRows = new Set(threeBadges.map((b) => Math.round(b.getBoundingClientRect().top))).size;
+    const threeDir = threeActions ? getComputedStyle(threeActions).flexDirection : "";
+    ok("calendar three-badge card never shows one line with vertical actions",
+      !!threeItem && (threeRows === 1 ? threeDir === "row" : threeRows >= 2 && threeDir === "column") &&
+      (threeRows !== 1 || !threeItem.classList.contains("is-multiline")),
+      JSON.stringify({ rows: threeRows, dir: threeDir, multi: threeItem && threeItem.classList.contains("is-multiline") }));
+    Focus.Store.workouts.splice(0, Focus.Store.workouts.length, ...layoutWorkoutsBefore);
+    Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null; Focus.UI.state.calMonth = 8;
+    Focus.UI.renderCalendar();
+    ok("calendar workout-card layout test cleanup restores workouts",
+      Focus.Store.workouts.length === layoutWorkoutsBefore.length && !Focus.Store.workouts.some((w) => w.id === "lay-single" || w.id === "lay-multi" || w.id === "lay-three"));
+
+    // --- text selection policy: controls and navigation ---
+    {
+      const selProbe = document.createElement("div");
+      selProbe.innerHTML =
+        '<div class="sidebar"><button type="button" class="nav-item">Dashboard</button><span class="brand-text">Focus</span></div>' +
+        '<button type="button" class="btn">Save</button>' +
+        '<details><summary>More</summary></details>' +
+        '<div class="seg"><span class="seg-btn">Year</span></div>' +
+        '<span class="chip">Chip</span>' +
+        '<span class="badge mw-today-badge">Today</span>' +
+        '<span class="type-badge badge">Abs</span>' +
+        '<span class="tpt-badge">HIIT</span>' +
+        '<span class="delta up">+10%</span>' +
+        '<div class="profile-pop"><button type="button" class="profile-pop-item">Profile</button></div>' +
+        '<div class="sidebar"><input class="input" value="Keep"><textarea class="textarea">Keep</textarea></div>' +
+        '<div class="topbar-right"><select class="year-select"><option>2026</option></select></div>';
+      document.body.appendChild(selProbe);
+      const selState = (sel) => {
+        const el = selProbe.querySelector(sel);
+        return el ? getComputedStyle(el).userSelect : "missing";
+      };
+      const selNone = (sel) => selState(sel) === "none";
+      const selKeepsText = (sel) => { const v = selState(sel); return v !== "none" && v !== "missing"; };
+      const selControls = [".sidebar", ".sidebar .nav-item", ".btn", "summary", ".seg-btn", ".chip", ".badge", ".type-badge", ".tpt-badge", ".delta", ".profile-pop-item"];
+      ok("non-selectable interactive chrome covers controls, navigation and pills",
+        selControls.every(selNone),
+        JSON.stringify(selControls.map((sel) => [sel, selState(sel)])));
+      ok("editable fields remain selectable inside chrome",
+        selKeepsText("input") && selKeepsText("textarea") && selKeepsText("select"),
+        JSON.stringify(["input", "textarea", "select"].map((sel) => [sel, selState(sel)])));
+      selProbe.remove();
+    }
+
+    // --- text selection policy: calendar and dashboard interactive surfaces ---
+    {
+      const selProbe = document.createElement("div");
+      selProbe.innerHTML =
+        '<div class="month-grid"><div class="month-card" role="button"><div class="month-head"><strong>January</strong><span>10 days</span></div></div></div>' +
+        '<div class="heat"><div class="day has-workout" data-day="2026-01-01" data-calinfo="1">1</div><div class="day">2</div></div>' +
+        '<div class="day-cell has-wk" data-day="2026-01-01" role="button"><span class="dnum">1</span><span class="kcal">200 kcal</span></div>' +
+        '<div class="day-cell"><span class="dnum">2</span></div>' +
+        '<div id="dashRecent"><div class="wk-row" role="button"><span class="type-badge badge">Abs</span></div></div>';
+      document.body.appendChild(selProbe);
+      const selState = (sel) => {
+        const el = selProbe.querySelector(sel);
+        return el ? getComputedStyle(el).userSelect : "missing";
+      };
+      const calSelectors = [".month-card", ".heat .day[data-calinfo]", ".day-cell[data-day]"];
+      ok("clickable calendar cards, heat days and month days are not selectable",
+        calSelectors.every((sel) => selState(sel) === "none"),
+        JSON.stringify(calSelectors.map((sel) => [sel, selState(sel)])));
+      ok("dashboard recent clickable rows are not selectable",
+        selState("#dashRecent .wk-row") === "none",
+        JSON.stringify({ recent: selState("#dashRecent .wk-row") }));
+      ok("non-clickable calendar cells keep selectable text",
+        selState(".heat .day:not([data-calinfo])") !== "none" && selState(".day-cell:not([data-day])") !== "none",
+        JSON.stringify({ heat: selState(".heat .day:not([data-calinfo])"), day: selState(".day-cell:not([data-day])") }));
+      selProbe.remove();
+    }
+
+    // --- text selection policy: Data, Progress controls and My Workouts ---
+    {
+      const selProbe = document.createElement("div");
+      selProbe.innerHTML =
+        '<div class="import-drop" role="button">Import</div>' +
+        '<label class="pdf-opt-check"><input type="checkbox"><span>PDF log</span></label>' +
+        '<label class="danger-check"><input type="checkbox"><span>Delete</span></label>' +
+        '<label class="mw-check"><input type="checkbox"><span>Remember</span></label>' +
+        '<div class="mw-day-head" role="button">Monday</div>' +
+        '<div class="mw-day-group-head" role="button">Group</div>' +
+        '<div class="mw-gr-head" role="button">Group name</div>' +
+        '<div class="mw-ex-head" role="button">Exercise name</div>' +
+        '<label class="prog-horizon">View <select><option>3M</option></select></label>';
+      document.body.appendChild(selProbe);
+      const selState = (sel) => {
+        const el = selProbe.querySelector(sel);
+        return el ? getComputedStyle(el).userSelect : "missing";
+      };
+      const selTargets = [".import-drop", ".pdf-opt-check", ".danger-check", ".mw-check", ".mw-day-head", ".mw-day-group-head", ".mw-gr-head", ".mw-ex-head", ".prog-horizon"];
+      ok("clickable import, option labels, progress view and My Workouts headers are not selectable",
+        selTargets.every((sel) => selState(sel) === "none"),
+        JSON.stringify(selTargets.map((sel) => [sel, selState(sel)])));
+      ok("checkboxes and selects inside non-selectable labels remain usable",
+        [".pdf-opt-check input", ".danger-check input", ".mw-check input", ".prog-horizon select"].every((sel) => { const v = selState(sel); return v !== "none" && v !== "missing"; }),
+        JSON.stringify([".pdf-opt-check input", ".danger-check input", ".mw-check input", ".prog-horizon select"].map((sel) => [sel, selState(sel)])));
+      selProbe.remove();
+    }
     await Focus.Store.setSettings({ goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } });
 
     // --- dashboard quick add: measurement mode ---
@@ -4199,6 +4452,35 @@ async function initStore() {
     document.dispatchEvent(new Event("visibilitychange"));
     window.dispatchEvent(new Event("focus"));
     ok("focus/visibility refocus runs without errors", document.getElementById("dashGrid").textContent.includes("Missed days streak"));
+
+    // --- dashboard streaks, month card, and totals count rest days as active days ---
+    const dashRestsBefore = Focus.Store.rests.slice();
+    const dashRestDates = ["2026-08-02", "2026-08-04", "2026-08-05", "2026-08-06", "2026-08-08", "2026-08-09", "2026-08-12"];
+    Focus.Store.rests.push(...dashRestDates.map((date) => ({ date })));
+    Focus.UI.renderDashboard();
+    const dashRows = [...document.querySelectorAll("#dashGrid .stat-row")];
+    const dashRowVal = (label) => {
+      const r = dashRows.find((x) => x.querySelector(".l") && x.querySelector(".l").textContent.includes(label));
+      return r ? r.querySelector(".v").textContent.replace(/\s+/g, " ").trim() : "";
+    };
+    ok("dashboard totals count rest days and pick the best month by active days",
+      dashRowVal("Active days").startsWith("50") && dashRowVal("Avg active days / month").startsWith("4.2") && dashRowVal("Best month").startsWith("Aug (12d)"),
+      [dashRowVal("Active days"), dashRowVal("Avg active days / month"), dashRowVal("Best month")].join(" | "));
+    ok("dashboard Streaks card counts rest days in current and longest streaks",
+      dashRowVal("Current streak").startsWith("12 days") && dashRowVal("Longest streak").startsWith("12 days"),
+      dashRowVal("Current streak") + " | " + dashRowVal("Longest streak"));
+    const periodCardsNow = document.querySelectorAll(".period-card");
+    const tileVal = (card, label) => {
+      const t = [...card.querySelectorAll(".stat-mini")].find((x) => x.querySelector(".l").textContent === label);
+      return t ? t.querySelector(".v").textContent.replace(/\s+/g, " ").trim() : "";
+    };
+    ok("This month and This week cards count rest days in their active days and streak tiles",
+      /^12\s*active days/.test(periodCardsNow[1].querySelector(".period-value").textContent.replace(/\s+/g, " ").trim()) && tileVal(periodCardsNow[1], "Current streak").startsWith("12 days") && tileVal(periodCardsNow[1], "Best streak").startsWith("12 days") && tileVal(periodCardsNow[0], "Week streak").startsWith("3 days"),
+      [periodCardsNow[1].querySelector(".period-value").textContent, tileVal(periodCardsNow[1], "Current streak"), tileVal(periodCardsNow[1], "Best streak"), tileVal(periodCardsNow[0], "Week streak")].join(" | ").replace(/\s+/g, " "));
+    Focus.Store.rests.splice(0, Focus.Store.rests.length, ...dashRestsBefore);
+    Focus.UI.renderDashboard();
+    ok("dashboard rest-day test cleanup restores rests", Focus.Store.rests.length === dashRestsBefore.length && !Focus.Store.restDateSet().has("2026-08-12"));
+
     // --- editing a workout date honors dependent rests ---
     Focus.Store.settings.recovery.activationDate = "2026-08-07";
     await Focus.Store.addRest({ date: "2026-08-08", notes: "move probe" });

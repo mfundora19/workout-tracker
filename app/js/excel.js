@@ -205,8 +205,9 @@
 
   function sheetOverview(years, year) {
     const w = Focus.Store.workouts;
-    const ys = S.yearlyStats(w, year);
-    const st = S.streaks(w, S.todayISO());
+    const rests = Focus.Store.rests || [];
+    const ys = S.yearlyStats(w, year, rests);
+    const st = S.streaks(w, S.todayISO(), rests);
     const aoa = [];
     const sectionRows = [];
     const headerRows = [];
@@ -233,7 +234,7 @@
     headerRows.push(byYearHeader);
     aoa.push([t("overview.year"), "", t("overview.workouts"), t("overview.workoutDays"), t("overview.calories"), t("overview.duration")]);
     [...years].sort((a, b) => b - a).forEach((y) => {
-      const s = S.yearlyStats(w, y);
+      const s = S.yearlyStats(w, y, Focus.Store.rests || []);
       aoa.push([y, "", s.workouts, s.days, s.calories, s.duration]);
     });
     aoa.push([]);
@@ -319,7 +320,7 @@
   function sheetMonthly(years) {
     const aoa = [[t("col.year"), t("col.month"), t("col.workouts"), t("col.workoutDays"), t("col.restDays"), t("col.calories"), t("col.durationMin"), t("col.avgCaloriesPerWorkout"), t("col.avgDurationPerWorkout"), t("col.longestStreak")]];
     years.forEach((y) => {
-      S.monthlyStats(Focus.Store.workouts, y).forEach((m) => {
+      S.monthlyStats(Focus.Store.workouts, y, Focus.Store.rests || []).forEach((m) => {
         aoa.push([y, m.label, m.workouts, m.days, m.restDays, m.calories, m.duration,
           fmt1(m.avgCal), fmt1(m.avgDur), m.bestStreak]);
       });
@@ -342,7 +343,7 @@
   function sheetYearly(years) {
     const aoa = [[t("col.year"), t("col.workouts"), t("col.workoutDays"), t("col.calories"), t("col.durationMin"), t("col.avgCaloriesPerWorkout"), t("col.avgWorkoutsPerMonth"), t("col.bestMonth"), t("col.longestStreak")]];
     [...years].sort((a, b) => a - b).forEach((y) => {
-      const st = S.yearlyStats(Focus.Store.workouts, y);
+      const st = S.yearlyStats(Focus.Store.workouts, y, Focus.Store.rests || []);
       aoa.push([y, st.workouts, st.days, st.calories, st.duration, fmt1(st.avgCal),
         fmt1(st.avgWorkoutsPerMonth), st.bestMonth ? st.bestMonth.label : "", st.longestStreak]);
     });
@@ -363,7 +364,7 @@
 
   function sheetAnalytics(years, year) {
     const w = Focus.Store.workouts;
-    const ms = S.monthlyStats(w, year);
+    const ms = S.monthlyStats(w, year, Focus.Store.rests || []);
     const aoa = [];
     const sections = [];   // row index of each section-title row
     const headers = [];    // row index of each block header row
@@ -415,7 +416,7 @@
 
     start = pushSection(t("analytics.yearComparison"), [t("col.year"), t("col.workouts"), t("col.workoutDays"), t("col.calories"), t("col.durationMin")]);
     [...years].sort((a, b) => b - a).forEach((y) => {
-      const st = S.yearlyStats(w, y);
+      const st = S.yearlyStats(w, y, Focus.Store.rests || []);
       aoa.push([y, st.workouts, st.days, st.calories, st.duration]);
     });
     numFmts.push([start, aoa.length, 2, "#,##0"], [start, aoa.length, 3, "#,##0"], [start, aoa.length, 4, "#,##0"]);

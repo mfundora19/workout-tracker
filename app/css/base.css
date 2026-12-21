@@ -55,6 +55,23 @@ html:not(.no-anim) body::after { opacity: 1; animation: orbDriftB 44s ease-in-ou
 [hidden] { display: none !important; }
 button { font-family: inherit; cursor: pointer; }
 input, select, textarea { font-family: inherit; }
+
+/* Interactive chrome never selects its labels while the user drags across
+   buttons, navigation, pills or menus. Editable fields keep normal text
+   selection so typing, copying and pasting are unaffected. */
+button, summary,
+.sidebar, .profile-pop,
+.btn, .icon-btn, .mini-btn, .info-btn,
+.seg, .seg-btn, .chip, .badge, .type-badge, .tpt-badge,
+.delta, .type-chip, .type-picker-toggle, .emoji-toggle,
+.rt-btn, .stepper-btn, .linkbtn {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input, textarea, select, [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
 svg { display: block; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 

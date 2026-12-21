@@ -88,7 +88,7 @@
 /* View selector + legend share one control row below the chart plotting area. */
 .prog-chart-wrap { position: relative; }
 .prog-bottom-row { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; margin-top: 8px; flex-wrap: wrap; }
-.prog-horizon { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 5px 8px; margin-left: auto; }
+.prog-horizon { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 5px 8px; margin-left: auto; -webkit-user-select: none; user-select: none; }
 .prog-horizon select { font: inherit; font-weight: 600; color: var(--text); background: var(--surface-2); border: 0; outline: none; cursor: pointer; border-radius: 6px; color-scheme: light; max-width: 140px; min-height: 24px; padding: 2px 4px; }
 html[data-theme="dark"] .prog-horizon select { color-scheme: dark; }
 .prog-horizon select option { background: var(--surface); color: var(--text); }

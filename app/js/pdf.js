@@ -80,10 +80,12 @@
     const store = F.Store || {};
     const workouts = Array.isArray(store.workouts) ? store.workouts.slice() : [];
     const measurements = Array.isArray(store.measurements) ? store.measurements.slice() : [];
+    const rests = Array.isArray(store.rests) ? store.rests.slice() : [];
     const settings = Object.assign({}, store.settings || {});
     const report = F.PdfReportData.build({
       workouts,
       measurements,
+      rests,
       settings,
       year: options.year,
       compareYear: options.compareYear,
