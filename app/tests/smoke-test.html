@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=113">
+<link rel="stylesheet" href="../css/app.css?v=114">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -3679,14 +3679,20 @@ async function initStore() {
       const r = multiItem.getBoundingClientRect(), b = multiBadgeWrap.getBoundingClientRect();
       return Math.abs((b.top + b.bottom) / 2 - (r.top + r.bottom) / 2);
     })() : 99;
+    const multiRightGap = (multiItem && multiBtns.length) ? multiItem.getBoundingClientRect().right - multiBtns[multiBtns.length - 1].getBoundingClientRect().right : 99;
+    const multiPadRight = multiItem ? parseFloat(getComputedStyle(multiItem).paddingRight) : -1;
+    const multiBorderRight = multiItem ? parseFloat(getComputedStyle(multiItem).borderRightWidth) : 0;
+    const multiActionsAlign = multiActions ? getComputedStyle(multiActions).alignItems : "";
     ok("calendar multi-line workout card stacks edit above delete and centers its badges",
       !!multiItem && multiItem.classList.contains("is-multiline") &&
       getComputedStyle(multiItem).alignItems === "center" &&
       !!multiActions && getComputedStyle(multiActions).flexDirection === "column" &&
+      ["flex-end", "end", "flow-end"].includes(multiActionsAlign) &&
       multiBtns.length === 2 && multiBtns[0].getBoundingClientRect().bottom <= multiBtns[1].getBoundingClientRect().top + 1 &&
       multiBadges.length === 4 && multiRows >= 2 &&
-      parseFloat(getComputedStyle(multiItem).paddingTop) >= 8 && multiCenterDiff <= 2,
-      JSON.stringify({ multi: multiItem && multiItem.classList.contains("is-multiline"), align: multiItem && getComputedStyle(multiItem).alignItems, dir: multiActions && getComputedStyle(multiActions).flexDirection, btns: multiBtns.length, rows: multiRows, pad: multiItem && getComputedStyle(multiItem).paddingTop, centerDiff: multiCenterDiff }));
+      parseFloat(getComputedStyle(multiItem).paddingTop) >= 8 && multiCenterDiff <= 2 &&
+      Math.abs(multiRightGap - (multiPadRight + multiBorderRight)) <= 1,
+      JSON.stringify({ multi: multiItem && multiItem.classList.contains("is-multiline"), align: multiItem && getComputedStyle(multiItem).alignItems, dir: multiActions && getComputedStyle(multiActions).flexDirection, actionsAlign: multiActionsAlign, btns: multiBtns.length, rows: multiRows, pad: multiItem && getComputedStyle(multiItem).paddingTop, centerDiff: multiCenterDiff, rightGap: multiRightGap, padRight: multiPadRight, borderRight: multiBorderRight }));
     const threeItem = Array.from(document.querySelectorAll("#dayPanel .day-wk-list .wk-item")).find((it) => {
       const b = it.querySelector(".type-badges");
       return b && b.children.length === 3;
