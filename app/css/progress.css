@@ -80,7 +80,8 @@
   .ins-details summary { min-height: 44px; line-height: 32px; }
 }
 /* Legend swatches mirror the series opacity so the hierarchy reads at a glance. */
-.progress-chart-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; color: var(--text-faint); font-size: 10.5px; }
+#progressChartCard .card-title { margin-bottom: 8px; }
+.progress-chart-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 10px; color: var(--text-faint); font-size: 10.5px; }
 .progress-chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .progress-chart-legend i { display: inline-block; width: 16px; height: 2px; background: var(--accent); }
 .progress-chart-legend i.fit { background: var(--success); opacity: .35; }
@@ -88,12 +89,16 @@
 /* View selector + legend share one control row below the chart plotting area. */
 .prog-chart-wrap { position: relative; }
 .prog-bottom-row { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; margin-top: 8px; flex-wrap: wrap; }
+.prog-nav { display: inline-flex; align-items: center; gap: 6px; }
+.prog-nav-btn { width: 36px; height: 36px; border-radius: 10px; }
+.prog-nav-btn:disabled { opacity: .45; cursor: not-allowed; }
+.prog-nav-btn:disabled:hover { background: var(--surface); color: var(--text-dim); border-color: var(--border); }
 .prog-horizon { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 5px 8px; margin-left: auto; -webkit-user-select: none; user-select: none; }
 .prog-horizon select { font: inherit; font-weight: 600; color: var(--text); background: var(--surface-2); border: 0; outline: none; cursor: pointer; border-radius: 6px; color-scheme: light; max-width: 140px; min-height: 24px; padding: 2px 4px; }
 html[data-theme="dark"] .prog-horizon select { color-scheme: dark; }
 .prog-horizon select option { background: var(--surface); color: var(--text); }
 .prog-horizon:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-@media (max-width: 560px) { .prog-bottom-row { align-items: flex-start; } .prog-horizon { font-size: 13px; padding: 7px 10px; min-height: 44px; } .prog-horizon select { min-height: 32px; } }
+@media (max-width: 560px) { .prog-bottom-row { align-items: center; } .prog-horizon { font-size: 13px; padding: 7px 10px; min-height: 44px; } .prog-horizon select { min-height: 32px; } .prog-nav-btn { width: 42px; height: 42px; } }
 .prog-window-note { margin: 6px 0 0; font-size: 11px; color: var(--text-faint); }
 @media (max-width: 640px) { .prog-horizon { bottom: 30px; right: 4px; font-size: 12px; } }
 .composition-meter { height: 5px; overflow: hidden; margin-top: 10px; border-radius: 99px; background: var(--border); }

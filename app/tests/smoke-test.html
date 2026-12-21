@@ -4099,7 +4099,65 @@ async function initStore() {
     ok("Progress outlook card shows a 3-month estimate", /in 3 months|around .* by/i.test(document.querySelector("#progressStatsCard .progress-insights").textContent));
     ok("Progress chart shows actual, trend and projection series", document.querySelectorAll("#progChart svg path.ln").length >= 3 && document.querySelector("#progChart svg path.ln-projection[stroke-dasharray='7 5']"));
     ok("Progress chart hierarchy: readings dominant, trend and projection faded", (() => { const paths = [...document.querySelectorAll("#progChart svg path.ln")]; const dots = document.querySelectorAll("#progChart svg circle.pt").length; const op = (p) => parseFloat(p.getAttribute("opacity") || "1"); const reading = paths[0], trend = paths.find((p) => !p.classList.contains("ln-projection") && p !== reading), proj = paths.find((p) => p.classList.contains("ln-projection")); return dots > 0 && op(reading) === 1 && trend && op(trend) < 1 && proj && op(proj) < op(trend); })(), "paths=" + document.querySelectorAll("#progChart svg path.ln").length);
-    ok("View selector shares a bottom row with the legend (below the plot)", !!document.querySelector("#progressChartCard .prog-bottom-row #progHorizon") && !!document.querySelector("#progressChartCard .prog-bottom-row .progress-chart-legend"), (document.getElementById("progressChartCard")||{}).innerHTML ? document.getElementById("progressChartCard").innerHTML.slice(0,200) : "no card");
+    ok("Legend sits above the chart and View shares the bottom row with period navigation", (() => {
+      const card = document.getElementById("progressChartCard");
+      const legend = card.querySelector(".progress-chart-legend");
+      const chart = card.querySelector(".prog-chart-wrap");
+      const bottom = card.querySelector(".prog-bottom-row");
+      return !!legend && !!chart && !!bottom && !!bottom.querySelector("#progHorizon") && !!bottom.querySelector(".prog-nav") &&
+        !bottom.querySelector(".progress-chart-legend") &&
+        (legend.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    })(), (document.getElementById("progressChartCard") || {}).innerHTML ? document.getElementById("progressChartCard").innerHTML.slice(0, 240) : "no card");
+    ok("Current chart view shows back and current buttons, hides next, with period tooltips", (() => {
+      const prev = document.querySelector('#progressChartCard [data-action="prog-nav-prev"]');
+      const cur = document.querySelector('#progressChartCard [data-action="prog-nav-current"]');
+      const next = document.querySelector('#progressChartCard [data-action="prog-nav-next"]');
+      return !!prev && !!cur && !next && !prev.disabled && cur.disabled && prev.title === "Mar · Apr · May" && cur.title === "Jun · Jul · Aug";
+    })(), JSON.stringify({ prev: (document.querySelector('#progressChartCard [data-action="prog-nav-prev"]') || {}).title, cur: (document.querySelector('#progressChartCard [data-action="prog-nav-current"]') || {}).title }));
+    ok("Previous 3M view shows 3 previous months + first current month, three buttons and no projection", (() => {
+      const before = Focus.UI.state.progOffset;
+      Focus.UI.state.progOffset = 1;
+      Focus.UI.renderProgress();
+      const note = (document.getElementById("progWindowNote") || {}).textContent || "";
+      const prev = document.querySelector('#progressChartCard [data-action="prog-nav-prev"]');
+      const cur = document.querySelector('#progressChartCard [data-action="prog-nav-current"]');
+      const next = document.querySelector('#progressChartCard [data-action="prog-nav-next"]');
+      const labels = [...document.querySelectorAll("#progChart svg text")].map((t) => t.textContent).join(" ");
+      const out = Focus.UI.state.progOffset === 1 && !!prev && !prev.disabled && !!cur && !cur.disabled && !!next &&
+        next.title === "Jun · Jul · Aug" && prev.title === "Dec 2025 · Jan 2026 · Feb" &&
+        /Mar/.test(labels) && /Jun/.test(labels) && !/Projection/.test(labels) &&
+        !document.querySelector("#progChart .prog-divider") && !/estimate|projection/i.test(note) &&
+        !document.querySelector("#progChart path.ln-projection");
+      Focus.UI.state.progOffset = before;
+      Focus.UI.renderProgress();
+      return out;
+    })(), (() => { const sb = Focus.UI.state.progOffset; Focus.UI.state.progOffset = 1; Focus.UI.renderProgress(); const p = document.querySelector('#progressChartCard [data-action="prog-nav-prev"]'); const c = document.querySelector('#progressChartCard [data-action="prog-nav-current"]'); const n = document.querySelector('#progressChartCard [data-action="prog-nav-next"]'); const t = JSON.stringify({ note: (document.getElementById("progWindowNote") || {}).textContent, prev: p && p.title, prevDisabled: p && p.disabled, cur: c && c.title, curDisabled: c && c.disabled, next: n && n.title, hasDivider: !!document.querySelector("#progChart .prog-divider"), hasProjPath: !!document.querySelector("#progChart path.ln-projection") }); Focus.UI.state.progOffset = sb; Focus.UI.renderProgress(); return t; })());
+    ok("Navigation stops at the first empty view and disables older periods", (() => {
+      const before = Focus.UI.state.progOffset;
+      Focus.UI.state.progOffset = 99;
+      Focus.UI.renderProgress();
+      const empty = document.querySelector("#progChart .chart-empty");
+      const prev = document.querySelector('#progressChartCard [data-action="prog-nav-prev"]');
+      const cur = document.querySelector('#progressChartCard [data-action="prog-nav-current"]');
+      const next = document.querySelector('#progressChartCard [data-action="prog-nav-next"]');
+      const out = Focus.UI.state.progOffset === 3 && !!empty && !!prev && prev.disabled && !!cur && !cur.disabled && !!next && !next.disabled &&
+        (document.getElementById("progWindowNote") || {}).textContent === "";
+      Focus.UI.state.progOffset = before;
+      Focus.UI.renderProgress();
+      return out;
+    })(), (() => { const sb = Focus.UI.state.progOffset; Focus.UI.state.progOffset = 99; Focus.UI.renderProgress(); const t = JSON.stringify({ offset: Focus.UI.state.progOffset, empty: !!(document.querySelector("#progChart .chart-empty")), prev: (document.querySelector('#progressChartCard [data-action="prog-nav-prev"]') || {}).disabled, next: !!(document.querySelector('#progressChartCard [data-action="prog-nav-next"]')) }); Focus.UI.state.progOffset = sb; Focus.UI.renderProgress(); return t; })());
+    ok("Changing View resets the historical offset to the current window", (() => {
+      Focus.UI.state.progOffset = 1;
+      Focus.UI.renderProgress();
+      const sel = document.getElementById("progHorizon");
+      sel.value = "6M";
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      const out = Focus.UI.state.progHorizon === "6M" && Focus.UI.state.progOffset === 0 && !document.querySelector('#progressChartCard [data-action="prog-nav-next"]');
+      const sel2 = document.getElementById("progHorizon");
+      sel2.value = "3M";
+      sel2.dispatchEvent(new Event("change", { bubbles: true }));
+      return out;
+    })(), JSON.stringify({ horizon: Focus.UI.state.progHorizon, offset: Focus.UI.state.progOffset }));
     ok("Month view note names the 14-day projection", (()=>{const prev=Focus.UI.state.progHorizon; Focus.UI.state.progHorizon="1M"; Focus.UI.renderProgress(); const note=(document.getElementById("progWindowNote")||{}).textContent||""; const sel=document.getElementById("progHorizon"); const okSel=sel&&sel.value==="1M"; Focus.UI.state.progHorizon=prev||"3M"; Focus.UI.renderProgress(); return /14 days/.test(note)&&okSel;})(), (document.getElementById("progWindowNote")||{}).textContent);
     ok("Progress chart horizon selector defaults to 3 Months with extra projection month", (() => { const sel = document.getElementById("progHorizon"); if (!sel || sel.value !== "3M" || sel.options.length !== 4) return false; const labels = [...document.querySelectorAll("#progChart svg text")].map((t) => t.textContent); const note = (document.getElementById("progWindowNote") || {}).textContent || ""; return labels.includes("Projection") && /Aug/.test(labels.join(" ")) && /Sep|Oct/.test(labels.join(" ")) && /estimate/.test(note); })(), document.getElementById("progHorizon") ? document.getElementById("progHorizon").outerHTML.slice(0, 120) : "no selector");
     ok("Progress projection runs weekly through Jan 31 next year", (() => { const w = Focus.ProgressEngine.analyze(Focus.Store.measurements, Focus.Store.settings).weight; return w.projectionEnd === "2027-01-31" && w.projectionLine.length > 7 && w.projectionLine[w.projectionLine.length - 1].date === "2027-01-31" && w.weeklyProjection.length === w.projectionLine.length - 1; })(), JSON.stringify(Focus.ProgressEngine.analyze(Focus.Store.measurements, Focus.Store.settings).weight.projectionEnd));
