@@ -60,12 +60,13 @@
     const O = Focus.PdfOptions.normalize(input || {});
     const workouts = Array.isArray(input && input.workouts) ? input.workouts : [];
     const measurements = Array.isArray(input && input.measurements) ? input.measurements : [];
+    const rests = Array.isArray(input && input.rests) ? input.rests : [];
     const settings = Object.assign({}, (input && input.settings) || {});
     const today = input && input.todayISO && S.validISODate(input.todayISO) ? input.todayISO : S.todayISO();
     const year = O.year;
     const weekStartsOn = settings.weekStartsOn === "sunday" ? "sunday" : "monday";
 
-    const analytics = S.workoutReportAnalytics(workouts, year, { todayISO: today, weekStartsOn });
+    const analytics = S.workoutReportAnalytics(workouts, year, { todayISO: today, weekStartsOn, rests });
     const cutoff = analytics.cutoff;
     const periodWorkouts = workouts.filter((w) => validRecordDate(w, year, cutoff));
     const hasWorkouts = analytics.workouts > 0;
@@ -85,7 +86,7 @@
     let comparison = null;
     if (compareYear) {
       const through = analytics.isCurrentYear ? today : year + "-12-31";
-      const cmp = S.compareYearsEquivalent(workouts, year, compareYear, through);
+      const cmp = S.compareYearsEquivalent(workouts, year, compareYear, through, rests);
       cmp.insights = [];
       const cmpRow = (metric, nounKey, fmt) => {
         const r = cmp.totals[metric];

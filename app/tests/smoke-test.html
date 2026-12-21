@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=110">
+<link rel="stylesheet" href="../css/app.css?v=111">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -19,20 +19,20 @@
   <script src="../js/i18n/es/shell.js?v=5"></script>
   <script src="../js/i18n/en/profiles.js?v=4"></script>
   <script src="../js/i18n/es/profiles.js?v=4"></script>
-<script src="../js/i18n/en/views1.js?v=3"></script>
-<script src="../js/i18n/es/views1.js?v=3"></script>
+<script src="../js/i18n/en/views1.js?v=4"></script>
+<script src="../js/i18n/es/views1.js?v=4"></script>
     <script src="../js/i18n/en/views2.js?v=6"></script>
 <script src="../js/i18n/es/views2.js?v=6"></script>
 <script src="../js/i18n/en/myworkouts.js?v=3"></script>
 <script src="../js/i18n/es/myworkouts.js?v=3"></script>
 <script src="../js/i18n/en/domain1.js?v=2"></script>
 <script src="../js/i18n/es/domain1.js?v=2"></script>
-<script src="../js/i18n/en/domain2.js?v=1"></script>
-<script src="../js/i18n/es/domain2.js?v=1"></script>
+<script src="../js/i18n/en/domain2.js?v=2"></script>
+<script src="../js/i18n/es/domain2.js?v=2"></script>
 <script src="../js/i18n/en/excel.js?v=2"></script>
 <script src="../js/i18n/es/excel.js?v=2"></script>
-<script src="../js/i18n/en/pdf.js?v=1"></script>
-<script src="../js/i18n/es/pdf.js?v=1"></script>
+<script src="../js/i18n/en/pdf.js?v=2"></script>
+<script src="../js/i18n/es/pdf.js?v=2"></script>
 <script src="../js/i18n/en/content.js?v=1"></script>
 <script src="../js/i18n/es/content.js?v=1"></script>
 <script src="../js/i18n/catalog.js?v=1"></script>
@@ -47,32 +47,32 @@
   <script src="../js/profiles.js?v=3"></script>
   <script src="../js/myWorkouts/service.js?v=7"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
-<script src="../js/stats.js?v=22"></script>
+<script src="../js/stats.js?v=23"></script>
 <script src="../js/insightsEngine.js?v=6"></script>
 <script src="../js/progressEngine.js?v=9"></script>
 <script src="../js/tdeeEngine.js?v=2"></script>
   <script src="../js/charts.js?v=28"></script>
-<script src="../js/excel.js?v=2"></script>
+<script src="../js/excel.js?v=3"></script>
 <script src="../js/pdf/pdf-options.js?v=1"></script>
 <script src="../js/pdf/pdf-theme.js?v=3"></script>
 <script src="../js/pdf/pdf-loader.js?v=3"></script>
-<script src="../js/pdf/pdf-report-data.js?v=2"></script>
+<script src="../js/pdf/pdf-report-data.js?v=3"></script>
 <script src="../js/pdf/pdf-charts.js?v=4"></script>
 <script src="../js/pdf/pdf-layout.js?v=4"></script>
 <script src="../js/pdf/pdf-document.js?v=5"></script>
-<script src="../js/pdf.js?v=5"></script>
+<script src="../js/pdf.js?v=6"></script>
 <script src="../js/ui/core.js?v=10"></script>
 <script src="../js/ui/shared/components.js?v=2"></script>
 <script src="../js/ui/shared/dialogs.js?v=3"></script>
 <script src="../js/ui/shared/forms.js?v=9"></script>
 <script src="../js/ui/views/dashboard.js?v=16"></script>
-<script src="../js/ui/views/calendar.js?v=17"></script>
+<script src="../js/ui/views/calendar.js?v=18"></script>
 <script src="../js/ui/views/tools.js?v=7"></script>
   <script src="../js/ui/views/settings.js?v=12"></script>
   <script src="../js/ui/views/profiles.js?v=4"></script>
 <script src="../js/ui/views/progress.js?v=7"></script>
-  <script src="../js/ui/views/data.js?v=16"></script>
-  <script src="../js/ui/views/analytics.js?v=7"></script>
+  <script src="../js/ui/views/data.js?v=17"></script>
+  <script src="../js/ui/views/analytics.js?v=8"></script>
   <script src="../js/ui/views/myworkouts.js?v=55"></script>
 <script src="../js/ui.js?v=45"></script>
 <script src="../js/pwa.js?v=5"></script>
@@ -346,6 +346,27 @@ async function initStore() {
     ok("a missing day breaks the streak even with rest days", decGap.current === 6 && decGap.longest === 7, JSON.stringify(decGap));
     const decObjSt = S.streaks(decWorkouts, "2026-12-21", decRests.map((date) => ({ date })));
     ok("streak accepts rest records and counts today's rest day", decObjSt.current === 14 && S.streaks(decWorkouts, "2026-12-21", decRests.concat(["2026-12-21"])).current === 15, JSON.stringify(decObjSt));
+
+    // --- rest days count as active days in report analytics (PDF/Excel source) ---
+    const decAnalytics = S.workoutReportAnalytics(decWorkouts, 2026, { todayISO: "2026-12-21", rests: decRests });
+    const decAnalyticsNoRest = S.workoutReportAnalytics(decWorkouts, 2026, { todayISO: "2026-12-21" });
+    ok("report analytics streaks and active days include rest days",
+      decAnalytics.currentStreak === 14 && decAnalytics.longestStreak === 14 &&
+      decAnalytics.activeDays === 15 && decAnalytics.months[11].activeDays === 15 && decAnalytics.months[11].workouts === 8 &&
+      decAnalyticsNoRest.currentStreak === 1 && decAnalyticsNoRest.longestStreak === 2 &&
+      decAnalyticsNoRest.activeDays === 8 && decAnalyticsNoRest.months[11].activeDays === 8,
+      JSON.stringify({ with: { cur: decAnalytics.currentStreak, long: decAnalytics.longestStreak, dec: decAnalytics.months[11].activeDays, all: decAnalytics.activeDays }, without: { cur: decAnalyticsNoRest.currentStreak, long: decAnalyticsNoRest.longestStreak, dec: decAnalyticsNoRest.months[11].activeDays } }));
+    const decCmp = S.compareYearsEquivalent(decWorkouts, 2026, 2025, "2026-12-21", decRests);
+    ok("equivalent-period comparison counts rest days as active days",
+      decCmp.totals.days.a === 15 && decCmp.totals.days.b === 0 && decCmp.months[11].a.days === 15,
+      JSON.stringify({ a: decCmp.totals.days.a, b: decCmp.totals.days.b, dec: decCmp.months[11].a.days }));
+    const decPdfModel = Focus.PdfReportData.build({
+      workouts: decWorkouts, measurements: [], rests: decRests, settings: {}, year: 2026, todayISO: "2026-12-21"
+    });
+    ok("PDF report model uses active-day streaks with rest days",
+      decPdfModel.overview.analytics.currentStreak === 14 && decPdfModel.overview.analytics.longestStreak === 14 &&
+      decPdfModel.overview.analytics.activeDays === 15 && decPdfModel.monthly.months[11].activeDays === 15,
+      JSON.stringify({ cur: decPdfModel.overview.analytics.currentStreak, long: decPdfModel.overview.analytics.longestStreak, active: decPdfModel.overview.analytics.activeDays, dec: decPdfModel.monthly.months[11].activeDays }));
 
     // --- recovery analytics (deduplicated workout days) ---
     const recovery = S.trainingRecoveryStats([
@@ -3578,6 +3599,51 @@ async function initStore() {
     await new Promise((r) => setTimeout(r, 20));
     ok("Space on a month card opens that month", Focus.UI.state.calMode === "month" && Focus.UI.state.calMonth === Number(qaSecondMonthNum), "mode=" + Focus.UI.state.calMode + " month=" + Focus.UI.state.calMonth);
     Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
+
+    // --- calendar best workout streak + Excel report use active days with rests ---
+    const calRestBefore = Focus.Store.rests.slice();
+    const calWorkoutsBefore = Focus.Store.workouts.slice();
+    const calDecWorkouts = decWorkouts.map((w, i) => ({
+      id: "cal-dec-" + i, date: w.date, type: "Cardio", duration: 30, calories: 300, notes: "",
+      createdAt: w.date + "T10:00:00.000Z", updatedAt: w.date + "T10:00:00.000Z"
+    }));
+    Focus.Store.workouts.push(...calDecWorkouts);
+    Focus.Store.rests.push(...decRests.map((date) => ({ date, notes: "", createdAt: date + "T10:00:00.000Z", updatedAt: date + "T10:00:00.000Z" })));
+    Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 12; Focus.UI.state.calDay = null;
+    Focus.UI.renderCalendar();
+    const calBestTile = Array.from(document.querySelectorAll("#dayPanel .day-total .t")).pop();
+    const calBestValue = calBestTile ? calBestTile.querySelector("b") : null;
+    const calBestLabel = calBestTile ? calBestTile.querySelector("span") : null;
+    ok("calendar best workout streak counts rest days: 14 Days / BEST · WORKOUT STREAK",
+      !!(calBestTile && calBestValue && calBestLabel) &&
+      calBestValue.textContent.trim() === "14 Days" && calBestLabel.textContent.trim() === "BEST · WORKOUT STREAK",
+      calBestTile ? calBestTile.textContent.replace(/\s+/g, " ").trim() : "missing tile");
+    ok("calendar best streak tile is centred",
+      !!calBestTile && getComputedStyle(calBestTile).alignItems === "center" &&
+      getComputedStyle(calBestValue).textAlign === "center" && getComputedStyle(calBestLabel).textAlign === "center",
+      calBestTile ? [getComputedStyle(calBestTile).alignItems, getComputedStyle(calBestValue).textAlign, getComputedStyle(calBestLabel).textAlign].join("/") : "missing tile");
+    Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null;
+    Focus.UI.renderCalendar();
+    ok("calendar year best-month chip follows active days with rest days",
+      !!document.querySelector('#calendarBody .month-card[data-month="12"] .best-chip') &&
+      !document.querySelector('#calendarBody .month-card[data-month="8"] .best-chip'),
+      "best chips=" + document.querySelectorAll("#calendarBody .month-foot .best-chip").length);
+    const calXlBlob = Focus.Excel.exportExcel();
+    const calXlWb = XLSX.read(await calXlBlob.arrayBuffer(), { type: "array", cellDates: true });
+    const calOverviewAoa = XLSX.utils.sheet_to_json(calXlWb.Sheets["Overview"], { header: 1, defval: null });
+    const calLongRow = calOverviewAoa.find((r) => r && r[0] === "Longest Streak (days)");
+    const calMonthlyAoa = XLSX.utils.sheet_to_json(calXlWb.Sheets["Monthly Summary"], { header: 1, defval: null });
+    const calDecRow = calMonthlyAoa.find((r) => r && r[0] === 2026 && r[1] === "Dec");
+    ok("Excel report streaks count rest days as active days",
+      !!calLongRow && calLongRow[1] === 14 && !!calDecRow && calDecRow[calDecRow.length - 1] === 14,
+      JSON.stringify({ overview: calLongRow, dec: calDecRow }));
+    Focus.Store.workouts.splice(0, Focus.Store.workouts.length, ...calWorkoutsBefore);
+    Focus.Store.rests.splice(0, Focus.Store.rests.length, ...calRestBefore);
+    Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null; Focus.UI.state.calMonth = 8;
+    Focus.UI.renderCalendar();
+    ok("calendar rest-day test cleanup restores workouts and rests",
+      Focus.Store.workouts.length === calWorkoutsBefore.length && Focus.Store.rests.length === calRestBefore.length &&
+      !Focus.Store.restDateSet().has("2026-12-14"));
     await Focus.Store.setSettings({ goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } });
 
     // --- dashboard quick add: measurement mode ---

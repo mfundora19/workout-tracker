@@ -138,9 +138,9 @@
     "domain2.ins.frequency.gap": ", con la pausa más larga de **{days}** ({from} a {to})",
     "domain2.ins.lessThanOnePct": "menos del 1 %",
     "domain2.ins.longestStreak.title": "Racha más larga: {days} días",
-    "domain2.ins.longestStreak.body": "Tu mejor racha de días consecutivos de entrenamiento en {year} abarcó del **{from}** al **{to}**.",
+    "domain2.ins.longestStreak.body": "Tu mejor racha de días activos consecutivos (entrenamientos o días de descanso registrados) en {year} abarcó del **{from}** al **{to}**.",
     "domain2.ins.currentStreak.title": "Racha actual: {days} días",
-    "domain2.ins.currentStreak.body": "A día de hoy has entrenado **{days}** días seguidos.",
+    "domain2.ins.currentStreak.body": "A día de hoy llevas **{days}** días activos seguidos (entrenamientos o días de descanso registrados).",
 
     /* Ideas de comparación interanual */
     "domain2.comparison.titleWithPct": "{value} {noun} ({pct}{vs})",
@@ -200,7 +200,7 @@
     "domain2.takeaways.peak.title": "Mes pico: {month}",
     "domain2.takeaways.peak.body": "Tu mes más activo, con **{days}**.",
     "domain2.takeaways.streak.title": "Mejor racha de {days} días",
-    "domain2.takeaways.streak.body": "Tu racha más larga de días consecutivos de entrenamiento este año.",
+    "domain2.takeaways.streak.body": "Tu racha más larga de días activos consecutivos este año (entrenamientos o días de descanso registrados).",
     "domain2.takeaways.compare.title": "{pct} entrenamientos frente a {yearB}",
     "domain2.takeaways.compare.body": "El volumen de entrenamientos pasó de **{b}** a **{a}** sesiones.",
     "domain2.takeaways.inactive.title.one": "{count} mes sin entrenamiento",

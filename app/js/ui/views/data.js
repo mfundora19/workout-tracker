@@ -45,15 +45,15 @@
    * Export buttons only exist in this view, so the load starts before the
    * user can click them. */
   var DATA_WRAPPER_URLS = [
-    "app/js/excel.js?v=2",
+    "app/js/excel.js?v=3",
     "app/js/pdf/pdf-options.js?v=1",
     "app/js/pdf/pdf-theme.js?v=3",
     "app/js/pdf/pdf-loader.js?v=3",
-    "app/js/pdf/pdf-report-data.js?v=2",
+    "app/js/pdf/pdf-report-data.js?v=3",
     "app/js/pdf/pdf-charts.js?v=4",
     "app/js/pdf/pdf-layout.js?v=4",
     "app/js/pdf/pdf-document.js?v=5",
-    "app/js/pdf.js?v=5"
+    "app/js/pdf.js?v=6"
   ];
   var dataWrappersLoading = null;
   function dataWrappersReady() {

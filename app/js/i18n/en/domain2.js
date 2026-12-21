@@ -138,9 +138,9 @@
     "domain2.ins.frequency.gap": ", with a longest break of **{days}** ({from} to {to})",
     "domain2.ins.lessThanOnePct": "less than 1%",
     "domain2.ins.longestStreak.title": "Longest streak: {days} days",
-    "domain2.ins.longestStreak.body": "Your best run of consecutive training days in {year} stretched from **{from}** to **{to}**.",
+    "domain2.ins.longestStreak.body": "Your best run of consecutive active days (workouts or logged Rest Days) in {year} stretched from **{from}** to **{to}**.",
     "domain2.ins.currentStreak.title": "Current streak: {days} days",
-    "domain2.ins.currentStreak.body": "As of today you have trained **{days}** days in a row.",
+    "domain2.ins.currentStreak.body": "As of today you have **{days}** active days in a row (workouts or logged Rest Days).",
 
     /* Year-over-year comparison insights */
     "domain2.comparison.titleWithPct": "{value} {noun} ({pct}{vs})",
@@ -200,7 +200,7 @@
     "domain2.takeaways.peak.title": "Peak month: {month}",
     "domain2.takeaways.peak.body": "Your busiest month, with **{days}**.",
     "domain2.takeaways.streak.title": "{days}-day best streak",
-    "domain2.takeaways.streak.body": "Your longest run of consecutive training days this year.",
+    "domain2.takeaways.streak.body": "Your longest run of consecutive active days this year (workouts or logged Rest Days).",
     "domain2.takeaways.compare.title": "{pct} workouts vs {yearB}",
     "domain2.takeaways.compare.body": "Workout volume went from **{b}** to **{a}** sessions.",
     "domain2.takeaways.inactive.title.one": "{count} month with no training",

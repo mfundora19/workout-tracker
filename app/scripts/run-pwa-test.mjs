@@ -992,6 +992,16 @@ try {
       panelHasSpanishType: !!(dayPanel && dayPanel.textContent.includes("Espalda")),
       panelText: dayPanel ? dayPanel.textContent.trim().slice(0, 240) : ""
     };
+    const calGuard = { before: Focus.UI.state.calDay };
+    const dayCardEl = dayPanel && dayPanel.querySelector(".day-panel");
+    if (dayCardEl) dayCardEl.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await sleep(40);
+    calGuard.afterInside = Focus.UI.state.calDay;
+    const calOutsideEl = document.querySelector("#calendarBody .weekdays");
+    if (calOutsideEl) calOutsideEl.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await sleep(40);
+    calGuard.afterOutside = Focus.UI.state.calDay;
+    Focus.UI.state.calDay = target.date; Focus.UI.renderCalendar(); await sleep(40);
     document.querySelector('.nav-item[data-view="dashboard"]').click(); await sleep(80);
     const missViews = Focus.I18n.getMissingKeys().es || [];
     const afterRecords = { workouts: Focus.Store.workouts.length, measurements: Focus.Store.measurements.length, note: rec().notes, type: rec().type };
@@ -1007,13 +1017,15 @@ try {
       pdfWarnings: pdf.debug && pdf.debug.warnings,
       pdfSections: pdf.debug && pdf.debug.sections && pdf.debug.sections.map((s) => s.title),
       dashHasSpanishType: dashText.includes('Espalda'),
-      dayNote
+      dayNote,
+      calGuard
     };
   })()`);
   check("offline i18n: Settings > Profile selector switches to Spanish immediately without losing view/unsaved input", langOffline.afterSwitch.lang === "es" && langOffline.afterSwitch.htmlLang === "es" && langOffline.afterSwitch.stored === "es" && langOffline.afterSwitch.cached === "es" && langOffline.afterSwitch.title === langOffline.afterSwitch.metaTitle && langOffline.afterSwitch.title.includes("Entrenamiento") && langOffline.afterSwitch.viewSettings && langOffline.afterSwitch.profileActive && langOffline.afterSwitch.height === "181" && langOffline.afterSwitch.esActive && langOffline.afterSwitch.tabs.length === 8 && langOffline.afterSwitch.selectorCount === 2 && langOffline.afterSwitch.navDashboard === "Panel" && langOffline.afterSwitch.navSettings === "Ajustes", JSON.stringify(langOffline.afterSwitch));
   check("offline i18n: every main view renders in Spanish offline with no missing keys", langOffline.emptyViews.length === 0 && langOffline.missingViews.length === 0, JSON.stringify({ empty: langOffline.emptyViews, missing: langOffline.missingViews.slice(0, 8) }));
   check("offline i18n: language persists offline and user notes/types stay unchanged", langOffline.afterRecords.workouts === langOffline.before.workouts && langOffline.afterRecords.measurements === langOffline.before.measurements && langOffline.afterRecords.note === langOffline.before.note && langOffline.afterRecords.note === "offline add" && langOffline.afterRecords.type === "Back" && langOffline.dashHasSpanishType, JSON.stringify({ before: langOffline.before, after: langOffline.afterRecords, spanishTypeVisible: langOffline.dashHasSpanishType }));
   check("offline i18n: English user note stays raw and visible in the Spanish Calendar day panel", langOffline.dayNote.exists && langOffline.dayNote.text.includes("offline add") && langOffline.dayNote.title.includes("offline add") && langOffline.dayNote.allNotes.includes("offline add") && langOffline.dayNote.allNotes.includes("pwa online") && langOffline.dayNote.panelHasSpanishType, JSON.stringify(langOffline.dayNote));
+  check("calendar day panel: clicking inside the day card keeps the day selected, clicking outside returns to the month summary", langOffline.calGuard.before && langOffline.calGuard.afterInside === langOffline.calGuard.before && langOffline.calGuard.afterOutside === null, JSON.stringify(langOffline.calGuard));
   check("offline i18n: Excel/PDF exports work offline in Spanish with localized sheets/sections and no missing keys", JSON.stringify(langOffline.sheets) === JSON.stringify(["Resumen", "Entrenamientos", "Mediciones", "Resumen mensual", "Resumen anual", "Analítica", "_AppData"]) && langOffline.pdfBytes > 1000 && langOffline.pdfWarnings && langOffline.pdfWarnings.length === 0 && langOffline.pdfSections.includes("Resumen ejecutivo") && langOffline.missingExports.length === 0, JSON.stringify({ sheets: langOffline.sheets, pdfBytes: langOffline.pdfBytes, warnings: langOffline.pdfWarnings, sections: langOffline.pdfSections && langOffline.pdfSections.slice(0, 4), missing: langOffline.missingExports.slice(0, 5) }));
 
   /* Offline tour: Driver.js loads lazily from the SW cache, Spanish copy is

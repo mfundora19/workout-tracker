@@ -1796,7 +1796,7 @@
         Focus.UI.renderCalendar();
       } else if (
         Focus.UI.state.calDay &&
-        !e.target.closest("[data-action], [data-cal-mode], button, a, input, select, textarea, label, .day-note-row, #modalBackdrop")
+        !e.target.closest("[data-action], [data-cal-mode], button, a, input, select, textarea, label, .day-note-row, #dayPanel, .day-panel, #modalBackdrop")
       ) {
         Focus.UI.state.calDay = null;
         Focus.UI.renderCalendar();
