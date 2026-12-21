@@ -225,6 +225,7 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
 
 /* Day popover */
 .day-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; container-type: inline-size; overflow-wrap: normal; word-break: normal; hyphens: none; }
+.day-panel, .day-panel * { -webkit-user-select: none; user-select: none; }
 .month-summary { container-type: inline-size; }
 .day-panel > *, .month-summary > * { min-width: 0; }
 .day-panel h2, .day-panel h3 { margin: 0 0 2px; font-size: 16px; }
