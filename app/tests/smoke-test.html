@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=117">
+<link rel="stylesheet" href="../css/app.css?v=118">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -3749,6 +3749,33 @@ async function initStore() {
       ok("editable fields remain selectable inside chrome",
         selKeepsText("input") && selKeepsText("textarea") && selKeepsText("select"),
         JSON.stringify(["input", "textarea", "select"].map((sel) => [sel, selState(sel)])));
+      selProbe.remove();
+    }
+
+    // --- text selection policy: calendar and dashboard interactive surfaces ---
+    {
+      const selProbe = document.createElement("div");
+      selProbe.innerHTML =
+        '<div class="month-grid"><div class="month-card" role="button"><div class="month-head"><strong>January</strong><span>10 days</span></div></div></div>' +
+        '<div class="heat"><div class="day has-workout" data-day="2026-01-01" data-calinfo="1">1</div><div class="day">2</div></div>' +
+        '<div class="day-cell has-wk" data-day="2026-01-01" role="button"><span class="dnum">1</span><span class="kcal">200 kcal</span></div>' +
+        '<div class="day-cell"><span class="dnum">2</span></div>' +
+        '<div id="dashRecent"><div class="wk-row" role="button"><span class="type-badge badge">Abs</span></div></div>';
+      document.body.appendChild(selProbe);
+      const selState = (sel) => {
+        const el = selProbe.querySelector(sel);
+        return el ? getComputedStyle(el).userSelect : "missing";
+      };
+      const calSelectors = [".month-card", ".heat .day[data-calinfo]", ".day-cell[data-day]"];
+      ok("clickable calendar cards, heat days and month days are not selectable",
+        calSelectors.every((sel) => selState(sel) === "none"),
+        JSON.stringify(calSelectors.map((sel) => [sel, selState(sel)])));
+      ok("dashboard recent clickable rows are not selectable",
+        selState("#dashRecent .wk-row") === "none",
+        JSON.stringify({ recent: selState("#dashRecent .wk-row") }));
+      ok("non-clickable calendar cells keep selectable text",
+        selState(".heat .day:not([data-calinfo])") !== "none" && selState(".day-cell:not([data-day])") !== "none",
+        JSON.stringify({ heat: selState(".heat .day:not([data-calinfo])"), day: selState(".day-cell:not([data-day])") }));
       selProbe.remove();
     }
     await Focus.Store.setSettings({ goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } });

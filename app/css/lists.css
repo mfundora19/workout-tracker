@@ -7,6 +7,8 @@
 .wk-row:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
 /* Dashboard recent-activity rows jump to that day in the Calendar. */
 #dashRecent .wk-row { cursor: pointer; }
+/* Recent-activity rows open a day; dragging across one must not select its text. */
+.wk-row[role="button"] { -webkit-user-select: none; user-select: none; }
 /* Dashboard month days jump to that day; padding cells stay inert. */
 #dashMonthGrid .day-cell[data-day] { cursor: pointer; }
 .wk-date { flex: 0 0 auto; min-width: 92px; }
