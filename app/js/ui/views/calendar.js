@@ -280,12 +280,8 @@
       <div class="card month-summary">
         <h2 style="margin-top:0">${esc(monthName(month))} ${esc(String(year))}</h2>
         <div class="day-total" style="margin:12px 0">
-          <div class="t"><b>${St().fmtNum(mStats.workouts)}</b><span>${esc(tr("views1.calendar.summary.workouts"))}</span></div>
           <div class="t"><b>${St().fmtNum(mStats.days)}</b><span>${esc(tr("views1.calendar.summary.workoutDays"))}</span></div>
-          <div class="t"><b>${monthRecoveryCounts(year, month)}</b><span>${esc(tr("views1.calendar.summary.restMissed"))}</span></div>
-          <div class="t"><b>${St().fmtNum(mStats.calories)}</b><span>kcal</span></div>
-          <div class="t"><b>${mStats.duration ? St().fmtDuration(mStats.duration) : "—"}</b><span>${esc(tr("views1.calendar.summary.duration"))}</span></div>
-          <div class="t"><b>${mStats.bestStreak ? esc(tr("views1.calendar.summary.bestStreakDays", { count: Number(mStats.bestStreak), n: St().fmtNum(mStats.bestStreak) })) : "—"}</b><span>${esc(tr("views1.calendar.summary.bestStreak"))}</span></div>
+          <div class="t"><b>${mStats.avgCalPerDay != null ? St().fmtNum(mStats.avgCalPerDay) : "—"}</b><span>${esc(tr("views1.calendar.summary.avgKcalDay"))}</span></div>
         </div>
         ${gLine}        ${(() => { const range = St().monthRange(year, month); const top = St().bestTrainingDay(all, range.start, range.end); const topTxt = top
           ? tr("views1.calendar.bestTrainingDay.value", { date: St().prettyDate(top.date), workouts: tr("views1.calendar.bestTrainingDay.workouts", { count: Number(top.workouts), n: St().fmtNum(top.workouts) }), kcal: St().fmtNum(top.calories) })
