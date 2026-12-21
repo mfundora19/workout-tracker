@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=114">
+<link rel="stylesheet" href="../css/app.css?v=115">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -3665,8 +3665,10 @@ async function initStore() {
       !!singleItem && !singleItem.classList.contains("is-multiline") &&
       getComputedStyle(singleItem).alignItems === "center" &&
       !!singleActions && getComputedStyle(singleActions).flexDirection === "row" &&
-      singleBadges.length === 2 && singleCenterDiff <= 2,
-      JSON.stringify({ multi: singleItem && singleItem.classList.contains("is-multiline"), align: singleItem && getComputedStyle(singleItem).alignItems, dir: singleActions && getComputedStyle(singleActions).flexDirection, badges: singleBadges.length, centerDiff: singleCenterDiff }));
+      singleBadges.length === 2 && singleCenterDiff <= 2 &&
+      getComputedStyle(singleItem).userSelect === "none" &&
+      (!singleBadges[0] || getComputedStyle(singleBadges[0]).userSelect === "none"),
+      JSON.stringify({ multi: singleItem && singleItem.classList.contains("is-multiline"), align: singleItem && getComputedStyle(singleItem).alignItems, dir: singleActions && getComputedStyle(singleActions).flexDirection, badges: singleBadges.length, centerDiff: singleCenterDiff, select: singleItem && getComputedStyle(singleItem).userSelect, badgeSelect: singleBadges[0] && getComputedStyle(singleBadges[0]).userSelect }));
     Focus.UI.state.calDay = "2026-08-06";
     Focus.UI.renderCalendar();
     const multiItem = Array.from(document.querySelectorAll("#dayPanel .day-wk-list .wk-item")).find((it) => it.querySelectorAll(".type-badges .badge").length === 4);

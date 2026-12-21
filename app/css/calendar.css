@@ -263,6 +263,7 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
   padding: 10px 12px; transition: border-color .15s;
 }
 .wk-item:hover { border-color: var(--accent); }
+.wk-item, .wk-item * { -webkit-user-select: none; user-select: none; }
 /* Calendar day panel: exercise types stay in each workout card and any
    workout notes show underneath as a rich-text preview. */
 .wk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
