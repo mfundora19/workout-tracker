@@ -1,0 +1,31 @@
+name: Branch policy
+
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  branch-policy:
+    name: Branch policy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate pull request direction
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          case "$BASE_REF:$HEAD_REF" in
+            develop:feature|develop:fix|main:develop)
+              echo "Allowed pull request: $HEAD_REF -> $BASE_REF"
+              ;;
+            *)
+              echo "::error::Invalid pull request direction: '$HEAD_REF' -> '$BASE_REF'. Allowed: feature -> develop, fix -> develop, develop -> main."
+              exit 1
+              ;;
+          esac
