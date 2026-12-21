@@ -12,6 +12,14 @@ __pycache__/
 app/data/focus-export-*
 app/data/focus-workout-*
 app/data/focus-workouts-*
+app/data/*.json
+app/data/*.xlsx
+app/data/*.xls
+app/data/*.csv
+# Personal backups kept outside app/data/ (root data/ and any nested copy)
+/data/
+focus-backup-*
+**/focus-backup-*
 
 # Windows NUL device artifact: Git Bash `> nul` creates a real file
 nul

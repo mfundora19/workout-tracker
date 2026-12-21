@@ -242,8 +242,8 @@ Main Calendar and Dashboard Calendar share the same engine classification:
 
 Run: `"$FREEBUFF_BUN" app/scripts/run-smoke.mjs` (serves the repo on
 `127.0.0.1:8931`, drives headless Chrome, posts `PULSE-SMOKE-RESULT pass=N
-fail=M`). Fixed smoke date `2026-08-12T12:00:00`; seed 92 workouts /
-58 measurements stays intact; remove `smoke-result.log` afterwards.
+fail=M`). Fixed smoke date `2026-08-12T12:00:00`; the synthetic smoke fixture
+stays intact; remove `smoke-result.log` afterwards.
 
 Coverage (all in `app/tests/smoke-test.html`, engine tests DOM-free):
 

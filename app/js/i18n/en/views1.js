@@ -150,7 +150,7 @@
     "views1.quick.customOption": "Custom…",
     "views1.quick.customTypePlaceholder": "Custom type",
     "views1.quick.value": "Value",
-    "views1.quick.valuePlaceholder": "e.g. 149.2",
+    "views1.quick.valuePlaceholder": "e.g. 70.5",
     "views1.quick.unit": "Unit",
     "views1.quick.removeMeasurement": "Remove this measurement",
     "views1.quick.restInfo.fallback": "Rest days pause training without breaking consistency.",

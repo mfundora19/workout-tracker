@@ -515,6 +515,23 @@
    *   errors: [string], meta: {schemaVersion, app, exportDate} }
    * `source` tells the UI which path was used so it can explain the behavior.
    */
+  const MAX_SHEET_ROWS = 50000;
+  const MAX_SHEET_COLS = 100;
+  function checkSheetBounds(wb) {
+    for (const name of wb.SheetNames) {
+      const ws = wb.Sheets[name];
+      if (!ws || !ws["!ref"]) continue;
+      let range = null;
+      try { range = XLSX.utils.decode_range(ws["!ref"]); } catch (e) { continue; }
+      if (!range || !range.s || !range.e) continue;
+      const rows = range.e.r - range.s.r + 1;
+      const cols = range.e.c - range.s.c + 1;
+      if (rows > MAX_SHEET_ROWS || cols > MAX_SHEET_COLS) {
+        throw new Error(t("error.sheetTooLarge"));
+      }
+    }
+  }
+
   function parseWorkbook(data) {
     let wb;
     try {
@@ -525,6 +542,7 @@
     if (!wb || !wb.SheetNames || !wb.SheetNames.length) {
       throw new Error(t("error.notWorkbook"));
     }
+    checkSheetBounds(wb);
 
     // Priority 1: the _AppData sheet is authoritative when present and valid.
     const appDataName = wb.SheetNames.find((n) => String(n).toLowerCase() === "_appdata");
@@ -636,14 +654,22 @@
     const measurements = [];
     const errors = [];
     let mode = null;          // "w" | "m" (changed only at section markers)
+    let headerPending = false; // the first non-blank row after a marker is the column header
     let rowNum = 0;
     const seenIds = new Set();
+    const isHeaderRow = (row, m) => {
+      const a = fold(row[0]);
+      const b = fold(row[1]);
+      if (a !== "id" || b !== "date") return false;
+      const c = fold(row[2]);
+      return m === "w" ? c === "workout type" : c === "measurement type";
+    };
 
     for (const row of aoa) {
       rowNum++;
       const first = row[0] == null ? "" : String(row[0]).trim();
-      if (first === "[Workouts]") { mode = "w"; continue; }
-      if (first === "[Measurements]") { mode = "m"; continue; }
+      if (first === "[Workouts]") { mode = "w"; headerPending = true; continue; }
+      if (first === "[Measurements]") { mode = "m"; headerPending = true; continue; }
       if (!mode) {
         if (first) meta[first] = row[1] == null ? "" : String(row[1]);
         continue;
@@ -652,6 +678,14 @@
       // stray blank row in an edited file can never silently drop the records
       // that follow it. Blocks only change at their section markers.
       if (!row.some((c) => c != null && c !== "")) continue;
+      // Focus exports a canonical column-header row right after each section
+      // marker. It is structure, not a user record, so it must not count as an
+      // invalid row. A malformed header or any other bad row still reports an
+      // error through the normal validation below.
+      if (headerPending) {
+        headerPending = false;
+        if (isHeaderRow(row, mode)) continue;
+      }
 
       if (mode === "w") {
         const w = Focus.Store.normalizeWorkoutRow({

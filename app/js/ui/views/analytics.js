@@ -221,7 +221,7 @@
         const st = typeStyle(t.type);
         const pctLabel = fmtTypePct(t.pct, t.count);
         return `<div class="type-bar-row">
-          <div class="tbr-head"><span>${st.emoji} ${esc(typeLabel(t.type))}</span><span class="tbr-meta"><span class="cnt">${St().fmtNum(t.count)} ·</span><b class="pct">${esc(pctLabel)}</b></span></div>
+          <div class="tbr-head"><span>${esc(st.emoji)} ${esc(typeLabel(t.type))}</span><span class="tbr-meta"><span class="cnt">${St().fmtNum(t.count)} ·</span><b class="pct">${esc(pctLabel)}</b></span></div>
           <div class="tbr-track"><span style="width:${Math.max(t.pct, 2.5)}%;background:${st.color}"></span></div>
         </div>`;
       }).join("")

@@ -39,11 +39,3 @@ the details.
   update lifecycle, `file://` compatibility, testing and future HTTPS hosting.
 - [Data folder](../data/README.md) — where local export and import files go.
 
-## Planning notes (not implemented)
-
-These are saved proposals for future work. Nothing in them is shipped.
-
-- [Daily food habit goal and analytics](planning/daily-food-goal-and-analytics/PLAN.md)
-  — implementation plan.
-- [Daily food habit goal and analytics — prompt](planning/daily-food-goal-and-analytics/PROMPT.md)
-  — original specification.

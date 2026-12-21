@@ -192,9 +192,6 @@
 
     "views2.data.advanced.title": "Advanced",
     "views2.data.advanced.desc": "Tools most people won't need.",
-    "views2.data.advanced.restoreSeed": "Restore built-in historical data",
-    "views2.data.advanced.restoreSeedDesc": "Re-import the records that shipped with the app. Identical records are skipped.",
-    "views2.data.advanced.restore": "Restore",
     "views2.data.advanced.deleteAll": "Delete all local data",
     "views2.data.advanced.deleteAllDesc": "Erases logged workouts, measurements, rests and settings. My Workouts stays unless you also choose to delete it. Export a backup first.",
     "views2.data.advanced.deleteAllBtn": "Delete all",
@@ -291,6 +288,11 @@
     "views2.data.toast.excelReader": "Could not load the Excel reader.",
     "views2.data.toast.invalidBackup": "This file is not a valid Focus backup.",
     "views2.data.toast.invalidJson": "Invalid JSON: {error}",
+    "views2.data.toast.invalidJsonGeneric": "This file is not valid JSON.",
+    "views2.data.toast.importUnsupported": "Unsupported file type. Choose a Focus JSON backup (.json) or an Excel workbook (.xlsx or .xls).",
+    "views2.data.toast.importEmpty": "This file is empty.",
+    "views2.data.toast.importTooLarge": "This file is too large to import. The maximum size is {max} MB.",
+    "views2.data.toast.tooManyRecords": "This file has more than {max} records. Split it into smaller files and import them separately.",
     "views2.data.toast.importFailed": "Import failed: {error}",
     "views2.data.err.loadWrapper": "Could not load {src}",
 

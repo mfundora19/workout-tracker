@@ -74,9 +74,10 @@
     // instead of the default glyph, so one chip never shows two color dots.
     let emoji = "🔹";
     try {
-      const meta = Store().settings.customTypeMeta;
-      if (meta && meta[type] && typeof meta[type].emoji === "string" && meta[type].emoji.trim()) {
-        emoji = meta[type].emoji.trim();
+      const S = Store();
+      const meta = S.settings.customTypeMeta;
+      if (meta && meta[type] && typeof meta[type].emoji === "string" && typeof S.sanitizeTypeEmoji === "function") {
+        emoji = S.sanitizeTypeEmoji(meta[type].emoji) || "🔹";
       }
     } catch (e) { /* fall back to the default glyph */ }
     let h = 0;

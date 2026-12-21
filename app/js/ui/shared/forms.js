@@ -59,7 +59,7 @@
     if (!list.length) return `<span class="tpt-placeholder">${esc(t("shell.types.pickerPlaceholder"))}</span>`;
     return list.map((type) => {
       const st = typeStyle(type);
-      return `<span class="tpt-badge" style="--tc:${st.color}">${st.emoji} ${esc(typeLabel(type))}</span>`;
+      return `<span class="tpt-badge" style="--tc:${st.color}">${esc(st.emoji)} ${esc(typeLabel(type))}</span>`;
     }).join("");
   }
 
@@ -80,7 +80,7 @@
       const st = typeStyle(type);
       const removable = !TYPE_OPTIONS.includes(type);
       const label = typeLabel(type);
-      return `<button type="button" class="type-chip${sel.has(type) ? " is-on" : ""}" data-action="toggle-type" data-picker="${prefix}" data-type="${esc(type)}" style="--tc:${st.color}" title="${esc(label)}"><span class="tcdot"></span>${st.emoji} ${esc(label)}${removable ? `<span class="type-chip-x" data-action="remove-type" data-picker="${prefix}" data-type="${esc(type)}" title="${esc(t("shell.types.removeFromList", { name: label }))}">✕</span>` : ""}</button>`;
+      return `<button type="button" class="type-chip${sel.has(type) ? " is-on" : ""}" data-action="toggle-type" data-picker="${prefix}" data-type="${esc(type)}" style="--tc:${st.color}" title="${esc(label)}"><span class="tcdot"></span>${esc(st.emoji)} ${esc(label)}${removable ? `<span class="type-chip-x" data-action="remove-type" data-picker="${prefix}" data-type="${esc(type)}" title="${esc(t("shell.types.removeFromList", { name: label }))}">✕</span>` : ""}</button>`;
     }).join("");
     return `
       <div class="type-picker-wrap">
@@ -108,7 +108,7 @@
     const parts = splitTypes(typeStr);
     return (parts.length ? parts : ["Other"]).map((type) => {
       const st = typeStyle(type);
-      return `<span class="type-badge badge"><span class="dot" style="background:${st.color}"></span>${st.emoji} ${esc(typeLabel(type))}</span>`;
+      return `<span class="type-badge badge"><span class="dot" style="background:${st.color}"></span>${esc(st.emoji)} ${esc(typeLabel(type))}</span>`;
     }).join("");
   }
 

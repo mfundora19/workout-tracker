@@ -14,6 +14,8 @@
 
 **No installation. No accounts. No tracking.** Open `index.html` in your browser and start training. 🔥
 
+⭐ If Focus keeps your training private, local, and fully yours, [drop a star on GitHub ⭐](https://github.com/mfundora19/workout-tracker) to support a local-first project built on no accounts, no clouds, and no tracking — just you, your data, and a little community love! 💪✨
+
 - ✨ [Features](#-features)
 - 🚀 [Getting started](#-getting-started)
 - 📖 [How workouts work](#-how-workouts-work)
@@ -114,8 +116,9 @@ profiles, so export a backup before moving or clearing browser data.
 - 📊 **Excel workbook** opens cleanly in Google Sheets and re-imports exactly. Human sheet names, headers and CSV headers follow the selected language; `_AppData` and import round-trips keep canonical internal values.
 - 📄 **PDF annual report** with charts, comparisons and key takeaways, built locally. Report text follows the selected language; filenames stay stable.
 - ⏰ A friendly **backup reminder** nudges you when your last backup goes stale (only after you have logged data).
-- 🗂️ **Advanced:** restore the built-in historical data, **Delete all local data** (keeps My Workouts unless you tick *Also delete My Workouts*; tick *Also delete my profile* to delete only the current profile and all of its data while other profiles stay intact, then type `eliminar` to confirm) or **Delete all workout configuration**.
-- 🧾 **Fresh installs start empty.** The historical workbook data included with the app (**92 workouts, 61,005 kcal, Jan–Aug 2026** and **58 body measurements**) is available on demand through **Data → Advanced → Restore built-in historical data**; identical records are skipped.
+- 🗂️ **Advanced:** **Delete all local data** (keeps My Workouts unless you tick *Also delete My Workouts*; tick *Also delete my profile* to delete only the current profile and all of its data while other profiles stay intact, then type `eliminar` to confirm) or **Delete all workout configuration**.
+- 🧾 **Fresh installs start empty.** Focus ships with no personal workout or body-measurement records. Data enters only through your own entries or an explicit import of a backup you choose; deleting a profile or local data removes the profile's records and migration leftovers.
+- 🛡️ **Import safety:** JSON and Excel imports are checked for file type, size (up to 10 MB), structure and a 20,000-record limit before anything is applied; existing backups remain restorable.
 
 <details>
 <summary><b>PDF report — what’s inside</b></summary>
@@ -191,7 +194,8 @@ for the full export contract.
 The smoke suite also lives at `app/tests/smoke-test.html` — open it in a
 browser to see pass/fail for dozens of core logic, UI, export and
 localization checks. Exports and imports live in the **`app/data/`** folder —
-see [`app/data/README.md`](app/data/README.md).
+see [`app/data/README.md`](app/data/README.md). Keep personal backups out of
+Git; the repository ignores backup files in `app/data/` and root `data/`.
 
 ### Project layout
 
@@ -211,14 +215,13 @@ see [`app/data/README.md`](app/data/README.md).
     │   ├── MY-WORKOUTS.md        ← How My Workouts work
     │   ├── ARCHITECTURE.md · EXPORT-GUIDELINES.md · LOCALIZATION.md · PWA-OFFLINE.md
     │   ├── RECOVERY-SYSTEM.md · TDEE-CALCULATOR.md · THEMES.md · ONBOARDING.md
-    │   ├── PDF-REPORT-AUDIT.md
-    │   └── planning/             ← saved proposals, not implemented
+    │   └── PDF-REPORT-AUDIT.md
     ├── icons/                    ← local app icons (192, 512, maskable, apple-touch, SVG)
     │   └── avatars/              ← 10 built-in profile avatar SVG illustrations (precached)
     ├── js/
     │   ├── app.js                ← bootstrap and wiring
     │   ├── charts.js             ← SVG charts (zero dependencies)
-    │   ├── stats.js · store.js · excel.js · pdf.js · seed-data.js
+    │   ├── stats.js · store.js · excel.js · pdf.js
     │   ├── i18n/                 ← engine, catalog resolver, en/ and es/ dictionaries
     │   ├── myWorkouts/           ← domain (dateUtils, validation, models, service) + exercise-library.js
     │   ├── pdf/                  ← PDF report modules and module README

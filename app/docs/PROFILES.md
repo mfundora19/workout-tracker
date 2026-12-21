@@ -13,7 +13,7 @@ not a security boundary.
 | Scope | Data |
 |---|---|
 | Profile-owned | Workouts, measurements, rest days (`rests_p`), recovery records/settings, My Workouts exercises/groups/plans/overrides, goals, body info (age/height/weight unit), language, theme, custom theme, `dayNotes`, `lastView`, onboarding/reminder preferences and every other setting in the profile's `settings` object |
-| Application-wide | IndexedDB schema/version, `appmeta` (`activeProfileId`, `legacyMigrated`), built-in read-only catalogs (seed data, i18n dictionaries, avatars), Service Worker caches, localStorage theme pre-paint cache |
+| Application-wide | IndexedDB schema/version, `appmeta` (`activeProfileId`, `legacyMigrated` = id of the profile that owns migration copies), built-in read-only catalogs (i18n dictionaries, avatars, exercise starter library), Service Worker caches, localStorage theme pre-paint cache |
 
 Built-in starter My Workouts content is seeded per profile (guarded by the
 profile's own `myWorkoutsStarterSeeded` marker), so deleting it in one profile
@@ -24,12 +24,12 @@ never affects another.
 | Store | Key | Notes |
 |---|---|---|
 | `profiles` | `id` | `{ id, name, avatar, createdAt, updatedAt, settings }` |
-| `appmeta` | `k` | `activeProfileId`, `legacyMigrated` |
+| `appmeta` | `k` | `activeProfileId`, `legacyMigrated` (profile id that owns the legacy migration copies) |
 | `workouts` | `id` | records carry `profileId`; index `profileId` |
 | `measurements` | `id` | records carry `profileId`; index `profileId` |
 | `rests_p` | `key` (`profileId\|date`) | profile-scoped rests; index `profileId` |
 | `settings` | `k` | legacy `app` record + per-profile My Workouts keys `mw:<profileId>:<code>:<id>` |
-| `rests` (legacy) | `date` | frozen migration source, never modified or deleted |
+| `rests` (legacy) | `date` | migration recovery copy; cleared with the owning profile's deletion or full reset |
 
 - Profile IDs are generated once (`pf-<timestamp>-<random>`) and never change
   when a profile is renamed or its avatar changes.
@@ -127,11 +127,16 @@ During `Store.init()` on schema v4:
    stamps `profileId` on all workouts/measurements, copies rests into `rests_p`
    with `key = profileId|date` and `profileId`, moves `mw:<code>:<id>` keys to
    `mw:<profileId>:<code>:<id>` (delete + put), and marks
-   `appmeta.legacyMigrated = true` and `appmeta.activeProfileId`.
-4. Original data is never deleted: the legacy `rests` store, the legacy
-   `settings` `app` record and legacy `mw:` values remain in place as a
-   recoverable copy. The migration is idempotent: once a profile exists the
-   migration never runs again, so reloads cannot duplicate profiles or rows.
+   `appmeta.legacyMigrated = <profileId>` and `appmeta.activeProfileId`.
+4. The legacy `rests` store, the legacy `settings` `app` record and legacy
+   `mw:` values stay in place as a recoverable copy. The migration is
+   idempotent: once a profile exists the migration never runs again, so
+   reloads cannot duplicate profiles or rows. When the owning profile is
+   deleted (`purgeProfile`) or fully reset (`resetAll`), those legacy copies
+   are removed in the same IndexedDB transaction; other profiles are never
+   touched. If the owner is deleted while other profiles remain,
+   `legacyMigrated` moves to the first remaining profile (the copies are
+   already gone, so a later cleanup is harmless).
 5. The app reloads and opens normally with all IDs, relationships and
    preferences preserved.
 
@@ -194,9 +199,11 @@ New **Users** tab in Settings (Spanish: **Usuarios**, titled "Profiles on this d
 - **Delete profile**: warning listing the deleted data types (workouts,
   measurements, rest days, recovery, My Workouts, goals, settings). Deletion
   requires typing exactly `eliminar` (case-sensitive, no trimming); anything
-  else returns `BAD_CONFIRM`. `purgeProfile` deletes only that profile's rows
-  and `mw:<profileId>:` keys in one transaction; other profiles are preserved.
-  If the active profile is deleted, the first remaining profile is activated.
+  else returns `BAD_CONFIRM`. `purgeProfile` deletes only that profile's rows,
+  its `mw:<profileId>:` keys and — when it owns them — the legacy `rests`,
+  `settings:app` and legacy `mw:` copies in one transaction; other profiles
+  are preserved. If the active profile is deleted, its localStorage theme
+  cache is cleared and the first remaining profile is activated.
   Deleting the last remaining profile is rejected (`LAST_PROFILE`).
 - **Delete all local data → Also delete my profile:** the confirmation modal
   in Data → Advanced offers an unchecked *Also delete my profile* checkbox.

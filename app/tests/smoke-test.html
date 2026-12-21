@@ -2,35 +2,35 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=109">
+<link rel="stylesheet" href="../css/app.css?v=110">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
 <pre id="out">running…</pre>
 <script src="../lib/xlsx.full.min.js"></script>
-<script src="../js/seed-data.js"></script>
+<script src="fixtures/synthetic-data.js"></script>
 <script src="../js/myWorkouts/exercise-library.js?v=7"></script>
 <script src="../js/i18n/i18n.js?v=1"></script>
 <script src="../js/i18n/en/terms.js?v=1"></script>
 <script src="../js/i18n/es/terms.js?v=1"></script>
 <script src="../js/i18n/en/core.js?v=1"></script>
 <script src="../js/i18n/es/core.js?v=1"></script>
-  <script src="../js/i18n/en/shell.js?v=4"></script>
-  <script src="../js/i18n/es/shell.js?v=4"></script>
+  <script src="../js/i18n/en/shell.js?v=5"></script>
+  <script src="../js/i18n/es/shell.js?v=5"></script>
   <script src="../js/i18n/en/profiles.js?v=4"></script>
   <script src="../js/i18n/es/profiles.js?v=4"></script>
-<script src="../js/i18n/en/views1.js?v=1"></script>
-<script src="../js/i18n/es/views1.js?v=1"></script>
-    <script src="../js/i18n/en/views2.js?v=5"></script>
-<script src="../js/i18n/es/views2.js?v=5"></script>
+<script src="../js/i18n/en/views1.js?v=2"></script>
+<script src="../js/i18n/es/views1.js?v=2"></script>
+    <script src="../js/i18n/en/views2.js?v=6"></script>
+<script src="../js/i18n/es/views2.js?v=6"></script>
 <script src="../js/i18n/en/myworkouts.js?v=3"></script>
 <script src="../js/i18n/es/myworkouts.js?v=3"></script>
 <script src="../js/i18n/en/domain1.js?v=2"></script>
 <script src="../js/i18n/es/domain1.js?v=2"></script>
 <script src="../js/i18n/en/domain2.js?v=1"></script>
 <script src="../js/i18n/es/domain2.js?v=1"></script>
-<script src="../js/i18n/en/excel.js?v=1"></script>
-<script src="../js/i18n/es/excel.js?v=1"></script>
+<script src="../js/i18n/en/excel.js?v=2"></script>
+<script src="../js/i18n/es/excel.js?v=2"></script>
 <script src="../js/i18n/en/pdf.js?v=1"></script>
 <script src="../js/i18n/es/pdf.js?v=1"></script>
 <script src="../js/i18n/en/content.js?v=1"></script>
@@ -42,7 +42,7 @@
 <script src="../js/myWorkouts/dateUtils.js?v=2"></script>
   <script src="../js/myWorkouts/validation.js?v=6"></script>
   <script src="../js/myWorkouts/models.js?v=6"></script>
-  <script src="../js/store.js?v=41"></script>
+  <script src="../js/store.js?v=43"></script>
   <script src="../js/avatars.js?v=1"></script>
   <script src="../js/profiles.js?v=3"></script>
   <script src="../js/myWorkouts/service.js?v=7"></script>
@@ -52,7 +52,7 @@
 <script src="../js/progressEngine.js?v=9"></script>
 <script src="../js/tdeeEngine.js?v=2"></script>
   <script src="../js/charts.js?v=28"></script>
-<script src="../js/excel.js"></script>
+<script src="../js/excel.js?v=2"></script>
 <script src="../js/pdf/pdf-options.js?v=1"></script>
 <script src="../js/pdf/pdf-theme.js?v=3"></script>
 <script src="../js/pdf/pdf-loader.js?v=3"></script>
@@ -61,18 +61,18 @@
 <script src="../js/pdf/pdf-layout.js?v=4"></script>
 <script src="../js/pdf/pdf-document.js?v=5"></script>
 <script src="../js/pdf.js?v=5"></script>
-<script src="../js/ui/core.js?v=9"></script>
+<script src="../js/ui/core.js?v=10"></script>
 <script src="../js/ui/shared/components.js?v=2"></script>
 <script src="../js/ui/shared/dialogs.js?v=3"></script>
-<script src="../js/ui/shared/forms.js?v=8"></script>
+<script src="../js/ui/shared/forms.js?v=9"></script>
 <script src="../js/ui/views/dashboard.js?v=15"></script>
 <script src="../js/ui/views/calendar.js?v=17"></script>
 <script src="../js/ui/views/tools.js?v=7"></script>
   <script src="../js/ui/views/settings.js?v=12"></script>
   <script src="../js/ui/views/profiles.js?v=4"></script>
 <script src="../js/ui/views/progress.js?v=7"></script>
-  <script src="../js/ui/views/data.js?v=14"></script>
-  <script src="../js/ui/views/analytics.js?v=6"></script>
+  <script src="../js/ui/views/data.js?v=16"></script>
+  <script src="../js/ui/views/analytics.js?v=7"></script>
   <script src="../js/ui/views/myworkouts.js?v=55"></script>
 <script src="../js/ui.js?v=45"></script>
 <script src="../js/pwa.js?v=5"></script>
@@ -160,17 +160,17 @@ async function initStore() {
       await initStore();
       ok("repaired database accepts the first profile", Focus.Store.ready === true && Focus.Profiles.count() === 1 && Focus.Store.activeProfileId === Focus.Profiles.getActive().id);
     }
-    // --- store init + seed ---
+    // --- store init: fresh installs start empty, no bundle seed exists ---
     await initStore();
-    const seeded = await Focus.Store.seedIfNeeded();
-    ok("fresh install starts empty (no auto-seed)", Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0, "got " + Focus.Store.workouts.length + "/" + Focus.Store.measurements.length);
-    ok("seedIfNeeded marks version without loading", seeded.loaded === false && seeded.reason === "auto-seed-disabled", JSON.stringify(seeded));
-    const seeded2 = await Focus.Store.seedIfNeeded();
-    ok("seed was not re-imported on 2nd call", seeded2.loaded === false && seeded2.reason === "already-seeded", JSON.stringify(seeded2));
-    // Manual restore path (Data > Restore built-in historical data) still works on demand.
-    await Focus.Store.importRecords(FocusSeed.workouts.map((w) => ({ ...w, type: w.type || "Other" })), FocusSeed.measurements || []);
-    ok("manual restore loads 92 workouts", Focus.Store.workouts.length === 92, "got " + Focus.Store.workouts.length);
-    ok("manual restore loads 58 measurements", Focus.Store.measurements.length === 58, "got " + Focus.Store.measurements.length);
+    ok("fresh install starts empty (no bundled personal seed)", Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0, "got " + Focus.Store.workouts.length + "/" + Focus.Store.measurements.length);
+    ok("store no longer exposes seedIfNeeded and no FocusSeed global exists", typeof Focus.Store.seedIfNeeded === "undefined" && typeof window.FocusSeed === "undefined");
+    ok("advanced data view has no built-in restore handler", !document.querySelector('[data-action="restore-seed"]'));
+    // Test fixture import (clearly synthetic, test-only file).
+    const TD = window.FocusTestData;
+    await Focus.Store.importRecords(TD.workouts.map((w) => ({ ...w, type: w.type || "Other" })), TD.measurements || []);
+    ok("synthetic fixture loads " + TD.totals.workouts + " workouts", Focus.Store.workouts.length === TD.totals.workouts, "got " + Focus.Store.workouts.length);
+    ok("synthetic fixture loads " + TD.totals.measurements + " measurements", Focus.Store.measurements.length === TD.totals.measurements, "got " + Focus.Store.measurements.length);
+    ok("synthetic fixture is clearly marked and uses syn- ids", TD.synthetic === true && TD.workouts.every((w) => w.id.startsWith("syn-w-")) && TD.measurements.every((m) => m.id.startsWith("syn-m-")));
 
     // --- built-in exercise starter library (seeded once on boot) ---
     const libDefs = (window.FocusExerciseLibrary && window.FocusExerciseLibrary.exercises) || [];
@@ -282,36 +282,34 @@ async function initStore() {
 
     // --- yearly totals vs spreadsheet summary ---
     const ys = S.yearlyStats(Focus.Store.workouts, 2026);
-    ok("yearly workouts = 92", ys.workouts === 92, "got " + ys.workouts);
-    ok("yearly calories = 61005", ys.calories === 61005, "got " + ys.calories);
-    ok("workout days = 92", ys.days === 92, "got " + ys.days);
-    ok("best month = April", ys.bestMonth && ys.bestMonth.label === "Apr", ys.bestMonth && ys.bestMonth.label);
+    ok("yearly workouts = " + TD.totals.workouts, ys.workouts === TD.totals.workouts, "got " + ys.workouts);
+    ok("yearly calories = " + TD.totals.calories, ys.calories === TD.totals.calories, "got " + ys.calories);
+    ok("workout days = " + TD.totals.days, ys.days === TD.totals.days, "got " + ys.days);
+    ok("best month = April", ys.bestMonth && ys.bestMonth.label === TD.totals.bestMonth, ys.bestMonth && ys.bestMonth.label);
     const apr = S.monthlyStats(Focus.Store.workouts, 2026)[3];
-    ok("April: 24 days / 16404 kcal", apr.days === 24 && apr.calories === 16404, JSON.stringify(apr));
+    ok("April: " + TD.totals.bestMonthDays + " days / " + TD.totals.bestMonthCalories + " kcal", apr.days === TD.totals.bestMonthDays && apr.calories === TD.totals.bestMonthCalories, JSON.stringify(apr));
 
     // --- streaks ---
-    const st = S.streaks(Focus.Store.workouts, "2026-08-07");
-    // 2026-08-02,03,04 then 07: streak from 07 backwards = 1 (07 only)
-    ok("current streak on Aug 7 = 1", st.current === 1, "got " + st.current);
-    const st2 = S.streaks(Focus.Store.workouts, "2026-05-30");
-    // 2026-05-28,29,30 -> 3
-    ok("streak ending May 30 = 3", st2.current === 3, "got " + st2.current);
-    // April 3-15 had a long run: Apr 3,4,5,6,7,8,9,10,11,12,13,14,15 = 13
+    const st = S.streaks(Focus.Store.workouts, "2026-08-11");
+    // Fixture Aug 10-11 -> streak from Aug 11 backwards = 2.
+    ok("current streak on Aug 11 = 2", st.current === 2, "got " + st.current);
+    const st2 = S.streaks(Focus.Store.workouts, "2026-04-15");
+    // Fixture Apr 13,14,15 -> 3.
+    ok("streak ending Apr 15 = 3", st2.current === 3, "got " + st2.current);
+    // Fixture April includes Apr 13-15 -> longest run 3.
     const aprDays = new Set(Focus.Store.workouts.filter((w) => w.date.slice(0,7) === "2026-04").map((w) => w.date));
-    ok("longest streak in April = 13", S.longestStreakInSet(aprDays) === 13, "got " + S.longestStreakInSet(aprDays));
-    // Rest streak: longest run of consecutive days WITHOUT a workout inside a window.
-    // August seed = Aug 2, 3, 4, 7 -> the Aug 5-6 gap is the longest, but it runs to
-    // the end of the window, so only the in-window days count: rest = 2.
-    ok("rest streak in Aug 1-7 window = 2", S.longestRestStreak(Focus.Store.workouts, "2026-08-01", "2026-08-07") === 2, "got " + S.longestRestStreak(Focus.Store.workouts, "2026-08-01", "2026-08-07"));
-    // Bounded window: Aug 1-8 fully contains the Aug 5-6 gap -> 2; a fully-trained
-    // window (Aug 2-4) has no rest days -> 0; a window with no workouts at all is
+    ok("longest streak in April = 3", S.longestStreakInSet(aprDays) === 3, "got " + S.longestStreakInSet(aprDays));
+    // Rest streak: fixture August has workouts on 1,3,7,10,11 -> Aug 4-6 is the longest gap (3).
+    ok("rest streak in Aug 1-7 window = 3", S.longestRestStreak(Focus.Store.workouts, "2026-08-01", "2026-08-07") === 3, "got " + S.longestRestStreak(Focus.Store.workouts, "2026-08-01", "2026-08-07"));
+    // Bounded window: Aug 1-8 still has the Aug 4-6 gap (3); a fully-trained
+    // window (Apr 13-15) has no rest days -> 0; a window with no workouts at all is
     // all rest -> its full length (7 for Sep 1-7).
-    ok("rest streak Aug 1-8 = 2, Aug 2-4 = 0, no-workout window = 7",
-      S.longestRestStreak(Focus.Store.workouts, "2026-08-01", "2026-08-08") === 2
-      && S.longestRestStreak(Focus.Store.workouts, "2026-08-02", "2026-08-04") === 0
+    ok("rest streak Aug 1-8 = 3, Apr 13-15 = 0, no-workout window = 7",
+      S.longestRestStreak(Focus.Store.workouts, "2026-08-01", "2026-08-08") === 3
+      && S.longestRestStreak(Focus.Store.workouts, "2026-04-13", "2026-04-15") === 0
       && S.longestRestStreak(Focus.Store.workouts, "2026-09-01", "2026-09-07", "2026-09-08") === 7,
       "got " + S.longestRestStreak(Focus.Store.workouts, "2026-08-01", "2026-08-08") + "/" +
-        S.longestRestStreak(Focus.Store.workouts, "2026-08-02", "2026-08-04") + "/" +
+        S.longestRestStreak(Focus.Store.workouts, "2026-04-13", "2026-04-15") + "/" +
         S.longestRestStreak(Focus.Store.workouts, "2026-09-01", "2026-09-07", "2026-09-08"));
     ok("rest streak excludes today and future dates", S.longestRestStreak([], "2026-08-01", "2026-08-31", "2026-08-03") === 2 && S.longestRestStreak([], "2026-08-03", "2026-08-31", "2026-08-03") === 0);
     // restStreakEnd: a window that is already over keeps its end; a running or
@@ -336,7 +334,7 @@ async function initStore() {
 
     // --- compareYears ---
     const cmp = S.compareYears(Focus.Store.workouts, 2026, 2025);
-    ok("compare: 2026 workouts=92, 2025=0", cmp.totals.workouts.a === 92 && cmp.totals.workouts.b === 0, JSON.stringify(cmp.totals.workouts));
+    ok("compare: 2026 workouts=" + TD.totals.workouts + ", 2025=0", cmp.totals.workouts.a === TD.totals.workouts && cmp.totals.workouts.b === 0, JSON.stringify(cmp.totals.workouts));
 
     // --- period comparison (dashboard This week / This month) ---
     ok("pctVsPrev 8 vs 6 = +33.3", Math.abs(S.pctVsPrev(8, 6) - 33.333) < 0.001, "got " + S.pctVsPrev(8, 6));
@@ -344,7 +342,7 @@ async function initStore() {
     ok("pctVsPrev decline 9 vs 10 = -10", S.pctVsPrev(9, 10) === -10, "got " + S.pctVsPrev(9, 10));
     ok("pctVsPrev 5 vs 0 = +100", S.pctVsPrev(5, 0) === 100, "got " + S.pctVsPrev(5, 0));
     ok("pctVsPrev 0 vs 0 = 0 (neutral)", S.pctVsPrev(0, 0) === 0, "got " + S.pctVsPrev(0, 0));
-    ok("pctVsPrev zero base matches compareYears rule (+100)", S.pctVsPrev(92, 0) === cmp.totals.workouts.pct, S.pctVsPrev(92, 0) + " vs " + cmp.totals.workouts.pct);
+    ok("pctVsPrev zero base matches compareYears rule (+100)", S.pctVsPrev(TD.totals.workouts, 0) === cmp.totals.workouts.pct, S.pctVsPrev(TD.totals.workouts, 0) + " vs " + cmp.totals.workouts.pct);
 
     // --- backup reminder rule (pure, interval-driven: every N days) ---
     ok("reminder: never backed up -> due (any day)", S.backupReminderDue("2026-08-12") === true, String(S.backupReminderDue("2026-08-12")));
@@ -364,8 +362,8 @@ async function initStore() {
     // --- measurement stats ---
     const mstats = S.measurementStats(Focus.Store.measurements);
     const weight = mstats.find((m) => m.type === "Weight");
-    ok("weight count=29", weight.count === 29, "got " + weight.count);
-    ok("weight first=158.5 latest=149.2 change=-9.3", weight.first.value === 158.5 && weight.latest.value === 149.2 && Math.abs(weight.change - (-9.3)) < 0.001, JSON.stringify({f: weight.first.value, l: weight.latest.value, c: weight.change}));
+    ok("weight count=8", weight.count === 8, "got " + weight.count);
+    ok("weight first=172 latest=155 change=-17", weight.first.value === 172 && weight.latest.value === 155 && Math.abs(weight.change - (-17)) < 0.001, JSON.stringify({f: weight.first.value, l: weight.latest.value, c: weight.change}));
     ok("waist trend down", mstats.find((m) => m.type === "Waist").trend === "down");
 
     // --- latest valid measurement in a month (dashboard Body Measurements) ---
@@ -518,7 +516,7 @@ async function initStore() {
     ok("navy rejects missing hips (female)", S.calcNavyBodyFat("female", 163, 33, 71, null) === null);
     ok("navy rejects implausible height", S.calcNavyBodyFat("male", 1750, 38, 80) === null);
     ok("unit conversions in/cm and kg/lb", S.toCm(1, "in") === 2.54 && S.toCm(1, "m") === 100 && S.toCm(1, "mm") === 0.1 && Math.abs(S.toKg(1, "lb") - 0.45359237) < 1e-9 && Math.abs(S.convertTo(1, "lb", "kg") - 0.45359237) < 1e-9 && Math.abs(S.convertTo(2.54, "cm", "in") - 1) < 1e-9);
-    ok("latestOfType picks newest by date", S.latestOfType(Focus.Store.measurements, "Weight").value === 149.2, "got " + S.latestOfType(Focus.Store.measurements, "Weight").value);
+    ok("latestOfType picks newest by date", S.latestOfType(Focus.Store.measurements, "Weight").value === 155, "got " + S.latestOfType(Focus.Store.measurements, "Weight").value);
     ok("bodyComp: 22.3/12% male = Athletic / Lean", S.bodyCompClass("male", 22.3, 12).label === "Athletic / Lean", S.bodyCompClass("male", 22.3, 12).label);
     ok("bodyComp: 27.1/13% male = Very Athletic / Muscular", S.bodyCompClass("male", 27.1, 13).label === "Very Athletic / Muscular", S.bodyCompClass("male", 27.1, 13).label);
     ok("bodyComp: 22/15% male = Fit / Fitness", S.bodyCompClass("male", 22, 15).label === "Fit / Fitness");
@@ -532,19 +530,19 @@ async function initStore() {
 
     // --- CRUD ---
     const w = await Focus.Store.addWorkout({ date: "2026-08-08", type: "Walking", duration: 30, calories: 150 });
-    ok("addWorkout returns id", !!w.id && Focus.Store.workouts.length === 93);
+    ok("addWorkout returns id", !!w.id && Focus.Store.workouts.length === TD.totals.workouts + 1);
     await Focus.Store.updateWorkout(w.id, { calories: 200 });
     ok("updateWorkout persists calories", Focus.Store.workouts.find((x) => x.id === w.id).calories === 200);
     await Focus.Store.deleteWorkout(w.id);
-    ok("deleteWorkout removes", Focus.Store.workouts.length === 92);
+    ok("deleteWorkout removes", Focus.Store.workouts.length === TD.totals.workouts);
     const m = await Focus.Store.addMeasurement({ date: "2026-08-08", type: "Chest", value: 101, unit: "cm" });
     await Focus.Store.deleteMeasurement(m.id);
-    ok("measurement add+delete", Focus.Store.measurements.length === 58);
+    ok("measurement add+delete", Focus.Store.measurements.length === TD.totals.measurements);
 
     // --- dedup import (re-import seed) ---
-    const dup = await Focus.Store.importRecords(FocusSeed.workouts, FocusSeed.measurements);
-    ok("re-import seed: 0 added", dup.added === 0, "added=" + dup.added + " skipped=" + dup.skipped);
-    ok("re-import seed: 150 skipped", dup.skipped === 150, "skipped=" + dup.skipped);
+    const dup = await Focus.Store.importRecords(TD.workouts, TD.measurements);
+    ok("re-import synthetic fixture: 0 added", dup.added === 0, "added=" + dup.added + " skipped=" + dup.skipped);
+    ok("re-import synthetic fixture: " + (TD.totals.workouts + TD.totals.measurements) + " skipped", dup.skipped === TD.totals.workouts + TD.totals.measurements, "skipped=" + dup.skipped);
 
     // --- normalization ---
     const nw = Focus.Store.normalizeWorkoutRow({ date: "8/7/2026", type: "Run", duration: -5 });
@@ -596,14 +594,14 @@ async function initStore() {
     const multiRow = parsedMulti.workouts.find((r) => r.date === "2026-09-10");
     ok("excel round-trip keeps multi-type type", multiRow && multiRow.type === "Back, Biceps", JSON.stringify(multiRow));
     const planMultiRT = Focus.Store.planImport(parsedMulti.workouts, parsedMulti.measurements);
-    ok("multi-type export->reimport: 94 skipped, 0 added", planMultiRT.workouts.skipped === 94 && planMultiRT.workouts.added.length === 0 && planMultiRT.workouts.updated.length === 0, JSON.stringify(planMultiRT.workouts));
+    ok("multi-type export->reimport: all existing skipped, 0 added", planMultiRT.workouts.skipped === TD.totals.workouts + 2 && planMultiRT.workouts.added.length === 0 && planMultiRT.workouts.updated.length === 0, JSON.stringify(planMultiRT.workouts));
     ok("normalizeTypes sorts (reordered edit matches)", Focus.Store.normalizeTypes("Biceps, Back") === "Back, Biceps", Focus.Store.normalizeTypes("Biceps, Back"));
     await Focus.Store.deleteWorkout(mtw.id);
     await Focus.Store.deleteWorkout(multiRec.id);
-    ok("multi-type cleanup back to 92", Focus.Store.workouts.length === 92);
+    ok("multi-type cleanup back to fixture count", Focus.Store.workouts.length === TD.totals.workouts);
     // --- import never stacks a workout onto a rest date ---
     const impActPrev = Focus.Store.settings.recovery.activationDate;
-    Focus.Store.settings.recovery.activationDate = "2026-08-01";
+    Focus.Store.settings.recovery.activationDate = "2026-08-05";
     await Focus.Store.addRest({ date: "2026-08-05", notes: "import probe" });
     const conflictPlan = Focus.Store.planImport([{ date: "2026-08-05", type: "Run", duration: 20, calories: 200 }], []);
     ok("import flags workout-on-rest-date as conflict, not add", conflictPlan.workouts.conflicts.length === 1 && conflictPlan.workouts.added.length === 0 && conflictPlan.totals.conflicts === 1, JSON.stringify(conflictPlan.totals));
@@ -616,9 +614,9 @@ async function initStore() {
     const blob = Focus.Excel.exportExcel();
     const buf = await blob.arrayBuffer();
     const parsed = Focus.Excel.parseWorkbook(buf);
-    ok("excel round-trip: 92 workouts", parsed.workouts.length === 92, "got " + parsed.workouts.length);
-    ok("excel round-trip: 58 measurements", parsed.measurements.length === 58, "got " + parsed.measurements.length);
-    ok("excel round-trip: first date preserved", parsed.workouts[0] && parsed.workouts[0].date === "2026-01-07", JSON.stringify(parsed.workouts[0]));
+    ok("excel round-trip: " + TD.totals.workouts + " workouts", parsed.workouts.length === TD.totals.workouts, "got " + parsed.workouts.length);
+    ok("excel round-trip: " + TD.totals.measurements + " measurements", parsed.measurements.length === TD.totals.measurements, "got " + parsed.measurements.length);
+    ok("excel round-trip: first date preserved", parsed.workouts[0] && parsed.workouts[0].date === "2026-01-05", JSON.stringify(parsed.workouts[0]));
 
     // ---------- redesigned workbook structure ----------
     const blobN = Focus.Excel.exportExcel();
@@ -632,7 +630,7 @@ async function initStore() {
     const anAoa = XLSX.utils.sheet_to_json(wbN.Sheets["Analytics"], { header: 1, defval: null });
     const tbIdx = anAoa.findIndex((r) => r[0] && String(r[0]).includes("Workout type distribution"));
     const otherRow = tbIdx >= 0 ? anAoa[tbIdx + 2] : null;
-    ok("analytics type distribution shows Other with count 92", otherRow && otherRow[0] === "Other" && otherRow[1] === 92, JSON.stringify(otherRow));
+    ok("analytics type distribution shows Other with fixture count", otherRow && otherRow[0] === "Other" && otherRow[1] === TD.totals.workouts, JSON.stringify(otherRow));
 
     const wkRows = XLSX.utils.sheet_to_json(wbN.Sheets["Workouts"], { defval: null, raw: true });
     const wkKeys = Object.keys(wkRows[0]).map((k) => String(k).toLowerCase());
@@ -644,8 +642,23 @@ async function initStore() {
     const snapshot = Focus.Store.exportBackup();
     const parsedN = Focus.Excel.parseWorkbook(bufN);
     ok("parse detects appdata source", parsedN.source === "appdata", parsedN.source);
-    ok("appdata parse: 92 workouts + 58 measurements", parsedN.workouts.length === 92 && parsedN.measurements.length === 58, parsedN.workouts.length + "/" + parsedN.measurements.length);
+    ok("appdata parse: " + TD.totals.workouts + " workouts + " + TD.totals.measurements + " measurements", parsedN.workouts.length === TD.totals.workouts && parsedN.measurements.length === TD.totals.measurements, parsedN.workouts.length + "/" + parsedN.measurements.length);
+    ok("appdata parse: exported workbook has no false invalid-row errors", parsedN.errors.length === 0, JSON.stringify(parsedN.errors));
     ok("appdata meta reports schema 1.0", parsedN.meta && parsedN.meta.schemaVersion === "1.0", JSON.stringify(parsedN.meta));
+    // A genuinely malformed record row must still be reported (structural header rows are skipped).
+    const badAppAoa = XLSX.utils.sheet_to_json(wbN.Sheets["_AppData"], { header: 1, defval: null, raw: true });
+    const badInsertAt = badAppAoa.findIndex((r) => r && r[0] === "[Measurements]");
+    badAppAoa.splice(badInsertAt, 0, ["bad-row-id", "not-a-date", "Chest", 20, 100, "invalid row"]);
+    const badAppWb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(badAppWb, XLSX.utils.aoa_to_sheet(badAppAoa), "_AppData");
+    const badAppParsed = Focus.Excel.parseWorkbook(XLSX.write(badAppWb, { type: "array", bookType: "xlsx" }));
+    ok("appdata parse: a genuine malformed row is still reported while valid rows import", badAppParsed.source === "appdata" && badAppParsed.workouts.length === TD.totals.workouts && badAppParsed.errors.length === 1 && /row/i.test(badAppParsed.errors[0]), JSON.stringify({ source: badAppParsed.source, errors: badAppParsed.errors, w: badAppParsed.workouts.length }));
+    // Empty structural _AppData (markers + headers only) produces no invalid-row warnings.
+    const emptyAppAoa = [["INTERNAL APPLICATION DATA — DO NOT EDIT"], [], ["Schema Version", "1.0"], ["Application", "Focus"], ["Export Date", new Date().toISOString()], [], ["[Workouts]"], ["ID", "Date", "Workout Type", "Duration (min)", "Calories", "Notes", "Created At", "Updated At"], [], ["[Measurements]"], ["ID", "Date", "Measurement Type", "Value", "Unit", "Notes", "Created At", "Updated At"]];
+    const emptyAppWb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(emptyAppWb, XLSX.utils.aoa_to_sheet(emptyAppAoa), "_AppData");
+    const emptyAppParsed = Focus.Excel.parseWorkbook(XLSX.write(emptyAppWb, { type: "array", bookType: "xlsx" }));
+    ok("appdata parse: empty structural workbook yields zero rows and zero errors", emptyAppParsed.workouts.length === 0 && emptyAppParsed.measurements.length === 0 && emptyAppParsed.errors.length === 0, JSON.stringify({ errors: emptyAppParsed.errors, source: emptyAppParsed.source }));
 
     const deepEq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const wFields = (w) => ({ id: w.id, date: w.date, type: w.type, duration: w.duration, calories: w.calories, notes: w.notes, createdAt: w.createdAt, updatedAt: w.updatedAt });
@@ -663,14 +676,14 @@ async function initStore() {
     // restore round-trip: wipe + re-import parsed rows -> identical state
     await Focus.Store.resetAll();
     const rt = await Focus.Store.importRecords(parsedN.workouts, parsedN.measurements);
-    ok("round-trip restore adds all 150 records", rt.added === 150, "added=" + rt.added);
+    ok("round-trip restore adds all fixture records", rt.added === TD.totals.workouts + TD.totals.measurements, "added=" + rt.added);
     ok("restored workouts identical to original", deepEq(snapW, byId(Focus.Store.workouts).map(wFields)));
     ok("restored measurements identical to original", deepEq(snapM, byId(Focus.Store.measurements).map(mFields)));
     ok("createdAt/updatedAt preserved on restore", byId(Focus.Store.workouts).every((w) => snapshot.workouts.some((s) => s.id === w.id && s.createdAt === w.createdAt && s.updatedAt === w.updatedAt)));
 
     // same file imported twice -> zero duplicates
     const dup2 = await Focus.Store.importRecords(parsedN.workouts, parsedN.measurements);
-    ok("duplicate import creates 0 duplicates", dup2.added === 0 && dup2.updated === 0 && dup2.skipped === 150, "added=" + dup2.added);
+    ok("duplicate import creates 0 duplicates", dup2.added === 0 && dup2.updated === 0 && dup2.skipped === TD.totals.workouts + TD.totals.measurements, "added=" + dup2.added);
 
     // human edit (no ID): changing Calories in the Workouts sheet updates the right record
     const hw = Focus.Excel.mapWorkoutRow(wkRows[0]);
@@ -700,8 +713,8 @@ async function initStore() {
     ok("two same-day workouts are separate records", sameDay.length === 2 && sameDay[0].id !== sameDay[1].id, "n=" + sameDay.length);
 
     // decimal measurement round-trip stays exact
-    const dm = await Focus.Store.addMeasurement({ date: "2026-06-15", type: "Weight", value: 158.5, unit: "lb" });
-    ok("decimal measurement stored exactly", Focus.Store.measurements.find((m) => m.id === dm.id).value === 158.5);
+    const dm = await Focus.Store.addMeasurement({ date: "2026-06-15", type: "Weight", value: 161.25, unit: "lb" });
+    ok("decimal measurement stored exactly", Focus.Store.measurements.find((m) => m.id === dm.id).value === 161.25);
     await Focus.Store.deleteMeasurement(dm.id);
 
     // CSV exports
@@ -824,11 +837,11 @@ async function initStore() {
     if (extraRun) await Focus.Store.deleteWorkout(extraRun.id);
     const sep5 = Focus.Store.workouts.filter((w) => w.date === "2026-09-05");
     for (const w of sep5) await Focus.Store.deleteWorkout(w.id);
-    ok("cleanup restores 92 workouts after round-trip suite", Focus.Store.workouts.length === 92, "n=" + Focus.Store.workouts.length);
+    ok("cleanup restores fixture workouts after round-trip suite", Focus.Store.workouts.length === TD.totals.workouts, "n=" + Focus.Store.workouts.length);
     const availYears = S.availableYears(Focus.Store.workouts, Focus.Store.measurements);
     ok("year selector offers only the current year + data years (no phantom 2024/2025)", JSON.stringify(availYears) === JSON.stringify([2026]), JSON.stringify(availYears));
 
-    // --- report insights engine (pure; runs on the pristine 92-workout seed) ---
+    // --- report insights engine (pure; runs on the pristine synthetic fixture) ---
     const pct = S.pctChange;
     ok("pctChange normal", pct(120, 100) === 20, String(pct(120, 100)));
     ok("pctChange zero base -> null", pct(5, 0) === null, String(pct(5, 0)));
@@ -858,7 +871,7 @@ async function initStore() {
     // --- Delete all workout configuration: My Workouts only ---
     await Focus.Store.deleteAllMwConfiguration();
     ok("delete all workout configuration clears My Workouts and keeps training records",
-      Focus.Store.mwExercises.length === 0 && Focus.Store.mwGroups.length === 0 && Focus.Store.mwPlans.length === 0 && Focus.Store.mwOverrides.length === 0 && Focus.Store.getMwDefaultPlanId() === null && Focus.Store.settings.myWorkoutsStarterSeeded === true && Focus.Store.workouts.length === 92 && Focus.Store.measurements.length === 58,
+      Focus.Store.mwExercises.length === 0 && Focus.Store.mwGroups.length === 0 && Focus.Store.mwPlans.length === 0 && Focus.Store.mwOverrides.length === 0 && Focus.Store.getMwDefaultPlanId() === null && Focus.Store.settings.myWorkoutsStarterSeeded === true && Focus.Store.workouts.length === TD.totals.workouts && Focus.Store.measurements.length === TD.totals.measurements,
       "mw=" + [Focus.Store.mwExercises.length, Focus.Store.mwGroups.length, Focus.Store.mwPlans.length].join("/"));
     const starterAfterWipe = await Focus.Store.seedMyWorkoutsStarter();
     ok("starter content never returns after deletion",
@@ -994,7 +1007,7 @@ async function initStore() {
     ok("deleting the default plan clears it", Focus.Store.getMwDefaultPlanId() === null);
     await Focus.Store.importBackup(JSON.parse(JSON.stringify(bkMW)));
     ok("restored backup keeps the default plan and day nicknames", Focus.Store.getMwDefaultPlanId() === bkDefault && !!Focus.Store.mwGetPlan(bkDefault) && MW.templateDay(planA.plan.id, 0).nickname === "Back day", "default=" + Focus.Store.getMwDefaultPlanId());
-    ok("planning never touches training records", Focus.Store.workouts.length === 92, "n=" + Focus.Store.workouts.length);
+    ok("planning never touches training records", Focus.Store.workouts.length === TD.totals.workouts, "n=" + Focus.Store.workouts.length);
     // UI shell renders the plan, seven days and today marker
     const mwHost = document.createElement("div");
     mwHost.innerHTML = '<div id="myWorkoutsBody"></div>';
@@ -2125,7 +2138,7 @@ async function initStore() {
     ok("monthlyAnalysis best = Apr", ma && ma.best.label === "Apr", ma && ma.best.label);
     ok("monthlyAnalysis bestMom jump", ma && ma.bestMom && ma.bestMom.delta > 0 && ma.bestMom.cur.label === "Apr", JSON.stringify(ma && ma.bestMom));
     const vi = S.volumeInsights(Focus.Store.workouts, 2026);
-    ok("volumeInsights first title", vi.length > 0 && vi[0].title === "92 workouts in 2026", vi[0] && vi[0].title);
+    ok("volumeInsights first title", vi.length > 0 && vi[0].title === TD.totals.workouts + " workouts in 2026", vi[0] && vi[0].title);
     ok("volumeInsights tones valid", vi.every((i) => ["positive", "negative", "warn", "info", "neutral"].includes(i.tone)));
     const mi = S.monthlyInsights(Focus.Store.workouts, 2026);
     ok("monthlyInsights finds jump", mi.some((i) => i.title.startsWith("Biggest month-over-month jump")), JSON.stringify(mi.map((i) => i.title)));
@@ -2138,19 +2151,19 @@ async function initStore() {
     ok("chartCaptions duration says no duration data", caps.duration.includes("No training duration was recorded"), caps.duration);
     const mei = S.measurementInsights(Focus.Store.measurements, 2026);
     const wa = mei.find((i) => i.metric === "Waist");
-    ok("measurement insight title has no sign prefix", wa && wa.title === "Waist: 91 cm", wa && wa.title);
-    ok("measurement insight body neutral", wa && /decreased from 98 cm/.test(wa.body), wa && wa.body);
+    ok("measurement insight title has no sign prefix", wa && wa.title === "Waist: 87 cm", wa && wa.title);
+    ok("measurement insight body shows decrease from first reading", wa && /decreased from 96 cm/.test(wa.body), wa && wa.body);
     const ci = S.consistencyInsights(Focus.Store.workouts, 2026);
-    ok("consistency insight 25% of the year's days", ci[0] && ci[0].title === "Trained on 25% of the year's days", ci[0] && ci[0].title);
-    ok("consistency longest streak 13", ci.some((i) => i.title === "Longest streak: 13 days"), JSON.stringify(ci.map((i) => i.title)));
+    ok("consistency insight reports fixture share of year", ci[0] && ci[0].title === "Trained on 12% of the year's days", ci[0] && ci[0].title);
+    ok("consistency longest streak 3", ci.some((i) => i.title === "Longest streak: 3 days"), JSON.stringify(ci.map((i) => i.title)));
     const es = S.execSummary(Focus.Store.workouts, Focus.Store.measurements, 2026);
     ok("execSummary has year in numbers", es.length > 0 && es[0].title === "The year in numbers", es[0] && es[0].title);
     // bodies may carry **bold** markers for the PDF emphasis layer — strip them before asserting the plain text
     const stripMark = (t) => String(t).replace(/\*\*/g, "");
-    ok("execSummary no fake duration", es[0] && stripMark(es[0].body).includes("You burned 61,005 kcal in total"), es[0] && es[0].body);
+    ok("execSummary no fake duration", es[0] && stripMark(es[0].body).includes("You burned " + TD.totals.calories.toLocaleString("en-US") + " kcal in total"), es[0] && es[0].body);
     const tk = S.keyTakeaways(Focus.Store.workouts, Focus.Store.measurements, 2026);
     ok("keyTakeaways 3-7 items", tk.length >= 3 && tk.length <= 7, "n=" + tk.length);
-    ok("keyTakeaways first = 92 workouts logged", tk[0] && tk[0].title === "92 workouts logged", tk[0] && tk[0].title);
+    ok("keyTakeaways first = fixture workouts logged", tk[0] && tk[0].title === TD.totals.workouts + " workouts logged", tk[0] && tk[0].title);
     const grid = S.yearActivityGrid(Focus.Store.workouts, 2026);
     ok("activity grid ~53 weeks", grid.weeks.length >= 52 && grid.weeks.length <= 53, "weeks=" + grid.weeks.length);
     // 2026-01-01 is a Thursday: the first week (Mon-aligned) holds Jan 1 at index 3
@@ -2175,8 +2188,8 @@ async function initStore() {
     const both = Focus.Store.workouts.concat(cmpW);
     const cmp25 = S.compareYears(both, 2026, 2025);
     const cin = S.comparisonInsights(both, cmp25);
-    ok("comparison insight title has value not sign-mangled", cin[0] && cin[0].title.startsWith("92 workouts (") && !cin[0].title.startsWith("+"), cin[0] && cin[0].title);
-    ok("comparison insight explains change", cin[0] && stripMark(cin[0].body).includes("went from 48 in 2025 to 92 in 2026"), cin[0] && cin[0].body);
+    ok("comparison insight title has value not sign-mangled", cin[0] && cin[0].title.startsWith(TD.totals.workouts + " workouts (") && !cin[0].title.startsWith("+"), cin[0] && cin[0].title);
+    ok("comparison insight explains change", cin[0] && stripMark(cin[0].body).includes("went from 48 in 2025 to " + TD.totals.workouts + " in 2026"), cin[0] && cin[0].body);
 
     // --- PDF report scenarios: model accuracy, privacy, layout and recovery ---
     if (window.Focus.Pdf && window.Focus.PdfReportData && window.pdfMake) {
@@ -2308,7 +2321,7 @@ async function initStore() {
         "pages=" + (full.debug && full.debug.pages) + " warn=" + (full.debug && full.debug.warnings.length));
       const logPdf = await Focus.Pdf.exportPdf({ year: 2026, includeWorkoutLog: true, debug: true });
       ok("pdf detailed log adds pages and all sessions, no warnings",
-        logPdf.debug && logPdf.debug.model.includeWorkoutLog === true && logPdf.debug.model.workoutLogRows === 92 &&
+        logPdf.debug && logPdf.debug.model.includeWorkoutLog === true && logPdf.debug.model.workoutLogRows === TD.totals.workouts &&
         logPdf.debug.pages > full.debug.pages && logPdf.debug.sections.some((s) => s.key === "log") &&
         logPdf.debug.warnings.length === 0,
         "pages=" + (logPdf.debug && logPdf.debug.pages) + " rows=" + (logPdf.debug && logPdf.debug.model.workoutLogRows));
@@ -2371,10 +2384,10 @@ async function initStore() {
         if (typeof origCreate === "function") window.pdfMake.createPdf = origCreate;
       }
       ok("workouts and measurements restored after pdf scenarios",
-        Focus.Store.workouts.length === 92 && Focus.Store.measurements.length === 58,
+        Focus.Store.workouts.length === TD.totals.workouts && Focus.Store.measurements.length === TD.totals.measurements,
         "n=" + Focus.Store.workouts.length + "/" + Focus.Store.measurements.length);
       const mode = S.monthlyStats(Focus.Store.workouts, 2026).slice();
-      ok("post-pdf statistics remain intact", mode.length === 12 && mode[3].workouts === 24, "apr=" + (mode[3] && mode[3].workouts));
+      ok("post-pdf statistics remain intact", mode.length === 12 && mode[3].workouts === TD.totals.bestMonthDays, "apr=" + (mode[3] && mode[3].workouts));
     } else {
       ok("pdfmake runtime available for report scenarios", false, "pdfMake or pdf modules missing");
     }
@@ -2422,7 +2435,7 @@ async function initStore() {
     ok("backup has settings + timestamps", !!backup.exportedAt && !!backup.settings);
 
     // --- ID-based update on re-import (Google Sheets edit round-trip) ---
-    const target = Focus.Store.workouts[0]; // id "id-...", date 2026-01-07
+    const target = Focus.Store.workouts[0]; // synthetic fixture first record
     const edited = JSON.parse(JSON.stringify(backup.workouts.find((w) => w.id === target.id)));
     edited.notes = "Edited in Google Sheets";
     const plan = Focus.Store.planImport([edited], []);
@@ -2436,7 +2449,7 @@ async function initStore() {
 
     // --- per-workout averages ---
     const mstats4 = S.monthlyStats(Focus.Store.workouts, 2026)[3]; // April
-    ok("monthly avgCal is per workout (16404/24)", Math.abs(mstats4.avgCal - 16404 / 24) < 0.001, "avgCal=" + mstats4.avgCal);
+    ok("monthly avgCal is per workout (April fixture)", Math.abs(mstats4.avgCal - TD.totals.bestMonthCalories / TD.totals.bestMonthDays) < 0.001, "avgCal=" + mstats4.avgCal);
     ok("empty month avgCal is null (no misleading 0)", S.monthlyStats(Focus.Store.workouts, 2026)[8].avgCal === null);
 
     // --- charts render without throwing ---
@@ -2504,7 +2517,7 @@ async function initStore() {
     ok("daily totals 570 kcal / 75 min", agg.get("2026-08-09").calories === 570 && agg.get("2026-08-09").duration === 75);
     await Focus.Store.deleteWorkout(Focus.Store.workouts.find((x) => x.date === "2026-08-09" && x.type === "Strength").id);
     await Focus.Store.deleteWorkout(Focus.Store.workouts.find((x) => x.date === "2026-08-09" && x.type === "Walking").id);
-    ok("cleanup back to 92", Focus.Store.workouts.length === 92);
+    ok("cleanup restores fixture count", Focus.Store.workouts.length === TD.totals.workouts);
 
     // --- UI renders without throwing ---
     Focus.UI.state.anaA = 2026; Focus.UI.state.anaB = 2025;
@@ -2564,7 +2577,7 @@ async function initStore() {
     ok("edit summary shows selected badge", document.getElementById("wfPickerValue").textContent.includes("Yoga"), document.getElementById("wfPickerValue").textContent);
     Focus.UI.closeModal();
     await Focus.Store.deleteWorkout(yogaW.id);
-    ok("cleanup back to 92 after picker tests", Focus.Store.workouts.length === 92);
+    ok("cleanup restores fixture count after picker tests", Focus.Store.workouts.length === TD.totals.workouts);
 
     // --- workout identity: emoji legacy types never create a second record ---
     ok("normalizeTypes strips leading emoji (🚶➡️ Walk -> Walk)", Focus.Store.normalizeTypes("🚶\u200d➡️ Walk") === "Walk", JSON.stringify(Focus.Store.normalizeTypes("🚶\u200d➡️ Walk")));
@@ -2607,7 +2620,7 @@ async function initStore() {
     await Focus.Store.deleteWorkout(sA.id);
     await Focus.Store.deleteWorkout(sB.id);
     await Focus.Store.deleteWorkout(emojiRec.id);
-    ok("cleanup back to 92 after identity tests", Focus.Store.workouts.length === 92);
+    ok("cleanup restores fixture count after identity tests", Focus.Store.workouts.length === TD.totals.workouts);
     ok("diagnostics healthy at end", Focus.Store.diagnostics().healthy === true, JSON.stringify(Focus.Store.diagnostics()));
 
     ["renderDashboard", "renderCalendar", "renderTools", "renderProgress", "renderAnalytics", "renderMyWorkouts", "renderData", "renderSettings"].forEach((fn) => {
@@ -2645,7 +2658,7 @@ async function initStore() {
     await Focus.Store.deleteWorkout(cmpB.id);
     const fwIdx = Focus.Store.workouts.indexOf(futureW);
     if (fwIdx >= 0) Focus.Store.workouts.splice(fwIdx, 1);
-    ok("cleanup back to 92 after comparison tests", Focus.Store.workouts.length === 92, "len=" + Focus.Store.workouts.length);
+    ok("cleanup restores fixture count after comparison tests", Focus.Store.workouts.length === TD.totals.workouts, "len=" + Focus.Store.workouts.length);
     ok("month-by-month has no [object Object]", !document.getElementById("analyticsCharts").textContent.includes("[object Object]"));
     const gridA = document.querySelector("#analyticsCharts .ana-cols");
     ok("analytics columns hold the 7 chart cards", gridA && gridA.querySelectorAll(".card").length === 7, "cards=" + (gridA ? gridA.querySelectorAll(".card").length : 0));
@@ -2922,7 +2935,7 @@ async function initStore() {
     ok("week card shows headline + % vs last week", /active day/.test(wkHero.textContent) && wkHero.querySelector(".delta").textContent.includes("vs last week"), wkHero.textContent.slice(0, 60));
     const monthTiles = [...periodCards[1].querySelectorAll(".stat-mini")].map((t) => ({ l: t.querySelector(".l").textContent, v: t.querySelector(".v") }));
     const monthPills = monthTiles.map((t) => t.v.querySelector(".delta")).filter(Boolean).map((p) => p.textContent.trim());
-    ok("month card compares calories/averages from seed data", monthPills.includes("▼ -64.9%") && monthPills.includes("▲ +5.3%"), monthPills.join(" | "));
+    ok("month card compares calories/averages from synthetic fixture", monthPills.length === 5 && monthPills.every((p) => p === "▲ +6.7%" || p === "▲ +100%") && monthPills.includes("▲ +100%"), monthPills.join(" | "));
     const missedTile = monthTiles.find((t) => t.l === "Missed days streak");
     // The tile shows the centralized missed-days streak (same definition in
     // both cards): "N days", no comparison pill, tooltip explains the rule.
@@ -2932,7 +2945,7 @@ async function initStore() {
       missedTile && monthTiles[0].l === "Missed days streak" && /^\d+ days/.test(missedTile.v.textContent.trim()) && !missedTile.v.querySelector(".delta") && missedTipOk,
       missedTile ? missedTile.v.textContent.replace(/\s+/g, " ") : "no Missed days streak tile");
     const streakTile = monthTiles.find((t) => t.l === "Best streak");
-    ok("month card compares best streak (3 vs 5 days)", streakTile && streakTile.v.textContent.includes("3 days") && streakTile.v.querySelector(".delta").textContent.includes("▼ -40%"), streakTile && streakTile.v.textContent.replace(/\s+/g, " "));
+    ok("month card compares best streak (2 vs 1 days)", streakTile && streakTile.v.textContent.includes("2 days") && streakTile.v.querySelector(".delta").textContent.includes("▲ +100%"), streakTile && streakTile.v.textContent.replace(/\s+/g, " "));
     ok("month card has missed-streak, avg time + calories/day tiles and no workout-days tile", monthTiles.some((t) => t.l === "Missed days streak") && monthTiles.some((t) => t.l === "Avg time / active day") && monthTiles.some((t) => t.l === "Calories / day") && !monthTiles.some((t) => t.l === "Workout days"), monthTiles.map((t) => t.l).join(" | "));
     const bestDayTileEl = monthTiles.find((t) => t.l === "Best day");
     const curStreakTile = monthTiles.find((t) => t.l === "Current streak");
@@ -3000,8 +3013,8 @@ async function initStore() {
     const dataAdvRows = [...document.querySelectorAll("#dataBody .advanced .adv-row")];
     const dataAdvLabels = dataAdvRows.map((r) => ((r.querySelector("b") || {}).textContent || "").trim());
     ok("Advanced offers Delete all workout configuration below Delete all local data",
-      dataAdvLabels.length === 3 && dataAdvLabels[1] === "Delete all local data" && dataAdvLabels[2] === "Delete all workout configuration" &&
-      !!dataAdvRows[1].querySelector("[data-action='reset-all']") && !!dataAdvRows[2].querySelector("[data-action='delete-mw-config']"),
+      dataAdvLabels.length === 2 && dataAdvLabels[0] === "Delete all local data" && dataAdvLabels[1] === "Delete all workout configuration" &&
+      !!dataAdvRows[0].querySelector("[data-action='reset-all']") && !!dataAdvRows[1].querySelector("[data-action='delete-mw-config']"),
       dataAdvLabels.join(" | "));
     let delAllChoice = null;
     Focus.UI.showDeleteAllModal((opts) => { delAllChoice = opts; });
@@ -3035,19 +3048,19 @@ async function initStore() {
     await Focus.MyWorkouts.deleteGroup(emwGr.group.id);
     await Focus.MyWorkouts.deleteExercise(emwEx.exercise.id);
     const bestDayPill = bestDayTileEl && bestDayTileEl.v.querySelector(".delta");
-    ok("best day tile shows only the date; kcal data rides on the pill tooltip", bestDayTileEl && bestDayTileEl.v.textContent.replace(/\s+/g, " ").trim() === "Aug 4 ▼ -5.9%" && bestDayPill && bestDayPill.getAttribute("data-prev-label") === "This month:" && bestDayPill.getAttribute("data-prev").includes("Aug 4") && bestDayPill.getAttribute("data-prev").includes("1,045") && bestDayPill.getAttribute("data-prev").includes("Jul 27"), bestDayTileEl && bestDayTileEl.v.textContent.replace(/\s+/g, " ") + " | " + (bestDayPill ? bestDayPill.getAttribute("data-prev") : ""));
+    ok("best day tile shows only the date; kcal data rides on the pill tooltip", bestDayTileEl && bestDayTileEl.v.textContent.replace(/\s+/g, " ").trim() === "Aug 1 ▲ +6.7%" && bestDayPill && bestDayPill.getAttribute("data-prev-label") === "This month:" && bestDayPill.getAttribute("data-prev").includes("Aug 1") && bestDayPill.getAttribute("data-prev").includes("320") && bestDayPill.getAttribute("data-prev").includes("Jul 6"), bestDayTileEl && bestDayTileEl.v.textContent.replace(/\s+/g, " ") + " | " + (bestDayPill ? bestDayPill.getAttribute("data-prev") : ""));
 
     // --- hover-to-reveal: previous-period value after a 0.3s hover on a pill ---
     Focus.UI.renderDashboard();
     const heroPill = document.querySelector(".period-card .period-hero .delta");
-    ok("hero pill carries the previous value for hover", heroPill.getAttribute("data-prev-label") === "Last week:" && heroPill.getAttribute("data-prev") === "3 active days", (heroPill.getAttribute("data-prev-label") || "") + " " + (heroPill.getAttribute("data-prev") || ""));
+    ok("hero pill carries the previous value for hover", heroPill.getAttribute("data-prev-label") === "Last week:" && heroPill.getAttribute("data-prev") === "2 active days", (heroPill.getAttribute("data-prev-label") || "") + " " + (heroPill.getAttribute("data-prev") || ""));
     const tipEl = document.getElementById("chartTooltip");
     ok("prev-value tooltip hidden before 0.3s", tipEl.hidden === true, "hidden=" + tipEl.hidden);
     heroPill.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, clientX: 100, clientY: 100 }));
     await new Promise((r) => setTimeout(r, 150));
     ok("prev-value tooltip still hidden at 0.15s", tipEl.hidden === true, "hidden=" + tipEl.hidden);
     await new Promise((r) => setTimeout(r, 250));
-    ok("prev-value tooltip appears after 0.3s hover", tipEl.hidden === false && tipEl.textContent.includes("Last week: 3 active days"), tipEl.textContent.replace(/\s+/g, " "));
+    ok("prev-value tooltip appears after 0.3s hover", tipEl.hidden === false && tipEl.textContent.includes("Last week: 2 active days"), tipEl.textContent.replace(/\s+/g, " "));
     heroPill.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
     ok("prev-value tooltip hides on leave", tipEl.hidden === true, "hidden=" + tipEl.hidden);
 
@@ -3070,7 +3083,7 @@ async function initStore() {
     // --- dashboard month grid: the Calendar's own cells, kept inert ---
     const dashCells = [...document.querySelectorAll("#dashMonthGrid .day-cell")];
     ok("dashboard month grid shows August 2026 (5 blanks + 31 days)", document.querySelector(".dash-month h3").textContent === "August 2026" && dashCells.length === 36 && document.querySelectorAll("#dashMonthGrid .day-cell.empty").length === 5, "cells=" + dashCells.length);
-    ok("dashboard grid marks today and workout days like the calendar", !!document.querySelector("#dashMonthGrid .day-cell.today") && document.querySelectorAll("#dashMonthGrid .day-cell.has-wk").length === 4, "wk=" + document.querySelectorAll("#dashMonthGrid .day-cell.has-wk").length);
+    ok("dashboard grid marks today and workout days like the calendar", !!document.querySelector("#dashMonthGrid .day-cell.today") && document.querySelectorAll("#dashMonthGrid .day-cell.has-wk").length === 5, "wk=" + document.querySelectorAll("#dashMonthGrid .day-cell.has-wk").length);
     ok("dashboard month cells carry no day-picker selection hooks", !document.querySelector("#dashMonthGrid [data-calday]"));
     ok("dashboard shows a Body Measurements card (no legacy active chart)", !!document.querySelector("#dashBodyMeas .dumbbell") && !document.querySelector("#dashChartActive"), "meas=" + !!document.querySelector("#dashBodyMeas .dumbbell"));
     // --- dashboard header + Active-days layout ---
@@ -3120,7 +3133,7 @@ async function initStore() {
     await Focus.Store.importRecords([{ date: "2026-09-10", type: "Walk", duration: 60, calories: 100 }], []);
     const durW = Focus.Store.workouts.find((x) => x.date === "2026-09-10" && x.type === "Walk");
     const avgAfter = IN.avgSessionDuration(Focus.Store.workouts, 2026);
-    ok("adding a session updates the average", avgAfter && avgAfter.minutes === 60 && avgAfter.days === 93, JSON.stringify(avgAfter));
+    ok("adding a session updates the average", avgAfter && avgAfter.minutes === 60 && avgAfter.days === TD.totals.days + 1, JSON.stringify(avgAfter));
     await Focus.Store.deleteWorkout(durW.id);
     ok("deleting restores the previous average", IN.avgSessionDuration(Focus.Store.workouts, 2026) === null, "seed has no durations");
     // --- consistency rate (streaks card) ---
@@ -3229,8 +3242,8 @@ async function initStore() {
     const dbSub = dbCard.querySelector(".card-title .sub").textContent;
     ok("body measurements shows the last 3 readings per metric", dbSub === "last 3 readings", dbSub);
     const dbRows = [...document.querySelectorAll("#dashBodyMeas .db-row")];
-    ok("weight row draws 3 dots ending at 149.2 lb with a -0.6 lb change", dbRows.length === 2 && dbRows[0].querySelectorAll("svg circle").length === 3 && dbRows[0].textContent.includes("Weight") && dbRows[0].textContent.includes("149.2 lb") && dbRows[0].textContent.includes("-0.6 lb"), dbRows[0] && dbRows[0].textContent.replace(/\s+/g, " "));
-    ok("waist row shows 91 cm with a -0.2 cm change", dbRows[1].textContent.includes("Waist") && dbRows[1].textContent.includes("91 cm") && dbRows[1].textContent.includes("-0.2 cm"), dbRows[1] && dbRows[1].textContent.replace(/\s+/g, " "));
+    ok("weight row draws 3 dots ending at 155 lb with a -2 lb change", dbRows.length === 2 && dbRows[0].querySelectorAll("svg circle").length === 3 && dbRows[0].textContent.includes("Weight") && dbRows[0].textContent.includes("155 lb") && dbRows[0].textContent.includes("-2 lb"), dbRows[0] && dbRows[0].textContent.replace(/\s+/g, " "));
+    ok("waist row shows 87 cm with a -1 cm change", dbRows[1].textContent.includes("Waist") && dbRows[1].textContent.includes("87 cm") && dbRows[1].textContent.includes("-1 cm"), dbRows[1] && dbRows[1].textContent.replace(/\s+/g, " "));
     ok("each metric draws one dot per reading (3 + 3)", document.querySelectorAll("#dashBodyMeas svg circle").length === 6, "dots=" + document.querySelectorAll("#dashBodyMeas svg circle").length);
     // --- dumbbell dots run oldest -> latest left to right, latest stays highlighted ---
     const dbAccent = (getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#6366f1").toLowerCase();
@@ -3249,7 +3262,7 @@ async function initStore() {
     ok("falling values still read oldest -> latest", fallCx[0] < fallCx[1] && fallCx[1] < fallCx[2], fallCx.join(","));
     ok("rising values still read oldest -> latest", riseCx[0] < riseCx[1] && riseCx[1] < riseCx[2], riseCx.join(","));
     const msTiles = [...dbCard.querySelectorAll(".meas-sum")];
-    ok("body measurements tops the card with latest weight and waist tiles", msTiles.length === 2 && msTiles[0].textContent.includes("149.2 lb") && msTiles[0].textContent.includes("-0.6 lb") && msTiles[1].textContent.includes("91 cm"), msTiles.map((t) => t.textContent.replace(/\s+/g, " ")).join(" | "));
+    ok("body measurements tops the card with latest weight and waist tiles", msTiles.length === 2 && msTiles[0].textContent.includes("155 lb") && msTiles[0].textContent.includes("-2 lb") && msTiles[1].textContent.includes("87 cm"), msTiles.map((t) => t.textContent.replace(/\s+/g, " ")).join(" | "));
     // missing-data honesty, via the pure row builder (no store mutation):
     const noMeas = Focus.UI.bodyMeasCompare(2026, 8, []);
     ok("no measurements -> honest per-row empty states", noMeas.rows[0].points.length === 0 && noMeas.rows[0].delta === null && noMeas.rows[0].empty === "No weight readings yet." && noMeas.rows[1].empty === "No waist readings yet.", JSON.stringify(noMeas.rows.map((r) => r.empty)));
@@ -3273,7 +3286,7 @@ async function initStore() {
     const dashDays = [...document.querySelectorAll("#dashMonthGrid .day-cell[data-day][data-calinfo]")];
     ok("every dashboard month day links to its day (empty days included)", dashDays.length === 31 && dashDays.some((c) => c.dataset.day === "2026-08-07") && dashDays.some((c) => c.dataset.day === "2026-08-15" && !c.classList.contains("has-wk")), "linked=" + dashDays.length);
     const dashRecentRows = [...document.querySelectorAll("#dashRecent .wk-row[data-day][data-calinfo]")];
-    ok("recent rows link to their day", dashRecentRows.length === 3 && dashRecentRows[0].dataset.day === "2026-08-07", dashRecentRows.map((r) => r.dataset.day).join(","));
+    ok("recent rows link to their day", dashRecentRows.length === 3 && dashRecentRows[0].dataset.day === "2026-08-11", dashRecentRows.map((r) => r.dataset.day).join(","));
     ok("recent rows show the date first, then the workout types", dashRecentRows.every((r) => r.firstElementChild && r.firstElementChild.classList.contains("wk-date")), dashRecentRows.length ? dashRecentRows[0].firstElementChild.className : "no rows");
     const dayPanel = Focus.UI.dayPanelHTML("2026-08-07");
     ok("day panel edits that day's logs and adds new ones", dayPanel.includes('data-action="edit-workout"') && dayPanel.includes('data-action="quick-add" data-date="2026-08-07"') && dayPanel.includes('data-action="add-measurement" data-date="2026-08-07"'), dayPanel.slice(0, 120));
@@ -3287,7 +3300,7 @@ async function initStore() {
     const emptyPair = emptyPairStart === -1 ? "" : emptyPanel.slice(emptyPairStart, emptyPairEnd);
     ok("empty day pairs Add workout with Add rest above full-width measurement", emptyPair.includes('data-action="quick-add"') && emptyPair.includes('data-action="quick-rest"') && !emptyPair.includes('data-action="add-measurement"') && emptyPanel.indexOf('class="btn btn-ghost day-actions-full"') > emptyPairEnd, emptyPair.slice(0, 160));
     const restPanelActPrev = Focus.Store.settings.recovery.activationDate;
-    Focus.Store.settings.recovery.activationDate = "2026-08-01";
+    Focus.Store.settings.recovery.activationDate = "2026-08-05";
     await Focus.Store.addRest({ date: "2026-08-05", notes: "panel probe\nsecond line" });
     const restPanel = Focus.UI.dayPanelHTML("2026-08-05");
     const restPairStart = restPanel.indexOf('<div class="day-actions-pair">');
@@ -3480,7 +3493,7 @@ async function initStore() {
     ok("calendar month view shows calorie goal badges", document.querySelectorAll(".day-cell .goal-badge.cal").length > 0, "cal=" + document.querySelectorAll(".day-cell .goal-badge.cal").length);
     ok("calendar month view shows time goal badges", document.querySelectorAll(".day-cell .goal-badge.time").length > 0, "time=" + document.querySelectorAll(".day-cell .goal-badge.time").length);
     ok("no single combined goal check remains", document.querySelectorAll(".day-cell .goal-check").length === 0, "checks=" + document.querySelectorAll(".day-cell .goal-check").length);
-    ok("empty days get no goal badges", !document.querySelector('.day-cell[data-day="2026-08-01"] .goal-badge'), "badge=" + (document.querySelector('.day-cell[data-day="2026-08-01"] .goal-badge') || "none"));
+    ok("empty days get no goal badges", !document.querySelector('.day-cell[data-day="2026-08-02"] .goal-badge'), "badge=" + (document.querySelector('.day-cell[data-day="2026-08-02"] .goal-badge') || "none"));
     ok("month view marks the best day subtly", document.querySelectorAll("#calendarBody .day-cell.best-day").length === 1, "best=" + document.querySelectorAll("#calendarBody .day-cell.best-day").length);
     Focus.UI.state.calDay = "2026-08-07";
     Focus.UI.renderCalendar();
@@ -3517,7 +3530,7 @@ async function initStore() {
 
     await Focus.Store.deleteWorkout(Focus.Store.workouts.find((x) => x.date === "2026-09-10").id);
     await Focus.Store.deleteWorkout(Focus.Store.workouts.find((x) => x.date === "2026-09-11").id);
-    ok("cleanup back to 92 after goal calendar checks", Focus.Store.workouts.length === 92);
+    ok("cleanup restores fixture count after goal calendar checks", Focus.Store.workouts.length === TD.totals.workouts);
     Focus.UI.state.calDay = null; Focus.UI.state.calMode = "year";
     Focus.UI.renderCalendar();
     ok("year view highlights the current month", document.querySelectorAll("#calendarBody .month-card.is-current").length === 1 && document.querySelector("#calendarBody .month-card.is-current").dataset.month === String(new Date().getMonth() + 1), "cur=" + document.querySelectorAll("#calendarBody .month-card.is-current").length);
@@ -3596,7 +3609,7 @@ async function initStore() {
     Focus.UI.renderTools();
     // No Height/Neck/Waist records exist yet: weight prefills from the latest
     // Weight measurement (converted to lb), height falls back to the default.
-    ok("BMI weight prefills latest Weight measurement in lb", document.getElementById("bmiWeight").value === "149.2" && document.getElementById("bmiWeightUnit").value === "lb" && document.getElementById("bmiHeight").value === "175" && document.getElementById("bmiCat").textContent === "Normal weight", document.getElementById("bmiWeight").value + " / " + document.getElementById("bmiHeight").value + " / " + document.getElementById("bmiCat").textContent);
+    ok("BMI weight prefills latest Weight measurement in lb", document.getElementById("bmiWeight").value === "155" && document.getElementById("bmiWeightUnit").value === "lb" && document.getElementById("bmiHeight").value === "175" && document.getElementById("bmiCat").textContent === "Normal weight", document.getElementById("bmiWeight").value + " / " + document.getElementById("bmiHeight").value + " / " + document.getElementById("bmiCat").textContent);
     const fire = (id) => document.getElementById(id).dispatchEvent(new Event("input", { bubbles: true }));
     document.getElementById("bmiHeight").value = "175";
     document.getElementById("bmiWeight").value = "70";
@@ -3696,7 +3709,7 @@ async function initStore() {
     // --- TDEE calculator UI: tabs, prefill, recalc, state ---
     document.querySelector('[data-tools-tab="tdee"]').click();
     ok("tdee tab shows only its panel", !document.getElementById("toolsPanel-tdee").hidden && document.getElementById("toolsPanel-bmi").hidden && document.getElementById("toolsPanel-conv").hidden && document.querySelector('[data-tools-tab="tdee"]').getAttribute("aria-selected") === "true");
-    ok("tdee prefills latest Weight 149.2 lb", document.getElementById("tdeeWeight").value === "149.2" && document.getElementById("tdeeWeightUnit").value === "lb" && document.getElementById("toolsPanel-tdee").textContent.includes("latest Weight"), document.getElementById("tdeeWeight").value + " " + document.getElementById("tdeeWeightUnit").value);
+    ok("tdee prefills latest Weight 155 lb", document.getElementById("tdeeWeight").value === "155" && document.getElementById("tdeeWeightUnit").value === "lb" && document.getElementById("toolsPanel-tdee").textContent.includes("latest Weight"), document.getElementById("tdeeWeight").value + " " + document.getElementById("tdeeWeightUnit").value);
     ok("tdee defaults to Moderately Active, shown as days not multiplier", document.getElementById("tdeeActivity").value === "moderately-active" && document.querySelector('#tdeeActivity option:checked').textContent.includes("3–5 days") && !document.querySelector('#tdeeActivity option:checked').textContent.includes("1.55"));
     document.getElementById("tdeeActivity").value = "";
     fire("tdeeActivity");
@@ -3706,21 +3719,21 @@ async function initStore() {
     document.getElementById("tdeeHeightUnit").value = "cm";
     document.getElementById("tdeeActivity").value = "moderately-active";
     fire("tdeeActivity");
-    ok("tdee 149.2lb/175cm male 30 moderate = 2,520", document.getElementById("tdeeResults").textContent.includes("2,520"), document.getElementById("tdeeResults").textContent.slice(0, 120));
-    ok("tdee gradual pace shows 3 rows: maintain/lose/gain", document.getElementById("tdeeResults").textContent.includes("2,270") && document.getElementById("tdeeResults").textContent.includes("2,770"));
+    ok("tdee 155lb/175cm male 30 moderate = 2,560", document.getElementById("tdeeResults").textContent.includes("2,560"), document.getElementById("tdeeResults").textContent.slice(0, 120));
+    ok("tdee gradual pace shows 3 rows: maintain/lose/gain", document.getElementById("tdeeResults").textContent.includes("2,310") && document.getElementById("tdeeResults").textContent.includes("2,810"));
     document.querySelector('[data-tools-tab="conv"]').click();
     document.querySelector('[data-tools-tab="tdee"]').click();
-    ok("tdee inputs survive tab switches", document.getElementById("tdeeAge").value === "30" && document.getElementById("tdeeActivity").value === "moderately-active" && document.getElementById("tdeeResults").textContent.includes("2,520"));
+    ok("tdee inputs survive tab switches", document.getElementById("tdeeAge").value === "30" && document.getElementById("tdeeActivity").value === "moderately-active" && document.getElementById("tdeeResults").textContent.includes("2,560"));
     document.querySelector('[data-tdee-pace="moderate"]').click();
-    ok("tdee moderate pace shows only its 3 rows", document.getElementById("tdeeResults").textContent.includes("2,020") && document.getElementById("tdeeResults").textContent.includes("3,020") && !document.getElementById("tdeeResults").textContent.includes("2,270"));
+    ok("tdee moderate pace shows only its 3 rows", document.getElementById("tdeeResults").textContent.includes("2,060") && document.getElementById("tdeeResults").textContent.includes("3,060") && !document.getElementById("tdeeResults").textContent.includes("2,310"));
     document.querySelector('[data-tdee-pace="aggressive"]').click();
-    ok("tdee aggressive pace shows only its 3 rows", document.getElementById("tdeeResults").textContent.includes("1,520") && document.getElementById("tdeeResults").textContent.includes("3,520") && !document.getElementById("tdeeResults").textContent.includes("2,020"));
+    ok("tdee aggressive pace shows only its 3 rows", document.getElementById("tdeeResults").textContent.includes("1,560") && document.getElementById("tdeeResults").textContent.includes("3,560") && !document.getElementById("tdeeResults").textContent.includes("2,060"));
     ok("tdee aggressive deficit warns below resting needs", document.getElementById("tdeeResults").textContent.includes("resting needs"));
     document.querySelector('[data-tdee-pace="gradual"]').click();
     document.querySelector('[data-tdee-pace="custom"]').click();
     document.getElementById("tdeeCustom").value = "300";
     fire("tdeeCustom");
-    ok("tdee custom 300 shows lose 2,220 + gain 2,820", document.getElementById("tdeeResults").textContent.includes("2,220") && document.getElementById("tdeeResults").textContent.includes("2,820"), document.getElementById("tdeeResults").textContent.slice(0, 160));
+    ok("tdee custom 300 shows lose 2,260 + gain 2,860", document.getElementById("tdeeResults").textContent.includes("2,260") && document.getElementById("tdeeResults").textContent.includes("2,860"), document.getElementById("tdeeResults").textContent.slice(0, 160));
     document.getElementById("tdeeAge").value = "16";
     fire("tdeeAge");
     ok("tdee under-18 shows guidance, no targets", document.getElementById("tdeeResults").textContent.includes("under 18") && !document.getElementById("tdeeResults").textContent.includes("Daily calorie target"));
@@ -3729,7 +3742,7 @@ async function initStore() {
     fire("tdeeAge");
     document.querySelector('[data-tdee-pace="gradual"]').click();
     document.querySelector("[data-tdee-reset]").click();
-    ok("tdee reset restores profile values", document.getElementById("tdeeWeight").value === "149.2" && document.getElementById("tdeeAge").value === "" && document.getElementById("tdeeActivity").value === "moderately-active");
+    ok("tdee reset restores profile values", document.getElementById("tdeeWeight").value === "155" && document.getElementById("tdeeAge").value === "" && document.getElementById("tdeeActivity").value === "moderately-active");
     document.querySelector('[data-tools-tab="bmi"]').click();
     ok("back on bmi tab: panel visible again", !document.getElementById("toolsPanel-bmi").hidden && document.getElementById("bmiWeight").value === "70");
 
@@ -3771,8 +3784,8 @@ async function initStore() {
     await Focus.Store.addMeasurement({ date: "2026-08-01", type: "Neck", value: 38, unit: "cm" });
     Focus.UI.renderProgress();
     const compTxt = document.getElementById("progressCompCard").textContent;
-    ok("comp card shows BMI 22.1 from records", compTxt.includes("BMI") && compTxt.includes("22.1") && compTxt.includes("Normal weight"), compTxt.slice(0, 140));
-    ok("comp card shows BF 21.5 + combined class", compTxt.includes("U.S. Navy estimate") && compTxt.includes("21.5") && compTxt.includes("Normal / Healthy"), compTxt.slice(0, 160));
+    ok("comp card shows BMI from synthetic records", compTxt.includes("BMI") && compTxt.includes("23") && compTxt.includes("Normal weight"), compTxt.slice(0, 140));
+    ok("comp card shows BF + combined class", compTxt.includes("U.S. Navy estimate") && compTxt.includes("18.6") && compTxt.includes("Normal / Healthy"), compTxt.slice(0, 160));
     const compInfoKinds = [...document.querySelectorAll('#progressCompCard [data-comp-info]')].map((b) => b.dataset.compInfo).sort().join(",");
     ok("comp tiles expose info buttons for bmi, body fat, lean, fat and waist ratio", compInfoKinds === "bf,bmi,fat,lean,waist", compInfoKinds);
     ok("comp info buttons use the project icon style", [...document.querySelectorAll('#progressCompCard [data-comp-info]')].every((b) => b.querySelector("svg") && !/[ⓘ]/.test(b.textContent)));
@@ -3806,7 +3819,7 @@ async function initStore() {
     // --- progress view: 2-row table, narrative insights, fit and forecast ---
     Focus.UI.renderProgress();
     ok("progress table shows 4 most recent rows", document.querySelectorAll("#progressTable tbody tr").length === 4, "rows=" + document.querySelectorAll("#progressTable tbody tr").length);
-    ok("progress view-all button retains full record count", !!document.querySelector("#progressTable [data-action='view-all-measurements']") && document.querySelector("#progressTable [data-action='view-all-measurements']").textContent.includes("29"));
+    ok("progress view-all button retains full record count", !!document.querySelector("#progressTable [data-action='view-all-measurements']") && document.querySelector("#progressTable [data-action='view-all-measurements']").textContent.includes("8"));
     ok("Progress insights are compact cards with dropdown details", (() => { const cards = [...document.querySelectorAll("#progressStatsCard .ins-card")]; return cards.length >= 1 && cards.length <= 4 && cards.every((c) => c.querySelector("h3") && c.querySelector(".ins-main") && c.querySelector("details.ins-details > summary")); })(), (document.querySelector("#progressStatsCard .progress-insights") || { textContent: "missing" }).textContent.slice(0, 160));
     ok("Progress insight main highlights key values", !!document.querySelector("#progressStatsCard .ins-main b") && !!document.querySelector("#progressStatsCard .ins-main .ins-hl"));
     ok("Progress insight details group evidence rows", (() => { const d = document.querySelector("#progressStatsCard .ins-details"); return d && d.querySelector(".ins-group-h") && d.querySelector(".ins-row dt") && d.querySelector(".ins-row dd"); })());
@@ -3820,7 +3833,7 @@ async function initStore() {
     const journeyTxt = document.querySelector("#progressStatsCard .progress-journey").textContent;
     ok("Journey card shows current, range and total change with details tucked away", document.querySelector("#progressStatsCard .jh-current span").textContent === "Current" && journeyTxt.includes("Lowest") && journeyTxt.includes("Highest") && journeyTxt.includes("Total change") && !!document.querySelector("#progressStatsCard .progress-more") && document.querySelector("#progressStatsCard .progress-more").textContent.includes("Average") && !document.querySelector("#progressStatsCard .journey-trend"), journeyTxt.slice(0, 120));
     Focus.UI.openMeasurementList("Waist");
-    ok("view-all modal lists every record", document.querySelectorAll("#modal .preview-scroll tbody tr").length === 29, "rows=" + document.querySelectorAll("#modal .preview-scroll tbody tr").length);
+    ok("view-all modal lists every record", document.querySelectorAll("#modal .preview-scroll tbody tr").length === 8, "rows=" + document.querySelectorAll("#modal .preview-scroll tbody tr").length);
     Focus.UI.closeModal();
 
     // --- settings: weight unit preference ---
@@ -3865,7 +3878,7 @@ async function initStore() {
     ok("tools prefills neck from settings profile", document.getElementById("bmiNeck").value === "38", document.getElementById("bmiNeck").value);
     Focus.UI.renderProgress();
     const compFromSettings = document.getElementById("progressCompCard").textContent;
-    ok("progress BMI uses profile height (no Height measurement needed)", compFromSettings.includes("BMI") && compFromSettings.includes("23.4"), compFromSettings.slice(0, 130));
+    ok("progress BMI uses profile height (no Height measurement needed)", compFromSettings.includes("BMI") && compFromSettings.includes("24.3"), compFromSettings.slice(0, 130));
     const hadNeckRec = Focus.Store.measurements.some((m) => m.type === "Neck");
     ok("progress body-fat uses profile neck", compFromSettings.includes("U.S. Navy estimate") && !compFromSettings.includes("Add Neck + Waist"), compFromSettings.slice(0, 160));
     Focus.Store.settings.neck = null;
@@ -4190,20 +4203,19 @@ async function initStore() {
     window.dispatchEvent(new Event("focus"));
     ok("focus/visibility refocus runs without errors", document.getElementById("dashGrid").textContent.includes("Missed days streak"));
     // --- editing a workout date honors dependent rests ---
-    Focus.Store.settings.recovery.activationDate = "2026-08-01";
-    await Focus.Store.addRest({ date: "2026-08-05", notes: "move probe" });
-    const w4 = Focus.Store.workouts.find((w) => w.date === "2026-08-04");
+    Focus.Store.settings.recovery.activationDate = "2026-08-07";
+    await Focus.Store.addRest({ date: "2026-08-08", notes: "move probe" });
+    const w4 = Focus.Store.workouts.find((w) => w.date === "2026-08-07");
     Focus.UI.openWorkoutForm(w4);
-    document.getElementById("wfDate").value = "2026-08-06";
+    document.getElementById("wfDate").value = "2026-08-09";
     document.getElementById("workoutForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await new Promise((r) => setTimeout(r, 50));
     ok("moving off a date with a dependent rest asks first", document.getElementById("modal").textContent.includes("Move workout?"), document.getElementById("modal").textContent.slice(0, 120));
     document.getElementById("confirmBtn").click();
     await new Promise((r) => setTimeout(r, 150));
-    ok("confirmed move relocates the workout and removes the rest", Focus.Store.workouts.find((x) => x.id === w4.id).date === "2026-08-06" && !Focus.Store.restDateSet().has("2026-08-05"), "date=" + Focus.Store.workouts.find((x) => x.id === w4.id).date);
-    await Focus.Store.updateWorkout(w4.id, { date: "2026-08-04" });
-    await Focus.Store.addRest({ date: "2026-08-05", notes: "move probe" });
-    await Focus.Store.deleteRest("2026-08-05");
+    ok("confirmed move relocates the workout and removes the rest", Focus.Store.workouts.find((x) => x.id === w4.id).date === "2026-08-09" && !Focus.Store.restDateSet().has("2026-08-08"), "date=" + Focus.Store.workouts.find((x) => x.id === w4.id).date);
+    await Focus.Store.updateWorkout(w4.id, { date: "2026-08-07" });
+    if (Focus.Store.restDateSet().has("2026-08-08")) await Focus.Store.deleteRest("2026-08-08");
     Focus.Store.settings.recovery.activationDate = origActivation;
     Focus.UI.renderDashboard();
 
@@ -4448,7 +4460,7 @@ async function initStore() {
         Object.keys(esWkRows[0] || {}).join(","));
       const esParsedApp = Focus.Excel.parseWorkbook(esBuf);
       ok("i18n: Spanish Excel _AppData round-trips canonical records unchanged",
-        esParsedApp.source === "appdata" && esParsedApp.workouts.length === 92 && esParsedApp.measurements.length === 58 &&
+        esParsedApp.source === "appdata" && esParsedApp.workouts.length === TD.totals.workouts && esParsedApp.measurements.length === TD.totals.measurements &&
         esParsedApp.workouts.some((w) => w.type === "Other"),
         JSON.stringify({ source: esParsedApp.source, w: esParsedApp.workouts.length, m: esParsedApp.measurements.length }));
       // A human-sheet-only Spanish workbook imports back to canonical data.
@@ -4458,12 +4470,12 @@ async function initStore() {
       const esHumanBuf = XLSX.write(esHumanWb, { bookType: "xlsx", type: "array" });
       const esHumanParsed = Focus.Excel.parseWorkbook(esHumanBuf);
       ok("i18n: Spanish human sheets remain importable and map back to canonical types",
-        esHumanParsed.source === "human" && esHumanParsed.workouts.length === 92 && esHumanParsed.measurements.length === 58 &&
-        esHumanParsed.workouts.some((w) => w.type === "Other") && esHumanParsed.workouts.some((w) => w.date === "2026-01-07"),
+        esHumanParsed.source === "human" && esHumanParsed.workouts.length === TD.totals.workouts && esHumanParsed.measurements.length === TD.totals.measurements &&
+        esHumanParsed.workouts.some((w) => w.type === "Other") && esHumanParsed.workouts.some((w) => w.date === "2026-01-08"),
         JSON.stringify({ source: esHumanParsed.source, w: esHumanParsed.workouts.length, m: esHumanParsed.measurements.length, errs: esHumanParsed.errors.slice(0, 2) }));
       const esCsv = await Focus.Excel.exportCsv("workouts").text();
       ok("i18n: Spanish CSV headers and built-in type values are localized",
-        esCsv.includes("Fecha,Tipo de entrenamiento,Duración (min),Calorías,Notas") && esCsv.includes("2026-01-07,Otro"),
+        esCsv.includes("Fecha,Tipo de entrenamiento,Duración (min),Calorías,Notas") && esCsv.includes("2026-01-08,Otro"),
         esCsv.slice(0, 100));
       I.init("en");
       const enXl = Focus.Excel.exportExcel();
@@ -4496,7 +4508,7 @@ async function initStore() {
       await Focus.Store.setSetting("language", snapLangSetting === "es" ? "es" : "en");
       I.init(snapLangSetting === "es" ? "es" : "en");
       Object.assign(uiState, snapState);
-      ok("i18n test cleanup: state restored", Focus.Store.workouts.length === 92 && Focus.Store.measurements.length === 58 && Focus.Store.settings.language === (snapLangSetting === "es" ? "es" : "en"),
+      ok("i18n test cleanup: state restored", Focus.Store.workouts.length === TD.totals.workouts && Focus.Store.measurements.length === TD.totals.measurements && Focus.Store.settings.language === (snapLangSetting === "es" ? "es" : "en"),
         "w=" + Focus.Store.workouts.length + " m=" + Focus.Store.measurements.length + " lang=" + Focus.Store.settings.language);
     }
 
@@ -4757,6 +4769,40 @@ async function initStore() {
     ok("profile isolation: Beta's imported record is intact after Alpha's import", Focus.Store.workouts.some((w) => w.id === bOnlyId && w.notes === "imported legacy" && w.profileId === profB.id));
     await P.switchProfile(profA.id);
 
+    // --- Import identity: same-day records sharing partial keys never overwrite ---
+    await P.switchProfile(profB.id);
+    const srcW1 = await Focus.Store.addWorkout({ date: "2024-01-15", type: "Chest", duration: 30, calories: 200, notes: "collision A" });
+    const srcW2 = await Focus.Store.addWorkout({ date: "2024-01-15", type: "Chest", duration: 30, calories: 250, notes: "collision B" });
+    const srcM1 = await Focus.Store.addMeasurement({ date: "2024-01-15", type: "Weight", value: 80, unit: "kg", notes: "collision M1" });
+    const srcM2 = await Focus.Store.addMeasurement({ date: "2024-01-15", type: "Weight", value: 80.5, unit: "kg", notes: "collision M2" });
+    const srcRowsW = [srcW1, srcW2].map((w) => Object.assign({}, w));
+    const srcRowsM = [srcM1, srcM2].map((m) => Object.assign({}, m));
+    await P.switchProfile(profA.id);
+    const collisionPlan = Focus.Store.planImport(srcRowsW, srcRowsM);
+    ok("import identity: duplicate same-day backup rows plan as separate adds", collisionPlan.workouts.added.length === 2 && collisionPlan.workouts.updated.length === 0 && collisionPlan.measurements.added.length === 2 && collisionPlan.measurements.updated.length === 0 && collisionPlan.totals.added === 4 && collisionPlan.totals.updated === 0, JSON.stringify(collisionPlan.totals));
+    const collisionRes = await Focus.Store.importBackup({ app: "focus", kind: "backup", version: 2, workouts: srcRowsW, measurements: srcRowsM, rests: [], settings: {} });
+    const alphaW = Focus.Store.workouts.filter((w) => w.date === "2024-01-15");
+    const alphaM = Focus.Store.measurements.filter((m) => m.date === "2024-01-15");
+    ok("import identity: both same-day workouts and measurements land in the target profile", collisionRes.added === 4 && collisionRes.updated === 0 && alphaW.length === 2 && alphaM.length === 2 && alphaW.map((w) => w.notes).sort().join(",") === "collision A,collision B" && alphaM.map((m) => m.notes).sort().join(",") === "collision M1,collision M2" && alphaW.every((w) => w.profileId === profA.id) && alphaM.every((m) => m.profileId === profA.id), JSON.stringify({ res: { added: collisionRes.added, updated: collisionRes.updated }, w: alphaW.map((w) => w.notes), m: alphaM.map((m) => m.notes) }));
+    ok("import identity: ids belonging to another profile get fresh target ids", alphaW.every((w) => w.id !== srcW1.id && w.id !== srcW2.id && w.id !== srcRowsW[0].id && w.id !== srcRowsW[1].id) && alphaM.every((m) => m.id !== srcM1.id && m.id !== srcM2.id), JSON.stringify({ target: [alphaW.map((w) => w.id), alphaM.map((m) => m.id)], source: [srcW1.id, srcW2.id, srcM1.id, srcM2.id] }));
+    const collisionPlanAgain = Focus.Store.planImport(srcRowsW, srcRowsM);
+    ok("import identity: re-importing the same backup rows is a clean skip", collisionPlanAgain.totals.added === 0 && collisionPlanAgain.totals.updated === 0 && collisionPlanAgain.totals.skipped === 4, JSON.stringify(collisionPlanAgain.totals));
+    const existingDestW = Focus.Store.workouts.find((w) => w.profileId === profA.id && w.id && w.duration != null && w.date !== "2024-01-15");
+    const existingDestM = Focus.Store.measurements.find((m) => m.profileId === profA.id && m.id && m.date !== "2024-01-15");
+    const ambWPlan = existingDestW ? Focus.Store.planImport([{ date: existingDestW.date, type: existingDestW.type, duration: existingDestW.duration, calories: 123456, notes: "amb W1" }, { date: existingDestW.date, type: existingDestW.type, duration: existingDestW.duration, calories: 234567, notes: "amb W2" }], []) : null;
+    const ambMPlan = existingDestM ? Focus.Store.planImport([], [{ date: existingDestM.date, type: existingDestM.type, unit: existingDestM.unit, value: 901.5, notes: "amb M1" }, { date: existingDestM.date, type: existingDestM.type, unit: existingDestM.unit, value: 902.5, notes: "amb M2" }]) : null;
+    ok("import identity: ambiguous same-partial batch leaves destination records untouched and adds both rows", !!existingDestW && !!existingDestM && ambWPlan.workouts.added.length === 2 && ambWPlan.workouts.updated.length === 0 && ambMPlan.measurements.added.length === 2 && ambMPlan.measurements.updated.length === 0, JSON.stringify({ w: ambWPlan && ambWPlan.totals, m: ambMPlan && ambMPlan.totals }));
+    await P.switchProfile(profB.id);
+    const betaStillW = Focus.Store.workouts.filter((w) => [srcW1.id, srcW2.id].indexOf(w.id) >= 0);
+    const betaStillM = Focus.Store.measurements.filter((m) => [srcM1.id, srcM2.id].indexOf(m.id) >= 0);
+    ok("import identity: source profile records keep ids, values and ownership after target import", betaStillW.length === 2 && betaStillM.length === 2 && betaStillW.find((w) => w.id === srcW1.id).calories === 200 && betaStillW.find((w) => w.id === srcW2.id).calories === 250 && betaStillM.find((m) => m.id === srcM1.id).value === 80 && betaStillM.find((m) => m.id === srcM2.id).value === 80.5 && betaStillW.every((w) => w.profileId === profB.id) && betaStillM.every((m) => m.profileId === profB.id), JSON.stringify({ w: betaStillW.map((w) => ({ id: w.id, cal: w.calories })), m: betaStillM.map((m) => ({ id: m.id, v: m.value })) }));
+    for (const w of [srcW1, srcW2]) await Focus.Store.deleteWorkout(w.id);
+    for (const m of [srcM1, srcM2]) await Focus.Store.deleteMeasurement(m.id);
+    await P.switchProfile(profA.id);
+    for (const w of collisionRes.workouts) await Focus.Store.deleteWorkout(w.id);
+    for (const m of collisionRes.measurements) await Focus.Store.deleteMeasurement(m.id);
+    ok("import identity: cleanup removes only the disposable collision records", !Focus.Store.workouts.some((w) => w.date === "2024-01-15") && !Focus.Store.measurements.some((m) => m.date === "2024-01-15"), JSON.stringify({ w: Focus.Store.workouts.filter((w) => w.date === "2024-01-15").length, m: Focus.Store.measurements.filter((m) => m.date === "2024-01-15").length }));
+
     // --- Profile limit (UI and business logic) ---
     const c3 = await P.createProfile({ name: "Gamma", avatar: "avatar-03-running" });
     const c4 = await P.createProfile({ name: "Delta", avatar: "avatar-05-kettlebell" });
@@ -4976,6 +5022,239 @@ async function initStore() {
     const qaSmallTargets = qaTargetEls.filter(([, el]) => { const r = el.getBoundingClientRect(); return r.width < 23.5 || r.height < 23.5; }).map(([name, el]) => { const r = el.getBoundingClientRect(); return `${name} ${r.width.toFixed(1)}x${r.height.toFixed(1)}`; });
     qaTargets.remove();
     ok("target sizes: info, stepper-ready inputs, summary, horizon and mini buttons are at least 24x24", qaSmallTargets.length === 0, qaSmallTargets.join("; "));
+
+    // --- Stage 3 regression: S-004 custom-type emoji values stay data ---
+    {
+      const secEmoji = Focus.Store.sanitizeTypeEmoji;
+      ok("s004: emoji sanitizer keeps supported Unicode emoji and arrows", secEmoji("🏋️") === "🏋️" && secEmoji("🧘") === "🧘" && secEmoji("→") === "→", JSON.stringify([secEmoji("🏋️"), secEmoji("🧘"), secEmoji("→")]));
+      ok("s004: emoji sanitizer rejects markup-like and invalid values", secEmoji("<b>marker</b>") === "" && secEmoji("<img src=x>") === "" && secEmoji("marker") === "" && secEmoji("🧘<b>") === "" && secEmoji("") === "" && secEmoji(null) === "", JSON.stringify([secEmoji("<b>marker</b>"), secEmoji("<img src=x>"), secEmoji("marker"), secEmoji("🧘<b>")]));
+      const secProfRes = await P.createProfile({ name: "Emoji Probe", avatar: P.availableAvatars()[0] });
+      const secProf = secProfRes.ok ? secProfRes.profile : null;
+      ok("s004: probe profile created", !!secProf);
+      if (secProf) {
+        await P.switchProfile(secProf.id);
+        await Focus.Store.setSettings({
+          customTypes: ["ProbeType"], removedTypes: [],
+          customTypeMeta: { ProbeType: { emoji: "🧘" }, UnsafeType: { emoji: "<b>marker</b>" }, Mixed: { emoji: "🧘<b>" }, Junk: 42 }
+        });
+        const metaNow = Focus.Store.settings.customTypeMeta || {};
+        ok("s004: stored metadata keeps only valid emoji", metaNow.ProbeType && metaNow.ProbeType.emoji === "🧘" && !("UnsafeType" in metaNow) && !("Mixed" in metaNow) && !("Junk" in metaNow), JSON.stringify(metaNow));
+        ok("s004: typeStyle returns safe emoji or fallback", Focus.UI.typeStyle("ProbeType").emoji === "🧘" && Focus.UI.typeStyle("UnsafeType").emoji === "🔹" && Focus.UI.typeStyle("Mixed").emoji === "🔹", JSON.stringify([Focus.UI.typeStyle("ProbeType"), Focus.UI.typeStyle("UnsafeType"), Focus.UI.typeStyle("Mixed")]));
+        await Focus.Store.addWorkout({ date: "2026-08-11", type: "ProbeType", duration: null, calories: 100, notes: "" });
+        // Simulate pre-existing/imported metadata that bypassed the write sanitizer.
+        Focus.Store.settings.customTypeMeta = { ProbeType: { emoji: "🧘" }, UnsafeType: { emoji: "<b>marker</b>" } };
+        await Focus.Store.addWorkout({ date: "2026-08-10", type: "UnsafeType", duration: null, calories: 90, notes: "" });
+        const sumHTML = Focus.UI.typeSummaryHTML(["UnsafeType"]);
+        const pickHTML = Focus.UI.typePickerHTML("s4", ["UnsafeType"]);
+        const badgeHTML = Focus.UI.typeBadgesHTML("UnsafeType");
+        ok("s004: picker summary, chips and badges render unsafe metadata as fallback text", sumHTML.includes("UnsafeType") && !sumHTML.includes("<b>marker</b>")
+          && pickHTML.includes("UnsafeType") && !pickHTML.includes("<b>marker</b>")
+          && badgeHTML.includes("UnsafeType") && !badgeHTML.includes("<b>marker</b>"), sumHTML + " | " + badgeHTML);
+        Focus.UI.openWorkoutForm({ date: "2026-08-12" });
+        const formModal = document.getElementById("modal");
+        ok("s004: workout form never interprets metadata as markup", formModal.textContent.includes("UnsafeType") && !formModal.innerHTML.includes("<b>marker</b>") && !Array.from(formModal.querySelectorAll("b")).some((e) => e.textContent.includes("marker")), formModal.innerHTML.slice(0, 180));
+        Focus.UI.closeModal();
+        Focus.UI.state.anaA = 2026; Focus.UI.state.anaB = 2025;
+        Focus.UI.renderAnalytics();
+        const anaHost = document.getElementById("analyticsCharts");
+        ok("s004: analytics type breakdown renders metadata safely", anaHost && anaHost.textContent.includes("UnsafeType") && !anaHost.innerHTML.includes("<b>marker</b>") && !Array.from(anaHost.querySelectorAll("b")).some((e) => e.textContent.includes("marker")), (anaHost && anaHost.textContent || "missing").slice(0, 160));
+        Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 8; Focus.UI.state.calDay = "2026-08-10";
+        Focus.UI.renderCalendar();
+        const calDayHost = document.getElementById("dayPanel");
+        ok("s004: calendar day panel renders metadata safely", calDayHost && calDayHost.textContent.includes("UnsafeType") && !calDayHost.innerHTML.includes("<b>marker</b>"), (calDayHost && calDayHost.textContent || "missing").slice(0, 160));
+        Focus.UI.renderDashboard();
+        const dashHost = document.getElementById("dashGrid");
+        ok("s004: dashboard renders metadata safely", dashHost && dashHost.textContent.includes("UnsafeType") && !dashHost.innerHTML.includes("<b>marker</b>") && !Array.from(dashHost.querySelectorAll("b")).some((e) => e.textContent.includes("marker")), (dashHost && dashHost.textContent || "missing").slice(0, 160));
+        const expSec = Focus.Store.exportBackup();
+        ok("s004: backup export keeps valid metadata and omits unsafe values", !!(expSec.settings.customTypeMeta && expSec.settings.customTypeMeta.ProbeType && expSec.settings.customTypeMeta.ProbeType.emoji === "🧘") && !expSec.settings.customTypeMeta.UnsafeType && !JSON.stringify(expSec).includes("<b>marker</b>"), JSON.stringify(expSec.settings.customTypeMeta));
+        const impSec = await Focus.Store.importBackup({ app: "focus", kind: "backup", version: 2, workouts: [], measurements: [], rests: [], settings: { customTypes: ["ImportedSafe", "ImportedBad"], customTypeMeta: { ImportedSafe: { emoji: "🧘" }, ImportedBad: { emoji: "<b>marker</b>" } } } });
+        const metaImp = Focus.Store.settings.customTypeMeta || {};
+        ok("s004: backup import keeps valid metadata and drops markup-like values", impSec && impSec.settingsRestored && impSec.settingsRestored.length > 0 && metaImp.ImportedSafe && metaImp.ImportedSafe.emoji === "🧘" && !metaImp.ImportedBad, JSON.stringify(metaImp));
+        await P.switchProfile(profA.id);
+        await P.switchProfile(secProf.id);
+        const metaSwitch = Focus.Store.settings.customTypeMeta || {};
+        ok("s004: sanitized metadata persists across profile switches", metaSwitch.ImportedSafe && metaSwitch.ImportedSafe.emoji === "🧘" && !metaSwitch.ImportedBad && !JSON.stringify(metaSwitch).includes("<b>marker</b>"), JSON.stringify(metaSwitch));
+        await Focus.Store.init();
+        const metaReload = Focus.Store.settings.customTypeMeta || {};
+        ok("s004: sanitized metadata persists after reload", metaReload.ImportedSafe && metaReload.ImportedSafe.emoji === "🧘" && !metaReload.ImportedBad && !JSON.stringify(metaReload).includes("<b>marker</b>"), JSON.stringify(metaReload));
+      }
+    }
+
+    // --- Stage 3 regression: S-005 legacy copies follow the owning profile ---
+    {
+      const legacyRecord = (pid, id, date, type, extra) => Object.assign({ id, profileId: pid, date, type, duration: null, calories: 100, notes: "", createdAt: date + "T08:00:00.000Z", updatedAt: date + "T08:00:00.000Z" }, extra || {});
+      const seedLegacyCopies = async (ownerId, otherId) => {
+        const db = await rawOpen();
+        await rawTx(db, ["workouts", "measurements", "rests_p", "rests", "settings", "appmeta"], "readwrite", (t) => {
+          t.objectStore("workouts").put(legacyRecord(ownerId, "s3-owner-w", "2026-08-01", "Other"));
+          t.objectStore("measurements").put(legacyRecord(ownerId, "s3-owner-m", "2026-08-01", "Weight", { value: 150, unit: "lb" }));
+          t.objectStore("rests_p").put({ key: ownerId + "|2026-08-04", profileId: ownerId, date: "2026-08-04", notes: "", createdAt: "2026-08-04T08:00:00.000Z", updatedAt: "2026-08-04T08:00:00.000Z" });
+          t.objectStore("rests").put({ date: "2026-08-04", notes: "legacy rest", createdAt: "2026-08-04T08:00:00.000Z", updatedAt: "2026-08-04T08:00:00.000Z" });
+          t.objectStore("settings").put({ k: "app", value: { language: "es", theme: "dark", weightUnit: "kg" } });
+          t.objectStore("settings").put({ k: "mw:ex:legacy-s3-ex", value: { id: "legacy-s3-ex", name: "Legacy S3", norm: "legacy s3", muscles: [], archived: false, favorite: false, createdAt: "2026-08-01T00:00:00.000Z", updatedAt: "2026-08-01T00:00:00.000Z" } });
+          t.objectStore("settings").put({ k: "mw:" + otherId + ":pl:other-s3-pl", value: { id: "other-s3-pl", profileId: otherId, name: "Other S3 Plan", days: [], createdAt: "2026-08-01T00:00:00.000Z", updatedAt: "2026-08-01T00:00:00.000Z" } });
+          t.objectStore("appmeta").put({ k: "legacyMigrated", value: ownerId });
+        });
+        db.close();
+      };
+      const readLegacyState = async () => {
+        const db = await rawOpen();
+        const allW = await rawGetAll(db, "workouts");
+        const allM = await rawGetAll(db, "measurements");
+        const allR = await rawGetAll(db, "rests_p");
+        const allLegacyRests = await rawGetAll(db, "rests");
+        const settingRows = await rawGetAll(db, "settings");
+        const metaRows = await rawGetAll(db, "appmeta");
+        db.close();
+        return { allW, allM, allR, allLegacyRests, settingKeys: settingRows.map((r) => r.k), metaRows };
+      };
+      const ownerRes = await P.createProfile({ name: "Legacy Owner", avatar: P.availableAvatars()[0] });
+      const owner = ownerRes.ok ? ownerRes.profile : null;
+      const otherRes = owner ? await P.createProfile({ name: "Legacy Other", avatar: P.availableAvatars()[0] }) : null;
+      const other = otherRes && otherRes.ok ? otherRes.profile : null;
+      const bystanderRes = other ? await P.createProfile({ name: "Legacy Bystander", avatar: P.availableAvatars()[0] }) : null;
+      const bystander = bystanderRes && bystanderRes.ok ? bystanderRes.profile : null;
+      ok("s005: three synthetic profiles created", !!owner && !!other && !!bystander);
+      if (owner && other && bystander) {
+        await P.switchProfile(owner.id);
+        const dbOwn = await rawOpen();
+        await rawTx(dbOwn, ["workouts", "measurements", "rests_p"], "readwrite", (t) => {
+          t.objectStore("workouts").put(legacyRecord(other.id, "s3-other-w", "2026-08-02", "Other"));
+          t.objectStore("workouts").put(legacyRecord(bystander.id, "s3-bystander-w", "2026-08-03", "Other"));
+        });
+        dbOwn.close();
+        await seedLegacyCopies(owner.id, other.id);
+        const nonOwnerDelete = await P.deleteProfile(bystander.id, P.DELETE_WORD);
+        const afterBystander = await readLegacyState();
+        ok("s005: deleting a non-owner profile leaves legacy copies and the owner's data intact", nonOwnerDelete.ok === true && afterBystander.allLegacyRests.length === 1 && afterBystander.settingKeys.includes("app") && afterBystander.settingKeys.includes("mw:ex:legacy-s3-ex") && afterBystander.allW.some((w) => w.id === "s3-owner-w") && afterBystander.allW.some((w) => w.id === "s3-other-w") && !afterBystander.allW.some((w) => w.profileId === bystander.id), JSON.stringify({ ok: nonOwnerDelete.ok, legacyRests: afterBystander.allLegacyRests.length, keys: afterBystander.settingKeys.slice(0, 8) }));
+        localStorage.setItem("focus:prefs", JSON.stringify({ language: "es", marker: "deleted-profile" }));
+        const ownerDelete = await P.deleteProfile(owner.id, P.DELETE_WORD);
+        const afterOwner = await readLegacyState();
+        const remainingFirst = P.list()[0];
+        const migratedMeta = afterOwner.metaRows.find((r) => r.k === "legacyMigrated");
+        ok("s005: deleting the legacy-owning profile clears legacy rests, settings:app and legacy mw keys in one pass", ownerDelete.ok === true && afterOwner.allLegacyRests.length === 0 && !afterOwner.settingKeys.includes("app") && !afterOwner.settingKeys.includes("mw:ex:legacy-s3-ex"), JSON.stringify({ ok: ownerDelete.ok, legacyRests: afterOwner.allLegacyRests.length, keys: afterOwner.settingKeys }));
+        ok("s005: owner deletion removes only its records and keeps the other profile's records", !afterOwner.allW.some((w) => w.profileId === owner.id) && !afterOwner.allM.some((m) => m.profileId === owner.id) && !afterOwner.allR.some((r) => r.profileId === owner.id) && afterOwner.allW.some((w) => w.id === "s3-other-w" && w.profileId === other.id) && afterOwner.settingKeys.includes("mw:" + other.id + ":pl:other-s3-pl"), JSON.stringify({ w: afterOwner.allW.map((w) => w.id), keys: afterOwner.settingKeys }));
+        ok("s005: migration ownership passes to a remaining profile after owner deletion", !!migratedMeta && !!remainingFirst && migratedMeta.value === remainingFirst.id, JSON.stringify({ migrated: migratedMeta && migratedMeta.value, first: remainingFirst && remainingFirst.id }));
+        ok("s005: deleting the active profile drops its cached prefs marker", ownerDelete.activeChanged === true && !(localStorage.getItem("focus:prefs") || "").includes("deleted-profile"), localStorage.getItem("focus:prefs"));
+        const freshRes = await P.createProfile({ name: "Fresh After Delete", avatar: P.availableAvatars()[0] });
+        const fresh = freshRes.ok ? freshRes.profile : null;
+        if (fresh) {
+          await P.switchProfile(fresh.id);
+          const freshMemOk = Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0 && Focus.Store.rests.length === 0 && !Focus.Store.mwExercises.some((e) => e.id === "legacy-s3-ex");
+          const afterFresh = await readLegacyState();
+          ok("s005: a new profile after deletion does not see deleted legacy data", freshMemOk && afterFresh.allLegacyRests.length === 0 && !afterFresh.settingKeys.includes("app") && afterFresh.allW.some((w) => w.id === "s3-other-w"), JSON.stringify({ w: Focus.Store.workouts.length, legacyRests: afterFresh.allLegacyRests.length }));
+          await Focus.Store.init();
+          const afterReload = await readLegacyState();
+          ok("s005: legacy cleanup persists after reload", Focus.Store.activeProfileId === fresh.id && Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0 && afterReload.allLegacyRests.length === 0 && !afterReload.settingKeys.includes("app"), JSON.stringify({ active: Focus.Store.activeProfileId === fresh.id, w: Focus.Store.workouts.length, legacyRests: afterReload.allLegacyRests.length }));
+        } else {
+          ok("s005: fresh profile after deletion could be created", false);
+        }
+        // Owner resetAll clears legacy copies and its own records, preserving unrelated profiles.
+        const swOther = await P.switchProfile(other.id);
+        const dbOwnReset = await rawOpen();
+        await rawTx(dbOwnReset, ["workouts", "measurements", "rests_p", "rests", "settings", "appmeta"], "readwrite", (t) => {
+          t.objectStore("measurements").put(legacyRecord(other.id, "s3-other-m", "2026-08-02", "Weight", { value: 151, unit: "lb" }));
+          t.objectStore("rests_p").put({ key: other.id + "|2026-08-05", profileId: other.id, date: "2026-08-05", notes: "", createdAt: "2026-08-05T08:00:00.000Z", updatedAt: "2026-08-05T08:00:00.000Z" });
+          t.objectStore("rests").put({ date: "2026-08-05", notes: "legacy reset rest", createdAt: "2026-08-05T08:00:00.000Z", updatedAt: "2026-08-05T08:00:00.000Z" });
+          t.objectStore("settings").put({ k: "app", value: { language: "es", theme: "dark" } });
+          t.objectStore("settings").put({ k: "mw:ex:legacy-s3-reset", value: { id: "legacy-s3-reset", name: "Legacy Reset", norm: "legacy reset", muscles: [], archived: false, favorite: false, createdAt: "2026-08-01T00:00:00.000Z", updatedAt: "2026-08-01T00:00:00.000Z" } });
+          t.objectStore("appmeta").put({ k: "legacyMigrated", value: other.id });
+        });
+        dbOwnReset.close();
+        await Focus.Store.resetAll();
+        const afterReset = await readLegacyState();
+        ok("s005: full reset by the legacy-owning profile clears its records and legacy copies", swOther.ok === true && Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0 && Focus.Store.rests.length === 0 && !afterReset.allW.some((w) => w.profileId === other.id) && !afterReset.allM.some((m) => m.profileId === other.id) && !afterReset.allR.some((r) => r.profileId === other.id) && afterReset.allLegacyRests.length === 0 && !afterReset.settingKeys.includes("app") && !afterReset.settingKeys.includes("mw:ex:legacy-s3-reset"), JSON.stringify({ w: afterReset.allW.map((x) => x.id), legacyRests: afterReset.allLegacyRests.length, keys: afterReset.settingKeys }));
+        ok("s005: full reset preserves unrelated profile records", afterReset.allW.some((w) => w.profileId === profA.id), JSON.stringify(afterReset.allW.map((w) => w.profileId)));
+        await Focus.Store.init();
+        const afterResetReload = await readLegacyState();
+        ok("s005: reset cleanup and empty state persist after reload", Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0 && afterResetReload.allLegacyRests.length === 0 && !afterResetReload.settingKeys.includes("app"), JSON.stringify({ w: Focus.Store.workouts.length, legacyRests: afterResetReload.allLegacyRests.length }));
+      }
+    }
+
+    // --- Stage 3 regression: S-006 import file type/size/record limits ---
+    {
+      const V = Focus.UI.validateImportFile;
+      const L = Focus.UI.IMPORT_LIMITS;
+      ok("s006: import limits are centralized and document the selected caps", L.jsonMaxBytes === 10 * 1024 * 1024 && L.excelMaxBytes === 10 * 1024 * 1024 && L.maxRecords === 20000 && L.maxMb === 10, JSON.stringify(L));
+      ok("s006: valid JSON and Excel files pass pre-read validation at the exact size limit", V({ name: "backup.json", type: "application/json", size: L.jsonMaxBytes }, "json") === "" && V({ name: "backup.JSON", type: "", size: 1 }, "json") === "" && V({ name: "backup.json", type: "text/plain", size: 1 }, "json") === "" && V({ name: "book.xlsx", type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", size: L.excelMaxBytes }, "excel") === "" && V({ name: "book.xls", type: "application/vnd.ms-excel", size: 1 }, "excel") === "", JSON.stringify([V({ name: "backup.json", type: "application/json", size: L.jsonMaxBytes }, "json"), V({ name: "book.xlsx", type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", size: L.excelMaxBytes }, "excel")]));
+      ok("s006: unsupported extension, MIME mismatch and wrong kind are rejected", V({ name: "backup.txt", type: "application/json", size: 1 }, "json") === "type" && V({ name: "backup.json", type: "text/html", size: 1 }, "json") === "type" && V({ name: "book.csv", type: "text/csv", size: 1 }, "excel") === "type" && V({ name: "book.xlsx", type: "text/html", size: 1 }, "excel") === "type" && V({ name: "backup.json", type: "application/json", size: 1 }, "excel") === "type" && V({ name: "backup.json", type: "application/json", size: 1 }, "other") === "type", JSON.stringify([V({ name: "backup.txt", type: "application/json", size: 1 }, "json"), V({ name: "backup.json", type: "text/html", size: 1 }, "json"), V({ name: "book.csv", type: "text/csv", size: 1 }, "excel")]));
+      ok("s006: empty and oversized files are rejected before reading", V({ name: "empty.json", type: "application/json", size: 0 }, "json") === "empty" && V({ name: "empty.xlsx", type: "application/vnd.ms-excel", size: 0 }, "excel") === "empty" && V({ name: "big.json", type: "application/json", size: L.jsonMaxBytes + 1 }, "json") === "tooLarge" && V({ name: "big.xlsx", type: "application/vnd.ms-excel", size: L.excelMaxBytes + 1 }, "excel") === "tooLarge", JSON.stringify([V({ name: "empty.json", type: "application/json", size: 0 }, "json"), V({ name: "big.json", type: "application/json", size: L.jsonMaxBytes + 1 }, "json"), V({ name: "big.xlsx", type: "application/vnd.ms-excel", size: L.excelMaxBytes + 1 }, "excel")]));
+      const prevI18n = Focus.I18n.getLanguage();
+      Focus.I18n.init("en");
+      const enMsgs = ["type", "empty", "tooLarge"].map((c) => Focus.UI.importValidationMessage(c));
+      Focus.I18n.init("es");
+      const esMsgs = ["type", "empty", "tooLarge"].map((c) => Focus.UI.importValidationMessage(c));
+      Focus.I18n.init(prevI18n || "en");
+      ok("s006: validation messages are localized in English and Spanish", enMsgs[0].includes("Unsupported file type") && enMsgs[1].includes("empty") && enMsgs[2].includes("10 MB") && esMsgs[0].includes("Tipo de archivo no compatible") && esMsgs[1].includes("vacío") && esMsgs[2].includes("10 MB") && !enMsgs.concat(esMsgs).some((m) => m.includes("views2.")), JSON.stringify({ en: enMsgs, es: esMsgs }));
+      Focus.UI.renderData();
+      const toastRegion = document.getElementById("toastRegion");
+      const beforeImport = { w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, r: Focus.Store.rests.length };
+      const fireImportFile = async (inputId, fake) => {
+        const inp = document.getElementById(inputId);
+        Object.defineProperty(inp, "files", { configurable: true, value: [fake] });
+        inp.dispatchEvent(new Event("change", { bubbles: true }));
+        await new Promise((r) => setTimeout(r, 80));
+      };
+      let bigRead = false;
+      toastRegion.innerHTML = "";
+      await fireImportFile("fileJson", { name: "big.json", type: "application/json", size: L.jsonMaxBytes + 1, text() { bigRead = true; return Promise.resolve("{}"); } });
+      const bigToast = toastRegion.textContent;
+      ok("s006: oversized JSON shows a clear error and is never read", !bigRead && /too large/i.test(bigToast) && document.getElementById("modalBackdrop").hidden === true && Focus.Store.workouts.length === beforeImport.w, toastRegion.textContent.slice(0, 120));
+      let wrongRead = false;
+      toastRegion.innerHTML = "";
+      await fireImportFile("fileJson", { name: "backup.json", type: "text/html", size: 10, text() { wrongRead = true; return Promise.resolve("{}"); } });
+      ok("s006: wrong MIME type shows unsupported-file error without reading", !wrongRead && /Unsupported file type/i.test(toastRegion.textContent), toastRegion.textContent.slice(0, 120));
+      toastRegion.innerHTML = "";
+      await fireImportFile("fileJson", { name: "malformed.json", type: "application/json", size: 4, text() { return Promise.resolve("{bad"); } });
+      const malToast = toastRegion.textContent;
+      ok("s006: malformed JSON shows a generic error with no parser snippet and no writes", /not valid JSON/i.test(malToast) && !/Unexpected token|JSON\.parse|\{bad/i.test(malToast) && document.getElementById("modalBackdrop").hidden === true && Focus.Store.workouts.length === beforeImport.w && Focus.Store.measurements.length === beforeImport.m, malToast.slice(0, 160));
+      toastRegion.innerHTML = "";
+      const tooMany = { app: "focus", kind: "backup", version: 2, workouts: Array.from({ length: L.maxRecords + 1 }, () => ({ date: "2026-08-11", type: "Other", duration: null, calories: 1, notes: "" })), measurements: [], rests: [], settings: {} };
+      const tooManyText = JSON.stringify(tooMany);
+      await fireImportFile("fileJson", { name: "many.json", type: "application/json", size: tooManyText.length, text() { return Promise.resolve(tooManyText); } });
+      ok("s006: record-count cap rejects oversized imports without opening preview or writing", /more than 20,000 records/i.test(toastRegion.textContent) && document.getElementById("modalBackdrop").hidden === true && Focus.Store.workouts.length === beforeImport.w, toastRegion.textContent.slice(0, 160));
+      toastRegion.innerHTML = "";
+      const validBk = JSON.stringify({ app: "focus", kind: "backup", version: 2, workouts: [{ id: "syn-s006-w", date: "2026-08-11", type: "Other", duration: null, calories: 120, notes: "" }], measurements: [], rests: [], settings: {} });
+      await fireImportFile("fileJson", { name: "valid.json", type: "application/json", size: validBk.length, text() { return Promise.resolve(validBk); } });
+      const previewModal = document.getElementById("modal");
+      const previewOpen = document.getElementById("modalBackdrop").hidden === false;
+      ok("s006: a valid small backup opens preview without writing until confirmation", previewOpen && previewModal.textContent.includes("1") && Focus.Store.workouts.length === beforeImport.w && Focus.Store.measurements.length === beforeImport.m && Focus.Store.rests.length === beforeImport.r, previewModal.textContent.replace(/\s+/g, " ").slice(0, 160));
+      if (previewOpen) Focus.UI.closeModal();
+      const bigRowsWs = XLSX.utils.aoa_to_sheet([["A", "B"], ["x", "y"]]);
+      bigRowsWs["!ref"] = "A1:CV50001";
+      const bigRowsWb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(bigRowsWb, bigRowsWs, "Workouts");
+      let rowBoundErr = "";
+      try { Focus.Excel.parseWorkbook(XLSX.write(bigRowsWb, { type: "array", bookType: "xlsx" })); } catch (e) { rowBoundErr = e.message || String(e); }
+      ok("s006: Excel sheet row bound is rejected before row parsing", /too large|50,000|50\.000|demasiado/i.test(rowBoundErr), rowBoundErr.slice(0, 140));
+      const bigColsWs = XLSX.utils.aoa_to_sheet([["A", "B"], ["x", "y"]]);
+      bigColsWs["!ref"] = "A1:CW2";
+      const bigColsWb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(bigColsWb, bigColsWs, "Workouts");
+      let colBoundErr = "";
+      try { Focus.Excel.parseWorkbook(XLSX.write(bigColsWb, { type: "array", bookType: "xlsx" })); } catch (e) { colBoundErr = e.message || String(e); }
+      ok("s006: Excel sheet column bound is rejected before row parsing", /too large|100|demasiado/i.test(colBoundErr), colBoundErr.slice(0, 140));
+      toastRegion.innerHTML = "";
+    }
+
+    // --- Stage 3 regression: S-007 chart labels render markup-like text as data ---
+    {
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      const marker = "<b>markerLabel</b>";
+      Focus.Charts.barChart(host, [marker, "B"], [{ name: "Series", values: [1, 2] }], {});
+      const barLabels = [...host.querySelectorAll("svg text")].map((t) => t.textContent);
+      ok("s007: bar chart labels are treated as data, not markup", barLabels.includes(marker) && !host.querySelector("b") && !host.innerHTML.includes("<b>markerLabel</b>"), barLabels.join(" | "));
+      host.innerHTML = "";
+      Focus.Charts.lineChart(host, [marker, "B"], [{ name: "Series", values: [1, 2] }], {});
+      const lineLabels = [...host.querySelectorAll("svg text")].map((t) => t.textContent);
+      ok("s007: line chart labels are treated as data, not markup", lineLabels.includes(marker) && !host.querySelector("b") && !host.innerHTML.includes("<b>markerLabel</b>"), lineLabels.join(" | "));
+      host.innerHTML = "";
+      Focus.Charts.lollipopChart(host, [marker], [{ name: "Series", values: [1] }], {});
+      const lollipopLabels = [...host.querySelectorAll("svg text")].map((t) => t.textContent);
+      ok("s007: lollipop chart labels are treated as data, not markup", lollipopLabels.includes(marker) && !host.querySelector("b") && !host.innerHTML.includes("<b>markerLabel</b>"), lollipopLabels.join(" | "));
+      host.remove();
+    }
 
   } catch (e) {
     fail++;

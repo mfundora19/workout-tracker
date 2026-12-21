@@ -85,16 +85,29 @@
     return String(t == null ? "" : t).replace(EMOJI_LEAD, "").trim();
   }
 
+  /** Return a safe display glyph for a custom workout type, or "" when the
+   *  value is not a plain emoji sequence. Only emoji pictographs, emoji
+   *  components (joiners, variation selectors, skin tones, keycaps) and the
+   *  arrow block used by legacy type names are accepted, so stored/imported
+   *  metadata can never carry markup or other characters into the UI. */
+  const SAFE_TYPE_EMOJI = /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|[\u2190-\u21ff]){1,12}$/u;
+  function sanitizeTypeEmoji(raw) {
+    const s = String(raw == null ? "" : raw).trim();
+    if (!s || s.length > 24) return "";
+    return SAFE_TYPE_EMOJI.test(s) ? s : "";
+  }
+
   /** Validate the per-type emoji metadata ({ name: { emoji } }). Anything
-   *  malformed is dropped so rendering always falls back to the default
-   *  glyph — a bad backup can never break the type picker. */
+   *  malformed or unsafe is dropped so rendering always falls back to the
+   *  default glyph — a bad backup can never break the type picker. */
   function sanitizeCustomTypeMeta(raw) {
     const out = {};
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
     Object.keys(raw).forEach((k) => {
       const v = raw[k];
-      if (typeof k === "string" && k && v && typeof v.emoji === "string" && v.emoji.trim()) {
-        out[k] = { emoji: v.emoji.trim().slice(0, 12) };
+      if (typeof k === "string" && k && v && typeof v.emoji === "string") {
+        const emoji = sanitizeTypeEmoji(v.emoji);
+        if (emoji) out[k] = { emoji };
       }
     });
     return out;
@@ -919,13 +932,21 @@
       await saveMeta("activeProfileId", profileId);
       state.ready = false;
       await this._loadProfileData();
+      cachePrefs();
       state.ready = true;
       return { ok: true };
     },
     /** Delete one profile and every record owned by it in a single
-     *  transaction. Never touches another profile's data. */
+     *  transaction. Never touches another profile's data. When the deleted
+     *  profile owns the pre-profile migration copies, the legacy `rests`
+     *  store, the legacy `settings:app` record and legacy `mw:` keys are
+     *  removed in the same transaction. */
     async purgeProfile(profileId) {
-      const t = dbTransaction(["profiles", "workouts", "measurements", "rests_p", "settings", "appmeta"], "readwrite");
+      const meta = await loadMeta().catch(() => ({}));
+      const ownsLegacy = !!(meta && meta.legacyMigrated === profileId);
+      const stores = ["profiles", "workouts", "measurements", "rests_p", "settings", "appmeta"];
+      if (ownsLegacy) stores.push("rests");
+      const t = dbTransaction(stores, "readwrite");
       const done = txDone(t);
       t.objectStore("profiles").delete(profileId);
       const wp = t.objectStore("workouts");
@@ -937,9 +958,17 @@
       const st = t.objectStore("settings");
       st.getAllKeys().onsuccess = (ev) => (ev.target.result || []).forEach((k) => {
         const info = parseMwKey(k);
+        if (ownsLegacy && (k === "app" || (info && info.legacy))) { st.delete(k); return; }
         if (info && !info.legacy && info.profileId === profileId) st.delete(k);
       });
-      if (state.activeProfileId === profileId) t.objectStore("appmeta").delete("activeProfileId");
+      if (ownsLegacy) t.objectStore("rests").clear();
+      const am = t.objectStore("appmeta");
+      if (state.activeProfileId === profileId) am.delete("activeProfileId");
+      if (ownsLegacy) {
+        const remaining = state.profiles.filter((p) => p.id !== profileId);
+        if (remaining.length) am.put({ k: "legacyMigrated", value: remaining[0].id });
+        else am.delete("legacyMigrated");
+      }
       await done;
       state.profiles = state.profiles.filter((p) => p.id !== profileId);
       if (state.activeProfileId === profileId) {
@@ -948,6 +977,7 @@
         state.workouts = []; state.measurements = []; state.rests = [];
         state.mwExercises = []; state.mwGroups = []; state.mwPlans = []; state.mwOverrides = [];
         state.settings = defaultSettings();
+        try { localStorage.removeItem("focus:prefs"); } catch (e) { /* storage unavailable */ }
       }
       return { ok: true };
     },
@@ -1134,9 +1164,13 @@
       await saveSettings();
     },
     async setSettings(obj) {
+      if (obj && typeof obj === "object" && "customTypeMeta" in obj) {
+        obj = Object.assign({}, obj, { customTypeMeta: sanitizeCustomTypeMeta(obj.customTypeMeta) });
+      }
       Object.assign(state.settings, obj);
       await saveSettings();
     },
+    sanitizeTypeEmoji,
     /* ----- day notes (Calendar day card) ----- */
     getDayNote(date) {
       const notes = state.settings.dayNotes;
@@ -1504,17 +1538,9 @@
       if (added.length || migrated || detailed.length) this.notify();
       return { added: added.length, removedLegacy: removedLegacy, migrated: migrated, detailed: detailed.length };
     },
-    /* ----- seed ----- */
-    /** Auto-seed disabled: fresh installs start empty.
-     *  Built-in data stays available via Data > Restore (restoreSeed),
-     *  which calls importRecords directly. */
-    async seedIfNeeded() {
-      const v = window.FocusSeed && FocusSeed.version ? FocusSeed.version : 0;
-      if (state.settings.seedVersion >= v) return { loaded: false, reason: "already-seeded" };
-      state.settings.seedVersion = v;
-      await saveSettings();
-      return { loaded: false, reason: "auto-seed-disabled" };
-    },
+    /* ----- fresh-install behavior -----
+     * Fresh profiles start with no workout or measurement records. Data only
+     * enters through user actions or an explicit backup import. */
 
     /**
      * Plan an import without touching any state. Returns a plan object:
@@ -1537,9 +1563,8 @@
       ? { date: norm.date, type: norm.type, reason: `${norm.date} already has a Rest Day` }
       : null;
 
-      const wById = new Map(state.workouts.map((w) => [w.id, w]));
-      const wByKey = new Map(state.workouts.map((w) => [workoutKey(w), w]));
-      const wByPartial = partialIndex(state.workouts, workoutPartialKey);
+      const wEntries = [];
+      const wIncomingPartial = new Map();
       for (let wi = 0; wi < workoutRows.length; wi++) {
         const r = workoutRows[wi];
         const norm = normalizeWorkoutRow(r);
@@ -1553,42 +1578,60 @@
           });
           continue;
         }
+        wEntries.push(norm);
+        const pk = workoutPartialKey(norm);
+        if (pk != null) wIncomingPartial.set(pk, (wIncomingPartial.get(pk) || 0) + 1);
+      }
+      const wById = new Map(state.workouts.map((w) => [w.id, w]));
+      const wStateIds = new Set(state.workouts.map((w) => w.id));
+      const wAddedIds = new Set();
+      const wByKey = new Map(state.workouts.map((w) => [workoutKey(w), w]));
+      const wByPartial = partialIndex(state.workouts, workoutPartialKey);
+      for (const norm of wEntries) {
         if (norm.id && wById.has(norm.id)) {
           const existing = wById.get(norm.id);
+          wById.delete(norm.id);
           const conflict = restConflict(norm, existing);
           if (conflict) { plan.workouts.conflicts.push(conflict); continue; }
-          if (workoutDiffers(existing, norm)) plan.workouts.updated.push({ existing, norm });
-          else plan.workouts.skipped++;
+          if (workoutDiffers(existing, norm)) {
+            plan.workouts.updated.push({ existing, norm });
+            wByKey.delete(workoutKey(existing));
+            wByKey.set(workoutKey(norm), { exists: true });
+          } else plan.workouts.skipped++;
           continue;
         }
         if (wByKey.has(workoutKey(norm))) { plan.workouts.skipped++; continue; }
         // No stable ID and no identical record: a human-edited row (e.g. the
         // calories or notes column changed in Excel) still names the same
         // workout via date+type+duration. Only when that identifies exactly
-        // one existing record do we treat it as an update; anything ambiguous
-        // is added as new so data is never silently overwritten.
+        // one existing record AND the batch has one row for that partial key
+        // do we treat it as an update; anything ambiguous is added as new so
+        // records are never silently overwritten or merged.
         const pk = workoutPartialKey(norm);
         const candidates = pk == null ? [] : (wByPartial.get(pk) || []);
-        if (candidates.length === 1) {
+        if (pk != null && wIncomingPartial.get(pk) === 1 && candidates.length === 1) {
           const existing = candidates[0];
           const conflict = restConflict(norm, existing);
           if (conflict) { plan.workouts.conflicts.push(conflict); continue; }
           plan.workouts.updated.push({ existing, norm });
+          wByPartial.set(pk, []);
           wByKey.delete(workoutKey(existing));
           wByKey.set(workoutKey(norm), { exists: true });
           continue;
         }
         const conflict = restConflict(norm, null);
         if (conflict) { plan.workouts.conflicts.push(conflict); continue; }
-        plan.workouts.added.push(norm);
-        wById.set(norm.id || "new-" + plan.workouts.added.length, {});
-        wByKey.set(workoutKey(norm), { exists: true });
-        if (pk != null) { if (!wByPartial.has(pk)) wByPartial.set(pk, []); wByPartial.get(pk).push(norm); }
+        let added = norm;
+        if (norm.id && (wStateIds.has(norm.id) || wAddedIds.has(norm.id))) {
+          added = Object.assign({}, norm, { id: undefined });
+        }
+        if (added.id) wAddedIds.add(added.id);
+        plan.workouts.added.push(added);
+        wByKey.set(workoutKey(added), { exists: true });
       }
 
-      const mById = new Map(state.measurements.map((m) => [m.id, m]));
-      const mByKey = new Map(state.measurements.map((m) => [measKey(m), m]));
-      const mByPartial = partialIndex(state.measurements, measPartialKey);
+      const mEntries = [];
+      const mIncomingPartial = new Map();
       for (let mi = 0; mi < measurementRows.length; mi++) {
         const r = measurementRows[mi];
         const norm = normalizeMeasurementRow(r);
@@ -1602,26 +1645,44 @@
           });
           continue;
         }
+        mEntries.push(norm);
+        const pk = measPartialKey(norm);
+        if (pk != null) mIncomingPartial.set(pk, (mIncomingPartial.get(pk) || 0) + 1);
+      }
+      const mById = new Map(state.measurements.map((m) => [m.id, m]));
+      const mStateIds = new Set(state.measurements.map((m) => m.id));
+      const mAddedIds = new Set();
+      const mByKey = new Map(state.measurements.map((m) => [measKey(m), m]));
+      const mByPartial = partialIndex(state.measurements, measPartialKey);
+      for (const norm of mEntries) {
         if (norm.id && mById.has(norm.id)) {
           const existing = mById.get(norm.id);
-          if (measDiffers(existing, norm)) plan.measurements.updated.push({ existing, norm });
-          else plan.measurements.skipped++;
+          mById.delete(norm.id);
+          if (measDiffers(existing, norm)) {
+            plan.measurements.updated.push({ existing, norm });
+            mByKey.delete(measKey(existing));
+            mByKey.set(measKey(norm), { exists: true });
+          } else plan.measurements.skipped++;
           continue;
         }
         if (mByKey.has(measKey(norm))) { plan.measurements.skipped++; continue; }
         const pk = measPartialKey(norm);
         const candidates = pk == null ? [] : (mByPartial.get(pk) || []);
-        if (candidates.length === 1) {
+        if (pk != null && mIncomingPartial.get(pk) === 1 && candidates.length === 1) {
           const existing = candidates[0];
           plan.measurements.updated.push({ existing, norm });
+          mByPartial.set(pk, []);
           mByKey.delete(measKey(existing));
           mByKey.set(measKey(norm), { exists: true });
           continue;
         }
-        plan.measurements.added.push(norm);
-        mById.set(norm.id || "new-" + plan.measurements.added.length, {});
-        mByKey.set(measKey(norm), { exists: true });
-        if (pk != null) { if (!mByPartial.has(pk)) mByPartial.set(pk, []); mByPartial.get(pk).push(norm); }
+        let added = norm;
+        if (norm.id && (mStateIds.has(norm.id) || mAddedIds.has(norm.id))) {
+          added = Object.assign({}, norm, { id: undefined });
+        }
+        if (added.id) mAddedIds.add(added.id);
+        plan.measurements.added.push(added);
+        mByKey.set(measKey(added), { exists: true });
       }
 
       plan.totals = {
@@ -1645,14 +1706,21 @@
 
       const addedW = plan.workouts.added.map((n) => makeWorkout(n));
       const addedM = plan.measurements.added.map((n) => makeMeasurement(n));
-      // Imported rows always belong to the active profile. A row whose id is
-      // already owned by another profile gets a fresh id instead of overwriting it.
-      for (const rec of addedW.concat(addedM)) {
-        const storeName = addedW.indexOf(rec) >= 0 ? "workouts" : "measurements";
-        if (!rec.id) continue;
-        const existingDb = await getOne(storeName, rec.id).catch(() => null);
-        if (existingDb && existingDb.profileId !== state.activeProfileId) rec.id = uid();
-      }
+      // Imported rows always belong to the active profile. Every added record
+      // gets a fresh id when its id is already used in storage (another
+      // profile) or earlier in this same batch, so an import can never replace
+      // a stored record it did not plan to update.
+      const ensureUniqueAddedIds = async (records, storeName) => {
+        const used = new Set();
+        for (const rec of records) {
+          if (!rec.id) rec.id = uid();
+          const existingDb = await getOne(storeName, rec.id).catch(() => null);
+          if (used.has(rec.id) || existingDb) rec.id = uid();
+          used.add(rec.id);
+        }
+      };
+      await ensureUniqueAddedIds(addedW, "workouts");
+      await ensureUniqueAddedIds(addedM, "measurements");
 
       // Persist first, then touch memory, so a storage failure never leaves
       // the two out of sync.
@@ -1847,13 +1915,20 @@
     /** Delete training records and user settings. By default My Workouts
      *  configuration is kept; pass { deleteMyWorkouts: true } to erase it
      *  too. The starter marker stays set either way, so prebuilt content
-     *  never comes back on reload or after an app update. */
+     *  never comes back on reload or after an app update. When the active
+     *  profile owns pre-profile migration copies, the legacy `rests` store,
+     *  legacy `settings:app` record and legacy `mw:` keys are erased in the
+     *  same transaction; other profiles' data is never touched. */
     async resetAll(opts) {
       const deleteMyWorkouts = !!(opts && opts.deleteMyWorkouts === true);
       const pid = state.activeProfileId;
       // Only the active profile's records are erased; other profiles stay intact.
       if (pid) {
-        const t = dbTransaction(["workouts", "measurements", "rests_p"], "readwrite");
+        const meta = await loadMeta().catch(() => ({}));
+        const ownsLegacy = !!(meta && meta.legacyMigrated === pid);
+        const stores = ["workouts", "measurements", "rests_p"];
+        if (ownsLegacy) stores.push("rests", "settings");
+        const t = dbTransaction(stores, "readwrite");
         const done = txDone(t);
         const wo = t.objectStore("workouts");
         const mo = t.objectStore("measurements");
@@ -1861,6 +1936,14 @@
         wo.getAll().onsuccess = (ev) => (ev.target.result || []).forEach((r) => { if (r && r.profileId === pid) wo.delete(r.id); });
         mo.getAll().onsuccess = (ev) => (ev.target.result || []).forEach((r) => { if (r && r.profileId === pid) mo.delete(r.id); });
         ro.getAll().onsuccess = (ev) => (ev.target.result || []).forEach((r) => { if (r && r.profileId === pid) ro.delete(r.key); });
+        if (ownsLegacy) {
+          t.objectStore("rests").clear();
+          const st = t.objectStore("settings");
+          st.getAllKeys().onsuccess = (ev) => (ev.target.result || []).forEach((k) => {
+            const info = parseMwKey(k);
+            if (k === "app" || (info && info.legacy)) st.delete(k);
+          });
+        }
         await done;
       }
       if (deleteMyWorkouts) {

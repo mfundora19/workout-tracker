@@ -80,6 +80,7 @@
     "excel.error.appDataWorkoutDup": "_AppData Workouts row {row}: duplicate ID '{id}' — skipped.",
     "excel.error.appDataMeasurementRow": "_AppData Measurements row {row}: invalid record — skipped.",
     "excel.error.appDataMeasurementDup": "_AppData Measurements row {row}: duplicate ID '{id}' — skipped.",
+    "excel.error.sheetTooLarge": "This workbook has a sheet that is too large to import (limit: 50,000 rows and 100 columns).",
     "excel.error.schemaVersion": "This workbook uses schema version '{found}' (this app expects '{expected}'). Import attempted anyway — please keep a backup."
   });
 })(window.Focus.I18n);
