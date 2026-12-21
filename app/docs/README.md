@@ -33,6 +33,9 @@ the details.
 
 ## Development
 
+- [Git workflow](GIT-WORKFLOW.md) — permanent branches, pull request rules,
+  production promotion, versioning, tags, GitHub Releases and branch
+  protection.
 - [Architecture](ARCHITECTURE.md) — entry point, boot order, namespaces,
   rendering rules, cache-busting and test commands.
 - [PWA and offline behavior](PWA-OFFLINE.md) — Service Worker cache rules,
