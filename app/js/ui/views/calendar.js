@@ -316,6 +316,26 @@
 
     body.querySelector("#calMonthPrev").onclick = () => { state.calMonth = prevM; if (month === 1) Focus.App.setYear(prevY); state.calDay = null; renderCalendar(); };
     body.querySelector("#calMonthNext").onclick = () => { state.calMonth = nextM; if (month === 12) Focus.App.setYear(nextY); state.calDay = null; renderCalendar(); };
+    syncWorkoutCardLayout(body);
+  }
+
+  /** One-line workout cards keep edit/delete side by side; cards whose type
+   *  badges wrap (or that show a note) stack them vertically to save width.
+   *  Measurements run after the panel is in the DOM so they use real widths. */
+  function syncWorkoutCardLayout(root) {
+    const scope = root || document;
+    scope.querySelectorAll(".day-wk-list .wk-item").forEach((item) => {
+      const badges = item.querySelector(".type-badges");
+      const note = item.querySelector(".wk-note-preview");
+      let multi = !!note;
+      if (!multi && badges && badges.children.length > 1) {
+        const firstTop = badges.children[0].getBoundingClientRect().top;
+        multi = Array.from(badges.children).some((c) =>
+          Math.abs(c.getBoundingClientRect().top - firstTop) > 1
+        );
+      }
+      item.classList.toggle("is-multiline", multi);
+    });
   }
 
 
@@ -474,6 +494,9 @@
     e.preventDefault();
     openMonthCard(card.dataset.month);
   });
+  window.addEventListener("resize", () => {
+    if (state.calMode === "month" && state.calDay) syncWorkoutCardLayout(document.getElementById("dayPanel"));
+  }, { passive: true });
 
   /* ---------------- public ---------------- */
 

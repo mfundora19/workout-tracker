@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=111">
+<link rel="stylesheet" href="../css/app.css?v=112">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -66,7 +66,7 @@
 <script src="../js/ui/shared/dialogs.js?v=3"></script>
 <script src="../js/ui/shared/forms.js?v=9"></script>
 <script src="../js/ui/views/dashboard.js?v=16"></script>
-<script src="../js/ui/views/calendar.js?v=18"></script>
+<script src="../js/ui/views/calendar.js?v=19"></script>
 <script src="../js/ui/views/tools.js?v=7"></script>
   <script src="../js/ui/views/settings.js?v=12"></script>
   <script src="../js/ui/views/profiles.js?v=4"></script>
@@ -3644,6 +3644,53 @@ async function initStore() {
     ok("calendar rest-day test cleanup restores workouts and rests",
       Focus.Store.workouts.length === calWorkoutsBefore.length && Focus.Store.rests.length === calRestBefore.length &&
       !Focus.Store.restDateSet().has("2026-12-14"));
+
+    // --- calendar day panel: single-line cards center badges; multi-line cards stack actions ---
+    const layoutWorkoutsBefore = Focus.Store.workouts.slice();
+    Focus.Store.workouts.push(
+      { id: "lay-single", date: "2026-08-09", type: "Abs, HIIT", duration: 20, calories: 200, notes: "" },
+      { id: "lay-multi", date: "2026-08-06", type: "Abs, Biceps, Bike, Chest", duration: 30, calories: 350, notes: "" }
+    );
+    Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 8; Focus.UI.state.calDay = "2026-08-09";
+    Focus.UI.renderCalendar();
+    const singleItem = document.querySelector("#dayPanel .day-wk-list .wk-item");
+    const singleActions = singleItem ? singleItem.querySelector(".wk-actions") : null;
+    const singleBadges = singleItem ? Array.from(singleItem.querySelectorAll(".type-badges .badge")) : [];
+    const singleCenterDiff = (singleItem && singleBadges[0]) ? (() => {
+      const r = singleItem.getBoundingClientRect(), b = singleBadges[0].getBoundingClientRect();
+      return Math.abs((b.top + b.bottom) / 2 - (r.top + r.bottom) / 2);
+    })() : 99;
+    ok("calendar single-line workout card centers its badges and keeps actions horizontal",
+      !!singleItem && !singleItem.classList.contains("is-multiline") &&
+      getComputedStyle(singleItem).alignItems === "center" &&
+      !!singleActions && getComputedStyle(singleActions).flexDirection === "row" &&
+      singleBadges.length === 2 && singleCenterDiff <= 2,
+      JSON.stringify({ multi: singleItem && singleItem.classList.contains("is-multiline"), align: singleItem && getComputedStyle(singleItem).alignItems, dir: singleActions && getComputedStyle(singleActions).flexDirection, badges: singleBadges.length, centerDiff: singleCenterDiff }));
+    Focus.UI.state.calDay = "2026-08-06";
+    Focus.UI.renderCalendar();
+    const multiItem = document.querySelector("#dayPanel .day-wk-list .wk-item");
+    const multiActions = multiItem ? multiItem.querySelector(".wk-actions") : null;
+    const multiBtns = multiActions ? Array.from(multiActions.querySelectorAll(".mini-btn")) : [];
+    const multiBadges = multiItem ? Array.from(multiItem.querySelectorAll(".type-badges .badge")) : [];
+    const multiRows = new Set(multiBadges.map((b) => Math.round(b.getBoundingClientRect().top))).size;
+    const multiBadgeWrap = multiItem ? multiItem.querySelector(".type-badges") : null;
+    const multiCenterDiff = (multiItem && multiBadgeWrap) ? (() => {
+      const r = multiItem.getBoundingClientRect(), b = multiBadgeWrap.getBoundingClientRect();
+      return Math.abs((b.top + b.bottom) / 2 - (r.top + r.bottom) / 2);
+    })() : 99;
+    ok("calendar multi-line workout card stacks edit above delete and centers its badges",
+      !!multiItem && multiItem.classList.contains("is-multiline") &&
+      getComputedStyle(multiItem).alignItems === "center" &&
+      !!multiActions && getComputedStyle(multiActions).flexDirection === "column" &&
+      multiBtns.length === 2 && multiBtns[0].getBoundingClientRect().bottom <= multiBtns[1].getBoundingClientRect().top + 1 &&
+      multiBadges.length === 4 && multiRows >= 2 &&
+      parseFloat(getComputedStyle(multiItem).paddingTop) >= 8 && multiCenterDiff <= 2,
+      JSON.stringify({ multi: multiItem && multiItem.classList.contains("is-multiline"), align: multiItem && getComputedStyle(multiItem).alignItems, dir: multiActions && getComputedStyle(multiActions).flexDirection, btns: multiBtns.length, rows: multiRows, pad: multiItem && getComputedStyle(multiItem).paddingTop, centerDiff: multiCenterDiff }));
+    Focus.Store.workouts.splice(0, Focus.Store.workouts.length, ...layoutWorkoutsBefore);
+    Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null; Focus.UI.state.calMonth = 8;
+    Focus.UI.renderCalendar();
+    ok("calendar workout-card layout test cleanup restores workouts",
+      Focus.Store.workouts.length === layoutWorkoutsBefore.length && !Focus.Store.workouts.some((w) => w.id === "lay-single" || w.id === "lay-multi"));
     await Focus.Store.setSettings({ goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null } });
 
     // --- dashboard quick add: measurement mode ---
