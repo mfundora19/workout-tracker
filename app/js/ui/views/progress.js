@@ -609,7 +609,7 @@
       const rel = analysis.reliability;
       const relTxt = rel ? " · " + tr("views1.progress.note.reliability", { level: relLower(rel.level) }) : "";
       if (offset > 0) {
-        note.textContent = tr("views1.progress.note.history", { start: fmtD(win.startISO), end: fmtD(win.histEndISO), reliability: relTxt });
+        note.textContent = tr("views1.progress.note.history", { start: St().prettyDate(win.startISO), end: St().prettyDate(win.histEndISO), reliability: relTxt });
         if (analysis.count === 1) note.textContent = tr("views1.progress.note.oneReading", { start: fmtD(win.startISO), end: fmtD(win.histEndISO) });
         else if (analysis.count === 2 || !analysis.projection.available) note.textContent = tr("views1.progress.note.twoReadings", { start: fmtD(win.startISO), end: fmtD(win.histEndISO) });
       } else {

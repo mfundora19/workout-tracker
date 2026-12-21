@@ -444,7 +444,12 @@
     const list = (Array.isArray(records) ? records : []).filter((r) => r && validDate(r.date));
     const hasReadings = (m) => {
       const w = historyWindow(now, key, m);
-      return list.some((r) => r.date >= w.startISO && r.date <= w.histEndISO);
+      // Historical views display N+1 months, but emptiness is judged on the
+      // N previous months only; the overlap month belongs to the current view.
+      const coreEnd = m > 0
+        ? lastOfMonthISO(addCalendarMonths(firstOfMonthISO(w.histEndISO), -1))
+        : w.histEndISO;
+      return list.some((r) => r.date >= w.startISO && r.date <= coreEnd);
     };
     let maxOffset = 0;
     let guard = 0;

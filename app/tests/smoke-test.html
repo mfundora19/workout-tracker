@@ -541,6 +541,8 @@ async function initStore() {
     ok("navigation walks back through populated windows and clamps to the one empty view", nav3deep.maxOffset === 2 && nav3deep.offset === 2 && !nav3deep.canPrev && nav3deep.canNext && nav3deep.window.startISO === "2026-04-01" && nav3deep.window.histEndISO === "2026-07-31", JSON.stringify({ max: nav3deep.maxOffset, offset: nav3deep.offset, win: nav3deep.window }));
     const nav1y = PE.chartNavigation([{ date: "2026-12-01" }], "2026-12-11", "1Y", 0);
     ok("1Y navigation allows 2025 empty view but stops before 2024", nav1y.maxOffset === 1 && nav1y.prevWindow.startISO === "2025-01-01" && nav1y.prevWindow.histEndISO === "2026-01-31", JSON.stringify({ max: nav1y.maxOffset, prev: nav1y.prevWindow }));
+    const navOverlap = PE.chartNavigation([{ date: "2026-01-15" }, { date: "2026-12-01" }], "2026-12-11", "1Y", 0);
+    ok("1Y emptiness ignores the overlap month: 2025 empty stops before 2024", navOverlap.maxOffset === 1 && navOverlap.prevWindow.startISO === "2025-01-01" && navOverlap.prevWindow.histEndISO === "2026-01-31", JSON.stringify({ max: navOverlap.maxOffset, prev: navOverlap.prevWindow }));
     const nav6mEmpty = PE.chartNavigation([{ date: "2024-01-01" }], "2026-06-15", "6M", 0);
     ok("6M current empty still allows exactly one previous view", nav6mEmpty.maxOffset === 1 && nav6mEmpty.offset === 0 && nav6mEmpty.canPrev && nav6mEmpty.prevWindow.startISO === "2025-07-01" && nav6mEmpty.prevWindow.histEndISO === "2026-01-31", JSON.stringify({ max: nav6mEmpty.maxOffset, prev: nav6mEmpty.prevWindow }));
     // View display rules stay centralized.
