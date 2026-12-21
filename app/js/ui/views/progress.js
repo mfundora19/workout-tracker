@@ -33,6 +33,27 @@
   const horizonLabel = (code) => tr("views1.progress.horizon." + code);
   const horizonShort = (code) => code ? tr("views1.progress.horizonShort." + code) : tr("views1.progress.viewFallback");
   const relLower = (level) => tr("views1.progress.reliability.lower." + level);
+  const HORIZON_MONTHS = { "1M": 1, "3M": 3, "6M": 6, "1Y": 12 };
+  /** Tooltip period label: target N months, with year only when it differs from now. */
+  const navPeriodLabel = (win, horizon, nowISO) => {
+    if (!win || !win.startISO) return "";
+    const count = HORIZON_MONTHS[horizon] || 3;
+    const i = I();
+    const nowYear = nowISO ? Number(nowISO.slice(0, 4)) : null;
+    const start = new Date(win.startISO + "T12:00:00");
+    if (Number.isNaN(start.getTime())) return "";
+    const parts = [];
+    let prevYear = null;
+    for (let k = 0; k < count; k++) {
+      const d = new Date(start.getFullYear(), start.getMonth() + k, 1, 12);
+      const month = i && i.monthShort ? i.monthShort(d.getMonth()) : d.toLocaleDateString(undefined, { month: "short" });
+      const year = d.getFullYear();
+      const showYear = k === 0 ? (nowYear == null || year !== nowYear) : year !== prevYear;
+      parts.push(showYear ? `${month} ${year}` : month);
+      prevYear = year;
+    }
+    return parts.join(" · ");
+  };
 
   /* =====================================================================
    * PROGRESS (measurements)
@@ -375,12 +396,18 @@
     const nowISO = St().todayISO();
     const PE = Focus.ProgressEngine;
     const latestISO = analysis.latest ? analysis.latest.date : nowISO;
-    // Centralized view range: history + view-specific future (14d for 1M,
-    // one extra calendar month otherwise). Trend math is untouched: this
-    // only clips how far the forecast is DISPLAYED.
+    const nav = PE.chartNavigation
+      ? PE.chartNavigation(analysis.records || [], nowISO, horizon, Focus.UI.state.progOffset)
+      : { offset: 0, maxOffset: 0, canPrev: false, canNext: false, window: null, prevWindow: null, nextWindow: null, currentWindow: null };
+    const offset = nav.offset || 0;
+    Focus.UI.state.progOffset = offset;
+    // Centralized view range: the current view keeps history + view-specific
+    // future (14d for 1M, one extra month otherwise). Historical views show
+    // the previous N-month block plus the first month of the next window,
+    // with no future projection.
     let win = PE.chartWindow
-      ? PE.chartWindow(nowISO, latestISO, horizon)
-      : { startISO: nowISO.slice(0, 8) + "01", histEndISO: nowISO, projEndISO: nowISO, endISO: nowISO, horizon };
+      ? PE.chartWindow(nowISO, latestISO, horizon, offset)
+      : { startISO: nowISO.slice(0, 8) + "01", histEndISO: nowISO, projEndISO: nowISO, endISO: nowISO, horizon, offset };
     const typeLabel = measLabel(analysis.type);
     const typeLower = measLower(analysis.type);
     const title = tr("views1.progress.chart.title", { type: typeLabel });
@@ -388,9 +415,13 @@
     const seriesReading = tr("views1.progress.series.reading");
     const seriesTrend = tr("views1.progress.series.trend");
     const seriesProjection = tr("views1.progress.series.projection");
-    card.innerHTML = `<div class="card"><div class="card-title"><h2>${esc(title)}</h2><span class="sub">${esc(tr("views1.progress.chart.sub", { count: analysis.count, readings: tr("views1.progress.readings", { count: analysis.count, n: St().fmtNum(analysis.count) }), trendProjection: analysis.count > 1 ? " · " + tr("views1.progress.chart.trendPlusProjection") : "" }))}</span></div><div class="chart-wrap prog-chart-wrap"><div id="progChart"></div></div><div class="prog-bottom-row"><div class="progress-chart-legend" aria-label="${esc(tr("views1.progress.chart.legendAria"))}"><span><i class="actual"></i>${esc(seriesReading)}</span>${analysis.count > 1 ? `<span><i class="fit"></i>${esc(seriesTrend)}</span><span><i class="forecast"></i>${esc(seriesProjection)}</span>` : ""}</div><label class="prog-horizon">${esc(tr("views1.progress.chart.view"))} <select id="progHorizon" aria-label="${esc(tr("views1.progress.chart.horizonAria"))}">${horizonOpts.map(([v, l]) => `<option value="${v}"${horizon === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label></div><p class="prog-window-note" id="progWindowNote"></p></div>`;
+    const currentWin = nav.currentWindow || (PE.historyWindow ? PE.historyWindow(nowISO, horizon, 0) : win);
+    const prevTitle = nav.canPrev && nav.prevWindow ? navPeriodLabel(nav.prevWindow, horizon, nowISO) : tr("views1.progress.nav.prev");
+    const currentTitle = navPeriodLabel(currentWin, horizon, nowISO) || tr("views1.progress.nav.current");
+    const nextTitle = nav.canNext && nav.nextWindow ? navPeriodLabel(nav.nextWindow, horizon, nowISO) : tr("views1.progress.nav.next");
+    card.innerHTML = `<div class="card prog-chart-card"><div class="card-title"><h2>${esc(title)}</h2><span class="sub">${esc(tr("views1.progress.chart.sub", { count: analysis.count, readings: tr("views1.progress.readings", { count: analysis.count, n: St().fmtNum(analysis.count) }), trendProjection: analysis.count > 1 ? " · " + tr("views1.progress.chart.trendPlusProjection") : "" }))}</span></div><div class="progress-chart-legend" aria-label="${esc(tr("views1.progress.chart.legendAria"))}"><span><i class="actual"></i>${esc(seriesReading)}</span>${analysis.count > 1 ? `<span><i class="fit"></i>${esc(seriesTrend)}</span><span><i class="forecast"></i>${esc(seriesProjection)}</span>` : ""}</div><div class="chart-wrap prog-chart-wrap"><div id="progChart"></div></div><div class="prog-bottom-row"><div class="prog-nav" role="group" aria-label="${esc(tr("views1.progress.nav.aria"))}"><button type="button" class="icon-btn prog-nav-btn" data-action="prog-nav-prev" title="${esc(prevTitle)}" aria-label="${esc(tr("views1.progress.nav.prevAria", { period: prevTitle }))}"${nav.canPrev ? "" : " disabled"}>${ICONS.back}</button><button type="button" class="icon-btn prog-nav-btn" data-action="prog-nav-current" title="${esc(currentTitle)}" aria-label="${esc(tr("views1.progress.nav.currentAria", { period: currentTitle }))}"${offset === 0 ? " disabled" : ""}>${ICONS.target}</button>${offset > 0 ? `<button type="button" class="icon-btn prog-nav-btn" data-action="prog-nav-next" title="${esc(nextTitle)}" aria-label="${esc(tr("views1.progress.nav.nextAria", { period: nextTitle }))}">${ICONS.forward}</button>` : ""}</div><label class="prog-horizon">${esc(tr("views1.progress.chart.view"))} <select id="progHorizon" aria-label="${esc(tr("views1.progress.chart.horizonAria"))}">${horizonOpts.map(([v, l]) => `<option value="${v}"${horizon === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label></div><p class="prog-window-note" id="progWindowNote"></p></div>`;
     const sel = document.getElementById("progHorizon");
-    if (sel) sel.addEventListener("change", () => { Focus.UI.state.progHorizon = sel.value; renderProgress(); });
+    if (sel) sel.addEventListener("change", () => { Focus.UI.state.progHorizon = sel.value; Focus.UI.state.progOffset = 0; renderProgress(); });
     const plot = document.getElementById("progChart");
     const note = document.getElementById("progWindowNote");
     if (!analysis.count) { plot.innerHTML = `<div class="chart-empty">${esc(tr("views1.progress.chart.addReading", { type: esc(typeLower) }))}</div>`; return; }
@@ -414,7 +445,7 @@
     let records = analysis.records.filter((r) => r.date >= win.startISO && r.date <= win.histEndISO);
     // Month view: include the previous month when the current one has no
     // readings yet, so the chart never renders an empty frame.
-    if (horizon === "1M" && !records.some((r) => r.date >= firstOf(nowISO)) && analysis.records.length) {
+    if (offset === 0 && horizon === "1M" && !records.some((r) => r.date >= firstOf(nowISO)) && analysis.records.length) {
       const prevStart = addMonths(firstOf(nowISO), -1);
       if (prevStart < win.startISO) win = { ...win, startISO: prevStart };
       records = analysis.records.filter((r) => r.date >= win.startISO && r.date <= win.histEndISO);
@@ -422,14 +453,35 @@
     // View-specific future: 14 days past latest (1M) or next-month end.
     // Daily samples from the engine slope — smooth and correctly scaled —
     // never fake readings, never stored.
-    const projEnd = win.projEndISO;
+    const projEnd = offset === 0 ? win.projEndISO : null;
     let futureProjections = [];
-    if (PE.projectionDaily && analysis.projection && analysis.projection.available && projEnd > analysis.latest.date) {
-      futureProjections = PE.projectionDaily(analysis, projEnd).filter((p) => p.date >= win.startISO && p.date <= win.endISO);
-    } else {
-      futureProjections = (analysis.projectionLine || []).filter((p) => p.date >= win.startISO && p.date <= win.endISO && p.date > analysis.latest.date && p.date <= projEnd);
+    if (offset === 0 && projEnd && projEnd > analysis.latest.date) {
+      if (PE.projectionDaily && analysis.projection && analysis.projection.available) {
+        futureProjections = PE.projectionDaily(analysis, projEnd).filter((p) => p.date >= win.startISO && p.date <= win.endISO);
+      } else {
+        futureProjections = (analysis.projectionLine || []).filter((p) => p.date >= win.startISO && p.date <= win.endISO && p.date > analysis.latest.date && p.date <= projEnd);
+      }
     }
-    const trendByDate = new Map((analysis.trendLine || []).map((point) => [point.date, point.trend]));
+    // Historical views fit the displayed previous N months and carry that
+    // trend through the overlap month; current views keep the engine trend.
+    let trendLine = analysis.trendLine || [];
+    if (offset > 0) {
+      const prevEndRef = addMonths(firstOf(win.histEndISO), -1).slice(0, 8) + "15";
+      const histTrend = PE.calculateTrend ? PE.calculateTrend({
+        normalized: analysis.records || [], view: horizon, nowISO: prevEndRef,
+        type: analysis.type, unit: analysis.unit, stabilityThreshold: analysis.stabilityThreshold
+      }) : null;
+      if (histTrend && histTrend.available) {
+        trendLine = (analysis.records || []).map((record) => {
+          if (record.date < win.startISO || record.date > win.histEndISO) return { date: record.date, actual: record.value, trend: null };
+          const x = (new Date(record.date + "T12:00:00").getTime() - histTrend.x0) / 86400000;
+          return { date: record.date, actual: record.value, trend: Number((histTrend.intercept + histTrend.slopePerDay * x).toFixed(1)) };
+        });
+      } else {
+        trendLine = (analysis.records || []).map((record) => ({ date: record.date, actual: record.value, trend: null }));
+      }
+    }
+    const trendByDate = new Map((trendLine || []).map((point) => [point.date, point.trend]));
     const points = [
       ...records.map((record) => ({ date: record.date, actual: record.value, trend: trendByDate.get(record.date) ?? null, projection: null, lower: null, upper: null })),
       ...futureProjections.map((point) => ({ date: point.date, actual: null, trend: null, projection: point.value, lower: point.lower ?? null, upper: point.upper ?? null }))
@@ -440,7 +492,7 @@
       return;
     }
     const totalMonths = Math.max(1, Math.round(((new Date(win.endISO + "T12:00:00") - new Date(win.startISO + "T12:00:00")) / 86400000) / 30.4375) + 1);
-    const hasTrend = analysis.count > 1 && analysis.trendLine && analysis.trendLine.some((p) => p.trend != null);
+    const hasTrend = analysis.count > 1 && trendLine && trendLine.some((p) => p.trend != null);
     const projAvailable = analysis.projection && analysis.projection.available && futureProjections.length > 0;
     const chartLabels = points.map((point) => St().prettyDate(point.date));
     const series = [
@@ -520,7 +572,7 @@
       yMin = lo - span * 0.2;
       yMax = hi + span * 0.3;
     }
-    const currentX = monthIdx(nowISO);
+    const currentX = offset === 0 ? monthIdx(nowISO) : -1;
     C().lineChart(plot, chartLabels, series, {
       height: 235, area: false, fillId: "progress-" + analysis.type.replace(/\W/g, ""),
       xValues: points.map((point) => monthIdx(point.date)), xDomain: [0, xMax], xTicks, xMinorTicks: xMinor, xTickGrid: horizon !== "1M",
@@ -556,12 +608,18 @@
       const fmtD = (iso) => St().shortDate(iso);
       const rel = analysis.reliability;
       const relTxt = rel ? " · " + tr("views1.progress.note.reliability", { level: relLower(rel.level) }) : "";
-      const futTxt = horizon === "1M"
-        ? tr("views1.progress.note.projection14", { date: fmtD(projEnd) })
-        : tr("views1.progress.note.extraMonth", { date: fmtD(projEnd) });
-      note.textContent = tr("views1.progress.note.window", { start: fmtD(win.startISO), end: fmtD(win.histEndISO), future: futTxt, reliability: relTxt, latest: fmtD(analysis.latest.date) });
-      if (analysis.count === 1) note.textContent = tr("views1.progress.note.oneReading", { start: fmtD(win.startISO), end: fmtD(win.histEndISO) });
-      else if (analysis.count === 2 || !analysis.projection.available) note.textContent = tr("views1.progress.note.twoReadings", { start: fmtD(win.startISO), end: fmtD(win.histEndISO) });
+      if (offset > 0) {
+        note.textContent = tr("views1.progress.note.history", { start: St().prettyDate(win.startISO), end: St().prettyDate(win.histEndISO), reliability: relTxt });
+        if (analysis.count === 1) note.textContent = tr("views1.progress.note.oneReading", { start: fmtD(win.startISO), end: fmtD(win.histEndISO) });
+        else if (analysis.count === 2 || !analysis.projection.available) note.textContent = tr("views1.progress.note.twoReadings", { start: fmtD(win.startISO), end: fmtD(win.histEndISO) });
+      } else {
+        const futTxt = horizon === "1M"
+          ? tr("views1.progress.note.projection14", { date: fmtD(projEnd) })
+          : tr("views1.progress.note.extraMonth", { date: fmtD(projEnd) });
+        note.textContent = tr("views1.progress.note.window", { start: fmtD(win.startISO), end: fmtD(win.histEndISO), future: futTxt, reliability: relTxt, latest: fmtD(analysis.latest.date) });
+        if (analysis.count === 1) note.textContent = tr("views1.progress.note.oneReading", { start: fmtD(win.startISO), end: fmtD(win.histEndISO) });
+        else if (analysis.count === 2 || !analysis.projection.available) note.textContent = tr("views1.progress.note.twoReadings", { start: fmtD(win.startISO), end: fmtD(win.histEndISO) });
+      }
     }
   }
 

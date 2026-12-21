@@ -280,8 +280,8 @@
       <div class="card month-summary">
         <h2 style="margin-top:0">${esc(monthName(month))} ${esc(String(year))}</h2>
         <div class="day-total" style="margin:12px 0">
-          <div class="t"><b>${St().fmtNum(mStats.workouts)}</b><span>${esc(tr("views1.calendar.summary.workouts"))}</span></div>
           <div class="t"><b>${St().fmtNum(mStats.days)}</b><span>${esc(tr("views1.calendar.summary.workoutDays"))}</span></div>
+          <div class="t"><b>${mStats.avgCalPerDay != null ? St().fmtNum(mStats.avgCalPerDay) : "—"}</b><span>${esc(tr("views1.calendar.summary.avgKcalDay"))}</span></div>
           <div class="t"><b>${monthRecoveryCounts(year, month)}</b><span>${esc(tr("views1.calendar.summary.restMissed"))}</span></div>
           <div class="t"><b>${St().fmtNum(mStats.calories)}</b><span>kcal</span></div>
           <div class="t"><b>${mStats.duration ? St().fmtDuration(mStats.duration) : "—"}</b><span>${esc(tr("views1.calendar.summary.duration"))}</span></div>

@@ -385,13 +385,28 @@
     const k = String(key || "3M").toUpperCase();
     return HISTORY_MONTHS[k] ? k : "3M";
   }
-  function historyWindow(nowISO, horizonKey) {
+  function normalizeChartOffset(offset) {
+    const m = Math.floor(Number(offset) || 0);
+    return m > 0 ? m : 0;
+  }
+  function historyWindow(nowISO, horizonKey, offset) {
     const key = normalizeHorizon(horizonKey);
     const n = HISTORY_MONTHS[key];
-    const first = firstOfMonthISO(nowISO);
-    const startISO = addCalendarMonths(first, -(n - 1));
-    const histEndISO = lastOfMonthISO(first);
-    return { startISO, histEndISO, horizon: key };
+    const now = validDate(nowISO) ? nowISO : nowISOOf(nowISO);
+    const m = normalizeChartOffset(offset);
+    const first = firstOfMonthISO(now);
+    if (m === 0) {
+      const startISO = addCalendarMonths(first, -(n - 1));
+      const histEndISO = lastOfMonthISO(first);
+      return { startISO, histEndISO, horizon: key, offset: 0 };
+    }
+    // Historical view: N previous months plus the first month of the
+    // preceding window. Always N + 1 calendar months, shifted by N per step.
+    const currentFirst = addCalendarMonths(first, -(n - 1));
+    const startISO = addCalendarMonths(currentFirst, -(m * n));
+    const endMonth = addCalendarMonths(currentFirst, -((m - 1) * n));
+    const histEndISO = lastOfMonthISO(endMonth);
+    return { startISO, histEndISO, horizon: key, offset: m };
   }
   function projectionEndForView(latestISO, nowISO, horizonKey) {
     const key = normalizeHorizon(horizonKey);
@@ -400,18 +415,60 @@
     if (key === "1M") return addDays(latest, 14);
     return lastOfMonthISO(addCalendarMonths(firstOfMonthISO(now), 1));
   }
-  function chartWindow(nowISO, latestISO, horizonKey) {
+  function chartWindow(nowISO, latestISO, horizonKey, offset) {
     const key = normalizeHorizon(horizonKey);
     const now = validDate(nowISO) ? nowISO : nowISOOf(nowISO);
-    const hist = historyWindow(now, key);
+    const m = normalizeChartOffset(offset);
+    if (m > 0) {
+      const hist = historyWindow(now, key, m);
+      return { startISO: hist.startISO, histEndISO: hist.histEndISO, projEndISO: hist.histEndISO, endISO: hist.histEndISO, horizon: key, offset: m };
+    }
+    const hist = historyWindow(now, key, 0);
     const projEndISO = projectionEndForView(latestISO, now, key);
     const endISO = projEndISO > hist.histEndISO ? projEndISO : hist.histEndISO;
     const startISO = hist.startISO > endISO ? endISO : hist.startISO;
-    return { startISO, histEndISO: hist.histEndISO, projEndISO, endISO, horizon: key };
+    return { startISO, histEndISO: hist.histEndISO, projEndISO, endISO, horizon: key, offset: 0 };
   }
-  function monthWindow(nowISO, horizonKey) {
-    const w = chartWindow(nowISO, nowISO, horizonKey);
-    return { startISO: w.startISO, endISO: w.endISO, horizon: w.horizon };
+  function monthWindow(nowISO, horizonKey, offset) {
+    const w = chartWindow(nowISO, nowISO, horizonKey, offset);
+    return { startISO: w.startISO, endISO: w.endISO, horizon: w.horizon, offset: w.offset };
+  }
+  /**
+   * Chart navigation state for one history offset. Each previous click moves
+   * back by N months (1M/3M/6M/1Y). One empty window beyond the data is
+   * reachable, then previous stops; next never moves past the current window.
+   */
+  function chartNavigation(records, nowISO, horizonKey, offset) {
+    const key = normalizeHorizon(horizonKey);
+    const now = validDate(nowISO) ? nowISO : nowISOOf(nowISO);
+    const list = (Array.isArray(records) ? records : []).filter((r) => r && validDate(r.date));
+    const hasReadings = (m) => {
+      const w = historyWindow(now, key, m);
+      // Historical views display N+1 months, but emptiness is judged on the
+      // N previous months only; the overlap month belongs to the current view.
+      const coreEnd = m > 0
+        ? lastOfMonthISO(addCalendarMonths(firstOfMonthISO(w.histEndISO), -1))
+        : w.histEndISO;
+      return list.some((r) => r.date >= w.startISO && r.date <= coreEnd);
+    };
+    let maxOffset = 0;
+    let guard = 0;
+    while (guard < 600) {
+      if (!(maxOffset === 0 || hasReadings(maxOffset))) break;
+      maxOffset++;
+      guard++;
+    }
+    const current = Math.min(normalizeChartOffset(offset), maxOffset);
+    return {
+      offset: current,
+      maxOffset,
+      canPrev: current < maxOffset,
+      canNext: current > 0,
+      window: historyWindow(now, key, current),
+      prevWindow: current < maxOffset ? historyWindow(now, key, current + 1) : null,
+      nextWindow: current > 0 ? historyWindow(now, key, current - 1) : null,
+      currentWindow: historyWindow(now, key, 0)
+    };
   }
 
   /* ---------------- TREND: view-dependent historical direction ---------------- */
@@ -987,7 +1044,7 @@
     analyze, analyzeMetric, analyzeComposition, computeProgress,
     calculateTrend, calculateProjection,
     dailyMedians, weeklyBuckets, monthlyBuckets,
-    assessReliability, backtestMetric, monthWindow, chartWindow, historyWindow,
+    assessReliability, backtestMetric, monthWindow, chartWindow, historyWindow, chartNavigation,
     projectionEndForView, projectionDaily, normalizeHorizon, predictionHalfWidth,
     defaultStabilityThreshold, weightedFit,
     DAYS_PER_MONTH, TREND_RULES, PROJECTION_PRIMARY_DAYS, PROJECTION_MAX_DAYS

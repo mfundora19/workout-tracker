@@ -1114,8 +1114,21 @@
           Focus.UI.state.progType = target.dataset.type;
           renderCurrent();
           break;
+        case "prog-nav-prev":
+          Focus.UI.state.progOffset = Math.max(0, Number(Focus.UI.state.progOffset) || 0) + 1;
+          renderCurrent();
+          break;
+        case "prog-nav-current":
+          Focus.UI.state.progOffset = 0;
+          renderCurrent();
+          break;
+        case "prog-nav-next":
+          Focus.UI.state.progOffset = Math.max(0, (Number(Focus.UI.state.progOffset) || 0) - 1);
+          renderCurrent();
+          break;
         case "prog-horizon":
           Focus.UI.state.progHorizon = target.value || target.dataset.horizon || "3M";
+          Focus.UI.state.progOffset = 0;
           renderCurrent();
           break;
         case "set-theme": {

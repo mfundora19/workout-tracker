@@ -352,7 +352,7 @@
     }
     if (ui) {
       ["settingsTab", "toolsTab", "mwTab", "mwPlanId", "calMode", "calMonth", "calDay",
-        "progType", "progHorizon", "anaA", "anaB", "qaMode", "dashEnter"].forEach(function (k) {
+        "progType", "progHorizon", "progOffset", "anaA", "anaB", "qaMode", "dashEnter"].forEach(function (k) {
         if (Object.prototype.hasOwnProperty.call(ui, k)) snap.ui[k] = ui[k];
       });
     }
