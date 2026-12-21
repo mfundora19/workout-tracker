@@ -1,27 +1,25 @@
 # Focus PWA & Offline Behavior
 
 This document explains how Focus's offline/PWA layer is built, how the local
-`file://` copy keeps working from the same source code, and what is needed for
-a future hosted HTTPS Progressive Web App. It also gives maintainers the rules
-for updating the offline cache and testing offline behavior safely.
+`file://` copy keeps working from the same source code, and how the hosted
+HTTPS Progressive Web App operates. It also gives maintainers the rules for
+updating the offline cache and testing offline behavior safely.
 
-> **Status:** the PWA/offline code is implemented and tested on localhost, but
-> no public HTTPS site is deployed yet. The local `file://` copy is the
-> supported way to use Focus right now; HTTPS hosting is planned for the
-> future.
+> **Status:** the hosted HTTPS version is live at
+> <https://focus-fitness.pages.dev/> (Cloudflare Pages, deployed from `main`).
+> The PWA/offline code is tested on localhost, and the local `file://` copy
+> remains supported.
 
 ## 1. User-facing behavior
 
 - Focus shares one codebase across these environments:
-  1. **Local copy (available now):** download the repository and open
-     `index.html` directly (`file://`). No server, build step or install is
-     needed. The local copy skips Service Worker registration and works
-     offline.
-  2. **Hosted HTTPS web app (planned for the future):** when available, open
-     `https://<your-domain>/` in a modern browser. Installation as an app is
-     optional (browser menu or install icon where supported). The service
-     worker and installable app need HTTPS; `localhost` also works for
-     development only.
+  1. **Local copy:** download the repository and open `index.html` directly
+     (`file://`). No server, build step or install is needed. The local copy
+     skips Service Worker registration and works offline.
+  2. **Hosted HTTPS web app:** open <https://focus-fitness.pages.dev/> in a
+     modern browser. Installation as an app is optional (browser menu or
+     install icon where supported). The service worker and installable app
+     need HTTPS; `localhost` also works for development only.
 - **First visit (online):** the browser downloads the app, Focus opens its
   IndexedDB database, and the Service Worker (`sw.js`) caches the complete
   application shell and lazy local libraries. The first load needs the
@@ -64,7 +62,7 @@ for updating the offline cache and testing offline behavior safely.
   database.
 - **Separate origins mean separate databases:**
   - `file://` copy → its own browser storage.
-  - `https://focus.example.com` → its own IndexedDB and cache.
+  - `https://focus-fitness.pages.dev` → its own IndexedDB and cache.
   - Another HTTPS domain, another browser, or another browser profile →
     separate storage.
   - Changing the hosted hostname creates a new empty IndexedDB; it is not a
@@ -290,11 +288,13 @@ site data in a profile that holds real workouts.**
 - Verified locally (headless Chrome 159 on Windows, `127.0.0.1` secure
   context and `file://`): the automated checks above, including real server
   shutdown and the two-version update flow.
-- **Not verified in this repository:** a public HTTPS deployment, Cloudflare
-  Pages or any specific host, DNS, production headers, Safari/iOS, Firefox,
-  Android installation, subdirectory hosting, or real device storage
-  eviction. Localhost/127.0.0.1 tests do not prove a production domain or host
-  configuration. Verify those after deployment.
+- **Public HTTPS deployment:** Focus is hosted at
+  <https://focus-fitness.pages.dev/> through Cloudflare Pages. The automated
+  tests in this repository still cover `localhost` and `file://` only.
+- **Not verified in this repository:** production headers, Safari/iOS,
+  Firefox, Android installation, subdirectory hosting, or real device storage
+  eviction. Localhost/127.0.0.1 tests do not prove every browser or host
+  behavior on the production domain.
 
 ## 6. Static HTTPS hosting (Cloudflare Pages compatible)
 
@@ -324,22 +324,20 @@ Requirements:
   origin root. Subdirectory hosting is not tested in this round: use the
   domain/subdomain root, or verify the subdirectory before relying on it.
 
-Cloudflare Pages checklist (future deployment; nothing is deployed yet):
+Cloudflare Pages configuration (live at <https://focus-fitness.pages.dev/>):
 
-1. Connect the repository or upload the static files; set **no build
-   command** and use the repository root as the output directory.
-2. Ensure `index.html`, `sw.js`, `manifest.webmanifest`, `app/` are at the
-   site root. Do not add environment variables, Functions/Workers runtime,
-   KV, D1, R2 or any backend binding for this PWA layer.
-3. Open the assigned HTTPS URL in a fresh browser profile; check
-   `manifest.webmanifest` returns `application/manifest+json` and
-   `sw.js` returns JavaScript, both `200`, at the root.
-4. Run the manual first-visit, offline, reconnection and update tests above.
-5. Decide on one canonical production hostname before users enter real data.
-   Changing hostname later creates a new empty IndexedDB; users must move
-   data manually with JSON export/import.
-6. Verify headers with `curl -I https://<domain>/manifest.webmanifest` and
-   `curl -I https://<domain>/sw.js` before announcing the URL.
-
-No production URL, Cloudflare account, DNS configuration or deployment was
-created or verified by this implementation.
+1. The repository is connected to Cloudflare Pages with **no build command**
+   and the repository root as the output directory.
+2. `index.html`, `sw.js`, `manifest.webmanifest` and `app/` are served from
+   the site root. No environment variables, Functions/Workers runtime, KV, D1,
+   R2 or other backend binding are needed for this PWA layer.
+3. Production deploys come from `main` only. Preview deployments for
+   `develop`, `feature` and `fix` must stay disabled (see
+   `app/docs/GIT-WORKFLOW.md`).
+4. After a deployment that affects hosting, open the live URL in a fresh
+   browser profile; check `manifest.webmanifest` returns
+   `application/manifest+json` and `sw.js` returns JavaScript, both `200`, at
+   the root, then run the manual first-visit, offline, reconnection and update
+   tests above.
+5. Keep the production hostname stable. Changing the hostname later creates a
+   new empty IndexedDB; users must move data manually with JSON export/import.
