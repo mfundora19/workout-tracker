@@ -242,28 +242,3 @@ Architecture details, script load order and namespace map:
 
 </details>
 
-## Version bumping
-
-Settings → About shows the app version (`app/js/version.js`). Bump the version
-when the change deserves it: **minor** for features or noticeable changes,
-**patch** for small fixes, and **major** only by hand for an important feature
-or a new deploy. Do not bump for trivial edits such as a color tweak or README
-wording.
-
-```bash
-python app/tools/bump-version.py
-```
-
-The script fingerprints the source files, compares them with the last run and
-classifies the combined change itself — **minor** for any bigger change
-(a feature, a noticeable change, a rework), **patch** for a small touch-up —
-then updates `app/js/version.js` and prints what it found. Automatic bumps
-never go above minor. A **major** bump is only done by hand, for an important
-feature or a new deploy:
-
-```bash
-python app/tools/bump-version.py --major
-```
-
-The **patch** digit never passes 100; at that ceiling the next bump rolls
-into a minor.
