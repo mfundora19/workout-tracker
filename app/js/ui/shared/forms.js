@@ -240,7 +240,7 @@
   /* ---------------- measurement form ---------------- */
 
   const UNITS = ["", "kg", "lb", "g", "cm", "in", "%", "mm", "m"];
-  const UNIT_DEFAULTS = { Weight: "lb", "Body Fat %": "%", Height: "cm", Waist: "cm", Neck: "cm", Chest: "cm", Hips: "cm", Arm: "cm", Thigh: "cm" };
+  const UNIT_DEFAULTS = { Weight: "kg", "Body Fat %": "%", Height: "cm", Waist: "cm", Neck: "cm", Chest: "cm", Hips: "cm", Arm: "cm", Thigh: "cm" };
 
   /** Sensible default unit for a measurement type ('' when unknown). Weight honours the user's preferred unit in Settings. */
   function unitDefault(type) {

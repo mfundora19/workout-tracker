@@ -109,6 +109,26 @@
 .profile-setup-label { margin: 12px 0 6px; font-size: 12.5px; font-weight: 600; color: var(--text-dim); }
 .profile-setup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; }
 .profile-setup-grid .profile-setup-field { margin-bottom: 4px; min-width: 0; }
+/* About step: Age is a short 3-digit number, so it gets a narrow column.
+   Height and Current weight split the remaining width evenly, giving their
+   number, unit picker and stepper enough room for the typed value. These
+   fields are a little taller so the up/down arrows can stack vertically and
+   keep 24x24 touch targets. */
+.profile-setup-grid-about { grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr); }
+.profile-setup-grid-about .profile-setup-field-age { max-width: 96px; }
+.profile-setup-grid-about .input,
+.profile-setup-grid-about .select { height: 54px; }
+.profile-setup-grid-about .input[type="number"] { padding-right: 32px; }
+.profile-setup-grid-about .stepper-btn { transform: none; height: 24px; }
+.profile-setup-grid-about .stepper-btn.up { top: 2px; right: 3px; }
+.profile-setup-grid-about .stepper-btn.down { top: auto; bottom: 2px; right: 3px; }
+@media (max-width: 600px) {
+  .profile-setup-grid-about { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .profile-setup-grid-about .profile-setup-field-age { grid-column: 1 / -1; max-width: 112px; }
+}
+@media (max-width: 480px) {
+  .profile-setup-grid-about { grid-template-columns: minmax(0, 1fr); }
+}
 .profile-setup-rest { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
 .profile-setup-hint { margin: 0 0 8px; font-size: 12.5px; color: var(--text-dim); }
 .profile-setup-error { margin: 8px 0 0; }
