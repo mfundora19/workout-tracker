@@ -94,11 +94,14 @@
 .prog-nav-btn:disabled { opacity: .45; cursor: not-allowed; }
 .prog-nav-btn:disabled:hover { background: var(--surface); color: var(--text-dim); border-color: var(--border); }
 .prog-horizon { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 5px 8px; margin-left: auto; -webkit-user-select: none; user-select: none; }
-.prog-horizon select { font: inherit; font-weight: 600; color: var(--text); background: var(--surface-2); border: 0; outline: none; cursor: pointer; border-radius: 6px; color-scheme: light; max-width: 140px; min-height: 24px; padding: 2px 4px; }
+.prog-horizon select, .prog-horizon .app-select-trigger { font: inherit; font-weight: 600; color: var(--text); background: var(--surface-2); border: 0; outline: none; cursor: pointer; border-radius: 6px; color-scheme: light; max-width: 140px; min-height: 24px; padding: 2px 26px 2px 4px; }
+.prog-horizon .app-select-trigger { position: relative; display: inline-flex; align-items: center; text-align: left; }
+.prog-horizon .app-select-caret { right: 0; width: 20px; height: 20px; }
+.prog-horizon .app-select-caret svg { width: 10px; height: 10px; }
 html[data-theme="dark"] .prog-horizon select { color-scheme: dark; }
 .prog-horizon select option { background: var(--surface); color: var(--text); }
 .prog-horizon:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-@media (max-width: 560px) { .prog-bottom-row { align-items: center; } .prog-horizon { font-size: 13px; padding: 7px 10px; min-height: 44px; } .prog-horizon select { min-height: 32px; } .prog-nav-btn { width: 42px; height: 42px; } }
+@media (max-width: 560px) { .prog-bottom-row { align-items: center; } .prog-horizon { font-size: 13px; padding: 7px 10px; min-height: 44px; } .prog-horizon select, .prog-horizon .app-select-trigger { min-height: 32px; } .prog-nav-btn { width: 42px; height: 42px; } }
 .prog-window-note { margin: 6px 0 0; font-size: 11px; color: var(--text-faint); }
 @media (max-width: 640px) { .prog-horizon { bottom: 30px; right: 4px; font-size: 12px; } }
 .composition-meter { height: 5px; overflow: hidden; margin-top: 10px; border-radius: 99px; background: var(--border); }

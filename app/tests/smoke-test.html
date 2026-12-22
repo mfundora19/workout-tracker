@@ -5795,6 +5795,47 @@ async function initStore() {
       host.remove();
     }
 
+    // --- Custom app-styled select dropdowns (replace native select popups) ---
+    {
+      const host = document.createElement("div");
+      host.style.cssText = "position:fixed;left:20px;top:20px;z-index:9999;background:var(--surface);padding:10px;width:220px";
+      const sel = document.createElement("select");
+      sel.className = "select";
+      sel.id = "ddProbe";
+      sel.setAttribute("aria-label", "Dropdown probe");
+      sel.innerHTML = '<option value="a">Alpha</option><option value="b" selected>Beta</option><option value="c" disabled>Gamma</option>';
+      host.appendChild(sel);
+      document.body.appendChild(host);
+      await new Promise((r) => setTimeout(r, 30));
+      const trig = document.getElementById("ddProbe__trigger");
+      const caret = trig && trig.querySelector(".app-select-caret");
+      const tcs = trig ? getComputedStyle(trig) : null;
+      ok("custom dropdown: every select gets an app-styled trigger and keeps the native source of truth", !!trig && sel.dataset.appselect === "1" && getComputedStyle(sel).display === "none" && trig.classList.contains("select") && trig.getAttribute("aria-haspopup") === "listbox" && trig.textContent.trim() === "Beta", trig ? trig.outerHTML.slice(0, 140) : "no trigger");
+      ok("custom dropdown: trigger right padding and caret anchor match the number stepper", !!tcs && tcs.paddingRight === "32px" && !!caret && getComputedStyle(caret).width === "24px" && getComputedStyle(caret).right === "2px", tcs ? tcs.paddingRight + "/" + (caret ? getComputedStyle(caret).width + "/" + getComputedStyle(caret).right : "no caret") : "no trigger");
+      let ddChanged = 0;
+      sel.addEventListener("change", () => { ddChanged++; });
+      trig.click();
+      const ddMenu = document.querySelector(".app-select-menu");
+      const ddOpts = ddMenu ? [...ddMenu.querySelectorAll(".app-select-option")] : [];
+      const ddMcs = ddMenu ? getComputedStyle(ddMenu) : null;
+      ok("custom dropdown: trigger opens an app-styled listbox with all options and the selected one checked", !!ddMenu && ddMenu.getAttribute("role") === "listbox" && ddOpts.length === 3 && ddOpts[0].textContent.trim() === "Alpha" && ddOpts[1].getAttribute("aria-selected") === "true" && !!ddOpts[1].querySelector("svg") && ddOpts[2].disabled && trig.getAttribute("aria-expanded") === "true", ddMenu ? ddMenu.outerHTML.slice(0, 180) : "no menu");
+      ok("custom dropdown: menu uses the app surface, border, radius and shadow style", !!ddMcs && ddMcs.position === "fixed" && parseFloat(ddMcs.borderRadius) === 12 && parseFloat(ddMcs.paddingTop) === 6 && ddMcs.borderStyle === "solid" && ddMcs.boxShadow !== "none", ddMcs ? ddMcs.borderRadius + "/" + ddMcs.paddingTop + "/" + ddMcs.borderStyle + "/" + ddMcs.boxShadow : "no menu");
+      ddOpts[0].click();
+      ok("custom dropdown: choosing an option updates the native select, fires change and syncs the label", sel.value === "a" && ddChanged === 1 && trig.textContent.trim() === "Alpha" && !document.querySelector(".app-select-menu") && trig.getAttribute("aria-expanded") === "false" && document.activeElement === trig, "val=" + sel.value + " changed=" + ddChanged + " label=" + trig.textContent.trim());
+      sel.value = "b";
+      ok("custom dropdown: programmatic select.value keeps the trigger label in sync", sel.value === "b" && trig.textContent.trim() === "Beta", trig.textContent.trim());
+      trig.click();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      ok("custom dropdown: Escape closes the menu and returns focus to the trigger", !document.querySelector(".app-select-menu") && trig.getAttribute("aria-expanded") === "false" && document.activeElement === trig, document.activeElement ? document.activeElement.id || document.activeElement.tagName : "none");
+      sel.disabled = true;
+      await new Promise((r) => setTimeout(r, 20));
+      ok("custom dropdown: disabled state mirrors onto the trigger", trig.disabled === true, "disabled=" + trig.disabled);
+      host.remove();
+      await new Promise((r) => setTimeout(r, 20));
+      const undecorated = [...document.querySelectorAll("select:not([data-appselect])")].map((s) => s.id || s.className);
+      ok("custom dropdown: no rendered select is left with the native popup", undecorated.length === 0, undecorated.join(","));
+    }
+
   } catch (e) {
     fail++;
     lines.push("FATAL " + e.message + "\n" + (e.stack || "").split("\n").slice(0, 4).join("\n"));
