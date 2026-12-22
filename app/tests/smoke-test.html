@@ -3062,10 +3062,14 @@ async function initStore() {
       !!mwPrevModal.querySelector("#confirmMwImport"),
       mwPrevModal.textContent.replace(/\s+/g, " ").slice(0, 180));
     mwPrevModal.querySelector("#confirmMwImport").click();
+    // The confirm handler is async: wait until every visible effect of the
+    // import has landed (records, default-plan pointer and import stamp)
+    // before asserting, so a slow IndexedDB write cannot race the check.
     let mwUiDone = false;
-    for (let i = 0; i < 40 && !mwUiDone; i++) {
+    for (let i = 0; i < 120 && !mwUiDone; i++) {
       await new Promise((r) => setTimeout(r, 25));
-      mwUiDone = !!Focus.MyWorkouts.getPlan(emwPl.plan.id) && !!Focus.MyWorkouts.getGroup(emwGr.group.id) && !!Focus.MyWorkouts.getExercise(emwEx.exercise.id);
+      mwUiDone = !!Focus.MyWorkouts.getPlan(emwPl.plan.id) && !!Focus.MyWorkouts.getGroup(emwGr.group.id) && !!Focus.MyWorkouts.getExercise(emwEx.exercise.id) &&
+        Focus.Store.getMwDefaultPlanId() === emwPl.plan.id && !!Focus.Store.settings.lastImportAt;
     }
     ok("confirming the My Workouts preview restores planning data and default plan only",
       mwUiDone && Focus.Store.getMwDefaultPlanId() === emwPl.plan.id &&
