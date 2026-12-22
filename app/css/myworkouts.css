@@ -266,6 +266,10 @@ html[data-theme="dark"][data-ctheme="focus-classic"] .mw-checkgrid .mw-check:has
 .modal .mw-entry-grid .input-with-unit .select {
   flex: 0 0 56px; width: 56px; padding-left: 8px; padding-right: 4px;
 }
+/* Compact 2-letter unit picker keeps its narrow width with the custom caret. */
+.modal .mw-entry-grid .input-with-unit .select.app-select-trigger { padding-left: 7px; padding-right: 21px; }
+.modal .mw-entry-grid .input-with-unit .app-select-caret { right: 0; width: 18px; }
+.modal .mw-entry-grid .input-with-unit .app-select-caret svg { width: 9px; height: 9px; }
 /* Group editor rows: Weight is an app-style checkbox and Mode uses two
    radio buttons (Reps / Duration). Columns stay fixed when the shared number
    field or the weight field is hidden, so nothing shifts sideways. */

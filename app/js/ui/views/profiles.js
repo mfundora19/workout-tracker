@@ -297,11 +297,46 @@
 
   /* ---------------- first-launch setup wizard ---------------- */
 
+  /* Keeps setup number fields to digits only (plus one decimal point on
+     height and weight) within their digit budget. Number inputs ignore
+     maxlength and still accept "-", "+" or "e"; those characters are dropped
+     here and blocked in the keydown handler. */
+  function limitSetupDigits(input) {
+    const max = Number(input.dataset.maxDigits);
+    if (!max) return;
+    const allowDecimal = input.dataset.decimal === "1";
+    const raw = input.value;
+    // A number input reports an empty value while it shows invalid text such
+    // as "-": reset it so that text cannot stay in the field.
+    if (raw === "" && input.validity && input.validity.badInput) {
+      input.value = "";
+      return;
+    }
+    if (raw === "") return;
+    const source = allowDecimal ? raw : raw.split(".")[0];
+    let out = "";
+    let digits = 0;
+    let dot = false;
+    for (let i = 0; i < source.length; i++) {
+      const ch = source.charAt(i);
+      if (ch >= "0" && ch <= "9") {
+        if (digits < max) { out += ch; digits++; }
+      } else if (ch === "." && allowDecimal && !dot) {
+        out += ch; dot = true;
+      }
+    }
+    // A bare trailing dot is not a valid number-input value: writing it would
+    // clear the field, so drop it when the digit budget cuts the decimals.
+    if (allowDecimal && out.charAt(out.length - 1) === ".") out = out.slice(0, -1);
+    if (out !== raw) input.value = out;
+  }
+
   function openProfileSetup(mode, onDone) {
     const p = P();
     const UI = Focus.UI;
     if (!p || !UI) { if (typeof onDone === "function") onDone(); return; }
     const isMigration = mode === "migration";
+    const LIM = Store().SETTING_LIMITS;
     const steps = isMigration ? ["identity"] : ["identity", "about", "goals", "rest", "review"];
     const st = {
       step: 0,
@@ -358,13 +393,21 @@
         if (!p.cleanName(st.name)) return tr("profiles.err.nameRequired", null, "Enter a profile name.");
         if (!p.validAvatar(st.avatar)) return tr("profiles.err.avatarRequired", null, "Select an avatar.");
       } else if (step === "about") {
-        if (st.age !== "" && (!isInt(st.age) || Number(st.age) < 10 || Number(st.age) > 100)) return tr("profiles.setup.invalid", null, "Check the highlighted values.");
-        if (st.height !== "" && (!isNum(st.height) || Number(st.height) <= 0)) return tr("profiles.setup.invalid", null, "Check the highlighted values.");
-        if (st.weight !== "" && (!isNum(st.weight) || Number(st.weight) <= 0)) return tr("profiles.setup.invalid", null, "Check the highlighted values.");
+        if (st.age !== "" && (!isInt(st.age) || Number(st.age) < LIM.age.min || Number(st.age) > 99)) return tr("profiles.setup.about.ageError", { min: LIM.age.min, max: 99 }, "Age must be a whole number from " + LIM.age.min + " to 99.");
+        if (st.height !== "") {
+          const unit = st.heightUnit === "in" ? "in" : "cm";
+          const lim = LIM.height[unit];
+          if (!isNum(st.height) || Number(st.height) < lim.min || Number(st.height) > lim.max) return tr("profiles.setup.about.heightError", { min: lim.min, max: lim.max, unit }, "Height must be between " + lim.min + " and " + lim.max + " " + unit + ".");
+        }
+        if (st.weight !== "") {
+          const unit = st.weightUnit === "kg" ? "kg" : "lb";
+          const lim = LIM.weight[unit];
+          if (!isNum(st.weight) || Number(st.weight) < lim.min || Number(st.weight) > lim.max) return tr("profiles.setup.about.weightError", { min: lim.min, max: lim.max, unit }, "Current weight must be between " + lim.min + " and " + lim.max + " " + unit + ".");
+        }
       } else if (step === "goals") {
-        if (st.cal !== "" && (!isInt(st.cal) || Number(st.cal) < 50 || Number(st.cal) > 20000)) return tr("profiles.setup.invalid", null, "Check the highlighted values.");
-        if (st.dur !== "" && (!isInt(st.dur) || Number(st.dur) < 5 || Number(st.dur) > 720)) return tr("profiles.setup.invalid", null, "Check the highlighted values.");
-        if (st.wk !== "" && (!isInt(st.wk) || Number(st.wk) < 1 || Number(st.wk) > 7)) return tr("profiles.setup.invalid", null, "Check the highlighted values.");
+        if (st.cal !== "" && (!isInt(st.cal) || Number(st.cal) < LIM.calPerDay.min || Number(st.cal) > 9999)) return tr("profiles.setup.goals.calError", { min: LIM.calPerDay.min, max: 9999 }, "Daily calories must be a whole number from " + LIM.calPerDay.min + " to 9999.");
+        if (st.dur !== "" && (!isInt(st.dur) || Number(st.dur) < LIM.durPerDay.min || Number(st.dur) > LIM.durPerDay.max)) return tr("profiles.setup.goals.durError", { min: LIM.durPerDay.min, max: LIM.durPerDay.max }, "Daily workout minutes must be a whole number from " + LIM.durPerDay.min + " to " + LIM.durPerDay.max + ".");
+        if (st.wk !== "" && (!isInt(st.wk) || Number(st.wk) < LIM.workoutsPerWeek.min || Number(st.wk) > LIM.workoutsPerWeek.max)) return tr("profiles.setup.goals.wkError", { min: LIM.workoutsPerWeek.min, max: LIM.workoutsPerWeek.max }, "Weekly workouts must be a whole number from " + LIM.workoutsPerWeek.min + " to " + LIM.workoutsPerWeek.max + ".");
       }
       return "";
     }
@@ -391,29 +434,31 @@
           errHtml + actionsHTML(tr("profiles.setup.continue", null, "Continue"));
       }
       if (step === "about") {
+        const hLim = LIM.height[st.heightUnit === "in" ? "in" : "cm"];
+        const wLim = LIM.weight[st.weightUnit === "kg" ? "kg" : "lb"];
         return "<h2 id=\"profileSetupTitle\">" + esc(tr("profiles.setup.about.title", null, "About you")) + "</h2>" +
           '<p class="modal-sub">' + esc(tr("profiles.setup.about.desc", null, "Optional. You can skip this and change it later in Settings.")) + "</p>" +
           '<div class="profile-setup-grid profile-setup-grid-about">' +
           '<label class="profile-setup-field profile-setup-field-age" for="setupAge">' + esc(tr("profiles.setup.about.age", null, "Age")) +
-          '<input type="number" id="setupAge" class="input" min="10" max="100" step="1" placeholder="—" value="' + esc(st.age) + '"></label>' +
+          '<input type="number" id="setupAge" class="input" min="' + LIM.age.min + '" max="99" step="1" data-max-digits="2" placeholder="—" value="' + esc(st.age) + '"></label>' +
           '<label class="profile-setup-field" for="setupHeight">' + esc(tr("profiles.setup.about.height", null, "Height")) +
-          '<span class="input-with-unit"><input type="number" id="setupHeight" class="input" min="1" step="any" placeholder="175" value="' + esc(st.height) + '">' +
+          '<span class="input-with-unit"><input type="number" id="setupHeight" class="input" min="' + hLim.min + '" max="' + hLim.max + '" step="any" data-max-digits="3" data-decimal="1" placeholder="175" value="' + esc(st.height) + '">' +
           '<select class="select" id="setupHeightUnit" aria-label="' + esc(tr("profiles.setup.about.heightUnit", null, "Height unit")) + '"><option value="cm"' + (st.heightUnit === "cm" ? " selected" : "") + ">cm</option><option value=\"in\"" + (st.heightUnit === "in" ? " selected" : "") + ">in</option></select></span></label>" +
           '<label class="profile-setup-field" for="setupWeight">' + esc(tr("profiles.setup.about.weight", null, "Current weight")) +
-          '<span class="input-with-unit"><input type="number" id="setupWeight" class="input" min="1" step="any" placeholder="—" value="' + esc(st.weight) + '">' +
+          '<span class="input-with-unit"><input type="number" id="setupWeight" class="input" min="' + wLim.min + '" max="' + wLim.max + '" step="any" data-max-digits="3" data-decimal="1" placeholder="—" value="' + esc(st.weight) + '">' +
           '<select class="select" id="setupWeightUnit" aria-label="' + esc(tr("profiles.setup.about.weightUnit", null, "Weight unit")) + '"><option value="kg"' + (st.weightUnit === "kg" ? " selected" : "") + ">kg</option><option value=\"lb\"" + (st.weightUnit === "lb" ? " selected" : "") + ">lb</option></select></span></label>" +
           "</div>" + errHtml + actionsHTML(tr("profiles.setup.next", null, "Next"));
       }
       if (step === "goals") {
         return "<h2 id=\"profileSetupTitle\">" + esc(tr("profiles.setup.goals.title", null, "Goals")) + "</h2>" +
           '<p class="modal-sub">' + esc(tr("profiles.setup.goals.desc", null, "Optional. Set only what you want to track.")) + "</p>" +
-          '<div class="profile-setup-grid">' +
+          '<div class="profile-setup-grid profile-setup-grid-goals">' +
           '<label class="profile-setup-field" for="setupCal">' + esc(tr("profiles.setup.goals.cal", null, "Daily calories")) +
-          '<span class="input-with-unit"><input type="number" id="setupCal" class="input" min="50" max="20000" step="1" placeholder="—" value="' + esc(st.cal) + '"><span class="suffix">kcal</span></span></label>' +
+          '<span class="input-with-unit"><input type="number" id="setupCal" class="input" min="' + LIM.calPerDay.min + '" max="9999" step="1" data-max-digits="4" placeholder="—" value="' + esc(st.cal) + '"><span class="suffix">kcal</span></span></label>' +
           '<label class="profile-setup-field" for="setupDur">' + esc(tr("profiles.setup.goals.dur", null, "Daily workout minutes")) +
-          '<span class="input-with-unit"><input type="number" id="setupDur" class="input" min="5" max="720" step="1" placeholder="—" value="' + esc(st.dur) + '"><span class="suffix">min</span></span></label>' +
+          '<span class="input-with-unit"><input type="number" id="setupDur" class="input" min="' + LIM.durPerDay.min + '" max="' + LIM.durPerDay.max + '" step="1" data-max-digits="3" placeholder="—" value="' + esc(st.dur) + '"><span class="suffix">min</span></span></label>' +
           '<label class="profile-setup-field" for="setupWk">' + esc(tr("profiles.setup.goals.weekly", null, "Weekly workouts")) +
-          '<span class="input-with-unit"><input type="number" id="setupWk" class="input" min="1" max="7" step="1" placeholder="—" value="' + esc(st.wk) + '"><span class="suffix">/ 7</span></span></label>' +
+          '<span class="input-with-unit"><input type="number" id="setupWk" class="input" min="' + LIM.workoutsPerWeek.min + '" max="' + LIM.workoutsPerWeek.max + '" step="1" data-max-digits="1" placeholder="—" value="' + esc(st.wk) + '"><span class="suffix">/ 7</span></span></label>' +
           "</div>" + errHtml + actionsHTML(tr("profiles.setup.next", null, "Next"));
       }
       if (step === "rest") {
@@ -531,6 +576,32 @@
       render();
       const next = root.querySelector('.avatar-grid [data-pavatar="' + nextId + '"]');
       if (next) { try { next.focus(); } catch (err) { /* ignore */ } }
+    });
+
+    root.addEventListener("input", (e) => {
+      const el = e.target;
+      if (el && el.dataset && el.dataset.maxDigits) limitSetupDigits(el);
+    });
+
+    root.addEventListener("keydown", (e) => {
+      const el = e.target;
+      if (!el || !el.dataset || !el.dataset.maxDigits) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+      const isDigit = e.key >= "0" && e.key <= "9";
+      const isFirstDot = e.key === "." && el.dataset.decimal === "1" && el.value.indexOf(".") < 0;
+      if (!isDigit && !isFirstDot) e.preventDefault();
+    });
+
+    root.addEventListener("change", (e) => {
+      const el = e.target;
+      if (!el || (el.id !== "setupHeightUnit" && el.id !== "setupWeightUnit")) return;
+      const isHeight = el.id === "setupHeightUnit";
+      const lim = isHeight ? LIM.height[el.value === "in" ? "in" : "cm"] : LIM.weight[el.value === "kg" ? "kg" : "lb"];
+      const input = document.getElementById(isHeight ? "setupHeight" : "setupWeight");
+      if (input) { input.min = String(lim.min); input.max = String(lim.max); }
+      st.error = "";
+      const errEl = root.querySelector(".profile-setup-error");
+      if (errEl) errEl.remove();
     });
 
     root.addEventListener("submit", (e) => {

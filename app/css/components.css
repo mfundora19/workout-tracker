@@ -55,6 +55,32 @@ html[data-theme="dark"] .select, html[data-theme="dark"] .year-select, html[data
 .select option, .year-select option, .prog-horizon select option { background: var(--surface); color: var(--text); }
 .input::placeholder, .textarea::placeholder { color: var(--text-faint); }
 .select { cursor: pointer; }
+/* Custom select dropdowns (components.js): the native select stays hidden as
+   the source of truth; a styled trigger + fixed app-style menu replace it. */
+.app-select-native { display: none !important; }
+.app-select-trigger { position: relative; display: inline-flex; align-items: center; text-align: left; font-family: inherit; font-weight: inherit; line-height: 1.3; cursor: pointer; }
+.select.app-select-trigger { padding-right: 32px; overflow: hidden; }
+.select.app-select-trigger:hover { border-color: var(--accent); }
+.app-select-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Same right anchor and box as the stacked number steppers (right: 3px, 24px
+   wide), so every field arrow shares one right padding. */
+.app-select-caret { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-dim); pointer-events: none; transition: transform .18s, color .18s; }
+.app-select-caret svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.app-select-trigger[aria-expanded="true"] { border-color: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+.app-select-trigger[aria-expanded="true"] .app-select-caret { transform: translateY(-50%) rotate(180deg); color: var(--accent-ink); }
+.year-select.app-select-trigger { justify-content: center; text-align: center; }
+.app-select-menu { position: fixed; z-index: 450; display: flex; flex-direction: column; gap: 2px; padding: 6px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-lg); max-height: 340px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; transform-origin: top left; }
+@keyframes appSelectMenuIn {
+  from { opacity: 0; transform: translateY(-6px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+html:not(.no-anim) .app-select-menu { animation: appSelectMenuIn .18s cubic-bezier(.22, .61, .36, 1) both; }
+.app-select-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 9px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.3; text-align: left; cursor: pointer; }
+.app-select-option:hover, .app-select-option:focus-visible { background: var(--surface-2); color: var(--accent-ink); outline: none; }
+.app-select-option[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.app-select-option:disabled { opacity: .5; cursor: not-allowed; }
+.app-select-option-label { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.app-select-option svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
 .form-error { color: var(--danger); font-size: 12.5px; margin: -4px 0 10px; font-weight: 600; }
 /* Inline validation message under an invalid settings field. */
@@ -79,25 +105,24 @@ html[data-theme="dark"] .select, html[data-theme="dark"] .year-select, html[data
    JS in ui.js) replace it. The buttons are real elements, so clicks work in
    every browser — unlike restyling the WebKit pseudo-element, which stops
    responding to clicks in current Chrome. */
-.input[type="number"] { padding-right: 58px; -moz-appearance: textfield; }
+.input[type="number"] { padding-right: 32px; -moz-appearance: textfield; }
 .input[type="number"]::-webkit-inner-spin-button,
 .input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .stepper { position: relative; display: block; min-width: 0; }
 .stepper .input { width: 100%; }
 .input-with-unit .stepper { flex: 1; min-width: 0; }
 .stepper-btn {
-  position: absolute; top: 50%; right: 3px; width: 24px; height: 24px;
-  transform: translateY(-50%);
+  position: absolute; right: 3px; width: 24px; height: 12px;
   display: flex; align-items: center; justify-content: center;
-  border: 0; border-radius: 7px; background: transparent; color: var(--text-dim);
+  border: 0; border-radius: 5px; background: transparent; color: var(--text-dim);
   cursor: pointer; padding: 0; z-index: 1;
   transition: background .15s, color .15s;
 }
-.stepper-btn.up { right: 29px; }
-.stepper-btn.down { right: 3px; }
+.stepper-btn.up { top: calc(50% - 13px); right: 3px; }
+.stepper-btn.down { top: calc(50% + 1px); right: 3px; }
 .stepper-btn:hover { background: var(--surface-3); color: var(--text); }
 .stepper-btn:active { background: var(--border); }
-.stepper-btn svg { width: 12px; height: 12px; display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.stepper-btn svg { width: 10px; height: 10px; display: block; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- Chips / seg ---------- */
 .seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 3px; gap: 2px; }
@@ -210,6 +235,10 @@ html.no-anim .emoji-opt:hover { transform: none; }
 /* Raise the quick-add card only while the emoji picker floats over other cards. */
 .quick-add.is-emoji-open { position: relative; z-index: 40; }
 .quick-add .form-grid { grid-template-columns: 1.1fr 1fr 1fr .9fr; }
+/* Quick-add workout form: Date and Duration sit in one compact column, Calories
+   in the next (input + Notes), and Type spans the full card. */
+.quick-add .qa-workout-grid { grid-template-columns: minmax(0, 225px) minmax(0, 320px) minmax(0, 1fr); }
+.qa-calories-row .stepper { flex: 1 1 0; min-width: 0; }
 .quick-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
 .quick-actions .btn { flex: 1 1 130px; min-width: 0; }
 /* Quick add measurements: one row per measurement sharing the date above, so

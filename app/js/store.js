@@ -33,7 +33,7 @@
     height: { cm: { min: 100, max: 250 }, in: { min: 39, max: 98 } },
     neck: { cm: { min: 20, max: 60 }, in: { min: 8, max: 24 } },
     age: { min: 10, max: 100 },
-    calPerDay: { min: 50, max: 20000 },
+    calPerDay: { min: 50, max: 10000 },
     durPerDay: { min: 5, max: 720 },
     workoutsPerWeek: { min: 1, max: 7 },
     weight: { kg: { min: 30, max: 300 }, lb: { min: 66, max: 660 } },

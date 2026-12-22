@@ -308,6 +308,11 @@
 
   function bmiPanelHTML() {
     const { d, sex } = bmiDefaults();
+    const hLim = Focus.UI.measurementLimits("Height", d.heightUnit);
+    const wLimB = Focus.UI.measurementLimits("Weight", d.weightUnit);
+    const nLim = Focus.UI.measurementLimits("Neck", d.neckUnit);
+    const waLim = Focus.UI.measurementLimits("Waist", d.waistUnit);
+    const hiLim = Focus.UI.measurementLimits("Hips", d.hipsUnit);
     const lenOpts = (sel) => `<option value="cm" ${sel !== "in" ? "selected" : ""}>cm</option><option value="in" ${sel === "in" ? "selected" : ""}>in</option>`;
     return `
       <div class="card data-card">
@@ -322,42 +327,47 @@
           <div class="field">
             <label for="bmiHeight">${esc(tr("views2.tools.field.height"))}</label>
             <div class="input-with-unit">
-              <input class="input" id="bmiHeight" type="number" step="any" min="0" placeholder="175" value="${d.height}">
+              <input class="input" id="bmiHeight" type="number" step="any" min="${hLim.min}" max="${hLim.max}" placeholder="175" value="${d.height}">
               <select class="select" id="bmiHeightUnit" aria-label="${esc(tr("views2.tools.unit.height"))}">
                 ${lenOpts(d.heightUnit)}
               </select>
             </div>
+            <div class="form-error" id="bmiHeightErr" hidden></div>
           </div>
           <div class="field">
             <label for="bmiWeight">${esc(tr("views2.tools.field.weight"))}</label>
             <div class="input-with-unit">
-              <input class="input" id="bmiWeight" type="number" step="any" min="0" placeholder="70" value="${d.weight}">
+              <input class="input" id="bmiWeight" type="number" step="any" min="${wLimB.min}" max="${wLimB.max}" placeholder="70" value="${d.weight}">
               <select class="select" id="bmiWeightUnit" aria-label="${esc(tr("views2.tools.unit.weight"))}">
                 <option value="kg">kg</option>
                 <option value="lb" ${d.weightUnit === "lb" ? "selected" : ""}>lb</option>
               </select>
             </div>
+            <div class="form-error" id="bmiWeightErr" hidden></div>
           </div>
           <div class="field">
             <label for="bmiNeck">${esc(tr("views2.tools.field.neck"))}</label>
             <div class="input-with-unit">
-              <input class="input" id="bmiNeck" type="number" step="any" min="0" placeholder="38" value="${d.neck}">
+              <input class="input" id="bmiNeck" type="number" step="any" min="${nLim.min}" max="${nLim.max}" placeholder="38" value="${d.neck}">
               <select class="select" id="bmiNeckUnit" aria-label="${esc(tr("views2.tools.unit.neck"))}">${lenOpts(d.neckUnit)}</select>
             </div>
+            <div class="form-error" id="bmiNeckErr" hidden></div>
           </div>
           <div class="field">
             <label for="bmiWaist">${esc(tr("views2.tools.field.waist"))}</label>
             <div class="input-with-unit">
-              <input class="input" id="bmiWaist" type="number" step="any" min="0" placeholder="81" value="${d.waist}">
+              <input class="input" id="bmiWaist" type="number" step="any" min="${waLim.min}" max="${waLim.max}" placeholder="81" value="${d.waist}">
               <select class="select" id="bmiWaistUnit" aria-label="${esc(tr("views2.tools.unit.waist"))}">${lenOpts(d.waistUnit)}</select>
             </div>
+            <div class="form-error" id="bmiWaistErr" hidden></div>
           </div>
           <div class="field" id="bmiHipsField" ${sex === "female" ? "" : 'style="display:none"'}>
             <label for="bmiHips">${esc(tr("views2.tools.field.hips"))} <span class="req-tag">${esc(tr("views2.tools.bmi.womenOnly"))}</span></label>
             <div class="input-with-unit">
-              <input class="input" id="bmiHips" type="number" step="any" min="0" placeholder="96" value="${d.hips}">
+              <input class="input" id="bmiHips" type="number" step="any" min="${hiLim.min}" max="${hiLim.max}" placeholder="96" value="${d.hips}">
               <select class="select" id="bmiHipsUnit" aria-label="${esc(tr("views2.tools.unit.hips"))}">${lenOpts(d.hipsUnit)}</select>
             </div>
+            <div class="form-error" id="bmiHipsErr" hidden></div>
           </div>
         </div>
         <div class="bmi-result" aria-live="polite">
@@ -392,7 +402,7 @@
     });
     // Changing a unit keeps the same physical measurement (175 cm -> 68.9 in,
     // 70 kg -> 154.3 lb), then recomputes BMI/body fat with the new values.
-    const bindUnit = (inputId, unitId, convert) => {
+    const bindUnit = (inputId, unitId, convert, measType) => {
       const input = document.getElementById(inputId);
       const unit = document.getElementById(unitId);
       if (!input || !unit) return;
@@ -406,16 +416,17 @@
           if (next != null) input.value = String(Math.round(next * 10) / 10);
         }
         unit.dataset.prev = to;
+        Focus.UI.syncMeasurementLimit(input, measType, to);
         updateBMI();
       });
     };
     const convertLen = (v, from, to) => from === to ? v : (to === "in" ? v / 2.54 : v * 2.54);
     const convertMass = (v, from, to) => from === to ? v : (to === "lb" ? v / KG_PER_LB : v * KG_PER_LB);
-    bindUnit("bmiHeight", "bmiHeightUnit", convertLen);
-    bindUnit("bmiNeck", "bmiNeckUnit", convertLen);
-    bindUnit("bmiWaist", "bmiWaistUnit", convertLen);
-    bindUnit("bmiHips", "bmiHipsUnit", convertLen);
-    bindUnit("bmiWeight", "bmiWeightUnit", convertMass);
+    bindUnit("bmiHeight", "bmiHeightUnit", convertLen, "Height");
+    bindUnit("bmiNeck", "bmiNeckUnit", convertLen, "Neck");
+    bindUnit("bmiWaist", "bmiWaistUnit", convertLen, "Waist");
+    bindUnit("bmiHips", "bmiHipsUnit", convertLen, "Hips");
+    bindUnit("bmiWeight", "bmiWeightUnit", convertMass, "Weight");
     // Body-profile toggle: persists to settings (shared with Progress view),
     // reveals the hips field for women and recomputes. Keep the typed values:
     // a sex change must not wipe the user's own BMI inputs.
@@ -462,11 +473,33 @@
     const huEl = document.getElementById("bmiHeightUnit");
     const wuEl = document.getElementById("bmiWeightUnit");
     if (!v || !cat || !desc || !hEl || !wEl || !huEl || !wuEl) return;
-    const h = parseFloat(hEl.value);
-    const w = parseFloat(wEl.value);
-    const meters = huEl.value === "in" ? h * 2.54 / 100 : h / 100;
-    const kg = wuEl.value === "lb" ? w * KG_PER_LB : w;
-    if (!isFinite(h) || !isFinite(w) || h <= 0 || w <= 0 || !(meters > 0)) {
+    const setErr = (errId, inputId, msg) => {
+      const e = document.getElementById(errId);
+      const inp = document.getElementById(inputId);
+      if (e) { if (msg) { e.textContent = msg; e.hidden = false; } else { e.textContent = ""; e.hidden = true; } }
+      if (inp) { inp.classList.toggle("is-invalid", !!msg); if (msg) inp.setAttribute("aria-invalid", "true"); else inp.removeAttribute("aria-invalid"); }
+    };
+    const checkField = (inputId, unitId, measType, errId) => {
+      const el = document.getElementById(inputId);
+      const un = document.getElementById(unitId);
+      if (!el || !un) return { num: NaN, valid: true, unit: "" };
+      const raw = el.value.trim();
+      const unit = un.value;
+      if (raw === "") { setErr(errId, inputId, ""); return { num: NaN, valid: true, unit }; }
+      const msg = Focus.UI.measurementRangeError(measType, raw, unit);
+      setErr(errId, inputId, msg);
+      return { num: parseFloat(raw), valid: !msg, unit };
+    };
+    const hF = checkField("bmiHeight", "bmiHeightUnit", "Height", "bmiHeightErr");
+    const wF = checkField("bmiWeight", "bmiWeightUnit", "Weight", "bmiWeightErr");
+    checkField("bmiNeck", "bmiNeckUnit", "Neck", "bmiNeckErr");
+    checkField("bmiWaist", "bmiWaistUnit", "Waist", "bmiWaistErr");
+    checkField("bmiHips", "bmiHipsUnit", "Hips", "bmiHipsErr");
+    const h = hF.num;
+    const w = wF.num;
+    const meters = hF.unit === "in" ? h * 2.54 / 100 : h / 100;
+    const kg = wF.unit === "lb" ? w * KG_PER_LB : w;
+    if (!hF.valid || !wF.valid || !isFinite(h) || !isFinite(w) || h <= 0 || w <= 0 || !(meters > 0)) {
       v.textContent = "—";
       cat.textContent = tr("views2.tools.bmi.prompt");
       desc.textContent = tr("views2.tools.bmi.promptDesc");
@@ -495,17 +528,20 @@
     const bfNote = document.getElementById("bfNote");
     if (!bfEl || !hint || !bfVal || !bfCat || !bfNote) return;
     const sex = (Store().settings.sex || "male");
-    const readCm = (id, uid) => {
+    const readCm = (id, uid, measType) => {
       const el = document.getElementById(id);
-      if (!el) return null;
-      const val = parseFloat(el.value);
+      const un = document.getElementById(uid);
+      if (!el || !un) return null;
+      const raw = el.value.trim();
+      if (raw === "" || Focus.UI.measurementRangeError(measType, raw, un.value)) return null;
+      const val = parseFloat(raw);
       if (!isFinite(val) || val <= 0) return null;
-      return document.getElementById(uid).value === "in" ? val * 2.54 : val;
+      return un.value === "in" ? val * 2.54 : val;
     };
-    const hCm = readCm("bmiHeight", "bmiHeightUnit");
-    const neckCm = readCm("bmiNeck", "bmiNeckUnit");
-    const waistCm = readCm("bmiWaist", "bmiWaistUnit");
-    const hipsCm = readCm("bmiHips", "bmiHipsUnit");
+    const hCm = readCm("bmiHeight", "bmiHeightUnit", "Height");
+    const neckCm = readCm("bmiNeck", "bmiNeckUnit", "Neck");
+    const waistCm = readCm("bmiWaist", "bmiWaistUnit", "Waist");
+    const hipsCm = readCm("bmiHips", "bmiHipsUnit", "Hips");
     const missing = St().navyNeeds(sex).filter((t) =>
       t === "Neck" ? neckCm == null : t === "Waist" ? waistCm == null : hipsCm == null);
     if (ctx && ctx.bmi != null && missing.length === 0) {
@@ -534,6 +570,14 @@
 
   /* ---------------- converter panel (unchanged math) ---------------- */
 
+  /* Sanity limits per source unit (generous upper margins). */
+  const CONV_LIMITS = {
+    kg: { min: 0, max: 1000 },
+    lb: { min: 0, max: 2205 },
+    g: { min: 0, max: 1000000 },
+    oz: { min: 0, max: 35274 }
+  };
+
   function convDefaults() {
     const d = { value: "80", unit: "kg" };
     if (drafts.conv) Object.assign(d, drafts.conv);
@@ -542,6 +586,7 @@
 
   function convPanelHTML() {
     const d = convDefaults();
+    const lim = CONV_LIMITS[d.unit] || CONV_LIMITS.kg;
     return `
       <div class="card data-card">
         <h2>${esc(tr("views2.tools.conv.title"))}</h2>
@@ -549,7 +594,7 @@
         <div class="field">
           <label for="convValue">${esc(tr("views2.tools.conv.value"))}</label>
           <div class="input-with-unit" data-tour-target="tools-conv">
-            <input class="input" id="convValue" type="number" step="any" min="0" placeholder="80" value="${esc(d.value)}">
+            <input class="input" id="convValue" type="number" step="any" min="${lim.min}" max="${lim.max}" placeholder="80" value="${esc(d.value)}">
             <select class="select" id="convUnit" aria-label="${esc(tr("views2.tools.conv.sourceUnit"))}">
               <option value="kg" ${d.unit === "kg" ? "selected" : ""}>kg</option>
               <option value="lb" ${d.unit === "lb" ? "selected" : ""}>lb</option>
@@ -569,17 +614,38 @@
       n.addEventListener("input", updateConverter);
       n.addEventListener("change", updateConverter);
     });
+    const syncConvLimits = () => {
+      const inp = document.getElementById("convValue");
+      const un = document.getElementById("convUnit");
+      if (!inp || !un) return;
+      const lim = CONV_LIMITS[un.value] || CONV_LIMITS.kg;
+      inp.min = String(lim.min);
+      inp.max = String(lim.max);
+    };
+    const un = document.getElementById("convUnit");
+    if (un) un.addEventListener("change", syncConvLimits);
+    syncConvLimits();
   }
 
   function updateConverter() {
     const out = document.getElementById("convResults");
     if (!out) return;
-    const val = parseFloat(document.getElementById("convValue").value);
+    const inp = document.getElementById("convValue");
+    const raw = inp.value.trim();
     const unit = document.getElementById("convUnit").value;
-    if (!isFinite(val) || val < 0) {
+    const lim = CONV_LIMITS[unit] || CONV_LIMITS.kg;
+    if (raw === "") {
+      inp.classList.remove("is-invalid"); inp.removeAttribute("aria-invalid");
       out.innerHTML = `<div class="chart-empty">${esc(tr("views2.tools.conv.empty"))}</div>`;
       return;
     }
+    const val = Number(raw);
+    if (!isFinite(val) || val < lim.min || val > lim.max) {
+      inp.classList.add("is-invalid"); inp.setAttribute("aria-invalid", "true");
+      out.innerHTML = `<div class="chart-empty">${esc(tr("views2.tools.conv.range", { min: fmtNumber(lim.min), max: fmtNumber(lim.max), unit }))}</div>`;
+      return;
+    }
+    inp.classList.remove("is-invalid"); inp.removeAttribute("aria-invalid");
     const kg = unit === "kg" ? val : unit === "lb" ? val * KG_PER_LB : unit === "g" ? val / 1000 : val * G_PER_OZ / 1000;
     const rows = [
       ["views2.tools.conv.kilograms", kg, "kg"],
@@ -700,6 +766,8 @@
 
   function tdeePanelHTML() {
     const d = tdeeDraft();
+    const wLim = d.weightUnit === "lb" ? { min: 44.1, max: 1102.3 } : { min: 20, max: 500 };
+    const hLim = d.heightUnit === "in" ? { min: 39.4, max: 98.4 } : { min: 100, max: 250 };
     const acts = TDEE().ACTIVITY_LEVELS;
     const act = acts.find((a) => a.id === d.activity);
     const weightSrc = d.weightDate ? tr("views2.tools.tdee.fromWeight", { date: St().prettyDate(d.weightDate) }) : "";
@@ -715,7 +783,7 @@
           <div class="field">
             <label for="tdeeWeight">${esc(tr("views2.tools.field.weight"))}</label>
             <div class="input-with-unit">
-              <input class="input" id="tdeeWeight" type="number" step="any" min="0" placeholder="${esc(tr("views2.tools.tdee.placeholderWeight"))}" value="${esc(d.weight)}">
+              <input class="input" id="tdeeWeight" type="number" step="any" min="${wLim.min}" max="${wLim.max}" placeholder="${esc(tr("views2.tools.tdee.placeholderWeight"))}" value="${esc(d.weight)}">
               <select class="select" id="tdeeWeightUnit" aria-label="${esc(tr("views2.tools.unit.weight"))}">
                 <option value="kg" ${d.weightUnit !== "lb" ? "selected" : ""}>kg</option>
                 <option value="lb" ${d.weightUnit === "lb" ? "selected" : ""}>lb</option>
@@ -727,7 +795,7 @@
           <div class="field">
             <label for="tdeeHeight">${esc(tr("views2.tools.field.height"))}</label>
             <div class="input-with-unit">
-              <input class="input" id="tdeeHeight" type="number" step="any" min="0" placeholder="${esc(tr("views2.tools.tdee.placeholderHeight"))}" value="${esc(d.height)}">
+              <input class="input" id="tdeeHeight" type="number" step="any" min="${hLim.min}" max="${hLim.max}" placeholder="${esc(tr("views2.tools.tdee.placeholderHeight"))}" value="${esc(d.height)}">
               <select class="select" id="tdeeHeightUnit" aria-label="${esc(tr("views2.tools.unit.height"))}">
                 <option value="cm" ${d.heightUnit !== "in" ? "selected" : ""}>cm</option>
                 <option value="in" ${d.heightUnit === "in" ? "selected" : ""}>in</option>
@@ -791,15 +859,31 @@
     });
     // Switching a unit converts the typed value so the measurement stays
     // physically the same (70 kg -> 154.3 lb), never reinterpreted.
+    const syncTdeeLimits = () => {
+      const wI = document.getElementById("tdeeWeight");
+      const wU = document.getElementById("tdeeWeightUnit");
+      const hI = document.getElementById("tdeeHeight");
+      const hU = document.getElementById("tdeeHeightUnit");
+      if (wI && wU) {
+        const wl = wU.value === "lb" ? { min: 44.1, max: 1102.3 } : { min: 20, max: 500 };
+        wI.min = String(wl.min); wI.max = String(wl.max);
+      }
+      if (hI && hU) {
+        const hl = hU.value === "in" ? { min: 39.4, max: 98.4 } : { min: 100, max: 250 };
+        hI.min = String(hl.min); hI.max = String(hl.max);
+      }
+    };
     const convUnit = (inputId, unitId, toOther) => {
       const u = document.getElementById(unitId);
       if (u) u.addEventListener("change", () => {
         const inp = document.getElementById(inputId);
         const v = parseFloat(inp.value);
         if (isFinite(v) && v > 0) inp.value = Math.round(toOther(v) * 10) / 10;
+        syncTdeeLimits();
         updateTdee();
       });
     };
+    syncTdeeLimits();
     convUnit("tdeeWeight", "tdeeWeightUnit", (v) => document.getElementById("tdeeWeightUnit").value === "lb" ? v / KG_PER_LB : v * KG_PER_LB);
     convUnit("tdeeHeight", "tdeeHeightUnit", (v) => document.getElementById("tdeeHeightUnit").value === "in" ? v / 2.54 : v * 2.54);
     document.querySelectorAll("[data-tdee-sex]").forEach((b) => {

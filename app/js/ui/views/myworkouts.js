@@ -612,11 +612,11 @@
       "<label class=\"mw-radio\"><input type=\"radio\" name=\"" + radioName + "\" data-f=\"mode\" value=\"duration\"" + (mode === "duration" ? " checked" : "") + "><span>" + esc(T("myworkouts.common.duration")) + "</span></label>" +
       "</div></div>" +
       "<label class=\"mw-entry-field mw-gr-measure\" data-gr-measure" + (mode ? "" : " hidden") + "><span class=\"mw-gr-label\" data-gr-measure-label>" + esc(measureLabel) + "</span>" +
-      "<input class=\"input input-sm\" data-f=\"measure\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"" + esc(measurePlaceholder) + "\" value=\"" + (measure == null ? "" : measure) + "\"></label>" +
+      "<input class=\"input input-sm\" data-f=\"measure\" type=\"number\" min=\"1\" max=\"" + (mode === "duration" ? "43200" : "1000") + "\" step=\"1\" placeholder=\"" + esc(measurePlaceholder) + "\" value=\"" + (measure == null ? "" : measure) + "\"></label>" +
       "<div class=\"mw-entry-field mw-gr-weight\">" +
       "<label class=\"mw-check mw-gr-weight-check\"><span>" + esc(T("myworkouts.common.weight")) + "</span><input type=\"checkbox\" data-f=\"weightOn\"" + (hasWeight ? " checked" : "") + "></label>" +
       "<div class=\"input-with-unit mw-gr-weight-box\" data-gr-weight-box" + (hasWeight ? "" : " hidden") + ">" +
-      "<input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0.1\" step=\"any\" placeholder=\"" + esc(T("myworkouts.placeholder.weight")) + "\" value=\"" + (e.weight == null ? "" : e.weight) + "\">" +
+      "<input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0.1\" max=\"2205\" data-max-digits=\"4\" step=\"any\" placeholder=\"" + esc(T("myworkouts.placeholder.weight")) + "\" value=\"" + (e.weight == null ? "" : e.weight) + "\">" +
       "<select class=\"select input-sm\" data-f=\"weightUnit\" aria-label=\"" + esc(T("myworkouts.common.weightUnit")) + "\">" + weightUnitOpts(weightUnitDefault(e)) + "</select>" +
       "</div></div>" +
       "</div>" +
@@ -877,9 +877,9 @@
       "<div class=\"mw-entry-grid\">" +
       "<label>" + esc(T("myworkouts.common.sets")) + "<input class=\"input input-sm\" data-f=\"sets\" type=\"number\" min=\"1\" max=\"100\" step=\"1\" placeholder=\"-\" value=\"" + (e.sets == null ? "" : e.sets) + "\"></label>" +
       "<label>" + esc(T("myworkouts.common.mode")) + "<select class=\"select input-sm\" data-f=\"mode\"><option value=\"\">" + esc(T("myworkouts.common.notSet")) + "</option><option value=\"reps\"" + (mode === "reps" ? " selected" : "") + ">" + esc(T("myworkouts.common.reps")) + "</option><option value=\"duration\"" + (mode === "duration" ? " selected" : "") + ">" + esc(T("myworkouts.common.duration")) + "</option></select></label>" +
-      "<label data-for=\"reps\"" + (mode === "reps" ? "" : " hidden") + ">" + esc(T("myworkouts.common.reps")) + "<input class=\"input input-sm\" data-f=\"reps\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"" + esc(T("myworkouts.placeholder.reps")) + "\" value=\"" + (e.reps == null ? "" : e.reps) + "\"></label>" +
-      "<label data-for=\"duration\"" + (mode === "duration" ? "" : " hidden") + ">" + esc(T("myworkouts.common.seconds")) + "<input class=\"input input-sm\" data-f=\"durationSec\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"" + esc(T("myworkouts.placeholder.seconds")) + "\" value=\"" + (e.durationSec == null ? "" : e.durationSec) + "\"></label>" +
-      "<label>" + esc(T("myworkouts.common.weight")) + "<div class=\"input-with-unit\"><input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0\" step=\"any\" placeholder=\"-\" value=\"" + (e.weight == null ? "" : e.weight) + "\"><select class=\"select input-sm\" data-f=\"weightUnit\" aria-label=\"" + esc(T("myworkouts.common.weightUnit")) + "\">" + weightUnitOpts(weightUnitDefault(e)) + "</select></div></label>" +
+      "<label data-for=\"reps\"" + (mode === "reps" ? "" : " hidden") + ">" + esc(T("myworkouts.common.reps")) + "<input class=\"input input-sm\" data-f=\"reps\" type=\"number\" min=\"1\" max=\"1000\" step=\"1\" placeholder=\"" + esc(T("myworkouts.placeholder.reps")) + "\" value=\"" + (e.reps == null ? "" : e.reps) + "\"></label>" +
+      "<label data-for=\"duration\"" + (mode === "duration" ? "" : " hidden") + ">" + esc(T("myworkouts.common.seconds")) + "<input class=\"input input-sm\" data-f=\"durationSec\" type=\"number\" min=\"1\" max=\"43200\" step=\"1\" placeholder=\"" + esc(T("myworkouts.placeholder.seconds")) + "\" value=\"" + (e.durationSec == null ? "" : e.durationSec) + "\"></label>" +
+      "<label>" + esc(T("myworkouts.common.weight")) + "<div class=\"input-with-unit\"><input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0.1\" max=\"2205\" data-max-digits=\"4\" step=\"any\" placeholder=\"-\" value=\"" + (e.weight == null ? "" : e.weight) + "\"><select class=\"select input-sm\" data-f=\"weightUnit\" aria-label=\"" + esc(T("myworkouts.common.weightUnit")) + "\">" + weightUnitOpts(weightUnitDefault(e)) + "</select></div></label>" +
       "</div>" +
       "<div class=\"mw-entry-foot\">" +
       "<button type=\"button\" class=\"mini-btn\" data-action=\"" + moveAction + "\" data-ref=\"" + esc(e.refId || "") + "\" data-dir=\"-1\" title=\"" + esc(T("myworkouts.common.moveUp")) + "\" aria-label=\"" + esc(T("myworkouts.common.moveUp")) + "\">↑</button>" +
@@ -1677,7 +1677,10 @@
     var label = row.querySelector("[data-gr-measure-label]");
     if (label) label.textContent = valid === "duration" ? T("myworkouts.common.seconds") : T("myworkouts.common.reps");
     var input = row.querySelector('[data-f="measure"]');
-    if (input) input.placeholder = valid === "duration" ? T("myworkouts.placeholder.seconds") : T("myworkouts.placeholder.reps");
+    if (input) {
+      input.max = valid === "duration" ? "43200" : "1000";
+      input.placeholder = valid === "duration" ? T("myworkouts.placeholder.seconds") : T("myworkouts.placeholder.reps");
+    }
   }
 
   /** Sync a group-editor row's Weight checkbox and its weight + unit field. */
@@ -1711,11 +1714,11 @@
       "<label class=\"mw-radio\"><input type=\"radio\" name=\"" + radioName + "\" data-f=\"mode\" value=\"duration\"" + (mode === "duration" ? " checked" : "") + "><span>" + esc(T("myworkouts.common.duration")) + "</span></label>" +
       "</div></div>" +
       "<label class=\"mw-entry-field mw-gr-measure\" data-gr-measure" + (mode ? "" : " hidden") + "><span class=\"mw-gr-label\" data-gr-measure-label>" + esc(measureLabel) + "</span>" +
-      "<input class=\"input input-sm\" data-f=\"measure\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"" + esc(measurePlaceholder) + "\" value=\"" + (measure == null ? "" : measure) + "\"></label>" +
+      "<input class=\"input input-sm\" data-f=\"measure\" type=\"number\" min=\"1\" max=\"" + (mode === "duration" ? "43200" : "1000") + "\" step=\"1\" placeholder=\"" + esc(measurePlaceholder) + "\" value=\"" + (measure == null ? "" : measure) + "\"></label>" +
       "<div class=\"mw-entry-field mw-gr-weight\">" +
       "<label class=\"mw-check mw-gr-weight-check\"><span>" + esc(T("myworkouts.common.weight")) + "</span><input type=\"checkbox\" data-f=\"weightOn\"" + (hasWeight ? " checked" : "") + "></label>" +
       "<div class=\"input-with-unit mw-gr-weight-box\" data-gr-weight-box" + (hasWeight ? "" : " hidden") + ">" +
-      "<input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0.1\" step=\"any\" placeholder=\"" + esc(T("myworkouts.placeholder.weight")) + "\" value=\"" + (it.weight == null ? "" : it.weight) + "\">" +
+      "<input class=\"input input-sm\" data-f=\"weight\" type=\"number\" min=\"0.1\" max=\"2205\" data-max-digits=\"4\" step=\"any\" placeholder=\"" + esc(T("myworkouts.placeholder.weight")) + "\" value=\"" + (it.weight == null ? "" : it.weight) + "\">" +
       "<select class=\"select input-sm\" data-f=\"weightUnit\" aria-label=\"" + esc(T("myworkouts.common.weightUnit")) + "\">" + weightUnitOpts(weightUnitDefault(it)) + "</select>" +
       "</div></div>" +
       "</div>" +

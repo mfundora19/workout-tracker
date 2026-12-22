@@ -26,7 +26,7 @@
   .nav { min-width: 0; flex: 1 1 0; flex-direction: row; overflow-x: auto; gap: 2px; }
   .nav-item { width: auto; flex: 0 0 auto; padding: 9px 12px; }
   .topbar { flex-wrap: wrap; }
-  .quick-add .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quick-add .form-grid, .quick-add .qa-workout-grid { grid-template-columns: minmax(0, 1fr); }
   .qa-meas-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #quickMeasForm > .field { max-width: none; }
   .form-grid { grid-template-columns: minmax(0, 1fr); }

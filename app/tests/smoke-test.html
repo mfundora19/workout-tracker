@@ -15,18 +15,18 @@
 <script src="../js/i18n/es/terms.js?v=1"></script>
 <script src="../js/i18n/en/core.js?v=1"></script>
 <script src="../js/i18n/es/core.js?v=1"></script>
-  <script src="../js/i18n/en/shell.js?v=5"></script>
-  <script src="../js/i18n/es/shell.js?v=5"></script>
-  <script src="../js/i18n/en/profiles.js?v=4"></script>
-  <script src="../js/i18n/es/profiles.js?v=4"></script>
-<script src="../js/i18n/en/views1.js?v=6"></script>
-<script src="../js/i18n/es/views1.js?v=6"></script>
-    <script src="../js/i18n/en/views2.js?v=6"></script>
-<script src="../js/i18n/es/views2.js?v=6"></script>
-<script src="../js/i18n/en/myworkouts.js?v=3"></script>
-<script src="../js/i18n/es/myworkouts.js?v=3"></script>
-<script src="../js/i18n/en/domain1.js?v=2"></script>
-<script src="../js/i18n/es/domain1.js?v=2"></script>
+  <script src="../js/i18n/en/shell.js?v=8"></script>
+  <script src="../js/i18n/es/shell.js?v=8"></script>
+  <script src="../js/i18n/en/profiles.js?v=6"></script>
+  <script src="../js/i18n/es/profiles.js?v=6"></script>
+<script src="../js/i18n/en/views1.js?v=7"></script>
+<script src="../js/i18n/es/views1.js?v=7"></script>
+    <script src="../js/i18n/en/views2.js?v=9"></script>
+<script src="../js/i18n/es/views2.js?v=9"></script>
+  <script src="../js/i18n/en/myworkouts.js?v=4"></script>
+  <script src="../js/i18n/es/myworkouts.js?v=4"></script>
+  <script src="../js/i18n/en/domain1.js?v=3"></script>
+<script src="../js/i18n/es/domain1.js?v=3"></script>
 <script src="../js/i18n/en/domain2.js?v=2"></script>
 <script src="../js/i18n/es/domain2.js?v=2"></script>
 <script src="../js/i18n/en/excel.js?v=2"></script>
@@ -40,9 +40,9 @@
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=6"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=2"></script>
-  <script src="../js/myWorkouts/validation.js?v=6"></script>
+  <script src="../js/myWorkouts/validation.js?v=7"></script>
   <script src="../js/myWorkouts/models.js?v=6"></script>
-  <script src="../js/store.js?v=44"></script>
+  <script src="../js/store.js?v=45"></script>
   <script src="../js/avatars.js?v=1"></script>
   <script src="../js/profiles.js?v=3"></script>
   <script src="../js/myWorkouts/service.js?v=7"></script>
@@ -62,18 +62,18 @@
 <script src="../js/pdf/pdf-document.js?v=5"></script>
 <script src="../js/pdf.js?v=6"></script>
 <script src="../js/ui/core.js?v=11"></script>
-<script src="../js/ui/shared/components.js?v=2"></script>
+<script src="../js/ui/shared/components.js?v=4"></script>
 <script src="../js/ui/shared/dialogs.js?v=3"></script>
-<script src="../js/ui/shared/forms.js?v=10"></script>
-<script src="../js/ui/views/dashboard.js?v=16"></script>
+<script src="../js/ui/shared/forms.js?v=11"></script>
+<script src="../js/ui/views/dashboard.js?v=19"></script>
 <script src="../js/ui/views/calendar.js?v=22"></script>
-<script src="../js/ui/views/tools.js?v=7"></script>
+<script src="../js/ui/views/tools.js?v=8"></script>
   <script src="../js/ui/views/settings.js?v=12"></script>
-  <script src="../js/ui/views/profiles.js?v=5"></script>
+  <script src="../js/ui/views/profiles.js?v=8"></script>
 <script src="../js/ui/views/progress.js?v=8"></script>
   <script src="../js/ui/views/data.js?v=17"></script>
   <script src="../js/ui/views/analytics.js?v=8"></script>
-  <script src="../js/ui/views/myworkouts.js?v=55"></script>
+  <script src="../js/ui/views/myworkouts.js?v=56"></script>
 <script src="../js/ui.js?v=45"></script>
 <script src="../js/pwa.js?v=5"></script>
 <script>
@@ -1290,7 +1290,7 @@ async function initStore() {
     ok("group row mode uses two mutually exclusive radios and one shared field",
       mwGrFirstRadios.length === 2 && mwGrFirstRadios[0].value === "reps" && mwGrFirstRadios[1].value === "duration" &&
       mwGrFirstRadios[0].checked && !mwGrFirstRadios[1].checked &&
-      !!mwGrMeasure && !mwGrMeasureField.hidden && mwGrMeasure.value === "8" && mwGrMeasure.placeholder === "e.g. 8" &&
+      !!mwGrMeasure && !mwGrMeasureField.hidden && mwGrMeasure.value === "8" && mwGrMeasure.placeholder === "8" &&
       mwGrMeasureLabel.textContent === "Reps",
       mwGrFirstRadios.map((r) => r.value + "=" + r.checked).join(" ") + " measure=" + (mwGrMeasure ? mwGrMeasure.value : "missing"));
     ok("group weight checkbox shows weight field and unit when checked",
@@ -1312,14 +1312,14 @@ async function initStore() {
     const mwGrSecondMeasureIn = mwGrSecondRow.querySelector('[data-f="measure"]');
     ok("existing duration row checks Duration and leaves weight unchecked",
       mwGrSecondRadios[0].value === "reps" && !mwGrSecondRadios[0].checked && mwGrSecondRadios[1].checked &&
-      !mwGrSecondMeasure.hidden && mwGrSecondMeasureIn.value === "45" && mwGrSecondMeasureIn.placeholder === "e.g. 60" &&
+      !mwGrSecondMeasure.hidden && mwGrSecondMeasureIn.value === "45" && mwGrSecondMeasureIn.placeholder === "60" &&
       mwGrSecondRow.querySelector("[data-gr-measure-label]").textContent === "Seconds" &&
       !mwGrSecondRow.querySelector('[data-f="weightOn"]').checked && mwGrSecondRow.querySelector("[data-gr-weight-box]").hidden);
     const mwGrColsBefore = getComputedStyle(mwGrGrid).gridTemplateColumns;
     mwGrFirstRadios[1].click();
     ok("choosing Duration switches the shared field to Seconds",
       !mwGrFirstRadios[0].checked && mwGrFirstRadios[1].checked && !mwGrMeasureField.hidden &&
-      mwGrMeasureLabel.textContent === "Seconds" && mwGrMeasure.placeholder === "e.g. 60" && mwGrMeasure.value === "8",
+      mwGrMeasureLabel.textContent === "Seconds" && mwGrMeasure.placeholder === "60" && mwGrMeasure.value === "8",
       "checked=" + mwGrFirstRadios.map((r) => r.checked).join(",") + " hidden=" + mwGrMeasureField.hidden + " label=" + mwGrMeasureLabel.textContent + " ph=" + mwGrMeasure.placeholder + " val=" + mwGrMeasure.value + " mode=" + mwGrFirstRow.dataset.grMode);
     mwGrFirstRadios[1].click();
     ok("clicking the active radio clears mode and hides the shared field without moving columns",
@@ -1328,7 +1328,7 @@ async function initStore() {
     mwGrFirstRadios[0].click();
     ok("choosing Reps again shows the shared field with reps placeholder",
       mwGrFirstRadios[0].checked && !mwGrFirstRadios[1].checked && !mwGrMeasureField.hidden &&
-      mwGrMeasureLabel.textContent === "Reps" && mwGrMeasure.placeholder === "e.g. 8");
+      mwGrMeasureLabel.textContent === "Reps" && mwGrMeasure.placeholder === "8");
     mwGrWeightCheck.click();
     ok("unchecking Weight hides the weight and unit field without moving columns",
       !mwGrWeightCheck.checked && mwGrWeightBox.hidden && getComputedStyle(mwGrGrid).gridTemplateColumns === mwGrColsBefore);
@@ -1699,7 +1699,7 @@ async function initStore() {
       const wtoggle = r.querySelector('[data-f="weightOn"]');
       const mInput = r.querySelector('[data-f="measure"]');
       r.querySelector('input[data-f="mode"][value="duration"]').click();
-      const dur = !measure.hidden && label.textContent === "Seconds" && mInput.placeholder === "e.g. 60";
+      const dur = !measure.hidden && label.textContent === "Seconds" && mInput.placeholder === "60";
       r.querySelector('input[data-f="mode"][value="duration"]').click();
       const cleared = measure.hidden && r.dataset.grMode === "";
       wtoggle.click();
@@ -4048,7 +4048,7 @@ async function initStore() {
       ok("stepper down decrements by 1", stIn.value === "70", "got " + stIn.value);
       stIn.value = "0";
       stWrap.querySelector(".stepper-btn.down").click();
-      ok("stepper clamps at min=0", stIn.value === "0", "got " + stIn.value);
+      ok("stepper clamps at the field min", stIn.value === String(Number(stIn.min)), "got " + stIn.value + " min=" + stIn.min);
       let stepperEvs = 0;
       stIn.addEventListener("input", () => stepperEvs++);
       stIn.value = "70";
@@ -4467,7 +4467,7 @@ async function initStore() {
     ok("quick add rest form has date + notes, no duration/calories", !!document.getElementById("qaRestDate") && !!document.getElementById("qaRestNotes") && !document.querySelector("#quickRestForm #qaDuration") && !document.querySelector("#quickRestForm #qaCalories"));
     Focus.UI.state.qaMode = "workout";
     Focus.UI.renderDashboard();
-    ok("quick add notes toggle sits next to the calories box, not the label", (() => { const b = document.querySelector('#quickAddForm [data-action="toggle-qa-notes"]'); const box = document.getElementById("qaCalories"); const lab = document.querySelector('#quickAddForm label[for="qaCalories"]'); const dur = document.getElementById("qaDuration"); return !!b && !!box && b.textContent.includes("Notes") && b.textContent.includes("📝") && b.parentElement !== lab && !lab.contains(b) && box.placeholder === "e.g. 420" && dur.placeholder === "e.g. 45"; })());
+    ok("quick add notes toggle sits next to the calories box, not the label", (() => { const b = document.querySelector('#quickAddForm [data-action="toggle-qa-notes"]'); const box = document.getElementById("qaCalories"); const lab = document.querySelector('#quickAddForm label[for="qaCalories"]'); const dur = document.getElementById("qaDuration"); return !!b && !!box && b.textContent.includes("Notes") && b.textContent.includes("📝") && b.parentElement !== lab && !lab.contains(b) && box.placeholder === "420" && dur.placeholder === "45"; })());
     ok("quick add notes stay plain inputs without rich text toolbar", !document.querySelector("#quickAddForm .rt-toolbar") && !document.querySelector("#quickRestForm .rt-toolbar") && !document.querySelector("#quickAddForm .rt-editor") && !document.querySelector("#quickRestForm .rt-editor") && document.getElementById("qaNotes").tagName === "INPUT" && document.getElementById("qaRestNotes").tagName === "INPUT");
     ok("quick add workout notes keep rich markers", (() => { const qaF = document.getElementById("quickAddForm"); qaF.date.value = "2026-08-07"; qaF.type.value = "Strength"; qaF.notes.value = "Felt ==strong== and **good**"; qaF.duration.value = "30"; qaF.calories.value = "200"; const parsed = Focus.UI.readWorkoutForm(qaF); return !!parsed.data && parsed.data.notes === "Felt ==strong== and **good**"; })());
     Focus.UI.openRestForm({ date: "2026-08-12" });
@@ -4920,6 +4920,126 @@ async function initStore() {
       Focus.Store.getMwDefaultPlanId() === null && Focus.Store.settings.myWorkoutsStarterSeeded === true &&
       starterAfterFullWipe.seeded === false && Focus.Store.mwExercises.length === 0 && Focus.Store.mwGroups.length === 0 && Focus.Store.mwPlans.length === 0,
       JSON.stringify({ w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, r: Focus.Store.rests.length, mw: [Focus.Store.mwExercises.length, Focus.Store.mwGroups.length, Focus.Store.mwPlans.length], seed: starterAfterFullWipe }));
+
+    // --- Setup wizard: field-specific errors, digit caps and stacked goal arrows ---
+    {
+      Focus.UI.openProfileSetup("new");
+      const setupRoot = document.getElementById("profileSetup");
+      ok("setup wizard: opens for validation regression checks", !!setupRoot && !!document.getElementById("setupName"));
+      const setupName = document.getElementById("setupName");
+      if (setupName) setupName.value = "Setup Probe";
+      const firstAvatar = setupRoot ? setupRoot.querySelector("[data-pavatar]") : null;
+      if (firstAvatar) firstAvatar.click();
+      const setupPrimary = document.getElementById("setupPrimary");
+      if (setupPrimary) setupPrimary.click();
+      const setupError = () => { const el = setupRoot && setupRoot.querySelector(".profile-setup-error"); return el ? el.textContent : ""; };
+      const typeSetup = (id, value) => { const el = document.getElementById(id); if (!el) return null; el.value = value; el.dispatchEvent(new Event("input", { bubbles: true })); return el.value; };
+      const clickSetupPrimary = () => { const btn = document.getElementById("setupPrimary"); if (btn) btn.click(); };
+      const setSetupSelect = (id, value) => { const el = document.getElementById(id); if (!el) return; el.value = value; el.dispatchEvent(new Event("change", { bubbles: true })); };
+      ok("setup wizard: reaches About you step", !!document.getElementById("setupAge"));
+      const aboutCaps = {
+        age: typeSetup("setupAge", "123"),
+        height: typeSetup("setupHeight", "12345"),
+        heightDecimal: typeSetup("setupHeight", "68.75"),
+        heightDot: typeSetup("setupHeight", "175.5"),
+        weight: typeSetup("setupWeight", "12345"),
+        weightDecimal: typeSetup("setupWeight", "80.555")
+      };
+      ok("setup wizard: About digit caps keep age to 2 digits and height/weight to 3 digits",
+        aboutCaps.age === "12" && aboutCaps.height === "123" && aboutCaps.heightDecimal === "68.7" && aboutCaps.heightDot === "175" && aboutCaps.weight === "123" && aboutCaps.weightDecimal === "80.5",
+        JSON.stringify(aboutCaps));
+      const aboutLimits = (() => {
+        const h = document.getElementById("setupHeight");
+        const w = document.getElementById("setupWeight");
+        return h && w ? { hMin: h.min, hMax: h.max, wMin: w.min, wMax: w.max } : null;
+      })();
+      ok("setup wizard: About height and weight expose realistic cm/kg stepper limits",
+        !!aboutLimits && aboutLimits.hMin === "100" && aboutLimits.hMax === "250" && aboutLimits.wMin === "30" && aboutLimits.wMax === "300",
+        JSON.stringify(aboutLimits));
+      const nonNumeric = {
+        weightMinus: typeSetup("setupWeight", "-80.5"),
+        heightMinus: typeSetup("setupHeight", "-175"),
+        ageMinus: typeSetup("setupAge", "-30"),
+        ageExponent: typeSetup("setupAge", "1e3"),
+        weightIntegerDot: typeSetup("setupAge", "25.9")
+      };
+      ok("setup wizard: About inputs keep only digits and drop minus signs, exponents or integer decimals",
+        nonNumeric.weightMinus === "80.5" && nonNumeric.heightMinus === "175" && nonNumeric.ageMinus === "30" && nonNumeric.ageExponent === "13" && nonNumeric.weightIntegerDot === "25",
+        JSON.stringify(nonNumeric));
+      typeSetup("setupWeight", "");
+      const keyBlocked = (id, key) => { const el = document.getElementById(id); const ev = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }); el.dispatchEvent(ev); return ev.defaultPrevented; };
+      ok("setup wizard: non-numeric keys are blocked while digits and a first decimal point stay allowed",
+        keyBlocked("setupWeight", "-") && keyBlocked("setupWeight", "+") && keyBlocked("setupWeight", "e") && keyBlocked("setupAge", ".") && !keyBlocked("setupWeight", "5") && !keyBlocked("setupWeight", ".") && !keyBlocked("setupAge", "5"),
+        JSON.stringify({ wMinus: keyBlocked("setupWeight", "-"), wPlus: keyBlocked("setupWeight", "+"), wE: keyBlocked("setupWeight", "e"), aDot: keyBlocked("setupAge", "."), w5: keyBlocked("setupWeight", "5"), wDot: keyBlocked("setupWeight", ".") }));
+      typeSetup("setupAge", "5");
+      clickSetupPrimary();
+      ok("setup wizard: About you names Age when it is out of range", setupError() === "Age must be a whole number from 10 to 99.", JSON.stringify(setupError()));
+      typeSetup("setupAge", "30");
+      typeSetup("setupHeight", "1");
+      typeSetup("setupWeight", "");
+      clickSetupPrimary();
+      ok("setup wizard: About you rejects an unrealistic Height below 100 cm", setupError() === "Height must be between 100 and 250 cm.", JSON.stringify(setupError()));
+      typeSetup("setupHeight", "251");
+      clickSetupPrimary();
+      ok("setup wizard: About you rejects an unrealistic Height above 250 cm", setupError() === "Height must be between 100 and 250 cm.", JSON.stringify(setupError()));
+      setSetupSelect("setupHeightUnit", "in");
+      const inHeightLimits = (() => { const h = document.getElementById("setupHeight"); return h ? { min: h.min, max: h.max, error: setupError() } : null; })();
+      ok("setup wizard: Height unit switch updates realistic inch limits and clears the stale error",
+        !!inHeightLimits && inHeightLimits.min === "39" && inHeightLimits.max === "98" && inHeightLimits.error === "",
+        JSON.stringify(inHeightLimits));
+      typeSetup("setupHeight", "70");
+      typeSetup("setupWeight", "5");
+      clickSetupPrimary();
+      ok("setup wizard: About you rejects an unrealistic Weight below 30 kg", setupError() === "Current weight must be between 30 and 300 kg.", JSON.stringify(setupError()));
+      typeSetup("setupWeight", "301");
+      clickSetupPrimary();
+      ok("setup wizard: About you rejects an unrealistic Weight above 300 kg", setupError() === "Current weight must be between 30 and 300 kg.", JSON.stringify(setupError()));
+      setSetupSelect("setupWeightUnit", "lb");
+      const lbWeightLimits = (() => { const w = document.getElementById("setupWeight"); return w ? { min: w.min, max: w.max, error: setupError() } : null; })();
+      ok("setup wizard: Weight unit switch updates realistic pound limits and clears the stale error",
+        !!lbWeightLimits && lbWeightLimits.min === "66" && lbWeightLimits.max === "660" && lbWeightLimits.error === "",
+        JSON.stringify(lbWeightLimits));
+      typeSetup("setupWeight", "50");
+      clickSetupPrimary();
+      ok("setup wizard: About you rejects an unrealistic Weight below 66 lb", setupError() === "Current weight must be between 66 and 660 lb.", JSON.stringify(setupError()));
+      typeSetup("setupWeight", "150");
+      typeSetup("setupHeight", "70");
+      clickSetupPrimary();
+      ok("setup wizard: valid About you values reach Goals", !!document.getElementById("setupCal") && !!document.getElementById("setupDur") && !!document.getElementById("setupWk"));
+      await new Promise((r) => setTimeout(r, 30));
+      const goalsStack = ["setupCal", "setupDur", "setupWk"].map((id) => {
+        const input = document.getElementById(id);
+        const wrap = input && input.closest(".stepper");
+        if (!wrap) return { id, ok: false };
+        const up = wrap.querySelector(".stepper-btn.up").getBoundingClientRect();
+        const down = wrap.querySelector(".stepper-btn.down").getBoundingClientRect();
+        const box = input.getBoundingClientRect();
+        return { id, ok: Math.abs(up.left - down.left) < 0.6 && up.bottom <= down.top + 0.6 && up.width >= 23.5 && up.height >= 23.5 && down.width >= 23.5 && down.height >= 23.5 && box.height >= 50 && (box.right - up.right) <= 12,
+          up: [Math.round(up.left), Math.round(up.top), Math.round(up.width), Math.round(up.height)], down: [Math.round(down.left), Math.round(down.top), Math.round(down.width), Math.round(down.height)], boxH: Math.round(box.height), boxW: Math.round(box.width) };
+      });
+      ok("setup wizard: Goals steppers stack up above down at 24x24 inside taller fields", goalsStack.every((g) => g.ok), JSON.stringify(goalsStack));
+      const goalCaps = { cal: typeSetup("setupCal", "12345"), dur: typeSetup("setupDur", "1234"), wk: typeSetup("setupWk", "12") };
+      ok("setup wizard: Goals digit caps keep calories to 4 digits, minutes to 3 and weekly workouts to 1",
+        goalCaps.cal === "1234" && goalCaps.dur === "123" && goalCaps.wk === "1", JSON.stringify(goalCaps));
+      typeSetup("setupCal", "20"); typeSetup("setupDur", ""); typeSetup("setupWk", "");
+      if (document.getElementById("setupPrimary")) document.getElementById("setupPrimary").click();
+      ok("setup wizard: Goals names Daily calories when it is out of range", setupError() === "Daily calories must be a whole number from 50 to 9999.", JSON.stringify(setupError()));
+      typeSetup("setupCal", "2500"); typeSetup("setupDur", "999"); typeSetup("setupWk", "");
+      if (document.getElementById("setupPrimary")) document.getElementById("setupPrimary").click();
+      ok("setup wizard: Goals names Daily workout minutes when it is out of range", setupError() === "Daily workout minutes must be a whole number from 5 to 720.", JSON.stringify(setupError()));
+      typeSetup("setupDur", "60"); typeSetup("setupWk", "9");
+      if (document.getElementById("setupPrimary")) document.getElementById("setupPrimary").click();
+      ok("setup wizard: Goals names Weekly workouts when it is out of range", setupError() === "Weekly workouts must be a whole number from 1 to 7.", JSON.stringify(setupError()));
+      typeSetup("setupWk", "7");
+      await new Promise((r) => setTimeout(r, 30));
+      const wkInput = document.getElementById("setupWk");
+      const wkWrap = wkInput && wkInput.closest(".stepper");
+      if (wkWrap) wkWrap.querySelector(".stepper-btn.up").click();
+      ok("setup wizard: Goals stepper stays within the weekly limit", document.getElementById("setupWk").value === "7", document.getElementById("setupWk").value);
+      if (document.getElementById("setupPrimary")) document.getElementById("setupPrimary").click();
+      ok("setup wizard: valid Goals values reach Rest days", !!(setupRoot && setupRoot.querySelector(".profile-setup-rest")));
+      if (setupRoot) setupRoot.remove();
+    }
 
     // ================= Multi-profile system =================
     const P = Focus.Profiles;
@@ -5395,9 +5515,52 @@ async function initStore() {
       ["mini button", qaTargets.querySelector(".mini-btn")],
       ["item-controls mini button", qaTargets.querySelector(".mw-item-controls .mini-btn")]
     ];
-    const qaSmallTargets = qaTargetEls.filter(([, el]) => { const r = el.getBoundingClientRect(); return r.width < 23.5 || r.height < 23.5; }).map(([name, el]) => { const r = el.getBoundingClientRect(); return `${name} ${r.width.toFixed(1)}x${r.height.toFixed(1)}`; });
+    const qaSmallTargets = qaTargetEls.filter(([name, el]) => { const r = el.getBoundingClientRect(); if (name.indexOf("stepper") === 0) return r.width < 23.5 || r.height < 11.5; return r.width < 23.5 || r.height < 23.5; }).map(([name, el]) => { const r = el.getBoundingClientRect(); return `${name} ${r.width.toFixed(1)}x${r.height.toFixed(1)}`; });
+    const qaStepInput = qaTargets.querySelector(".stepper input");
+    const qaStepUp = qaTargets.querySelector(".stepper-btn.up");
+    const qaStepDown = qaTargets.querySelector(".stepper-btn.down");
+    const qaInR = qaStepInput.getBoundingClientRect();
+    const qaUpR = qaStepUp.getBoundingClientRect();
+    const qaDownR = qaStepDown.getBoundingClientRect();
+    const qaUpGap = qaDownR.top - qaUpR.bottom;
+    const qaTopMargin = qaUpR.top - qaInR.top;
+    const qaBottomMargin = qaInR.bottom - qaDownR.bottom;
+    const stackedStepperOk = qaUpR.bottom <= qaDownR.top + 0.5 && qaTopMargin >= 4 && qaBottomMargin >= 4 && qaUpGap >= 1 && qaUpGap <= 4 && Math.abs(qaTopMargin - qaBottomMargin) <= 1.5 && qaUpR.height <= 14 && qaDownR.height <= 14 && qaUpR.width >= 23.5 && qaDownR.width >= 23.5;
     qaTargets.remove();
     ok("target sizes: info, stepper-ready inputs, summary, horizon and mini buttons are at least 24x24", qaSmallTargets.length === 0, qaSmallTargets.join("; "));
+    ok("stepper arrows stack vertically near the center, with edge margin and unchanged field height", stackedStepperOk, JSON.stringify({ input: [qaInR.width, qaInR.height], up: [qaUpR.top, qaUpR.bottom], down: [qaDownR.top, qaDownR.bottom] }));
+
+    // --- App-wide numeric input guard + realistic bounds ---
+    {
+      const guardHost = document.createElement("div");
+      guardHost.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden";
+      const decInp = document.createElement("input");
+      decInp.className = "input"; decInp.type = "number"; decInp.step = "any"; decInp.max = "300";
+      const intInp = document.createElement("input");
+      intInp.className = "input"; intInp.type = "number"; intInp.step = "1"; intInp.max = "720";
+      guardHost.appendChild(decInp); guardHost.appendChild(intInp);
+      document.body.appendChild(guardHost);
+      const keyEv = (el, key) => { const ev = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }); el.dispatchEvent(ev); return ev.defaultPrevented; };
+      ok("numeric guard: blocks minus, plus, exponent and letters on number inputs", keyEv(intInp, "-") && keyEv(intInp, "+") && keyEv(intInp, "e") && keyEv(intInp, "E") && keyEv(decInp, "-") && keyEv(decInp, "e") && !keyEv(intInp, "5"), "");
+      ok("numeric guard: decimal point only allowed on fractional inputs", keyEv(intInp, ".") && !keyEv(decInp, ".") && !keyEv(decInp, "7"), "");
+      decInp.value = "123.45"; Focus.UI.sanitizeNumberInput(decInp);
+      const decSan = decInp.value;
+      intInp.value = "12.5"; Focus.UI.sanitizeNumberInput(intInp);
+      const intSan = intInp.value;
+      ok("numeric guard: digit budget and integer fields drop extra characters", decSan === "123" && intSan === "12", JSON.stringify([decSan, intSan]));
+      guardHost.remove();
+      const wf = { date: { value: "2026-08-07" }, type: { value: "Strength" }, duration: { value: "721" }, calories: { value: "200" }, notes: { value: "" } };
+      const overDur = Focus.UI.readWorkoutForm(wf);
+      wf.duration.value = "720"; wf.calories.value = "10001";
+      const overCal = Focus.UI.readWorkoutForm(wf);
+      wf.duration.value = "2.5"; wf.calories.value = "10000";
+      const decDur = Focus.UI.readWorkoutForm(wf);
+      wf.duration.value = "720";
+      const okMax = Focus.UI.readWorkoutForm(wf);
+      ok("workout bounds: duration 1-720 whole minutes, calories 0-10000 whole", !!overDur.error && !!overCal.error && !!decDur.error && !!okMax.data && okMax.data.duration === 720 && okMax.data.calories === 10000, JSON.stringify([overDur.error, overCal.error, decDur.error]));
+      ok("measurement limits follow type and unit (weight, waist, height, custom fallback)", Focus.UI.measurementLimits("Weight", "kg").min === 30 && Focus.UI.measurementLimits("Weight", "kg").max === 300 && Focus.UI.measurementLimits("Weight", "lb").max === 660 && Focus.UI.measurementLimits("Waist", "cm").max === 250 && Focus.UI.measurementLimits("Height", "in").min === 39 && Focus.UI.measurementLimits("Custom Thing", "cm").max === 100000, "");
+      ok("measurement range error rejects absurd values and accepts normal ones", !!Focus.UI.measurementRangeError("Weight", "301", "kg") && !!Focus.UI.measurementRangeError("Weight", "29", "kg") && !Focus.UI.measurementRangeError("Weight", "80", "kg") && !!Focus.UI.measurementRangeError("Waist", "251", "cm") && !Focus.UI.measurementRangeError("Waist", "85", "cm"), Focus.UI.measurementRangeError("Weight", "301", "kg"));
+    }
 
     // --- Stage 3 regression: S-004 custom-type emoji values stay data ---
     {
@@ -5630,6 +5793,47 @@ async function initStore() {
       const lollipopLabels = [...host.querySelectorAll("svg text")].map((t) => t.textContent);
       ok("s007: lollipop chart labels are treated as data, not markup", lollipopLabels.includes(marker) && !host.querySelector("b") && !host.innerHTML.includes("<b>markerLabel</b>"), lollipopLabels.join(" | "));
       host.remove();
+    }
+
+    // --- Custom app-styled select dropdowns (replace native select popups) ---
+    {
+      const host = document.createElement("div");
+      host.style.cssText = "position:fixed;left:20px;top:20px;z-index:9999;background:var(--surface);padding:10px;width:220px";
+      const sel = document.createElement("select");
+      sel.className = "select";
+      sel.id = "ddProbe";
+      sel.setAttribute("aria-label", "Dropdown probe");
+      sel.innerHTML = '<option value="a">Alpha</option><option value="b" selected>Beta</option><option value="c" disabled>Gamma</option>';
+      host.appendChild(sel);
+      document.body.appendChild(host);
+      await new Promise((r) => setTimeout(r, 30));
+      const trig = document.getElementById("ddProbe__trigger");
+      const caret = trig && trig.querySelector(".app-select-caret");
+      const tcs = trig ? getComputedStyle(trig) : null;
+      ok("custom dropdown: every select gets an app-styled trigger and keeps the native source of truth", !!trig && sel.dataset.appselect === "1" && getComputedStyle(sel).display === "none" && trig.classList.contains("select") && trig.getAttribute("aria-haspopup") === "listbox" && trig.textContent.trim() === "Beta", trig ? trig.outerHTML.slice(0, 140) : "no trigger");
+      ok("custom dropdown: trigger right padding and caret anchor match the number stepper", !!tcs && tcs.paddingRight === "32px" && !!caret && getComputedStyle(caret).width === "24px" && getComputedStyle(caret).right === "2px", tcs ? tcs.paddingRight + "/" + (caret ? getComputedStyle(caret).width + "/" + getComputedStyle(caret).right : "no caret") : "no trigger");
+      let ddChanged = 0;
+      sel.addEventListener("change", () => { ddChanged++; });
+      trig.click();
+      const ddMenu = document.querySelector(".app-select-menu");
+      const ddOpts = ddMenu ? [...ddMenu.querySelectorAll(".app-select-option")] : [];
+      const ddMcs = ddMenu ? getComputedStyle(ddMenu) : null;
+      ok("custom dropdown: trigger opens an app-styled listbox with all options and the selected one checked", !!ddMenu && ddMenu.getAttribute("role") === "listbox" && ddOpts.length === 3 && ddOpts[0].textContent.trim() === "Alpha" && ddOpts[1].getAttribute("aria-selected") === "true" && !!ddOpts[1].querySelector("svg") && ddOpts[2].disabled && trig.getAttribute("aria-expanded") === "true", ddMenu ? ddMenu.outerHTML.slice(0, 180) : "no menu");
+      ok("custom dropdown: menu uses the app surface, border, radius and shadow style", !!ddMcs && ddMcs.position === "fixed" && parseFloat(ddMcs.borderRadius) === 12 && parseFloat(ddMcs.paddingTop) === 6 && ddMcs.borderStyle === "solid" && ddMcs.boxShadow !== "none", ddMcs ? ddMcs.borderRadius + "/" + ddMcs.paddingTop + "/" + ddMcs.borderStyle + "/" + ddMcs.boxShadow : "no menu");
+      ddOpts[0].click();
+      ok("custom dropdown: choosing an option updates the native select, fires change and syncs the label", sel.value === "a" && ddChanged === 1 && trig.textContent.trim() === "Alpha" && !document.querySelector(".app-select-menu") && trig.getAttribute("aria-expanded") === "false" && document.activeElement === trig, "val=" + sel.value + " changed=" + ddChanged + " label=" + trig.textContent.trim());
+      sel.value = "b";
+      ok("custom dropdown: programmatic select.value keeps the trigger label in sync", sel.value === "b" && trig.textContent.trim() === "Beta", trig.textContent.trim());
+      trig.click();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      ok("custom dropdown: Escape closes the menu and returns focus to the trigger", !document.querySelector(".app-select-menu") && trig.getAttribute("aria-expanded") === "false" && document.activeElement === trig, document.activeElement ? document.activeElement.id || document.activeElement.tagName : "none");
+      sel.disabled = true;
+      await new Promise((r) => setTimeout(r, 20));
+      ok("custom dropdown: disabled state mirrors onto the trigger", trig.disabled === true, "disabled=" + trig.disabled);
+      host.remove();
+      await new Promise((r) => setTimeout(r, 20));
+      const undecorated = [...document.querySelectorAll("select:not([data-appselect])")].map((s) => s.id || s.className);
+      ok("custom dropdown: no rendered select is left with the native popup", undecorated.length === 0, undecorated.join(","));
     }
 
   } catch (e) {
