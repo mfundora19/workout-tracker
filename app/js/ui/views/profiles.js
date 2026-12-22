@@ -393,15 +393,15 @@
       if (step === "about") {
         return "<h2 id=\"profileSetupTitle\">" + esc(tr("profiles.setup.about.title", null, "About you")) + "</h2>" +
           '<p class="modal-sub">' + esc(tr("profiles.setup.about.desc", null, "Optional. You can skip this and change it later in Settings.")) + "</p>" +
-          '<div class="profile-setup-grid">' +
-          '<label class="profile-setup-field" for="setupAge">' + esc(tr("profiles.setup.about.age", null, "Age")) +
+          '<div class="profile-setup-grid profile-setup-grid-about">' +
+          '<label class="profile-setup-field profile-setup-field-age" for="setupAge">' + esc(tr("profiles.setup.about.age", null, "Age")) +
           '<input type="number" id="setupAge" class="input" min="10" max="100" step="1" placeholder="—" value="' + esc(st.age) + '"></label>' +
           '<label class="profile-setup-field" for="setupHeight">' + esc(tr("profiles.setup.about.height", null, "Height")) +
           '<span class="input-with-unit"><input type="number" id="setupHeight" class="input" min="1" step="any" placeholder="175" value="' + esc(st.height) + '">' +
           '<select class="select" id="setupHeightUnit" aria-label="' + esc(tr("profiles.setup.about.heightUnit", null, "Height unit")) + '"><option value="cm"' + (st.heightUnit === "cm" ? " selected" : "") + ">cm</option><option value=\"in\"" + (st.heightUnit === "in" ? " selected" : "") + ">in</option></select></span></label>" +
           '<label class="profile-setup-field" for="setupWeight">' + esc(tr("profiles.setup.about.weight", null, "Current weight")) +
           '<span class="input-with-unit"><input type="number" id="setupWeight" class="input" min="1" step="any" placeholder="—" value="' + esc(st.weight) + '">' +
-          '<select class="select" id="setupWeightUnit" aria-label="' + esc(tr("profiles.setup.about.weightUnit", null, "Weight unit")) + '"><option value="lb"' + (st.weightUnit === "lb" ? " selected" : "") + ">lb</option><option value=\"kg\"" + (st.weightUnit === "kg" ? " selected" : "") + ">kg</option></select></span></label>" +
+          '<select class="select" id="setupWeightUnit" aria-label="' + esc(tr("profiles.setup.about.weightUnit", null, "Weight unit")) + '"><option value="kg"' + (st.weightUnit === "kg" ? " selected" : "") + ">kg</option><option value=\"lb\"" + (st.weightUnit === "lb" ? " selected" : "") + ">lb</option></select></span></label>" +
           "</div>" + errHtml + actionsHTML(tr("profiles.setup.next", null, "Next"));
       }
       if (step === "goals") {

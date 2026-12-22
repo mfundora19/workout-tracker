@@ -362,7 +362,7 @@
       theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null,
       language: "en",
       appOpenedBefore: false,
-      seedVersion: 0, weightUnit: "lb", sex: "male", height: null, heightUnit: "cm",
+      seedVersion: 0, weightUnit: "kg", sex: "male", height: null, heightUnit: "cm",
       age: null, neck: null, neckUnit: "cm", ctheme: "ember", accent: "violet",
       animations: true, backupReminder: true, backupReminderDays: 10,
       workoutReminder: false, workoutReminderTime: "18:00", weekStartsOn: "monday",
