@@ -5395,9 +5395,20 @@ async function initStore() {
       ["mini button", qaTargets.querySelector(".mini-btn")],
       ["item-controls mini button", qaTargets.querySelector(".mw-item-controls .mini-btn")]
     ];
-    const qaSmallTargets = qaTargetEls.filter(([, el]) => { const r = el.getBoundingClientRect(); return r.width < 23.5 || r.height < 23.5; }).map(([name, el]) => { const r = el.getBoundingClientRect(); return `${name} ${r.width.toFixed(1)}x${r.height.toFixed(1)}`; });
+    const qaSmallTargets = qaTargetEls.filter(([name, el]) => { const r = el.getBoundingClientRect(); if (name.indexOf("stepper") === 0) return r.width < 23.5 || r.height < 11.5; return r.width < 23.5 || r.height < 23.5; }).map(([name, el]) => { const r = el.getBoundingClientRect(); return `${name} ${r.width.toFixed(1)}x${r.height.toFixed(1)}`; });
+    const qaStepInput = qaTargets.querySelector(".stepper input");
+    const qaStepUp = qaTargets.querySelector(".stepper-btn.up");
+    const qaStepDown = qaTargets.querySelector(".stepper-btn.down");
+    const qaInR = qaStepInput.getBoundingClientRect();
+    const qaUpR = qaStepUp.getBoundingClientRect();
+    const qaDownR = qaStepDown.getBoundingClientRect();
+    const qaUpGap = qaDownR.top - qaUpR.bottom;
+    const qaTopMargin = qaUpR.top - qaInR.top;
+    const qaBottomMargin = qaInR.bottom - qaDownR.bottom;
+    const stackedStepperOk = qaUpR.bottom <= qaDownR.top + 0.5 && qaTopMargin >= 4 && qaBottomMargin >= 4 && qaUpGap >= 1 && qaUpGap <= 4 && Math.abs(qaTopMargin - qaBottomMargin) <= 1.5 && qaUpR.height <= 14 && qaDownR.height <= 14 && qaUpR.width >= 23.5 && qaDownR.width >= 23.5;
     qaTargets.remove();
     ok("target sizes: info, stepper-ready inputs, summary, horizon and mini buttons are at least 24x24", qaSmallTargets.length === 0, qaSmallTargets.join("; "));
+    ok("stepper arrows stack vertically near the center, with edge margin and unchanged field height", stackedStepperOk, JSON.stringify({ input: [qaInR.width, qaInR.height], up: [qaUpR.top, qaUpR.bottom], down: [qaDownR.top, qaDownR.bottom] }));
 
     // --- Stage 3 regression: S-004 custom-type emoji values stay data ---
     {

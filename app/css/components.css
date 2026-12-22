@@ -79,25 +79,24 @@ html[data-theme="dark"] .select, html[data-theme="dark"] .year-select, html[data
    JS in ui.js) replace it. The buttons are real elements, so clicks work in
    every browser — unlike restyling the WebKit pseudo-element, which stops
    responding to clicks in current Chrome. */
-.input[type="number"] { padding-right: 58px; -moz-appearance: textfield; }
+.input[type="number"] { padding-right: 32px; -moz-appearance: textfield; }
 .input[type="number"]::-webkit-inner-spin-button,
 .input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .stepper { position: relative; display: block; min-width: 0; }
 .stepper .input { width: 100%; }
 .input-with-unit .stepper { flex: 1; min-width: 0; }
 .stepper-btn {
-  position: absolute; top: 50%; right: 3px; width: 24px; height: 24px;
-  transform: translateY(-50%);
+  position: absolute; right: 3px; width: 24px; height: 12px;
   display: flex; align-items: center; justify-content: center;
-  border: 0; border-radius: 7px; background: transparent; color: var(--text-dim);
+  border: 0; border-radius: 5px; background: transparent; color: var(--text-dim);
   cursor: pointer; padding: 0; z-index: 1;
   transition: background .15s, color .15s;
 }
-.stepper-btn.up { right: 29px; }
-.stepper-btn.down { right: 3px; }
+.stepper-btn.up { top: calc(50% - 13px); right: 3px; }
+.stepper-btn.down { top: calc(50% + 1px); right: 3px; }
 .stepper-btn:hover { background: var(--surface-3); color: var(--text); }
 .stepper-btn:active { background: var(--border); }
-.stepper-btn svg { width: 12px; height: 12px; display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.stepper-btn svg { width: 10px; height: 10px; display: block; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- Chips / seg ---------- */
 .seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 3px; gap: 2px; }
