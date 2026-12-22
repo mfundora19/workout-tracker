@@ -503,7 +503,7 @@
           </div>
         </form>
         <form id="quickAddForm" ${mode === "workout" ? "" : "hidden"}>
-          <div class="form-grid">
+          <div class="form-grid qa-workout-grid">
             <div class="field">
               <label for="qaDate">${esc(tr("views1.quick.date"))}</label>
               <input class="input" id="qaDate" name="date" type="date" max="${St().todayISO()}" value="${St().todayISO()}">
@@ -519,7 +519,7 @@
             </div>
             <div class="field">
               <label for="qaCalories">${esc(tr("views1.quick.calories"))}</label>
-              <div style="display:flex;gap:8px;align-items:stretch">
+              <div class="qa-calories-row" style="display:flex;gap:8px;align-items:stretch">
                 <input class="input" id="qaCalories" name="calories" type="number" min="0" max="10000" step="1" placeholder="${esc(tr("views1.quick.caloriesPlaceholder"))}" style="flex:1;min-width:0">
                 <button type="button" class="mini-btn" data-action="toggle-qa-notes" title="${esc(tr("views1.quick.addNotes"))}" aria-label="${esc(tr("views1.quick.addNotes"))}" style="flex:0 0 auto;width:auto;white-space:nowrap;padding:0 12px;height:auto;align-self:stretch;font-size:13px;font-weight:600;gap:6px">${esc(tr("views1.quick.notesBtn"))}</button>
               </div>

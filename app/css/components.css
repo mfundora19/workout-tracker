@@ -209,6 +209,10 @@ html.no-anim .emoji-opt:hover { transform: none; }
 /* Raise the quick-add card only while the emoji picker floats over other cards. */
 .quick-add.is-emoji-open { position: relative; z-index: 40; }
 .quick-add .form-grid { grid-template-columns: 1.1fr 1fr 1fr .9fr; }
+/* Quick-add workout form: Date and Duration sit in one compact column, Calories
+   in the next (input + Notes), and Type spans the full card. */
+.quick-add .qa-workout-grid { grid-template-columns: minmax(0, 225px) minmax(0, 320px) minmax(0, 1fr); }
+.qa-calories-row .stepper { flex: 1 1 0; min-width: 0; }
 .quick-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
 .quick-actions .btn { flex: 1 1 130px; min-width: 0; }
 /* Quick add measurements: one row per measurement sharing the date above, so
