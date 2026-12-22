@@ -39,6 +39,7 @@ the details.
 - [Architecture](ARCHITECTURE.md) — entry point, boot order, namespaces,
   rendering rules, cache-busting and test commands.
 - [PWA and offline behavior](PWA-OFFLINE.md) — Service Worker cache rules,
-  update lifecycle, `file://` compatibility, testing and future HTTPS hosting.
+  update lifecycle, `file://` compatibility, testing and the hosted
+deployment.
 - [Data folder](../data/README.md) — where local export and import files go.
 

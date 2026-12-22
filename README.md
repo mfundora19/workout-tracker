@@ -1,30 +1,26 @@
 # 💪 Focus — Workout & Fitness Tracker
 
-![100% offline](https://img.shields.io/badge/offline-100%25-brightgreen)
-![No accounts](https://img.shields.io/badge/accounts-none-blue)
-![No cloud](https://img.shields.io/badge/cloud-none-blue)
-![Vanilla JS](https://img.shields.io/badge/built_with-vanilla_JS-yellow)
-![GPLv3](https://img.shields.io/badge/license-GPLv3-lightgrey)
+<p align="center">
+  <a href="https://focus-fitness.pages.dev/"><strong>🌐 Try Focus online</strong></a><br>
+  <sub>Open Focus in your browser and start tracking in seconds.</sub>
+</p>
 
-> **Your training. Your data. Your device.**
->
-> Focus is a private, local-first fitness companion that tracks your workouts,
-> calories, body measurements and yearly progress — all on your own computer,
-> with no accounts, no cloud and no internet needed.
+<p align="center">
+  <img src="https://img.shields.io/badge/offline-ready-brightgreen" alt="Offline ready">
+  <img src="https://img.shields.io/badge/accounts-none-blue" alt="No accounts">
+  <img src="https://img.shields.io/badge/cloud%20sync-none-blue" alt="No cloud sync">
+  <img src="https://img.shields.io/badge/tracking-none-blue" alt="No tracking">
+  <img src="https://img.shields.io/badge/built_with-vanilla%20JS-yellow" alt="Vanilla JavaScript">
+  <img src="https://img.shields.io/badge/license-GPLv3-lightgrey" alt="GPL v3">
+</p>
 
-**No installation. No accounts. No tracking.** Open `index.html` in your browser and start training. 🔥
+**Your training. Your data. Your device.**
 
-⭐ If Focus keeps your training private, local, and fully yours, [drop a star on GitHub ⭐](https://github.com/mfundora19/workout-tracker) to support a local-first project built on no accounts, no clouds, and no tracking — just you, your data, and a little community love! 💪✨
+Focus is a private, local-first fitness tracker designed to help you manage workouts, training plans, body measurements and fitness progress. Your personal records stay in your browser, on your device — not in a Focus account or cloud database.
 
-- ✨ [Features](#-features)
-- 🚀 [Getting started](#-getting-started)
-- 📖 [How workouts work](#-how-workouts-work)
-- 💪 [How My Workouts work](#-how-my-workouts-work)
-- 💾 [Data & backups](#-data--backups)
-- 🔒 [Privacy](#-privacy)
-- 📚 [Documentation](app/docs/README.md)
+⭐ **Enjoying Focus? Leave the project a star on GitHub — it helps more people discover it!**
 
-## Screenshots
+## 🖼️ Screenshots
 
 | | |
 |---|---|
@@ -35,210 +31,52 @@
 
 ## ✨ Features
 
-- 📊 **Dashboard** — your year at a glance: totals, streaks, this week vs last week, this month vs last month, personal records, annual milestones, goals, body measurements, recent activity and a mini calendar.
-- ⚡ **Quick add** — log a workout, a planned rest day or one or more measurements (stack rows on the same date) straight from the Dashboard.
-- 📅 **Calendar** — year heatmap and month view with a day panel, planned rest and missed-day states, formatted notes and day notes, goal markers, best training day and a monthly summary card.
-- 📏 **Body Progress** — any measurement, any frequency, with trend charts (1M / 3M / 6M / 1Y), projections, insights, body composition (BMI, estimated body fat, lean/fat mass, waist-to-height) and full reading history.
-- 📈 **Analytics** — monthly workouts, duration and calories, averages, day-of-week mix, workout types, Active / Rest / Missed chart, daily goal hit rates and year-over-year comparison for any two years.
-- 💪 **My Workouts** — a 71-exercise starter library, reusable workout groups with sets, reps or duration, weight and notes, favorites and archive, and weekly plans with expandable days, day nicknames, pickers, day copy and temporary week tweaks.
-- 🛌 **Weekly Recovery** — planned rest days with a weekly allowance (0–6) linked to your weekly workouts goal, derived missed days and a missed-days streak that only a workout resets.
-- 🎯 **Goals** — daily calories, daily duration, weekly workouts (linked to rest days: 5 workout days = 2 rest days) and target weight.
-- 🧰 **Tools** — BMI + body-fat estimator, TDEE calculator (Mifflin-St Jeor) and weight converter.
-- 📝 **Rich notes** — `**bold**`, `*italic*` and `==highlight==` in exercise, group, plan and calendar notes; formatting renders automatically everywhere notes appear.
-- ⚙️ **Settings** — dark / light / system mode, six color themes, animations, week start, units, profile, goals, recovery, reminders, storage protection, about and tour replay.
-- 🌐 **English & Español** — switch in **Settings → Profile**. Changes apply immediately, persist offline and never change your data, notes, units or calculations. Built-in exercises and workouts are localized; custom content stays as you wrote it.
-- 💾 **Data & Backup** — full JSON backups, My Workouts JSON, Excel workbook, PDF annual report, CSV exports, safe imports and backup status.
+- 📊 **Dashboard & Calendar** — activity overview, yearly statistics, streaks, personal records, calendar and activity heatmap.
+- 🏋️ **Workouts & Planning** — workout logging, exercise library, reusable workout groups and customizable weekly training plans.
+- 📈 **Analytics & Body Progress** — training trends, monthly and yearly comparisons, body measurements and progress estimates.
+- 🎯 **Goals & Recovery** — daily and weekly targets, weight goals and planned rest days.
+- 🧰 **Fitness Tools** — BMI and body-fat estimates, TDEE calculator and weight converter.
+- ⚙️ **Personalization** — up to five local profiles, dark/light themes, six color palettes, English and Spanish, and customizable settings.
+- 💾 **Data & Reports** — JSON backups and restoration, Excel workbooks, CSV exports and locally generated annual PDF reports.
 
-## 🚀 Getting started
+## 🚀 Getting Started
 
-### Local copy (`file://`) — available now
+### 🌐 Use Focus online
 
-1. Put the folder anywhere you like (laptop, desktop, USB stick).
-2. Double-click **`index.html`** — it opens in Chrome, Edge, Firefox or Safari.
-3. Start training. No server, build step, terminal or install needed.
+Use the **Try Focus online** link at the top of this README.
 
-The local copy skips Service Worker registration and works fully offline. Your
-records stay in this browser's IndexedDB on this device.
+The first visit requires an internet connection. Once the application has successfully cached its resources, Focus can reopen and work offline. Installing it as a PWA is optional.
 
-### Hosted HTTPS web app — planned for the future
+### 💻 Run locally
 
-A hosted HTTPS version is **not available yet**; no public site is deployed.
-The codebase already includes the optional offline/PWA layer, and it is tested
-on localhost, but hosted HTTPS remains future work.
+1. Download or clone this repository.
+2. Open **`index.html`** in a compatible browser.
+3. Start tracking — no server, build step or installation required.
 
-When it ships, it will be a second optional way to use the same codebase: open
-an HTTPS address in a modern browser, use it as a website or install it as an
-app, and keep working offline after the first visit. Updates will wait for
-**Reload** and never touch saved records.
+The local copy works offline from the first launch. Browser storage is separate between the hosted application, local copies, browsers and devices. Use JSON backup and import to move your records between them.
 
-> 💡 Each address and browser has separate IndexedDB storage: the local
-> `file://` copy, a future HTTPS domain and another browser/device do not sync
-> automatically. To move data, use **Data → Export JSON backup** and **Import**
-> on the other side.
->
-> 📖 Technical details: [`app/docs/PWA-OFFLINE.md`](app/docs/PWA-OFFLINE.md).
-> Localization architecture, adding a language and the Spanish glossary:
-> [`app/docs/LOCALIZATION.md`](app/docs/LOCALIZATION.md).
+## 🔒 Privacy & Data
 
-## 📖 How workouts work
-
-- **Multiple workouts per day** are allowed. **A workout can have several types** (for example **Back + Biceps**); each type gets its own colored badge and Analytics counts it separately. Preset types cover Back, Chest, Legs, Biceps, Triceps, Shoulders, Forearms, Abs, Walk, Bike, Cardio, HIIT and Other, plus **custom types** with an emoji you choose.
-- **Only date + type are required.** Duration, calories and notes are optional. A **workout day** is a day with at least one workout. An **active day** is a day with a workout or a logged **Rest Day**: rest days count and do not break a streak. This rule applies to every streak and active-day calculation in the app — Dashboard, Calendar, Analytics, and the PDF/Excel reports. The **current streak** counts consecutive active days ending today (or yesterday if today has no record yet); only a day with neither a workout nor a Rest Day (missed) breaks it. The **best month** uses the month with the most active days.
-- Use **⚡ Quick add** on the Dashboard (Workout, Rest or Measurement — measurements support several rows on one date), **+ Add Workout** anywhere, or click a day in the Calendar.
-- **Planned Rest Days** pause training without breaking consistency. Only a workout resets a missed-day run; a Rest Day never hides one. The weekly rest-day allowance is linked to your **Weekly workouts** goal: 5 weekly workouts = 2 rest days, and changing the allowance updates the goal.
-- Notes accept `**bold**`, `*italic*` and `==highlight==` and display with that formatting in every view and table. Notes are always yours and are never translated.
-
-📖 **Full guide:** [`app/docs/WORKOUTS.md`](app/docs/WORKOUTS.md) — workout
-types, streaks, Quick add, Calendar, Weekly Recovery, goals, measurements,
-Body Progress, BMI and body fat, Tools, yearly views and comparisons.
-
-## 💪 How My Workouts work
-
-- **Three tabs:** **Daily Plans** (weekly plan templates), **Workout Groups** (reusable exercise combinations) and **Exercises** (your library).
-- **Starter package:** a fresh install ships with **71 curated exercises**, **9 starter workout groups** and the default weekly plan **Workouts**. It is seeded once; user edits are never overwritten, and deleted starter content never returns.
-- **Workout plans** are seven-day templates with expandable day cards. Give any day a short nickname (for example **Backday**) that shows in the day header next to the chevron, to the right of the **Today** badge on the current weekday. Tap the nickname to edit or remove it. Add groups or standalone exercises with pickers, customize group copies per plan, and move, copy, clear or mark days as planned rest. Changes are permanent by default, or temporary for the current week only.
-- **Workout groups** store their own sets, reps or duration, weight (kg/lb) and per-exercise notes. Exercises, groups and plans support search, filters, favorites, archive and rich notes.
-
-📖 **Full guide:** [`app/docs/MY-WORKOUTS.md`](app/docs/MY-WORKOUTS.md) — every
-tab, the starter package, pickers, scope rules, storage, backup behavior and
-constraints.
-
-## 💾 Data & backups
-
-Everything lives in your browser's **IndexedDB** — a real local database on
-this device. Every change saves automatically and nothing is ever sent
-anywhere, online or offline. Keep the folder/address stable: browser storage
-is separate for `file://` vs HTTPS, different domains and different browser
-profiles, so export a backup before moving or clearing browser data.
-
-- 📦 **Backup:** Data → Export JSON backup. This restores *everything*.
-- 📥 **Restore:** Data → Import → Restore JSON backup. Accepts a full JSON backup or a My Workouts JSON file and restores the matching data. Imports only add or update — they never delete.
-- 📊 **Excel workbook** opens cleanly in Google Sheets and re-imports exactly. Human sheet names, headers and CSV headers follow the selected language; `_AppData` and import round-trips keep canonical internal values.
-- 📄 **PDF annual report** with charts, comparisons and key takeaways, built locally. Report text follows the selected language; filenames stay stable.
-- ⏰ A friendly **backup reminder** nudges you when your last backup goes stale (only after you have logged data).
-- 🗂️ **Advanced:** **Delete all local data** (keeps My Workouts unless you tick *Also delete My Workouts*; tick *Also delete my profile* to delete only the current profile and all of its data while other profiles stay intact, then type `eliminar` to confirm) or **Delete all workout configuration**.
-- 🧾 **Fresh installs start empty.** Focus ships with no personal workout or body-measurement records. Data enters only through your own entries or an explicit import of a backup you choose; deleting a profile or local data removes the profile's records and migration leftovers.
-- 🛡️ **Import safety:** JSON and Excel imports are checked for file type, size (up to 10 MB), structure and a 20,000-record limit before anything is applied; existing backups remain restorable.
-
-<details>
-<summary><b>PDF report — what’s inside</b></summary>
-
-A locally generated annual performance report built with the bundled
-pdfmake runtime. It follows your active app color theme and light/dark
-mode (including the theme background) and uses the bundled Barlow typeface:
-designed cover, contents with PDF bookmarks, executive overview, training
-performance, monthly charts and table, consistency heatmap and patterns,
-normalized body-progress trends and estimates, equivalent-period year-over-year
-comparison when available, evidence-based insights, an optional chronological
-workout log (personal notes are never included), and a methodology/data-quality
-section. Every statement is backed by your data; missing values are never
-treated as zero.
-
-See [`app/js/pdf/README.md`](app/js/pdf/README.md) for the architecture and
-maintenance guide.
-
-</details>
-
-## 🔒 Privacy
-
-**Focus never sends data anywhere.** No accounts, analytics, telemetry or
-external requests — the entire app (including the Excel and PDF libraries and
-every chart) is bundled in this folder. The local copy needs no network at all.
-The future hosted HTTPS version would download these same static files from
-your host and cache them for offline use; personal records stay in your
-browser's IndexedDB and are never uploaded.
+- 💾 **Stored locally.** Workouts, measurements, goals and settings are saved in your browser's IndexedDB on your device.
+- ☁️ **No cloud sync.** Focus does not require accounts, upload personal records or synchronize your data to a remote database.
+- 🌐 **Static hosting.** The hosted website delivers application files only. It is not a database for your personal fitness records.
+- 📱 **Your data, your environments.** Each browser, device and application address has separate local storage. There is no automatic synchronization.
+- 📥 **Your backups matter.** Export a JSON backup to protect or transfer your data. Clearing browser storage without a backup can result in data loss.
+- 🔒 **No in-app tracking.** Focus includes no analytics or telemetry.
 
 ## 📚 Documentation
 
-- [`app/docs/README.md`](app/docs/README.md) — index of all guides and references.
-- [`app/docs/WORKOUTS.md`](app/docs/WORKOUTS.md) — how workouts, Calendar, Recovery, goals, measurements and Tools work.
-- [`app/docs/MY-WORKOUTS.md`](app/docs/MY-WORKOUTS.md) — how My Workouts works.
-- [`app/docs/PROFILES.md`](app/docs/PROFILES.md) — local profiles: up to 5 people per device, migration, isolation and backups.
-- [`app/docs/ARCHITECTURE.md`](app/docs/ARCHITECTURE.md) — code map, boot order, rendering rules and checks.
+- 📖 [Documentation index](app/docs/README.md) — guides and references.
+- 🏋️ [How workouts work](app/docs/WORKOUTS.md) — workout logging, calendar, goals, recovery and tools.
+- 📋 [My Workouts guide](app/docs/MY-WORKOUTS.md) — exercises, groups and weekly plans.
+- 👤 [Local profiles](app/docs/PROFILES.md) — profile management and data isolation.
+- 📲 [PWA & offline behavior](app/docs/PWA-OFFLINE.md) — caching, updates and offline functionality.
+- 🏗️ [Architecture](app/docs/ARCHITECTURE.md) — application structure and technical overview.
+- 🔀 [Git workflow](app/docs/GIT-WORKFLOW.md) — branches, pull requests and releases.
 
 ---
 
-<details>
-<summary><b>Data model, checks and project layout</b></summary>
-
-### Data model
-
-Each record has a stable `id` that survives edits, backups, exports and restores.
-
-```javascript
-// Workout — type holds one or more comma-separated types
-{ id: "id-…", date: "2026-08-07", type: "Back, Biceps",
-  duration: 45, calories: 420, notes: "", createdAt: "…", updatedAt: "…" }
-
-// Measurement
-{ id: "id-…", date: "2026-08-01", type: "Weight",
-  value: 79.8, unit: "kg", notes: "", createdAt: "…", updatedAt: "…" }
-```
-
-Years are discovered automatically from the data. The exported Excel keeps the
-human sheets clean and moves internal fields (IDs, timestamps, schema version)
-into the unlocalized `_AppData` sheet, so export → import round-trips are exact
-(verified by the automated smoke test). Imports accept both English and Spanish
-human sheets. See [`app/docs/EXPORT-GUIDELINES.md`](app/docs/EXPORT-GUIDELINES.md)
-for the full export contract.
-
-### Checks
-
-```bash
-"$FREEBUFF_BUN" app/scripts/quick-check.mjs    # syntax, ?v refs, precache, i18n
-"$FREEBUFF_BUN" app/scripts/run-smoke.mjs      # full browser smoke suite
-"$FREEBUFF_BUN" app/scripts/run-pwa-test.mjs   # offline/PWA + file:// check
-"$FREEBUFF_BUN" app/scripts/check-i18n.mjs     # localization completeness
-```
-
-The smoke suite also lives at `app/tests/smoke-test.html` — open it in a
-browser to see pass/fail for dozens of core logic, UI, export and
-localization checks. Exports and imports live in the **`app/data/`** folder —
-see [`app/data/README.md`](app/data/README.md). Keep personal backups out of
-Git; the repository ignores backup files in `app/data/` and root `data/`.
-
-### Project layout
-
-```text
-.
-├── index.html                    ← open this
-├── manifest.webmanifest          ← future PWA manifest (relative paths, local icons)
-├── sw.js                         ← offline app-shell cache (localhost/HTTPS only)
-├── README.md · LICENSE
-└── app/
-    ├── css/                      ← layered styles; app.css is the @import manifest
-    │   ├── app.css
-    │   └── tokens / base / controls / components / … .css
-    ├── data/                     ← local export and import files (README here)
-    ├── docs/                     ← documentation (index: docs/README.md)
-    │   ├── WORKOUTS.md           ← How workouts work
-    │   ├── MY-WORKOUTS.md        ← How My Workouts work
-    │   ├── ARCHITECTURE.md · EXPORT-GUIDELINES.md · LOCALIZATION.md · PWA-OFFLINE.md
-    │   ├── RECOVERY-SYSTEM.md · TDEE-CALCULATOR.md · THEMES.md · ONBOARDING.md
-    │   └── PDF-REPORT-AUDIT.md
-    ├── icons/                    ← local app icons (192, 512, maskable, apple-touch, SVG)
-    │   └── avatars/              ← 10 built-in profile avatar SVG illustrations (precached)
-    ├── js/
-    │   ├── app.js                ← bootstrap and wiring
-    │   ├── charts.js             ← SVG charts (zero dependencies)
-    │   ├── stats.js · store.js · excel.js · pdf.js
-    │   ├── i18n/                 ← engine, catalog resolver, en/ and es/ dictionaries
-    │   ├── myWorkouts/           ← domain (dateUtils, validation, models, service) + exercise-library.js
-    │   ├── pdf/                  ← PDF report modules and module README
-    │   ├── ui/                   ← core, shared/, views/
-    │   ├── version.js            ← app version (managed by app/tools/bump-version.py)
-    │   ├── onboarding.js · pwa.js · ui.js
-    │   ├── insightsEngine.js · progressEngine.js · recoveryEngine.js · tdeeEngine.js
-    ├── lib/                      ← bundled SheetJS (xlsx.full.min.js)
-    ├── screenshots/              ← images used in this README
-    ├── scripts/                  ← quick-check, smoke runner, PWA test, i18n check
-    ├── tests/                    ← smoke-test.html
-    ├── tools/                    ← bump-version.py
-    └── vendor/                   ← pdfmake 0.3.16 (fonts, licenses) and tour assets
-```
-
-Architecture details, script load order and namespace map:
-[`app/docs/ARCHITECTURE.md`](app/docs/ARCHITECTURE.md).
-
-</details>
-
+<p align="center">
+  Built with ❤️ using vanilla HTML, CSS and JavaScript.<br>
+  Licensed under the <a href="LICENSE">GNU General Public License v3.0</a>.
+</p>
