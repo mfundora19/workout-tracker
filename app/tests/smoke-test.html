@@ -42,7 +42,7 @@
 <script src="../js/myWorkouts/dateUtils.js?v=2"></script>
   <script src="../js/myWorkouts/validation.js?v=6"></script>
   <script src="../js/myWorkouts/models.js?v=6"></script>
-  <script src="../js/store.js?v=43"></script>
+  <script src="../js/store.js?v=44"></script>
   <script src="../js/avatars.js?v=1"></script>
   <script src="../js/profiles.js?v=3"></script>
   <script src="../js/myWorkouts/service.js?v=7"></script>
@@ -64,12 +64,12 @@
 <script src="../js/ui/core.js?v=11"></script>
 <script src="../js/ui/shared/components.js?v=2"></script>
 <script src="../js/ui/shared/dialogs.js?v=3"></script>
-<script src="../js/ui/shared/forms.js?v=9"></script>
+<script src="../js/ui/shared/forms.js?v=10"></script>
 <script src="../js/ui/views/dashboard.js?v=16"></script>
 <script src="../js/ui/views/calendar.js?v=22"></script>
 <script src="../js/ui/views/tools.js?v=7"></script>
   <script src="../js/ui/views/settings.js?v=12"></script>
-  <script src="../js/ui/views/profiles.js?v=4"></script>
+  <script src="../js/ui/views/profiles.js?v=5"></script>
 <script src="../js/ui/views/progress.js?v=8"></script>
   <script src="../js/ui/views/data.js?v=17"></script>
   <script src="../js/ui/views/analytics.js?v=8"></script>
@@ -3261,6 +3261,7 @@ async function initStore() {
     const doneSel = IN.selectDaysMilestone(365, 2026, new Set(Array.from({length:365},(_,i)=>S.addDays("2026-01-01",i))), "2026-12-31");
     ok("annual max shows completed", doneSel.completed === true, JSON.stringify(doneSel));
     // dashboard integration: card below Quick Add, full width, order preserved
+    Focus.Store.settings.weightUnit = "lb"; // synthetic fixture readings are in lb
     Focus.UI.renderDashboard();
     const recGrid = document.getElementById("dashGrid");
     const dashCards = [...recGrid.children];
@@ -3338,6 +3339,7 @@ async function initStore() {
     ok("single reading -> one dot, no delta", oneMeas.rows[0].points.length === 1 && oneMeas.rows[0].points[0].value === 150 && oneMeas.rows[0].delta === null, JSON.stringify(oneMeas.rows[0]));
     const twoMeas = Focus.UI.bodyMeasCompare(2026, 8, [{ id: "x1", date: "2026-07-02", type: "Weight", value: 152, unit: "lb" }, { id: "x2", date: "2026-08-02", type: "Weight", value: 150, unit: "lb" }]);
     ok("two readings -> delta of latest vs previous", twoMeas.rows[0].points.length === 2 && twoMeas.rows[0].delta === "-2 lb" && twoMeas.rows[0].points[1].note.includes("Aug 2"), JSON.stringify(twoMeas.rows[0]));
+    Focus.Store.settings.weightUnit = "kg"; // restore the metric default for later default-unit checks
     const n3 = S.latestNOfType([
       { id: "m1", date: "2025-12-05", type: "Weight", value: 152, unit: "lb" },
       { id: "m2", date: "2025-12-20", type: "Weight", value: 151, unit: "lb" },
@@ -3852,7 +3854,7 @@ async function initStore() {
     ok("quick add has workout + measurement forms", !!qmf && !!qaf, "meas=" + !!qmf);
     ok("quick meas form hidden by default (workout mode)", !!qmf && qmf.hidden === true, "hidden=" + (qmf && qmf.hidden));
     const qmUnit = document.getElementById("qmUnit");
-    ok("quick meas defaults Weight / lb", qmUnit && qmUnit.value === "lb", "unit=" + (qmUnit && qmUnit.value));
+    ok("quick meas defaults Weight / kg", qmUnit && qmUnit.value === "kg", "unit=" + (qmUnit && qmUnit.value));
     ok("unitDefault: Waist -> cm", Focus.UI.unitDefault("Waist") === "cm" && Focus.UI.unitDefault("Custom X") === "", "waist=" + Focus.UI.unitDefault("Waist"));
     // mode persistence across re-renders
     Focus.UI.state.qaMode = "measurement";
@@ -3863,8 +3865,8 @@ async function initStore() {
     // modal new record: tabbed multi-entry (Weight / Waist / Other — neck lives in Settings › Profile)
     Focus.UI.openMeasurementForm({ date: "2026-08-11" });
     ok("modal new record has section tabs", !!document.querySelector('[data-mtab="Weight"]') && !!document.querySelector('[data-mtab="Waist"]') && !document.querySelector('[data-mtab="Neck"]') && !!document.querySelector('[data-mtab="Other"]'), "tabs");
-    ok("modal Weight section defaults to lb", document.getElementById("mUnit_Weight") && document.getElementById("mUnit_Weight").value === "lb", "unit=" + (document.getElementById("mUnit_Weight") || {}).value);
-    ok("modal Other section defaults Weight/lb", document.getElementById("mfUnit") && document.getElementById("mfUnit").value === "lb", "unit=" + (document.getElementById("mfUnit") || {}).value);
+    ok("modal Weight section defaults to kg", document.getElementById("mUnit_Weight") && document.getElementById("mUnit_Weight").value === "kg", "unit=" + (document.getElementById("mUnit_Weight") || {}).value);
+    ok("modal Other section defaults Weight/kg", document.getElementById("mfUnit") && document.getElementById("mfUnit").value === "kg", "unit=" + (document.getElementById("mfUnit") || {}).value);
     Focus.UI.closeModal();
 
     // --- add weight + waist in one submit (neck lives in Settings › Profile) ---
@@ -4900,7 +4902,7 @@ async function initStore() {
     ok("Delete all local data (default) clears training records and resets settings but keeps My Workouts",
       Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0 && Focus.Store.rests.length === 0 &&
       Focus.Store.mwExercises.length >= 1 && Focus.Store.mwGroups.length >= 1 && Focus.Store.mwPlans.length >= 1 && Focus.Store.getMwDefaultPlanId() === resetPl.plan.id &&
-      Focus.Store.settings.weightUnit === "lb" && Focus.Store.settings.height === null && Focus.Store.settings.theme === null && Focus.Store.settings.onboardingSeen !== true &&
+      Focus.Store.settings.weightUnit === "kg" && Focus.Store.settings.height === null && Focus.Store.settings.theme === null && Focus.Store.settings.onboardingSeen !== true &&
       Object.keys(Focus.Store.settings.dayNotes).length === 0 && Focus.Store.settings.customTypes.length === 0 && Focus.Store.settings.goals.calPerDay === null &&
       Focus.Store.settings.selectedYear === null && Focus.Store.settings.lastBackupAt === null && Focus.Store.settings.myWorkoutsStarterSeeded === true,
       JSON.stringify({ w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, r: Focus.Store.rests.length, mw: [Focus.Store.mwExercises.length, Focus.Store.mwGroups.length, Focus.Store.mwPlans.length], unit: Focus.Store.settings.weightUnit, def: Focus.Store.getMwDefaultPlanId() }));
