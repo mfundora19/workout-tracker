@@ -22,7 +22,7 @@
 "use strict";
 
 const CACHE_PREFIX = "focus-app-";
-const CACHE_VERSION = "v51";
+const CACHE_VERSION = "v52";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 // Application shell precache list — keep in sync with index.html and lazy
@@ -49,7 +49,7 @@ const PRECACHE = [
   "./app/icons/avatars/avatar-09-shaker.svg",
   "./app/icons/avatars/avatar-10-weight-plate.svg",
 
-  "./app/css/app.css?v=122",
+  "./app/css/app.css?v=123",
   "./app/css/tokens.css?v=36",
   "./app/css/base.css?v=36",
   "./app/css/controls.css?v=36",
@@ -61,7 +61,7 @@ const PRECACHE = [
   "./app/css/data.css?v=39",
   "./app/css/tools.css?v=38",
   "./app/css/progress.css?v=37",
-  "./app/css/settings.css?v=41",
+  "./app/css/settings.css?v=42",
   "./app/css/myworkouts.css?v=55",
   "./app/css/dashboard.css?v=36",
   "./app/css/responsive.css?v=35",
@@ -71,7 +71,7 @@ const PRECACHE = [
   "./app/css/pwa.css?v=2",
 
   "./app/js/onboarding.js?v=6",
-  "./app/js/version.js?v=7",
+  "./app/js/version.js?v=8",
   "./app/js/myWorkouts/exercise-library.js?v=7",
   "./app/js/i18n/i18n.js?v=1",
   "./app/js/i18n/en/terms.js?v=1",
@@ -103,7 +103,7 @@ const PRECACHE = [
   "./app/js/myWorkouts/validation.js?v=6",
   "./app/js/myWorkouts/models.js?v=6",
   "./app/js/recoveryEngine.js?v=6",
-  "./app/js/store.js?v=43",
+  "./app/js/store.js?v=44",
   "./app/js/avatars.js?v=1",
   "./app/js/profiles.js?v=3",
   "./app/js/myWorkouts/service.js?v=7",
@@ -116,12 +116,12 @@ const PRECACHE = [
   "./app/js/ui/core.js?v=11",
   "./app/js/ui/shared/components.js?v=2",
   "./app/js/ui/shared/dialogs.js?v=3",
-  "./app/js/ui/shared/forms.js?v=9",
+  "./app/js/ui/shared/forms.js?v=10",
   "./app/js/ui/views/dashboard.js?v=16",
   "./app/js/ui/views/calendar.js?v=22",
   "./app/js/ui/views/tools.js?v=7",
   "./app/js/ui/views/settings.js?v=12",
-  "./app/js/ui/views/profiles.js?v=4",
+  "./app/js/ui/views/profiles.js?v=5",
   "./app/js/ui/views/progress.js?v=8",
   "./app/js/ui/views/data.js?v=17",
   "./app/js/ui/views/analytics.js?v=8",
