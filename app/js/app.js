@@ -704,6 +704,16 @@
         if (custom) custom.style.display = e.target.value === "__custom__" ? "" : "none";
         const unit = row && row.querySelector(".qm-unit");
         if (unit) unit.value = Focus.UI.unitDefault(e.target.value);
+        const measInput = row && row.querySelector(".qm-value");
+        if (measInput && Focus.UI.syncMeasurementLimit) Focus.UI.syncMeasurementLimit(measInput, e.target.value === "__custom__" ? "" : e.target.value, unit ? unit.value : "");
+      }
+      if (e.target.classList.contains("qm-unit")) {
+        const row = e.target.closest(".qa-meas-row");
+        const sel = row && row.querySelector(".qm-type");
+        const custom = row && row.querySelector(".qm-custom");
+        const type = sel ? (sel.value === "__custom__" ? (custom ? custom.value.trim() : "") : sel.value) : "";
+        const measInput = row && row.querySelector(".qm-value");
+        if (measInput && Focus.UI.syncMeasurementLimit) Focus.UI.syncMeasurementLimit(measInput, type, e.target.value);
       }
       if (e.target.id === "anaA") { Focus.UI.state.anaA = Number(e.target.value); renderCurrent(); }
       if (e.target.id === "anaB") { Focus.UI.state.anaB = Number(e.target.value); renderCurrent(); }
@@ -791,9 +801,10 @@
       for (const [rowIndex, row] of rows.entries()) {
         const r = readRow(row, rowIndex);
         if (r.raw === "" || r.raw == null) { skipped.push(r); continue; }
-        const value = Number(r.raw);
         if (!r.type) { Focus.UI.toast(t("shell.quickAdd.nameCustomMeasurement"), "warn"); return; }
-        if (!isFinite(value) || value < 0) { Focus.UI.toast(t("shell.quickAdd.valuePositive", { type: displayMeasType(r.type) }), "warn"); return; }
+        const rangeErr = Focus.UI.measurementRangeError(r.type, r.raw, r.unit);
+        if (rangeErr) { Focus.UI.toast(rangeErr, "warn"); return; }
+        const value = Number(r.raw);
         entries.push({ date, type: r.type, value, unit: r.unit, notes: "" });
       }
 

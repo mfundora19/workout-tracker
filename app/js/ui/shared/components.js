@@ -84,9 +84,89 @@
     });
   }
 
+  /* ---------------- numeric input guard ---------------- */
+  /* Every number input accepts digits only. A decimal point is allowed only
+     where fractions make sense (step="any" or data-decimal="1"). Minus,
+     plus, exponent markers, letters and commas are blocked on keydown and
+     stripped from pasted or dropped text. Digit length comes from
+     data-max-digits, or from the input's max attribute when present. */
+
+  function allowsDecimal(input) {
+    return input.step === "any" || input.dataset.decimal === "1";
+  }
+
+  function maxDigitsFor(input) {
+    const explicit = Number(input.dataset.maxDigits);
+    if (explicit > 0) return Math.min(12, Math.floor(explicit));
+    if (input.max !== "" && isFinite(Number(input.max))) {
+      const maxAbs = Math.abs(Number(input.max));
+      const n = Math.floor(maxAbs);
+      if (n > 0) {
+        let cap = String(n).length;
+        // Fractional fields keep room for decimals (e.g. 98.4 in -> 3 digits,
+        // 15.5% body fat -> 3 digits) without growing integer-only caps.
+        if (allowsDecimal(input)) cap = Math.max(3, cap + (maxAbs % 1 !== 0 ? 1 : 0));
+        return Math.min(12, cap);
+      }
+    }
+    return 7;
+  }
+
+  function sanitizeNumberInput(input) {
+    if (!input || input.type !== "number" || input.disabled || input.readOnly) return;
+    const raw = input.value;
+    // A number input reports an empty value while it shows invalid text such
+    // as "-": reset it so that text cannot stay in the field.
+    if (raw === "" && input.validity && input.validity.badInput) {
+      input.value = "";
+      return;
+    }
+    if (raw === "") return;
+    const allowDecimal = allowsDecimal(input);
+    const maxDigits = maxDigitsFor(input);
+    const source = allowDecimal ? raw : raw.split(".")[0];
+    let out = "";
+    let digits = 0;
+    let dot = false;
+    for (let i = 0; i < source.length; i++) {
+      const ch = source.charAt(i);
+      if (ch >= "0" && ch <= "9") {
+        if (digits < maxDigits) { out += ch; digits++; }
+      } else if (ch === "." && allowDecimal && !dot) {
+        out += ch; dot = true;
+      }
+    }
+    // A bare trailing dot is not a valid number-input value: writing it would
+    // clear the field, so drop it when the digit budget cuts the decimals.
+    if (allowDecimal && out.charAt(out.length - 1) === ".") out = out.slice(0, -1);
+    if (out !== raw) input.value = out;
+  }
+
+  function isNumberInput(el) {
+    return !!(el && el.tagName === "INPUT" && el.type === "number");
+  }
+
+  function guardNumberKeydown(e) {
+    const el = e.target;
+    if (!isNumberInput(el) || el.disabled || el.readOnly) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key.length !== 1) return; // navigation, Tab, Backspace, Enter...
+    if (e.key >= "0" && e.key <= "9") return;
+    if (e.key === "." && allowsDecimal(el) && el.value.indexOf(".") < 0) return;
+    e.preventDefault();
+  }
+
+  function guardNumberInput(e) {
+    const el = e.target;
+    if (isNumberInput(el)) sanitizeNumberInput(el);
+  }
+
+  document.addEventListener("keydown", guardNumberKeydown, true);
+  document.addEventListener("input", guardNumberInput, true);
+
   /* ---------------- public ---------------- */
 
   Object.assign(Focus.UI, {
-    decorateSteppers
+    decorateSteppers, sanitizeNumberInput
   });
 })(window.Focus);
