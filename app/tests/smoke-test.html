@@ -1290,7 +1290,7 @@ async function initStore() {
     ok("group row mode uses two mutually exclusive radios and one shared field",
       mwGrFirstRadios.length === 2 && mwGrFirstRadios[0].value === "reps" && mwGrFirstRadios[1].value === "duration" &&
       mwGrFirstRadios[0].checked && !mwGrFirstRadios[1].checked &&
-      !!mwGrMeasure && !mwGrMeasureField.hidden && mwGrMeasure.value === "8" && mwGrMeasure.placeholder === "e.g. 8" &&
+      !!mwGrMeasure && !mwGrMeasureField.hidden && mwGrMeasure.value === "8" && mwGrMeasure.placeholder === "8" &&
       mwGrMeasureLabel.textContent === "Reps",
       mwGrFirstRadios.map((r) => r.value + "=" + r.checked).join(" ") + " measure=" + (mwGrMeasure ? mwGrMeasure.value : "missing"));
     ok("group weight checkbox shows weight field and unit when checked",
@@ -1312,14 +1312,14 @@ async function initStore() {
     const mwGrSecondMeasureIn = mwGrSecondRow.querySelector('[data-f="measure"]');
     ok("existing duration row checks Duration and leaves weight unchecked",
       mwGrSecondRadios[0].value === "reps" && !mwGrSecondRadios[0].checked && mwGrSecondRadios[1].checked &&
-      !mwGrSecondMeasure.hidden && mwGrSecondMeasureIn.value === "45" && mwGrSecondMeasureIn.placeholder === "e.g. 60" &&
+      !mwGrSecondMeasure.hidden && mwGrSecondMeasureIn.value === "45" && mwGrSecondMeasureIn.placeholder === "60" &&
       mwGrSecondRow.querySelector("[data-gr-measure-label]").textContent === "Seconds" &&
       !mwGrSecondRow.querySelector('[data-f="weightOn"]').checked && mwGrSecondRow.querySelector("[data-gr-weight-box]").hidden);
     const mwGrColsBefore = getComputedStyle(mwGrGrid).gridTemplateColumns;
     mwGrFirstRadios[1].click();
     ok("choosing Duration switches the shared field to Seconds",
       !mwGrFirstRadios[0].checked && mwGrFirstRadios[1].checked && !mwGrMeasureField.hidden &&
-      mwGrMeasureLabel.textContent === "Seconds" && mwGrMeasure.placeholder === "e.g. 60" && mwGrMeasure.value === "8",
+      mwGrMeasureLabel.textContent === "Seconds" && mwGrMeasure.placeholder === "60" && mwGrMeasure.value === "8",
       "checked=" + mwGrFirstRadios.map((r) => r.checked).join(",") + " hidden=" + mwGrMeasureField.hidden + " label=" + mwGrMeasureLabel.textContent + " ph=" + mwGrMeasure.placeholder + " val=" + mwGrMeasure.value + " mode=" + mwGrFirstRow.dataset.grMode);
     mwGrFirstRadios[1].click();
     ok("clicking the active radio clears mode and hides the shared field without moving columns",
@@ -1328,7 +1328,7 @@ async function initStore() {
     mwGrFirstRadios[0].click();
     ok("choosing Reps again shows the shared field with reps placeholder",
       mwGrFirstRadios[0].checked && !mwGrFirstRadios[1].checked && !mwGrMeasureField.hidden &&
-      mwGrMeasureLabel.textContent === "Reps" && mwGrMeasure.placeholder === "e.g. 8");
+      mwGrMeasureLabel.textContent === "Reps" && mwGrMeasure.placeholder === "8");
     mwGrWeightCheck.click();
     ok("unchecking Weight hides the weight and unit field without moving columns",
       !mwGrWeightCheck.checked && mwGrWeightBox.hidden && getComputedStyle(mwGrGrid).gridTemplateColumns === mwGrColsBefore);
@@ -1699,7 +1699,7 @@ async function initStore() {
       const wtoggle = r.querySelector('[data-f="weightOn"]');
       const mInput = r.querySelector('[data-f="measure"]');
       r.querySelector('input[data-f="mode"][value="duration"]').click();
-      const dur = !measure.hidden && label.textContent === "Seconds" && mInput.placeholder === "e.g. 60";
+      const dur = !measure.hidden && label.textContent === "Seconds" && mInput.placeholder === "60";
       r.querySelector('input[data-f="mode"][value="duration"]').click();
       const cleared = measure.hidden && r.dataset.grMode === "";
       wtoggle.click();
@@ -4467,7 +4467,7 @@ async function initStore() {
     ok("quick add rest form has date + notes, no duration/calories", !!document.getElementById("qaRestDate") && !!document.getElementById("qaRestNotes") && !document.querySelector("#quickRestForm #qaDuration") && !document.querySelector("#quickRestForm #qaCalories"));
     Focus.UI.state.qaMode = "workout";
     Focus.UI.renderDashboard();
-    ok("quick add notes toggle sits next to the calories box, not the label", (() => { const b = document.querySelector('#quickAddForm [data-action="toggle-qa-notes"]'); const box = document.getElementById("qaCalories"); const lab = document.querySelector('#quickAddForm label[for="qaCalories"]'); const dur = document.getElementById("qaDuration"); return !!b && !!box && b.textContent.includes("Notes") && b.textContent.includes("📝") && b.parentElement !== lab && !lab.contains(b) && box.placeholder === "e.g. 420" && dur.placeholder === "e.g. 45"; })());
+    ok("quick add notes toggle sits next to the calories box, not the label", (() => { const b = document.querySelector('#quickAddForm [data-action="toggle-qa-notes"]'); const box = document.getElementById("qaCalories"); const lab = document.querySelector('#quickAddForm label[for="qaCalories"]'); const dur = document.getElementById("qaDuration"); return !!b && !!box && b.textContent.includes("Notes") && b.textContent.includes("📝") && b.parentElement !== lab && !lab.contains(b) && box.placeholder === "420" && dur.placeholder === "45"; })());
     ok("quick add notes stay plain inputs without rich text toolbar", !document.querySelector("#quickAddForm .rt-toolbar") && !document.querySelector("#quickRestForm .rt-toolbar") && !document.querySelector("#quickAddForm .rt-editor") && !document.querySelector("#quickRestForm .rt-editor") && document.getElementById("qaNotes").tagName === "INPUT" && document.getElementById("qaRestNotes").tagName === "INPUT");
     ok("quick add workout notes keep rich markers", (() => { const qaF = document.getElementById("quickAddForm"); qaF.date.value = "2026-08-07"; qaF.type.value = "Strength"; qaF.notes.value = "Felt ==strong== and **good**"; qaF.duration.value = "30"; qaF.calories.value = "200"; const parsed = Focus.UI.readWorkoutForm(qaF); return !!parsed.data && parsed.data.notes === "Felt ==strong== and **good**"; })());
     Focus.UI.openRestForm({ date: "2026-08-12" });
