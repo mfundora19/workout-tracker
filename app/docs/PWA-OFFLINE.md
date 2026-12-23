@@ -234,7 +234,7 @@ Run from the project root (Git Bash on Windows):
 - `run-pwa-test.mjs`: starts a static server on `127.0.0.1:8932` (a secure
   context) and a fresh temporary Chrome profile, then checks:
   1. First visit: boot, manifest MIME/content, Service Worker registration and
-     scope, cache contents (shell + lazy libraries), IndexedDB v3 stores.
+     scope, cache contents (shell + lazy libraries), IndexedDB v4 stores.
   2. Offline (DevTools offline emulation plus stopped server): cached reload,
      all views render, unknown files are not served, add/edit/delete workouts
      and measurements, settings changes, dashboard refresh, JSON backup, Excel
@@ -269,7 +269,7 @@ site data in a profile that holds real workouts.**
    Service Workers shows `sw.js` activated and running; Cache Storage shows
    `focus-app-<version>` with the shell files and lazy libraries.
 4. Register a workout, a measurement and change a setting. They appear
-   immediately in DevTools → Application → IndexedDB → `focus-tracker` (v3).
+   immediately in DevTools → Application → IndexedDB → `focus-tracker` (v4).
 5. DevTools → Network → **Offline** (or stop the server), reload. Focus opens
    from cache; browse every view; add/edit/delete records; generate a PDF or
    Excel export; close the tab and reopen offline. Saved data must remain.

@@ -223,16 +223,18 @@ apply the change only to the current week).
 - Group-instance edits use entry-level targets, so a permanent fix on one
   exercise drops only that entry's temp override.
 
-## 6. Storage (IndexedDB v3, no schema upgrade)
+## 6. Storage (IndexedDB v4, per-profile records)
 
 Planning data lives in the existing `settings` store, one record per key:
-`mw:ex:<id>`, `mw:gr:<id>`, `mw:pl:<id>`, `mw:ov:<id>`. One record per key
-means two tabs editing different records never overwrite each other. The
-database schema stays at v3, so opening an existing database needs no
-upgrade and an older tab holding it open can never block startup. The
-default plan id lives in `settings.myWorkoutsDefaultPlanId`. Databases
-created by earlier preview builds (single `myworkouts` key or schema v4
-`mw_*` stores) are imported once into the per-record keys.
+`mw:<profileId>:ex:<id>`, `mw:<profileId>:gr:<id>`,
+`mw:<profileId>:pl:<id>`, `mw:<profileId>:ov:<id>`. One record per key means
+two tabs editing different records never overwrite each other, and each
+profile owns its own planning data. The database schema is v4 (the version
+introduced with local profiles); opening an existing database performs the
+standard profile migration without changing the planning key format. The
+default plan id lives in `settings.myWorkoutsDefaultPlanId`. Legacy keys
+(`mw:<code>:<id>`), a single `myworkouts` key and schema v4 `mw_*` preview
+stores are imported once into the per-profile per-record keys.
 - **Delete/reset:** `Store.deleteAllMwConfiguration()` clears every planning
   record, override and the default plan pointer; logged workouts,
   measurements, rests and settings stay. `Store.resetAll()` deletes logged
