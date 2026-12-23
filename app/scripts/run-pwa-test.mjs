@@ -5,7 +5,7 @@
  * Starts a local static server on 127.0.0.1 (a secure context) and a fresh
  * headless Chrome profile, then verifies:
  *   1. First visit: app boots, manifest is served, service worker installs,
- *      app shell + lazy libraries are precached, IndexedDB opens at v3.
+ *      app shell + lazy libraries are precached, IndexedDB opens at v4.
  *   2. Offline (DevTools network emulation): reload from cache, navigate the
  *      views, save/edit/delete workouts + measurements + settings, create a
  *      backup, export Excel and PDF, reopen the app and confirm persistence.

@@ -38,6 +38,8 @@ the details.
   protection.
 - [Architecture](ARCHITECTURE.md) — entry point, boot order, namespaces,
   rendering rules, cache-busting and test commands.
+- [Responsive design](RESPONSIVE.md) — constraints, approved device layouts,
+  breakpoints, accessibility, themes, PWA rules and responsive testing.
 - [PWA and offline behavior](PWA-OFFLINE.md) — Service Worker cache rules,
   update lifecycle, `file://` compatibility, testing and the hosted
 deployment.
