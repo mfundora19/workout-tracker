@@ -37,14 +37,14 @@ Phase 0 and must be protected by later responsive work.
 | Views | 8 destinations: Dashboard, Body Progress, Calendar, Analytics, My Workouts, Tools, Data, Settings. |
 | Navigation | 8 `.nav-item` buttons with `data-view`, `aria-label` and `data-i18n-aria-label`; `VIEW_META`; `App.showView`; `#/view` hash navigation; `#yearSelect`, `#quickAddBtn`, `#themeToggle`, `#profileSwitcherBtn`, `#profilePopover`. |
 | Tour | 26 onboarding steps: 24 targeted steps use 14 `data-tour-target` attributes and 10 IDs. Restoring focus depends on `.nav-item[data-view]`. |
-| Actions | 106 verified `data-action` names (101 literal attribute values, 5 switch-only names, 2 direct-listener actions); 104 cases in the global switch. |
+| Actions | 106 verified `data-action` names: 101 literal attribute values (including 2 direct-listener actions), 5 switch-only names, 104 cases in the global switch. Literal values are counted after decoding JavaScript string escapes, so attributes emitted from JS templates count as literal; dynamically generated values only use names already in the switch. |
 | Tests | `app/scripts/quick-check.mjs`, `check-i18n.mjs`, `run-smoke.mjs`, `run-pwa-test.mjs`; smoke includes desktop geometry assertions; the PWA test encodes the current compact navigation at 7 widths and the mobile tour at 390×844. |
 | Localization | English and Spanish through `Focus.I18n`; all user-facing text uses dictionary keys; Spanish must not be clipped or ambiguous. |
 | Themes | 6 colour palettes (Ember, Focus Classic, Monokai, Pulse, Forest, Cyan) × light and dark modes. |
 | Storage | IndexedDB `focus-tracker` v4 with `workouts`, `measurements`, `settings`, `rests`, `rests_p`, `profiles`, `appmeta`; profile isolation through `Focus.Store`; backups version 2 and My Workouts export version 1. |
 | PWA | `manifest.webmanifest` with 3 local icons; `sw.js` `PRECACHE` and `CACHE_VERSION`; `?v=N` query strings are part of the cache key; any asset or version change must be coordinated across HTML, CSS imports, lazy loaders, tests and `sw.js`. |
 | Modals | One shared `#modalBackdrop` / `#modal` host (`openModal` / `closeModal`), single active modal, focus trap, Escape, backdrop close, body scroll lock; 28 call sites. |
-| Current CSS | 20 CSS modules; `app/css/responsive.css` is the legacy desktop-down sheet; legacy breakpoints at 1200, 1100, 1024, 720 and 520 px plus view-local rules. |
+| Current CSS | 20 CSS modules; `app/css/responsive.css` is the legacy desktop-down sheet with `@media` queries at 1200, 1100, 1024, 720 and 520 px; view-local legacy `max-width` media queries use 360, 420, 480, 560, 600, 640, 700 and 900 px (13 distinct legacy media-query widths in total). |
 | Current gaps | No `dvh`/`svh` units, no safe-area insets; charts use a fixed 640-unit viewBox and mouse-only tooltips; several shared controls are smaller than 44 px; 14 px inputs can trigger zoom on iOS. |
 
 ## 3. Approved design direction
@@ -108,9 +108,15 @@ Approved phone navigation decisions:
 
 Keep the existing container queries where cards adapt to their own width. Add
 `(pointer: coarse)` rules for touch targets and `(max-height: 480px)` rules
-for short landscape viewports. Map legacy widths (520, 560, 640, 700, 720,
-900, 1024, 1100, 1200) to these breakpoints as each view is migrated; do not
-add new one-off widths.
+for short landscape viewports.
+
+Existing legacy media-query widths in the current CSS are 360, 420, 480, 520,
+560, 600, 640, 700, 720, 900, 1024, 1100 and 1200 px (13 distinct `max-width`
+values across the CSS files; `responsive.css` contains five: 520, 720, 1024,
+1100 and 1200). These are existing legacy values, not new responsive
+breakpoints. Map them to the approved breakpoints above as each view is
+migrated (480 px coincides with the approved `sm` breakpoint); do not add new
+one-off widths.
 
 ### 3.4 Shared components
 
@@ -236,7 +242,7 @@ JavaScript syntax (optional chaining, nullish coalescing). It does not use
 `dvh`/`svh` units or `env(safe-area-inset-*)` today.
 
 **Approved target support (unverified in Phase 0):** current Chromium-based
-browsers (Chrome/Edge 111+) on desktop and Android, Firefox 113+ and Safari
+browsers (Chrome/Edge 111+) on desktop and Android, Firefox 121+ and Safari
 16.5+ on macOS/iOS. These versions cover the CSS features in use. This is a
 policy target based on source assessment, not a claim of testing. Verify iOS
 Safari and Android Chrome on real devices or emulators before production
