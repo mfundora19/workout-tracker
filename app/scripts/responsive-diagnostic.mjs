@@ -80,6 +80,7 @@ const STATES = [
   },
   {
     id: "calendar-day", view: "calendar", label: "Calendar — Month + day panel", subview: "month+day-panel",
+    scrollTo: "#dayPanel",
     prep: `const today = window.Focus.Stats.todayISO(); click('#calModeSeg [data-cal-mode="month"]'); await sleep(60);
       const y = window.Focus.App.year(); const m = Number(today.slice(5, 7)); const mm = String(m).padStart(2, "0");
       const ws = window.Focus.Store.workouts.filter((w) => w.date.indexOf(y + "-" + mm + "-") === 0).sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -465,12 +466,29 @@ async function applyState(state) {
     const click = (sel) => { const el = document.querySelector(sel); if (!el) throw new Error('missing element ' + sel); el.click(); return true; };
     const nav = document.querySelector('.nav-item[data-view=' + JSON.stringify(${JSON.stringify(state.view)}) + ']');
     if (!nav) throw new Error('missing nav item for ${state.view}');
+    try { const main = document.querySelector('.main'); if (main) main.scrollTop = 0; } catch (e) {}
+    try { document.documentElement.scrollTop = 0; document.body.scrollTop = 0; window.scrollTo(0, 0); } catch (e) {}
     nav.click();
     await sleep(100);
     ${state.prep}
     await sleep(140);
-    try { const main = document.querySelector('.main'); if (main) main.scrollTop = 0; } catch (e) {}
-    try { document.documentElement.scrollTop = 0; document.body.scrollTop = 0; window.scrollTo(0, 0); } catch (e) {}
+    ${state.scrollTo ? `const target = document.querySelector(${JSON.stringify(state.scrollTo)});
+    if (!target) throw new Error('missing scroll target ${state.scrollTo}');
+    let scroller = null;
+    for (let p = target.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      const pcs = getComputedStyle(p);
+      if ((pcs.overflowY === 'auto' || pcs.overflowY === 'scroll') && p.scrollHeight > p.clientHeight + 1) { scroller = p; break; }
+    }
+    if (scroller) {
+      const tr = target.getBoundingClientRect();
+      const sr = scroller.getBoundingClientRect();
+      scroller.scrollTop += (tr.top - sr.top) - 12;
+    } else {
+      const tr = target.getBoundingClientRect();
+      window.scrollTo(0, Math.max(0, tr.top + window.scrollY - 12));
+    }
+    await sleep(100);` : `try { const main = document.querySelector('.main'); if (main) main.scrollTop = 0; } catch (e) {}
+    try { document.documentElement.scrollTop = 0; document.body.scrollTop = 0; window.scrollTo(0, 0); } catch (e) {}`}
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))));
     return { view: window.Focus.App.currentView, settingsTab: st.settingsTab || null, toolsTab: st.toolsTab || null, mwTab: st.mwTab || null, calMode: st.calMode || null, calDay: st.calDay || null };
   })()`);
@@ -858,6 +876,7 @@ try {
         stateLabel: state.label,
         view: applied.view || measured.state.view,
         subview: state.subview,
+        scrollTarget: state.scrollTo || null,
         uiState: measured.state,
         theme: measured.theme.mode,
         ctheme: measured.theme.palette,
@@ -872,8 +891,7 @@ try {
       if (args.screenshots) {
         const name = `${vp.width}x${vp.height}_${state.id}_${args.theme}-${args.ctheme}_${args.lang}.png`;
         const shot = await cdp.send("Page.captureScreenshot", {
-          format: "png", fromSurface: true,
-          clip: { x: 0, y: 0, width: vp.width, height: vp.height, scale: 1 }
+          format: "png", fromSurface: true, captureBeyondViewport: false
         });
         const buf = Buffer.from(shot.data, "base64");
         const dims = pngSize(buf);
@@ -915,7 +933,7 @@ try {
       pointer: args.touch ? "coarse (touch emulation)" : "fine (mouse)",
       deviceScaleFactor: 1, reducedMotion: true, animations: false,
       viewportMethod: "CDP Emulation.setDeviceMetricsOverride",
-      screenshotMethod: args.screenshots ? "CDP Page.captureScreenshot (viewport clip, PNG IHDR dimensions verified)" : null,
+      screenshotMethod: args.screenshots ? "CDP Page.captureScreenshot (viewport capture at current scroll, PNG IHDR dimensions verified)" : null,
       screenshotDir: args.screenshots, outDir: args.out,
       tempProfile: true, profilePrefix: "focus-responsive-diag-",
       syntheticData,
