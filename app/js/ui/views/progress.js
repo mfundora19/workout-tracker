@@ -592,14 +592,15 @@
       const svg = plot.querySelector("svg");
       if (svg && projAvailable) {
         const NS = "http://www.w3.org/2000/svg";
-        const W = 640, pl = 44, pr = 10;
+        const vb = svg.viewBox && svg.viewBox.baseVal;
+        const W = (vb && vb.width) || 640, pl = 44, pr = 10;
         const xAt = (xv) => pl + ((xv - 0) / Math.max(1e-9, xMax - 0)) * (W - pl - pr);
         const lx = xAt(Math.min(Math.max(monthIdx(analysis.latest.date), 0), xMax));
         const rx = xAt(xMax);
         const mk = (t, at) => { const e = document.createElementNS(NS, t); for (const k in at) e.setAttribute(k, at[k]); return e; };
         svg.insertBefore(mk("rect", { x: lx, y: 14, width: Math.max(0, rx - lx), height: 195, fill: "var(--warn)", opacity: 0.04, class: "prog-future-shade" }), svg.firstChild);
         svg.appendChild(mk("line", { x1: lx, y1: 14, x2: lx, y2: 209, stroke: "var(--warn)", "stroke-width": 1.2, "stroke-dasharray": "4 3", opacity: 0.8, class: "prog-divider" }));
-        const label = mk("text", { x: Math.min(lx + 5, rx - 52), y: 26, "font-size": 10, fill: "var(--warn)", class: "prog-divider-label" });
+        const label = mk("text", { x: Math.min(lx + 5, rx - 52), y: 26, "font-size": W < 560 ? 11 : 10, fill: "var(--warn)", class: "prog-divider-label" });
         label.textContent = seriesProjection;
         svg.appendChild(label);
       }
