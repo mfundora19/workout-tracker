@@ -341,14 +341,16 @@
     var active = document.activeElement;
     var snap = {
       view: App.currentView || "dashboard",
+      primaryView: App.primaryView || null,
       ui: {},
       focusId: active && active !== document.body ? (active.id || null) : null,
       focusReplay: !!(active && active.getAttribute && active.getAttribute("data-action") === "replay-tour"),
       focusSelector: null
     };
     if (snap.focusId) snap.focusId = String(snap.focusId);
-    if (active && active.classList && active.classList.contains("nav-item") && active.dataset && active.dataset.view) {
-      snap.focusSelector = '.nav-item[data-view="' + active.dataset.view + '"]';
+    if (active && active.classList && active.dataset && active.dataset.view) {
+      if (active.classList.contains("nav-item")) snap.focusSelector = '.nav-item[data-view="' + active.dataset.view + '"]';
+      else if (active.classList.contains("bottom-nav-item")) snap.focusSelector = '.bottom-nav-item[data-view="' + active.dataset.view + '"]';
     }
     if (ui) {
       ["settingsTab", "toolsTab", "mwTab", "mwPlanId", "calMode", "calMonth", "calDay",
@@ -367,6 +369,7 @@
         Object.keys(snap.ui).forEach(function (k) { ui[k] = snap.ui[k]; });
       }
       var App = Focus.App;
+      if (App && snap.primaryView) App.primaryView = snap.primaryView;
       if (App && typeof App.showView === "function") App.showView(snap.view, { forTour: true });
     } catch (e) { /* restoring the view must never break teardown */ }
   }
@@ -378,8 +381,14 @@
         if (snap && snap.focusReplay) el = document.querySelector('[data-action="replay-tour"]');
         if (!el && snap && snap.focusSelector) el = document.querySelector(snap.focusSelector);
         if (!el && snap && snap.focusId) el = document.getElementById(snap.focusId);
-        if (!el || !el.isConnected || el.hidden) {
-          el = document.querySelector(".nav-item.is-active") || document.querySelector(".nav-item");
+        var visible = function (node) { return !!(node && node.isConnected && !node.hidden && node.getClientRects().length); };
+        if (!visible(el)) el = null;
+        if (!el) {
+          var candidates = [".bottom-nav-item.is-active", ".bottom-nav-item", ".nav-item.is-active", ".nav-item"];
+          for (var i = 0; i < candidates.length; i++) {
+            var node = document.querySelector(candidates[i]);
+            if (visible(node)) { el = node; break; }
+          }
         }
         if (el && typeof el.focus === "function") el.focus({ preventScroll: true });
       } catch (e) { /* focus restoration is best effort */ }
@@ -589,6 +598,9 @@
       instance = create({
         animate: !prefersReducedMotion(),
         smoothScroll: !prefersReducedMotion(),
+        // Center the highlighted target so the fixed top app bar and bottom
+        // navigation never cover it while the tour explains a section.
+        scrollIntoView: { block: "center", inline: "nearest" },
         allowClose: true,
         allowKeyboardControl: true,
         overlayClickBehavior: "close",

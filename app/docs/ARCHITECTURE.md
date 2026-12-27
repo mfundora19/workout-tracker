@@ -5,7 +5,7 @@ no dependencies, offline-first. Private file rules live in `AGENTS.md`.
 
 ## Entry point and boot order
 
-1. `index.html` — shell, sidebar, sections (`section.view`, all but one `hidden`).
+1. `index.html` — shell: desktop sidebar, mobile/tablet top app bar and bottom navigation, shared profile popover, sections (`section.view`, all but one `hidden`).
    Head links: favicon, `manifest.webmanifest`, apple-touch icon, theme-color.
    Head snippet reads `localStorage["focus:prefs"]` and sets theme attrs and
    `<html lang>` pre-paint. One CSS link: `app/css/app.css?v=N`. Then blocking
@@ -87,9 +87,18 @@ Heavy vendor libs (`app/lib/xlsx*`, `app/vendor/pdfmake/0.3.16/*`) load lazily v
 
 - `showView(name)` toggles sections, saves the profile's `lastView` (valid
   regular views only), sets localized titles, calls `renderCurrent()`.
-  `App.refreshAfterProfileChange()` applies the new profile's preferences and
-  restores its `lastView` (fallback `dashboard`) after a switch/delete. `I18n.onChange` re-renders the current view/modal in place
-  and restores unsaved form input; it does not change units or calculations.
+  `App.primaryView` keeps the selected primary destination (dashboard,
+  calendar, progress, analytics, myworkouts) when a secondary view (tools,
+  settings, data) opens; `initNav()` syncs the bottom navigation and app bar
+  active states. `App.refreshAfterProfileChange()` applies the new profile's
+  preferences and restores its `lastView` (fallback `dashboard`, primary
+  fallback when needed) after a switch/delete. `I18n.onChange` re-renders the
+  current view/modal in place and restores unsaved form input; it does not
+  change units or calculations.
+- Theme: `initTheme()` and `applyPreferences()` fall back to dark when no
+  valid saved mode exists; explicit `light`/`dark`/`system` preferences are
+  preserved. Theme mode and palettes are selected only in Settings →
+  Preferences (no standalone toggle).
 - All application-owned UI strings come from dictionaries; never add
   hardcoded user-facing text. Built-in content uses `Focus.I18n.catalog`;
   user-created content is shown verbatim.

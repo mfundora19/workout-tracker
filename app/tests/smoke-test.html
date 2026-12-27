@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=119">
+<link rel="stylesheet" href="../css/app.css?v=120">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -13,8 +13,8 @@
 <script src="../js/i18n/i18n.js?v=1"></script>
 <script src="../js/i18n/en/terms.js?v=1"></script>
 <script src="../js/i18n/es/terms.js?v=1"></script>
-<script src="../js/i18n/en/core.js?v=1"></script>
-<script src="../js/i18n/es/core.js?v=1"></script>
+<script src="../js/i18n/en/core.js?v=2"></script>
+<script src="../js/i18n/es/core.js?v=2"></script>
   <script src="../js/i18n/en/shell.js?v=8"></script>
   <script src="../js/i18n/es/shell.js?v=8"></script>
   <script src="../js/i18n/en/profiles.js?v=6"></script>
@@ -36,13 +36,13 @@
 <script src="../js/i18n/en/content.js?v=1"></script>
 <script src="../js/i18n/es/content.js?v=1"></script>
 <script src="../js/i18n/catalog.js?v=1"></script>
-<script src="../js/onboarding.js?v=6"></script>
+<script src="../js/onboarding.js?v=7"></script>
 <script src="../js/version.js"></script>
 <script src="../js/recoveryEngine.js?v=6"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=2"></script>
   <script src="../js/myWorkouts/validation.js?v=7"></script>
   <script src="../js/myWorkouts/models.js?v=6"></script>
-  <script src="../js/store.js?v=45"></script>
+  <script src="../js/store.js?v=46"></script>
   <script src="../js/avatars.js?v=1"></script>
   <script src="../js/profiles.js?v=3"></script>
   <script src="../js/myWorkouts/service.js?v=7"></script>
@@ -68,8 +68,8 @@
 <script src="../js/ui/views/dashboard.js?v=19"></script>
 <script src="../js/ui/views/calendar.js?v=22"></script>
 <script src="../js/ui/views/tools.js?v=8"></script>
-  <script src="../js/ui/views/settings.js?v=12"></script>
-  <script src="../js/ui/views/profiles.js?v=8"></script>
+  <script src="../js/ui/views/settings.js?v=13"></script>
+  <script src="../js/ui/views/profiles.js?v=9"></script>
 <script src="../js/ui/views/progress.js?v=8"></script>
   <script src="../js/ui/views/data.js?v=17"></script>
   <script src="../js/ui/views/analytics.js?v=8"></script>
@@ -163,6 +163,7 @@ async function initStore() {
     // --- store init: fresh installs start empty, no bundle seed exists ---
     await initStore();
     ok("fresh install starts empty (no bundled personal seed)", Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0, "got " + Focus.Store.workouts.length + "/" + Focus.Store.measurements.length);
+    ok("fresh install defaults to the dark theme", Focus.Store.settings.theme === "dark" && JSON.parse(localStorage.getItem("focus:prefs") || "{}").theme === "dark", "theme=" + Focus.Store.settings.theme + " cache=" + (JSON.parse(localStorage.getItem("focus:prefs") || "{}").theme));
     ok("store no longer exposes seedIfNeeded and no FocusSeed global exists", typeof Focus.Store.seedIfNeeded === "undefined" && typeof window.FocusSeed === "undefined");
     ok("advanced data view has no built-in restore handler", !document.querySelector('[data-action="restore-seed"]'));
     // Test fixture import (clearly synthetic, test-only file).
@@ -4906,7 +4907,7 @@ async function initStore() {
     ok("Delete all local data (default) clears training records and resets settings but keeps My Workouts",
       Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0 && Focus.Store.rests.length === 0 &&
       Focus.Store.mwExercises.length >= 1 && Focus.Store.mwGroups.length >= 1 && Focus.Store.mwPlans.length >= 1 && Focus.Store.getMwDefaultPlanId() === resetPl.plan.id &&
-      Focus.Store.settings.weightUnit === "kg" && Focus.Store.settings.height === null && Focus.Store.settings.theme === null && Focus.Store.settings.onboardingSeen !== true &&
+      Focus.Store.settings.weightUnit === "kg" && Focus.Store.settings.height === null && Focus.Store.settings.theme === "dark" && Focus.Store.settings.onboardingSeen !== true &&
       Object.keys(Focus.Store.settings.dayNotes).length === 0 && Focus.Store.settings.customTypes.length === 0 && Focus.Store.settings.goals.calPerDay === null &&
       Focus.Store.settings.selectedYear === null && Focus.Store.settings.lastBackupAt === null && Focus.Store.settings.myWorkoutsStarterSeeded === true,
       JSON.stringify({ w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, r: Focus.Store.rests.length, mw: [Focus.Store.mwExercises.length, Focus.Store.mwGroups.length, Focus.Store.mwPlans.length], unit: Focus.Store.settings.weightUnit, def: Focus.Store.getMwDefaultPlanId() }));

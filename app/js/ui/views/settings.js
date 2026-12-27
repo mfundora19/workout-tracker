@@ -270,7 +270,7 @@
 
   function renderSettings() {
     const s = Store().settings;
-    const themePref = s.theme === "light" || s.theme === "dark" ? s.theme : "system";
+    const themePref = s.theme === "light" || s.theme === "dark" || s.theme === "system" ? s.theme : "dark";
     const wt = s.weightUnit || "lb";
     const sex = s.sex || "male";
     const g = s.goals || {};
@@ -320,9 +320,9 @@
           <div class="setting-row">
             <div class="setting-label"><b>${esc(tr("views2.settings.preferences.theme"))}</b><span>${esc(tr("views2.settings.preferences.themeDesc"))}</span></div>
             <div class="seg" role="group" aria-label="${esc(tr("views2.settings.preferences.theme"))}">
-              <button class="seg-btn ${themePref === "dark" ? "is-active" : ""}" data-action="set-theme" data-set-theme="dark">🌙 ${esc(tr("views2.settings.theme.dark"))}</button>
-              <button class="seg-btn ${themePref === "light" ? "is-active" : ""}" data-action="set-theme" data-set-theme="light">☀️ ${esc(tr("views2.settings.theme.light"))}</button>
-              <button class="seg-btn ${themePref === "system" ? "is-active" : ""}" data-action="set-theme" data-set-theme="system">🖥️ ${esc(tr("views2.settings.theme.system"))}</button>
+              <button type="button" class="seg-btn ${themePref === "dark" ? "is-active" : ""}" data-action="set-theme" data-set-theme="dark" aria-pressed="${themePref === "dark"}">🌙 ${esc(tr("views2.settings.theme.dark"))}</button>
+              <button type="button" class="seg-btn ${themePref === "light" ? "is-active" : ""}" data-action="set-theme" data-set-theme="light" aria-pressed="${themePref === "light"}">☀️ ${esc(tr("views2.settings.theme.light"))}</button>
+              <button type="button" class="seg-btn ${themePref === "system" ? "is-active" : ""}" data-action="set-theme" data-set-theme="system" aria-pressed="${themePref === "system"}">🖥️ ${esc(tr("views2.settings.theme.system"))}</button>
             </div>
           </div>
           <div class="setting-row">

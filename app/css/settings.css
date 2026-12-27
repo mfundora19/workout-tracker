@@ -65,7 +65,9 @@
 .avatar-btn { color: var(--accent); }
 .avatar-btn .profile-avatar { width: 28px; height: 28px; }
 .avatar-btn.is-open { background: var(--surface-2); border-color: var(--border-strong); color: var(--text); }
-.profile-pop { position: absolute; bottom: calc(100% + 8px); left: 8px; right: 8px; min-width: 190px; z-index: 500; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px; box-shadow: var(--shadow-lg); }
+/* Fixed so the shared popover works outside the sidebar on mobile/tablet;
+   desktop keeps its original position next to the sidebar footer avatar. */
+.profile-pop { position: fixed; bottom: 68px; left: 22px; width: 190px; max-width: calc(100vw - 16px); z-index: 500; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px; box-shadow: var(--shadow-lg); }
 .profile-pop-title { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-faint); padding: 2px 8px 6px; }
 .profile-pop-list { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 .profile-pop-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 9px; border: 0; border-radius: 9px; background: transparent; color: var(--text-dim); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }

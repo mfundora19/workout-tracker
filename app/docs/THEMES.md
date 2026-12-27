@@ -19,6 +19,12 @@ New installs, missing or invalid saved `ctheme` values fall back to
 Ember. A valid saved choice is never overwritten. The retired `blaze`
 and `custom` ids migrate to `cyan`.
 
+Light/dark/system mode defaults to dark when no valid saved preference
+exists. An explicitly saved `light`, `dark` or `system` preference is never
+overwritten. Theme mode and all six palettes are selected only in
+Settings → Preferences; there is no standalone theme toggle in the shell,
+sidebar, app bar or views.
+
 ## Canonical dark palettes
 
 | Theme | Background | Surface | Text | Primary | Primary hover | Secondary |

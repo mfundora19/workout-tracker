@@ -374,6 +374,7 @@ try {
         targetConnected: !!(realTarget && realTarget.isConnected),
         targetVisible: !!(realTarget && rect && rect.width > 1 && rect.height > 1 && rect.right > 0 && rect.bottom > 0 && rect.left < window.innerWidth && rect.top < window.innerHeight),
         popoverInViewport: pr.left >= -1 && pr.top >= -1 && pr.right <= window.innerWidth + 1 && pr.bottom <= window.innerHeight + 1,
+        targetRect: rect ? { top: Math.round(rect.top), bottom: Math.round(rect.bottom), left: Math.round(rect.left), right: Math.round(rect.right) } : null, scrollY: Math.round(window.scrollY), innerH: window.innerHeight,
         nextText: ((p.querySelector('.driver-popover-next-btn') || {}).textContent || '').trim()
       };
     };
@@ -385,13 +386,20 @@ try {
       const nextBtn = p && p.querySelector('.driver-popover-next-btn');
       if (!nextBtn) break;
       nextBtn.click();
-      await sleep(100);
-      for (let s = 0; s < 12; s++) {
-        if (!pop()) break;
+      await sleep(120);
+      const clickedAt = Date.now();
+      for (let s = 0; s < 24; s++) {
+        const p2 = pop();
+        if (!p2) {
+          if (!isActive()) break;
+          await sleep(90);
+          continue;
+        }
         const el = document.querySelector('.driver-active-element');
-        if (!el || el.id === 'driver-dummy-element') break;
-        const r = el.getBoundingClientRect();
-        if (r.width > 1 && r.height > 1 && r.right > 0 && r.bottom > 0 && r.left < window.innerWidth && r.top < window.innerHeight) break;
+        const real = el && el.id !== 'driver-dummy-element' ? el : null;
+        const r = real ? real.getBoundingClientRect() : null;
+        const targetOk = !real || (r.width > 1 && r.height > 1 && r.right > 0 && r.bottom > 0 && r.left < window.innerWidth && r.top < window.innerHeight);
+        if (Date.now() - clickedAt >= 460 && targetOk) break;
         await sleep(90);
       }
     }
@@ -404,7 +412,7 @@ try {
       w: Focus.Store.workouts.length, m: Focus.Store.measurements.length,
       profile: Focus.Store.getActiveProfile().name, lang: Focus.Store.settings.language,
       theme: Focus.Store.settings.theme, goals: JSON.stringify(Focus.Store.settings.goals || null),
-      focusNav: !!(document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('nav-item'))
+      focusNav: !!(document.activeElement && document.activeElement.classList && (document.activeElement.classList.contains('nav-item') || document.activeElement.classList.contains('bottom-nav-item')))
     };
     return { initial, before, steps, after };
   })()`);
@@ -666,155 +674,413 @@ try {
   await sleep(120);
   check("mobile + reduced motion: expanded tour popover/buttons/Skip fit 390px viewport without overlap or horizontal scroll", mobileTour.reduced === true && mobileTour.innerWidth === 390 && mobileTour.popoverInside && mobileTour.skipInside && mobileTour.nextInside && mobileTour.prevInside && mobileTour.buttonsOverlap === false && mobileTour.noHorizontalScroll && mobileTour.skipVisible && mobileTour.skipText === "Skip tour" && mobileTour.title === "Welcome to Focus" && mobileTour.afterSkip.active === false && mobileTour.afterSkip.popover === false && mobileTour.afterSkip.view === "settings" && mobileTour.afterSkip.tab === "preferences" && mobileTour.afterSkip.focusReplay === true, JSON.stringify(mobileTour));
 
-  /* Compact sidebar navigation: accessible names, hover/focus tooltips,
-   * responsive layout and theme contrast across supported widths. */
+  /* Shell + theme checks: desktop sidebar preservation, mobile/tablet top
+   * app bar and 5-item bottom navigation across widths and orientations. */
   const navExpected = { dashboard: "Dashboard", progress: "Body Progress", calendar: "Calendar", analytics: "Analytics", myworkouts: "My Workouts", tools: "Tools", data: "Data", settings: "Settings" };
-  const navViewports = [];
+  const primaryExpected = [
+    { view: "dashboard", aria: "Dashboard", short: "Dashboard" },
+    { view: "calendar", aria: "Calendar", short: "Calendar" },
+    { view: "progress", aria: "Body Progress", short: "Progress" },
+    { view: "analytics", aria: "Analytics", short: "Analytics" },
+    { view: "myworkouts", aria: "My Workouts", short: "Workouts" }
+  ];
+  await evalJS("Focus.App.showView('dashboard'), true");
+  const shellViewports = [];
   await cdp.send("Accessibility.enable").catch(() => {});
-  for (const width of [1440, 1280, 1024, 1023, 768, 480, 375]) {
+  for (const width of [1440, 1280, 1024, 1023, 900, 768, 480, 414, 390, 375, 360, 320]) {
     await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 820, deviceScaleFactor: 1, mobile: false });
-    await sleep(140);
-    const info = await evalJS(`(async () => {
-      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-      const items = Array.from(document.querySelectorAll('.nav-item'));
-      const compact = matchMedia('(max-width: 1024px)').matches;
-      const labels = items.map((b) => {
-        const s = b.querySelector('span');
-        const ir = b.querySelector('svg').getBoundingClientRect();
-        const br = b.getBoundingClientRect();
-        return { view: b.dataset.view, aria: (b.getAttribute('aria-label') || '').trim(), text: s ? s.textContent.trim() : '', spanDisplay: s ? getComputedStyle(s).display : '', iconVisible: ir.width > 0 && ir.height > 0, visible: br.width > 0 && br.height > 0 };
+    await sleep(130);
+    const info = await evalJS(`(() => {
+      const rect = (el) => { const b = el.getBoundingClientRect(); return { left: +b.left.toFixed(1), top: +b.top.toFixed(1), right: +b.right.toFixed(1), bottom: +b.bottom.toFixed(1), width: +b.width.toFixed(1), height: +b.height.toFixed(1) }; };
+      const vis = (el) => { if (!el) return false; const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return cs.display !== "none" && cs.visibility !== "hidden" && r.width > 0 && r.height > 0; };
+      const sidebar = document.getElementById("sidebar");
+      const appbar = document.getElementById("mobileAppbar");
+      const bottomNav = document.getElementById("bottomNav");
+      const main = document.querySelector(".main");
+      const navItems = Array.from(document.querySelectorAll(".nav-item"));
+      const bottomItems = Array.from(document.querySelectorAll(".bottom-nav-item"));
+      const appbarOrder = Array.from(appbar.querySelectorAll("button")).map((b) => b.id);
+      const ab = {};
+      ["appbarProfileBtn", "appbarToolsBtn", "appbarSettingsBtn"].forEach((id) => {
+        const b = document.getElementById(id);
+        const r = rect(b);
+        const svg = b.querySelector("svg");
+        ab[id] = { visible: vis(b), left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height, aria: (b.getAttribute("aria-label") || "").trim(), hasIcon: id === "appbarProfileBtn" ? !!b.querySelector("img") : !!(svg && svg.getBoundingClientRect().width >= 18) };
       });
-      const tips = [];
-      for (const b of items) {
-        b.focus();
-        await sleep(60);
-        const tip = document.getElementById('navTooltip');
-        const r = tip ? tip.getBoundingClientRect() : null;
-        tips.push({ view: b.dataset.view, hidden: tip ? tip.hidden : null, text: tip ? tip.textContent.trim() : '', position: tip ? getComputedStyle(tip).position : '', inside: !!(r && r.width > 0 && r.height > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5) });
-        b.blur();
-        await sleep(10);
-      }
-      const tipAfter = document.getElementById('navTooltip');
-      const navRect = document.querySelector('.nav').getBoundingClientRect();
-      const sidebarRect = document.getElementById('sidebar').getBoundingClientRect();
-      return { innerWidth: innerWidth, compact: compact, items: items.length, labels: labels, tips: tips, tipHiddenAfterBlur: !!(tipAfter && tipAfter.hidden), outside: document.documentElement.scrollWidth <= innerWidth + 1, navVisible: navRect.width > 0 && navRect.height > 0, sidebarWidth: Math.round(sidebarRect.width) };
+      const user = ab.appbarProfileBtn, tools = ab.appbarToolsBtn, settings = ab.appbarSettingsBtn;
+      const labelText = (b) => ((b.getAttribute("aria-label") || "") + " " + (b.title || ""));
+      return {
+        width: innerWidth, height: innerHeight,
+        sidebarVisible: vis(sidebar), sidebarWidth: Math.round(sidebar.getBoundingClientRect().width),
+        appbarVisible: vis(appbar), appbarTop: rect(appbar).top, appbarHeight: rect(appbar).height, appbarSticky: getComputedStyle(appbar).position === "sticky",
+        bottomVisible: vis(bottomNav), bottomFixed: getComputedStyle(bottomNav).position === "fixed", bottomBottom: rect(bottomNav).bottom, bottomNavHeight: rect(bottomNav).height,
+        mainTop: rect(main).top, mainPaddingBottom: parseFloat(getComputedStyle(main).paddingBottom), mainPaddingLeft: parseFloat(getComputedStyle(main).paddingLeft), mainPaddingRight: parseFloat(getComputedStyle(main).paddingRight),
+        appbarOrder: appbarOrder, appbar: ab, appbarHasLogo: !!appbar.querySelector(".brand, .brand-logo"),
+        appbarRowOk: Math.abs(user.top - tools.top) <= 1 && Math.abs(tools.top - settings.top) <= 1 && user.right <= tools.left && tools.right <= settings.left && user.left <= 24 && (rect(appbar).right - settings.right) <= 24 && appbarOrder.join(",") === "appbarProfileBtn,appbarToolsBtn,appbarSettingsBtn",
+        profileOk: !!document.querySelector("#appbarProfileBtn img") && ((document.getElementById("appbarProfileBtn").getAttribute("aria-label") || "").indexOf("PWA Tester") >= 0) && document.getElementById("appbarProfileBtn").getAttribute("aria-expanded") === "false" && document.getElementById("appbarProfileBtn").getAttribute("data-profile-id") === Focus.Store.activeProfileId,
+        navItems: navItems.length,
+        navLabels: navItems.map((b) => { const s = b.querySelector("span"); const ir = b.querySelector("svg").getBoundingClientRect(); return { view: b.dataset.view, aria: (b.getAttribute("aria-label") || "").trim(), text: s ? s.textContent.trim() : "", span: s ? getComputedStyle(s).display : "", visible: vis(b), iconVisible: ir.width > 0 && ir.height > 0 }; }),
+        bottomItems: bottomItems.map((b) => { const s = b.querySelector("span"); const svg = b.querySelector("svg"); const r = rect(b); return { view: b.dataset.view, aria: (b.getAttribute("aria-label") || "").trim(), short: s ? s.textContent.trim() : "", width: r.width, height: r.height, icon: svg ? rect(svg).width : 0, visible: vis(b), active: b.classList.contains("is-active"), current: (b.getAttribute("aria-current") || ""), inside: r.left >= -0.5 && r.right <= innerWidth + 0.5 }; }),
+        outside: document.documentElement.scrollWidth <= innerWidth + 1,
+        themeToggleCount: document.querySelectorAll('#themeToggle, .theme-toggle, [data-action="toggle-theme"]').length,
+        themeOutsideSettings: Array.from(document.querySelectorAll('#themeToggle, .theme-toggle, [data-action="toggle-theme"], [data-action="set-theme"], [data-set-theme]')).filter((el) => !el.closest("#view-settings")).length,
+        toggleButtons: Array.from(document.querySelectorAll('button, [role="button"]')).filter((b) => /toggle dark|theme toggle|cambiar entre modo/i.test(labelText(b))).length
+      };
     })()`);
     let axNames = [];
     try {
       const ax = await cdp.send("Accessibility.getFullAXTree");
-      axNames = (ax.nodes || []).filter((n) => n.role && n.role.value === "button" && !n.ignored && n.name && n.name.value).map((n) => String(n.name.value).trim());
+      axNames = (ax.nodes || []).filter((n) => n.role && (n.role.value === "button" || n.role.value === "navigation") && !n.ignored && n.name && n.name.value).map((n) => String(n.name.value).trim());
     } catch (e) { axNames = []; }
-    navViewports.push(Object.assign({ width }, info, { axNames }));
+    shellViewports.push(Object.assign({ width }, info, { axNames }));
   }
-  const navLayoutBad = navViewports.filter((v) => {
-    const compact = v.width <= 1024;
-    return v.innerWidth !== v.width || v.compact !== compact || v.items !== 8 || !v.navVisible || v.sidebarWidth <= 0 || !v.outside ||
-      v.labels.length !== 8 || v.labels.some((l) => l.aria !== navExpected[l.view] || l.text !== navExpected[l.view] || !l.iconVisible || !l.visible || (compact ? l.spanDisplay !== "none" : l.spanDisplay === "none"));
+  const primaryOrder = primaryExpected.map((p) => p.view).join(",");
+  const desktopShellBad = shellViewports.filter((v) => {
+    if (v.width < 1024) return false;
+    return v.width !== v.width || !v.outside || !v.sidebarVisible || v.sidebarWidth !== 232 || v.navItems !== 8 || v.appbarVisible || v.bottomVisible ||
+      v.themeToggleCount !== 0 || v.themeOutsideSettings !== 0 || v.toggleButtons !== 0 || !v.profileOk ||
+      v.navLabels.some((l) => l.aria !== navExpected[l.view] || l.text !== navExpected[l.view] || !l.visible || !l.iconVisible || l.span === "none") ||
+      v.bottomItems.some((b) => b.visible);
   });
-  check("compact nav: sidebar layout and accessible names work at 1440/1280/1024/1023/768/480/375", navLayoutBad.length === 0, JSON.stringify(navLayoutBad.slice(0, 2)));
-  const navTipBad = navViewports.filter((v) => v.width <= 1024 && v.tips.some((tip) => tip.hidden !== false || tip.text !== navExpected[tip.view] || tip.position !== "fixed" || !tip.inside));
-  check("compact nav: keyboard focus shows the localized tooltip inside the viewport at every compact width", navTipBad.length === 0 && navViewports.every((v) => v.tipHiddenAfterBlur), JSON.stringify(navTipBad.slice(0, 2)));
-  const navAxBad = navViewports.filter((v) => Object.keys(navExpected).some((view) => !v.axNames.includes(navExpected[view])));
-  check("compact nav: browser accessibility tree exposes all eight navigation button names", navAxBad.length === 0, JSON.stringify(navAxBad.map((v) => ({ width: v.width, names: v.axNames.filter((n) => Object.values(navExpected).includes(n)) })).slice(0, 2)));
+  check("desktop shell: 1440/1280/1024 keep the 232px sidebar, full labels, no mobile chrome and no theme toggle", desktopShellBad.length === 0, JSON.stringify(desktopShellBad.slice(0, 2)));
+  const mobileShellBad = shellViewports.filter((v) => {
+    if (v.width >= 1024) return false;
+    const active = v.bottomItems.filter((b) => b.active);
+    return v.width !== v.width || !v.outside || v.sidebarVisible || !v.appbarVisible || !v.appbarSticky || !v.bottomVisible || !v.bottomFixed ||
+      Math.abs(v.bottomBottom - v.height) > 0.5 || v.bottomNavHeight < 44 || Math.abs(v.appbarTop) > 0.5 || v.appbarHeight > 72 || v.mainTop < v.appbarHeight - 1 ||
+      v.mainPaddingBottom < v.bottomNavHeight + 24 || v.mainPaddingLeft < 12 || v.mainPaddingRight < 12 ||
+      v.appbarOrder.join(",") !== "appbarProfileBtn,appbarToolsBtn,appbarSettingsBtn" || !v.appbarRowOk || v.appbarHasLogo ||
+      v.themeToggleCount !== 0 || v.themeOutsideSettings !== 0 || v.toggleButtons !== 0 || !v.profileOk ||
+      ["appbarProfileBtn", "appbarToolsBtn", "appbarSettingsBtn"].some((id) => !v.appbar[id].visible || v.appbar[id].width < 44 || v.appbar[id].height < 44 || !v.appbar[id].hasIcon) ||
+      v.appbar.appbarToolsBtn.aria !== "Tools" || v.appbar.appbarSettingsBtn.aria !== "Settings" ||
+      v.bottomItems.length !== 5 || v.bottomItems.map((b) => b.view).join(",") !== primaryOrder ||
+      v.bottomItems.some((b, i) => !b.visible || b.width < 44 || b.height < 44 || b.icon < 20 || !b.inside || b.aria !== primaryExpected[i].aria || b.short !== primaryExpected[i].short) ||
+      active.length !== 1 || active[0].view !== "dashboard" || active[0].current !== "page" || v.bottomItems.some((b) => !b.active && b.current !== "");
+  });
+  check("mobile/tablet shell: <1024 shows user|tools|gear app bar + fixed 5-item bottom nav at 12 widths with 44px targets, safe offsets and no logo/theme toggle", mobileShellBad.length === 0, JSON.stringify(mobileShellBad.slice(0, 2)));
+  const shellAxBad = shellViewports.filter((v) => {
+    if (!v.axNames.includes("Main navigation")) return true;
+    if (v.width >= 1024) return Object.keys(navExpected).some((view) => !v.axNames.includes(navExpected[view]));
+    return primaryExpected.some((p) => !v.axNames.includes(p.aria)) || !v.axNames.includes("Tools") || !v.axNames.includes("Settings") || !v.axNames.some((n) => n.indexOf("Profile: PWA Tester") >= 0);
+  });
+  check("responsive shell: accessibility tree exposes the navigation landmark, destinations, Tools, Settings and profile at every width", shellAxBad.length === 0, JSON.stringify(shellAxBad.map((v) => ({ width: v.width, names: v.axNames.filter((n) => /Dashboard|Calendar|Progress|Analytics|Workouts|Tools|Settings|Profile|navigation/i.test(n)) })).slice(0, 2)));
+  const mobileCssText = fs.readFileSync(path.join(ROOT, "app/css/mobile-nav.css"), "utf8");
+  const indexHtmlText = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  check("safe areas: viewport-fit=cover, env(safe-area-inset-*) and 100dvh are wired into the shell CSS", /viewport-fit=cover/.test(indexHtmlText) && /env\(safe-area-inset-top/.test(mobileCssText) && /env\(safe-area-inset-bottom/.test(mobileCssText) && /env\(safe-area-inset-left/.test(mobileCssText) && /env\(safe-area-inset-right/.test(mobileCssText) && /100dvh/.test(mobileCssText) && /--bottom-nav-h/.test(mobileCssText));
 
-  const navHover = [];
-  for (const width of [1024, 375]) {
-    await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 820, deviceScaleFactor: 1, mobile: false });
-    await sleep(130);
-    await evalJS(`(() => { const b = document.querySelector('.nav-item[data-view="dashboard"]'); b.scrollIntoView({ block: 'nearest', inline: 'center' }); return true; })()`);
-    await sleep(160);
-    const pt = await evalJS(`(() => { const b = document.querySelector('.nav-item[data-view="dashboard"]'); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
-    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: pt.x, y: pt.y });
-    await sleep(110);
-    const hovered = await evalJS(`(() => { const t = document.getElementById('navTooltip'); const r = t.getBoundingClientRect(); return { hidden: t.hidden, text: t.textContent.trim(), inside: r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 }; })()`);
-    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: Math.min(width - 4, 300), y: 780 });
-    await sleep(80);
-    const hiddenAfterLeave = await evalJS("document.getElementById('navTooltip').hidden");
-    navHover.push({ width, hovered, hiddenAfterLeave });
-  }
-  check("compact nav: pointer hover shows the tooltip and leaving hides it", navHover.every((r) => !r.hovered.hidden && r.hovered.text === "Dashboard" && r.hovered.inside && r.hiddenAfterLeave), JSON.stringify(navHover));
+  /* Navigation behavior at phone size: all primary destinations, secondary
+   * Tools/Settings toggle without changing the primary active destination. */
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await sleep(140);
+  const mobileNavFlow = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const activeBottom = () => Array.from(document.querySelectorAll(".bottom-nav-item.is-active")).map((b) => b.dataset.view);
+    const out = {};
+    document.querySelector('.bottom-nav-item[data-view="dashboard"]').click(); await sleep(90);
+    out.start = { view: Focus.App.currentView, primary: Focus.App.primaryView, active: activeBottom() };
+    out.primary = [];
+    for (const v of ["calendar", "progress", "analytics", "myworkouts", "dashboard"]) {
+      const btn = document.querySelector('.bottom-nav-item[data-view="' + v + '"]');
+      btn.click(); await sleep(90);
+      out.primary.push({ v: v, view: Focus.App.currentView, primary: Focus.App.primaryView, visible: !document.getElementById("view-" + v).hidden, active: activeBottom(), current: btn.getAttribute("aria-current") || "", hash: location.hash });
+    }
+    document.querySelector('.bottom-nav-item[data-view="calendar"]').click(); await sleep(90);
+    document.getElementById("appbarToolsBtn").click(); await sleep(100);
+    out.tools = { view: Focus.App.currentView, primary: Focus.App.primaryView, active: activeBottom(), toolsActive: document.getElementById("appbarToolsBtn").classList.contains("is-active"), toolsVisible: !document.getElementById("view-tools").hidden, toolsCurrent: document.getElementById("appbarToolsBtn").getAttribute("aria-current") || "" };
+    document.getElementById("appbarSettingsBtn").click(); await sleep(100);
+    out.settings = { view: Focus.App.currentView, primary: Focus.App.primaryView, active: activeBottom(), settingsActive: document.getElementById("appbarSettingsBtn").classList.contains("is-active"), settingsVisible: !document.getElementById("view-settings").hidden, toolsActive: document.getElementById("appbarToolsBtn").classList.contains("is-active") };
+    document.getElementById("appbarSettingsBtn").click(); await sleep(100);
+    out.closeSettings = { view: Focus.App.currentView, primary: Focus.App.primaryView, active: activeBottom(), calendarVisible: !document.getElementById("view-calendar").hidden, settingsActive: document.getElementById("appbarSettingsBtn").classList.contains("is-active") };
+    document.getElementById("appbarToolsBtn").click(); await sleep(80);
+    document.getElementById("appbarToolsBtn").click(); await sleep(100);
+    out.closeTools = { view: Focus.App.currentView, primary: Focus.App.primaryView, active: activeBottom(), calendarVisible: !document.getElementById("view-calendar").hidden, toolsActive: document.getElementById("appbarToolsBtn").classList.contains("is-active") };
+    document.getElementById("appbarToolsBtn").click(); await sleep(80);
+    document.querySelector('.bottom-nav-item[data-view="analytics"]').click(); await sleep(120);
+    out.bottomFromTools = { view: Focus.App.currentView, primary: Focus.App.primaryView, active: activeBottom(), analyticsVisible: !document.getElementById("view-analytics").hidden };
+    out.hash = location.hash;
+    return out;
+  })()`);
+  check("bottom nav: every primary destination switches views and keeps the active destination and hash correct", mobileNavFlow.start.view === "dashboard" && mobileNavFlow.start.primary === "dashboard" && mobileNavFlow.start.active.join(",") === "dashboard" && mobileNavFlow.primary.every((p) => p.view === p.v && p.primary === p.v && p.visible && p.active.join(",") === p.v && p.current === "page" && p.hash === "#/" + p.v), JSON.stringify(mobileNavFlow.primary));
+  check("bottom nav: Tools/Settings stay secondary, never change the primary active destination, and tapping the active icon returns to the primary view", mobileNavFlow.tools.view === "tools" && mobileNavFlow.tools.primary === "calendar" && mobileNavFlow.tools.active.join(",") === "calendar" && mobileNavFlow.tools.toolsActive && mobileNavFlow.tools.toolsVisible && mobileNavFlow.tools.toolsCurrent === "page" && mobileNavFlow.settings.view === "settings" && mobileNavFlow.settings.primary === "calendar" && mobileNavFlow.settings.active.join(",") === "calendar" && mobileNavFlow.settings.settingsActive && mobileNavFlow.settings.settingsVisible && !mobileNavFlow.settings.toolsActive && mobileNavFlow.closeSettings.view === "calendar" && mobileNavFlow.closeSettings.primary === "calendar" && mobileNavFlow.closeSettings.active.join(",") === "calendar" && mobileNavFlow.closeSettings.calendarVisible && !mobileNavFlow.closeSettings.settingsActive && mobileNavFlow.closeTools.view === "calendar" && mobileNavFlow.closeTools.primary === "calendar" && mobileNavFlow.closeTools.active.join(",") === "calendar" && mobileNavFlow.closeTools.calendarVisible && !mobileNavFlow.closeTools.toolsActive, JSON.stringify(mobileNavFlow));
+  check("bottom nav: selecting a primary destination while Tools is open switches directly to that primary", mobileNavFlow.bottomFromTools.view === "analytics" && mobileNavFlow.bottomFromTools.primary === "analytics" && mobileNavFlow.bottomFromTools.active.join(",") === "analytics" && mobileNavFlow.bottomFromTools.analyticsVisible && mobileNavFlow.hash === "#/analytics", JSON.stringify(mobileNavFlow.bottomFromTools));
+  /* Profile switching from the top app-bar avatar reuses the shared popover. */
+  const mobileProfile = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const wait = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < (ms || 4000)) { if (fn()) return true; await sleep(40); } return false; };
+    const activeBottom = () => Array.from(document.querySelectorAll(".bottom-nav-item.is-active")).map((b) => b.dataset.view);
+    document.querySelector('.bottom-nav-item[data-view="calendar"]').click(); await sleep(130);
+    const before = { id: Focus.Store.activeProfileId, name: Focus.Store.getActiveProfile().name, theme: Focus.Store.settings.theme, attr: document.documentElement.getAttribute("data-theme"), view: Focus.App.currentView, primary: Focus.App.primaryView };
+    const res = await Focus.Profiles.createProfile({ name: "Mobile Two", avatar: "avatar-02-trophy" });
+    if (!res.ok) return { error: res.code };
+    document.getElementById("appbarProfileBtn").click(); await sleep(100);
+    const pop = document.getElementById("profilePopover");
+    const pr = pop.getBoundingClientRect();
+    const popOpen = { hidden: pop.hidden, items: pop.querySelectorAll('[data-action="profile-switch"]').length, inside: pr.left >= 0 && pr.top >= 0 && pr.right <= innerWidth + 0.5 && pr.bottom <= innerHeight + 0.5, expanded: document.getElementById("appbarProfileBtn").getAttribute("aria-expanded"), activeLabel: document.getElementById("appbarProfileBtn").getAttribute("aria-label") || "" };
+    pop.querySelector('[data-action="profile-switch"][data-id="' + res.profile.id + '"]').click();
+    await wait(() => Focus.Store.activeProfileId === res.profile.id && Focus.App.currentView === "dashboard");
+    await sleep(180);
+    const second = { id: Focus.Store.activeProfileId, name: Focus.Store.getActiveProfile().name, theme: Focus.Store.settings.theme, attr: document.documentElement.getAttribute("data-theme"), view: Focus.App.currentView, primary: Focus.App.primaryView, activeBottom: activeBottom(), popHidden: pop.hidden, expanded: document.getElementById("appbarProfileBtn").getAttribute("aria-expanded"), appbarId: document.getElementById("appbarProfileBtn").getAttribute("data-profile-id"), appbarLabel: document.getElementById("appbarProfileBtn").getAttribute("aria-label") || "", appbarImg: (document.querySelector("#appbarProfileBtn img") || {}).getAttribute ? document.querySelector("#appbarProfileBtn img").getAttribute("src") : "" };
+    document.querySelector('.bottom-nav-item[data-view="calendar"]').click(); await sleep(140);
+    const secondCal = { view: Focus.App.currentView, primary: Focus.App.primaryView, activeBottom: activeBottom() };
+    document.getElementById("appbarProfileBtn").click(); await sleep(100);
+    const itemBack = Array.from(pop.querySelectorAll('[data-action="profile-switch"]')).find((b) => b.dataset.id === before.id);
+    if (!itemBack) return { error: "missing original profile row", popOpen: popOpen, second: second };
+    itemBack.click();
+    await wait(() => Focus.Store.activeProfileId === before.id && Focus.App.currentView === "calendar");
+    await sleep(180);
+    const back = { id: Focus.Store.activeProfileId, name: Focus.Store.getActiveProfile().name, theme: Focus.Store.settings.theme, attr: document.documentElement.getAttribute("data-theme"), view: Focus.App.currentView, primary: Focus.App.primaryView, activeBottom: activeBottom(), popHidden: pop.hidden, appbarId: document.getElementById("appbarProfileBtn").getAttribute("data-profile-id") };
+    const del = await Focus.Profiles.deleteProfile(res.profile.id, "eliminar");
+    return { before: before, popOpen: popOpen, second: second, secondCal: secondCal, back: back, deleted: !!del.ok, count: Focus.Profiles.count() };
+  })()`);
+  check("profile switching: appbar avatar opens the shared popover inside the viewport, switches profiles, gives the new profile dark default and restores the primary destination", !mobileProfile.error && mobileProfile.before.name === "PWA Tester" && mobileProfile.before.theme === "dark" && mobileProfile.before.attr === "dark" && mobileProfile.popOpen.hidden === false && mobileProfile.popOpen.items === 2 && mobileProfile.popOpen.inside && mobileProfile.popOpen.expanded === "true" && mobileProfile.popOpen.activeLabel.indexOf("PWA Tester") >= 0 && mobileProfile.second.name === "Mobile Two" && mobileProfile.second.theme === "dark" && mobileProfile.second.attr === "dark" && mobileProfile.second.view === "dashboard" && mobileProfile.second.primary === "dashboard" && mobileProfile.second.activeBottom.join(",") === "dashboard" && mobileProfile.second.popHidden === true && mobileProfile.second.expanded === "false" && mobileProfile.second.appbarId === mobileProfile.second.id && mobileProfile.second.appbarLabel.indexOf("Mobile Two") >= 0 && mobileProfile.second.appbarImg.indexOf("avatar-02-trophy") >= 0 && mobileProfile.secondCal.view === "calendar" && mobileProfile.secondCal.primary === "calendar" && mobileProfile.secondCal.activeBottom.join(",") === "calendar" && mobileProfile.back.name === "PWA Tester" && mobileProfile.back.theme === "dark" && mobileProfile.back.attr === "dark" && mobileProfile.back.view === "calendar" && mobileProfile.back.primary === "calendar" && mobileProfile.back.activeBottom.join(",") === "calendar" && mobileProfile.back.popHidden === true && mobileProfile.back.appbarId === mobileProfile.before.id && mobileProfile.deleted && mobileProfile.count === 1, JSON.stringify(mobileProfile));
+  /* Theme controls live only in Settings > Preferences; dark is the fallback
+   * when no valid preference is saved, explicit light is preserved, all
+   * palettes remain available and reload persistence works with navigation. */
+  const themeFlow = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const scan = () => {
+      const labelText = (b) => ((b.getAttribute("aria-label") || "") + " " + (b.title || ""));
+      const toggleLabels = Array.from(document.querySelectorAll('button, [role="button"]')).filter((b) => /toggle dark|theme toggle|cambiar entre modo/i.test(labelText(b))).length;
+      const outside = Array.from(document.querySelectorAll('#themeToggle, .theme-toggle, [data-action="toggle-theme"], [data-action="set-theme"], [data-set-theme]')).filter((el) => !el.closest("#view-settings")).length;
+      return { toggleLabels: toggleLabels, outside: outside };
+    };
+    const read = () => ({ theme: Focus.Store.settings.theme, attr: document.documentElement.getAttribute("data-theme"), cached: JSON.parse(localStorage.getItem("focus:prefs") || "{}").theme, ctheme: Focus.Store.settings.ctheme, cthemeAttr: document.documentElement.getAttribute("data-ctheme"), view: Focus.App.currentView, primary: Focus.App.primaryView, hash: location.hash, activeBottom: Array.from(document.querySelectorAll(".bottom-nav-item.is-active")).map((b) => b.dataset.view) });
+    const out = {};
+    out.before = Object.assign({ scan: scan() }, read());
+    document.getElementById("appbarSettingsBtn").click(); await sleep(100);
+    document.querySelector('[data-action="settings-tab"][data-tab="preferences"]').click(); await sleep(100);
+    const getBtn = (t) => document.querySelector('#view-settings [data-set-theme="' + t + '"]');
+    const darkBtn = getBtn("dark"), lightBtn = getBtn("light"), sysBtn = getBtn("system");
+    out.prefs = { view: Focus.App.currentView, primary: Focus.App.primaryView, settingsVisible: !document.getElementById("view-settings").hidden, tab: Focus.UI.state.settingsTab, controls: document.querySelectorAll("#view-settings [data-set-theme]").length, darkActive: !!darkBtn && darkBtn.classList.contains("is-active"), darkPressed: darkBtn ? darkBtn.getAttribute("aria-pressed") : "", buttonsNative: [darkBtn, lightBtn, sysBtn].every((b) => b && b.tagName === "BUTTON" && b.type === "button"), outsideSettings: scan().outside, labels: [darkBtn, lightBtn, sysBtn].every((b) => b && (b.textContent || "").trim().length > 0) };
+    lightBtn.click(); await sleep(150);
+    out.light = { state: read(), lightActive: !!document.querySelector('#view-settings [data-set-theme="light"].is-active'), lightPressed: (getBtn("light") || {}).getAttribute ? getBtn("light").getAttribute("aria-pressed") : "", darkPressed: (getBtn("dark") || {}).getAttribute ? getBtn("dark").getAttribute("aria-pressed") : "" };
+    document.querySelector('#view-settings [data-action="toggle-ctheme"]').click(); await sleep(100);
+    const cards = Array.from(document.querySelectorAll("#view-settings .theme-card[data-ctheme]"));
+    out.palettes = { ids: cards.map((c) => c.dataset.ctheme), count: cards.length };
+    document.querySelector('#view-settings .theme-card[data-ctheme="pulse"]').click(); await sleep(140);
+    document.querySelector('#view-settings [data-action="toggle-ctheme"]').click(); await sleep(90);
+    out.pulse = Object.assign({ active: !!document.querySelector('#view-settings .theme-card[data-ctheme="pulse"].is-active') }, read());
+    document.querySelector('#view-settings .theme-card[data-ctheme="ember"]').click(); await sleep(140);
+    document.querySelector('#view-settings [data-action="toggle-ctheme"]').click(); await sleep(90);
+    out.ember = Object.assign({ active: !!document.querySelector('#view-settings .theme-card[data-ctheme="ember"].is-active') }, read());
+    document.querySelector('.bottom-nav-item[data-view="calendar"]').click(); await sleep(160);
+    out.beforeReload = read();
+    return out;
+  })()`);
+  check("theme settings: only Settings > Preferences exposes the theme selector (dark selected) with native pressed buttons and no standalone toggle", themeFlow.before.theme === "dark" && themeFlow.before.attr === "dark" && themeFlow.before.scan.toggleLabels === 0 && themeFlow.before.scan.outside === 0 && themeFlow.prefs.view === "settings" && themeFlow.prefs.primary === "calendar" && themeFlow.prefs.settingsVisible && themeFlow.prefs.tab === "preferences" && themeFlow.prefs.controls === 3 && themeFlow.prefs.darkActive && themeFlow.prefs.darkPressed === "true" && themeFlow.prefs.buttonsNative && themeFlow.prefs.outsideSettings === 0 && themeFlow.prefs.labels, JSON.stringify({ before: themeFlow.before, prefs: themeFlow.prefs }));
+  check("theme settings: selecting Light applies immediately, persists to the profile/cache and marks the active option", themeFlow.light.state.theme === "light" && themeFlow.light.state.attr === "light" && themeFlow.light.state.cached === "light" && themeFlow.light.lightActive && themeFlow.light.lightPressed === "true" && themeFlow.light.darkPressed === "false", JSON.stringify(themeFlow.light));
+  check("theme settings: all six color palettes remain available and apply immediately", themeFlow.palettes.count === 6 && ["ember", "focus-classic", "monokai", "pulse", "forest", "cyan"].every((id) => themeFlow.palettes.ids.indexOf(id) >= 0) && themeFlow.pulse.ctheme === "pulse" && themeFlow.pulse.cthemeAttr === "pulse" && themeFlow.pulse.active && themeFlow.ember.ctheme === "ember" && themeFlow.ember.cthemeAttr === "ember" && themeFlow.ember.active, JSON.stringify({ palettes: themeFlow.palettes, pulse: themeFlow.pulse, ember: themeFlow.ember }));
+  check("theme settings: before reload the calendar primary is active and light is saved", themeFlow.beforeReload.theme === "light" && themeFlow.beforeReload.attr === "light" && themeFlow.beforeReload.cached === "light" && themeFlow.beforeReload.view === "calendar" && themeFlow.beforeReload.primary === "calendar" && themeFlow.beforeReload.activeBottom.join(",") === "calendar" && themeFlow.beforeReload.hash === "#/calendar", JSON.stringify(themeFlow.beforeReload));
+  await reload("reload after theme change");
+  const themeReload = await evalJS(`({ theme: Focus.Store.settings.theme, attr: document.documentElement.getAttribute("data-theme"), cached: JSON.parse(localStorage.getItem("focus:prefs") || "{}").theme, view: Focus.App.currentView, primary: Focus.App.primaryView, calendarVisible: !document.getElementById("view-calendar").hidden, activeBottom: Array.from(document.querySelectorAll(".bottom-nav-item.is-active")).map((b) => b.dataset.view), hash: location.hash, profile: Focus.Store.getActiveProfile().name })`);
+  check("reload: saved light preference survives, calendar view and the bottom active destination stay correct", themeReload.theme === "light" && themeReload.attr === "light" && themeReload.cached === "light" && themeReload.view === "calendar" && themeReload.primary === "calendar" && themeReload.calendarVisible && themeReload.activeBottom.join(",") === "calendar" && themeReload.hash === "#/calendar" && themeReload.profile === "PWA Tester", JSON.stringify(themeReload));
+  const focusOk = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    document.getElementById("appbarSettingsBtn").click(); await sleep(100);
+    document.querySelector('[data-action="settings-tab"][data-tab="preferences"]').click(); await sleep(100);
+    const btn = document.querySelector('#view-settings [data-set-theme="dark"]');
+    btn.focus();
+    return document.activeElement === btn;
+  })()`);
+  await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+  await cdp.send("Input.dispatchKeyEvent", { type: "char", key: "Enter", text: "\r", unmodifiedText: "\r" });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+  await sleep(160);
+  const themeRestore = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const read = () => ({ theme: Focus.Store.settings.theme, attr: document.documentElement.getAttribute("data-theme"), cached: JSON.parse(localStorage.getItem("focus:prefs") || "{}").theme });
+    const keyboard = Object.assign({ active: !!document.querySelector('#view-settings [data-set-theme="dark"].is-active') }, read());
+    const sysBtn = document.querySelector('#view-settings [data-set-theme="system"]');
+    sysBtn.click(); await sleep(150);
+    const sys = Object.assign({ resolved: document.documentElement.getAttribute("data-theme") === (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"), active: !!document.querySelector('#view-settings [data-set-theme="system"].is-active') }, read());
+    document.querySelector('#view-settings [data-set-theme="dark"]').click(); await sleep(150);
+    const dark = Object.assign({ active: !!document.querySelector('#view-settings [data-set-theme="dark"].is-active') }, read());
+    const scan = [];
+    for (const v of ["dashboard", "calendar", "progress", "analytics", "myworkouts", "tools", "data", "settings"]) {
+      Focus.App.showView(v); await sleep(80);
+      const outside = Array.from(document.querySelectorAll('#themeToggle, .theme-toggle, [data-action="toggle-theme"], [data-action="set-theme"], [data-set-theme]')).filter((el) => !el.closest("#view-settings")).length;
+      const labelText = (b) => ((b.getAttribute("aria-label") || "") + " " + (b.title || ""));
+      const labelled = Array.from(document.querySelectorAll("button, [role=button]")).filter((b) => /toggle dark|theme toggle|cambiar entre modo/i.test(labelText(b))).length;
+      scan.push({ view: Focus.App.currentView, visible: !document.getElementById("view-" + v).hidden, outside: outside, labelled: labelled });
+    }
+    Focus.App.showView("settings"); await sleep(80);
+    document.querySelector('[data-action="settings-tab"][data-tab="profile"]').click(); await sleep(90);
+    const settingsOtherTab = { view: Focus.App.currentView, setThemeControls: document.querySelectorAll('#view-settings [data-set-theme]').length, themeCards: document.querySelectorAll("#view-settings .theme-card").length };
+    document.querySelector('.bottom-nav-item[data-view="dashboard"]').click(); await sleep(100);
+    return { keyboard: keyboard, sys: sys, dark: dark, scan: scan, settingsOtherTab: settingsOtherTab, endView: Focus.App.currentView, endPrimary: Focus.App.primaryView };
+  })()`);
+  check("theme accessibility: keyboard Enter changes theme, the System option resolves to the OS scheme and dark restores immediately", themeRestore.keyboard.theme === "dark" && themeRestore.keyboard.attr === "dark" && themeRestore.keyboard.active && themeRestore.sys.theme === "system" && themeRestore.sys.cached === "system" && themeRestore.sys.resolved && themeRestore.sys.active && themeRestore.dark.theme === "dark" && themeRestore.dark.attr === "dark" && themeRestore.dark.cached === "dark" && themeRestore.dark.active, JSON.stringify(Object.assign({}, themeRestore, { keyboardFocusOk: focusOk })));
+  check("theme removal: theme controls exist only in Settings > Preferences (not in other tabs, views, sidebar, app bar or bottom nav)", themeRestore.scan.every((s) => s.visible && s.outside === 0 && s.labelled === 0) && themeRestore.settingsOtherTab.setThemeControls === 0 && themeRestore.settingsOtherTab.themeCards === 0 && themeRestore.endView === "dashboard" && themeRestore.endPrimary === "dashboard", JSON.stringify(themeRestore));
+  /* Spanish labels for the app bar, bottom navigation and theme selector. */
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 375, height: 820, deviceScaleFactor: 1, mobile: true });
+  await sleep(140);
+  const navEs = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    await Focus.App.setLanguage("es"); await sleep(230);
+    const esState = { lang: Focus.I18n.getLanguage(), stored: Focus.Store.settings.language, missing: Focus.I18n.getMissingKeys().es || [] };
+    const bottom = Array.from(document.querySelectorAll(".bottom-nav-item")).map((b) => ({ view: b.dataset.view, aria: (b.getAttribute("aria-label") || "").trim(), short: b.querySelector("span").textContent.trim() }));
+    const appbar = { tools: (document.getElementById("appbarToolsBtn").getAttribute("aria-label") || "").trim(), settings: (document.getElementById("appbarSettingsBtn").getAttribute("aria-label") || "").trim(), profile: (document.getElementById("appbarProfileBtn").getAttribute("aria-label") || "").trim() };
+    document.getElementById("appbarSettingsBtn").click(); await sleep(100);
+    document.querySelector('[data-action="settings-tab"][data-tab="preferences"]').click(); await sleep(100);
+    const getBtn = (t) => document.querySelector('#view-settings [data-set-theme="' + t + '"]');
+    const themePref = { heading: ((document.querySelector('#view-settings [data-tour-target="settings-preferences"] h2') || {}).textContent || "").trim(), dark: (getBtn("dark").textContent || "").trim(), light: (getBtn("light").textContent || "").trim(), system: (getBtn("system").textContent || "").trim(), expected: { dark: Focus.I18n.t("views2.settings.theme.dark"), light: Focus.I18n.t("views2.settings.theme.light"), system: Focus.I18n.t("views2.settings.theme.system") } };
+    getBtn("light").click(); await sleep(140);
+    const light = { theme: Focus.Store.settings.theme, attr: document.documentElement.getAttribute("data-theme"), active: !!document.querySelector('#view-settings [data-set-theme="light"].is-active') };
+    document.querySelector('#view-settings [data-set-theme="dark"]').click(); await sleep(140);
+    const dark = { theme: Focus.Store.settings.theme, attr: document.documentElement.getAttribute("data-theme"), active: !!document.querySelector('#view-settings [data-set-theme="dark"].is-active') };
+    document.querySelector('.bottom-nav-item[data-view="dashboard"]').click(); await sleep(100);
+    await Focus.App.setLanguage("en"); await sleep(230);
+    const enBottom = Array.from(document.querySelectorAll(".bottom-nav-item")).map((b) => ({ view: b.dataset.view, aria: (b.getAttribute("aria-label") || "").trim(), short: b.querySelector("span").textContent.trim() }));
+    const enAppbar = { tools: (document.getElementById("appbarToolsBtn").getAttribute("aria-label") || "").trim(), settings: (document.getElementById("appbarSettingsBtn").getAttribute("aria-label") || "").trim(), profile: (document.getElementById("appbarProfileBtn").getAttribute("aria-label") || "").trim() };
+    return { esState: esState, bottom: bottom, appbar: appbar, themePref: themePref, light: light, dark: dark, enState: { lang: Focus.I18n.getLanguage(), stored: Focus.Store.settings.language, missing: Focus.I18n.getMissingKeys().en || [] }, enBottom: enBottom, enAppbar: enAppbar };
+  })()`);
+  const esBottomExpected = [
+    { view: "dashboard", aria: "Panel", short: "Panel" },
+    { view: "calendar", aria: "Calendario", short: "Calendario" },
+    { view: "progress", aria: "Progreso corporal", short: "Progreso" },
+    { view: "analytics", aria: "Analítica", short: "Análisis" },
+    { view: "myworkouts", aria: "Mis entrenamientos", short: "Entrenos" }
+  ];
+  const navEsBad = navEs.bottom.filter((l, i) => l.view !== esBottomExpected[i].view || l.aria !== esBottomExpected[i].aria || l.short !== esBottomExpected[i].short);
+  const themeEsOk = navEs.themePref.heading.length > 0 && ["dark", "light", "system"].every((k) => navEs.themePref[k].indexOf(navEs.themePref.expected[k]) >= 0);
+  check("Spanish shell: app bar and bottom navigation labels/accessible names are localized, the theme selector works in Spanish, and English is restored", navEs.esState.lang === "es" && navEs.esState.stored === "es" && navEs.esState.missing.length === 0 && navEs.appbar.tools === "Herramientas" && navEs.appbar.settings === "Ajustes" && navEs.appbar.profile.indexOf("PWA Tester") >= 0 && navEs.appbar.profile !== navEs.enAppbar.profile && navEsBad.length === 0 && themeEsOk && navEs.light.theme === "light" && navEs.light.attr === "light" && navEs.light.active && navEs.dark.theme === "dark" && navEs.dark.attr === "dark" && navEs.dark.active && navEs.enState.lang === "en" && navEs.enState.stored === "en" && navEs.enState.missing.length === 0 && navEs.enBottom.every((l, i) => l.aria === primaryExpected[i].aria && l.short === primaryExpected[i].short) && navEs.enAppbar.tools === "Tools" && navEs.enAppbar.settings === "Settings", JSON.stringify({ esState: navEs.esState, appbar: navEs.appbar, bad: navEsBad, themePref: navEs.themePref, light: navEs.light, dark: navEs.dark, enState: navEs.enState }));
 
-  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 820, deviceScaleFactor: 1, mobile: false });
-  await sleep(130);
+  /* Bottom navigation contrast in all 6 palettes x dark/light at phone size. */
   const navTheme = await evalJS(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const root = document.documentElement;
-    const prevTheme = root.getAttribute('data-theme');
-    const prevCtheme = root.getAttribute('data-ctheme');
-    const btn = document.querySelector('.nav-item[data-view="dashboard"]');
-    const tip = document.getElementById('navTooltip');
+    const prevTheme = root.getAttribute("data-theme"), prevCtheme = root.getAttribute("data-ctheme");
+    const nav = document.getElementById("bottomNav");
+    const activeItem = document.querySelector('.bottom-nav-item[data-view="dashboard"]');
+    const inactiveItem = document.querySelector('.bottom-nav-item[data-view="calendar"]');
     const rows = [];
-    btn.focus();
-    await sleep(40);
-    for (const ctheme of ['ember', 'focus-classic', 'monokai', 'pulse', 'forest', 'cyan']) {
-      for (const mode of ['dark', 'light']) {
-        root.setAttribute('data-ctheme', ctheme);
-        root.setAttribute('data-theme', mode);
-        await sleep(15);
-        const cs = getComputedStyle(tip);
-        const r = tip.getBoundingClientRect();
-        rows.push({ ctheme: ctheme, mode: mode, fg: cs.color, bg: cs.backgroundColor, inside: !tip.hidden && r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 });
+    for (const ctheme of ["ember", "focus-classic", "monokai", "pulse", "forest", "cyan"]) {
+      for (const mode of ["dark", "light"]) {
+        root.setAttribute("data-ctheme", ctheme); root.setAttribute("data-theme", mode);
+        await sleep(220);
+        const nr = nav.getBoundingClientRect(), ar = activeItem.getBoundingClientRect();
+        rows.push({ ctheme: ctheme, mode: mode, activeFg: getComputedStyle(activeItem.querySelector("span")).color, activeBg: getComputedStyle(activeItem).backgroundColor, inactiveFg: getComputedStyle(inactiveItem.querySelector("span")).color, navBg: getComputedStyle(nav).backgroundColor, inside: nr.width > 0 && nr.top >= 0 && nr.bottom <= innerHeight + 0.5 && ar.width >= 44 && ar.height >= 44 && nav.getBoundingClientRect().left >= -0.5 && nav.getBoundingClientRect().right <= innerWidth + 0.5 });
       }
     }
-    if (prevTheme == null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', prevTheme);
-    if (prevCtheme == null) root.removeAttribute('data-ctheme'); else root.setAttribute('data-ctheme', prevCtheme);
-    btn.blur();
+    if (prevTheme == null) root.removeAttribute("data-theme"); else root.setAttribute("data-theme", prevTheme);
+    if (prevCtheme == null) root.removeAttribute("data-ctheme"); else root.setAttribute("data-ctheme", prevCtheme);
     return { rows: rows };
   })()`);
-  const parseRgb = (s) => {
-    const m = /rgba?\(([^)]+)\)/i.exec(String(s || ""));
-    if (!m) return null;
-    const p = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number);
-    return p.length >= 3 && p.slice(0, 3).every((n) => !Number.isNaN(n)) ? { r: p[0], g: p[1], b: p[2] } : null;
+  const parseColor = (s) => {
+    s = String(s || "").trim();
+    let m = /^rgba?\(([^)]+)\)$/i.exec(s);
+    if (m) { const p = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number); return p.length >= 3 && p.slice(0, 3).every((n) => !Number.isNaN(n)) ? { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 } : null; }
+    m = /^color\(srgb\s+([^)]+)\)$/i.exec(s);
+    if (m) { const p = m[1].split(/[\s\/]+/).filter(Boolean).map(Number); return p.length >= 3 && p.slice(0, 3).every((n) => !Number.isNaN(n)) ? { r: p[0] * 255, g: p[1] * 255, b: p[2] * 255, a: p.length > 3 ? p[3] : 1 } : null; }
+    return null;
   };
+  const composite = (fg, bg) => ({ r: fg.r * fg.a + bg.r * (1 - fg.a), g: fg.g * fg.a + bg.g * (1 - fg.a), b: fg.b * fg.a + bg.b * (1 - fg.a), a: 1 });
   const relLum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+  const contrastOf = (a, b) => { const l1 = relLum(a), l2 = relLum(b); return Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2)); };
   const navThemeRows = (navTheme.rows || []).map((r) => {
-    const fg = parseRgb(r.fg), bg = parseRgb(r.bg);
-    const l1 = fg ? relLum(fg) : NaN, l2 = bg ? relLum(bg) : NaN;
-    return { ctheme: r.ctheme, mode: r.mode, contrast: Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2)), inside: r.inside, fg: r.fg, bg: r.bg };
+    const navBg = parseColor(r.navBg), activeFg = parseColor(r.activeFg), activeBgRaw = parseColor(r.activeBg), inactiveFg = parseColor(r.inactiveFg);
+    if (!navBg || !activeFg || !activeBgRaw || !inactiveFg) return { ctheme: r.ctheme, mode: r.mode, error: "unparsed", raw: r, inside: r.inside };
+    const activeBg = composite(activeBgRaw, navBg);
+    return { ctheme: r.ctheme, mode: r.mode, activeContrast: contrastOf(activeFg, activeBg), inactiveContrast: contrastOf(inactiveFg, navBg), inside: r.inside };
   });
-  const navThemeBad = navThemeRows.filter((r) => !r.inside || !Number.isFinite(r.contrast) || r.contrast < 4.5);
-  check("compact nav: tooltip keeps readable contrast in all 6 themes x dark/light and stays inside viewport", navThemeRows.length === 12 && navThemeBad.length === 0, JSON.stringify({ bad: navThemeBad, rows: navThemeRows }));
+  const navThemeBad = navThemeRows.filter((r) => !r.inside || r.error || !(r.activeContrast >= 4.5) || !(r.inactiveContrast >= 4.5));
+  check("bottom nav: active and inactive labels keep readable contrast in all 6 themes x dark/light and stay inside the viewport", navThemeRows.length === 12 && navThemeBad.length === 0, JSON.stringify(navThemeBad.slice(0, 3)));
+  /* Landscape orientations: phone (touch) and tablet-sized widths below 1024. */
+  const landscapeRows = [];
+  for (const cfg of [{ width: 844, height: 390, mobile: true }, { width: 900, height: 600, mobile: false }, { width: 667, height: 375, mobile: true }]) {
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: cfg.width, height: cfg.height, deviceScaleFactor: 1, mobile: cfg.mobile });
+    await sleep(150);
+    const info = await evalJS(`(() => {
+      const appbar = document.getElementById("mobileAppbar"), nav = document.getElementById("bottomNav"), main = document.querySelector(".main");
+      const vis = (el) => { const r = el.getBoundingClientRect(); return getComputedStyle(el).display !== "none" && r.width > 0 && r.height > 0; };
+      const ar = appbar.getBoundingClientRect(), nr = nav.getBoundingClientRect();
+      const items = Array.from(document.querySelectorAll(".bottom-nav-item")).map((b) => { const r = b.getBoundingClientRect(); return { view: b.dataset.view, w: r.width, h: r.height, inside: r.left >= -0.5 && r.right <= innerWidth + 0.5 }; });
+      return { width: innerWidth, height: innerHeight, appbarVisible: vis(appbar), appbarHeight: ar.height, bottomVisible: vis(nav), bottomFixed: getComputedStyle(nav).position === "fixed", bottomBottom: nr.bottom, navHeight: nr.height, mainPadB: parseFloat(getComputedStyle(main).paddingBottom), items: items, outside: document.documentElement.scrollWidth <= innerWidth + 1 };
+    })()`);
+    landscapeRows.push(Object.assign({ cfg: cfg }, info));
+  }
+  check("landscape: phone and tablet landscape keep both bars usable with >=44px targets, content padding above the bar and no horizontal overflow", landscapeRows.every((r) => r.width === r.cfg.width && r.height === r.cfg.height && r.appbarVisible && r.bottomVisible && r.bottomFixed && Math.abs(r.bottomBottom - r.cfg.height) <= 0.5 && r.appbarHeight <= 72 && r.items.length === 5 && r.items.every((it) => it.h >= 44 && it.w >= 44 && it.inside) && r.mainPadB >= r.navHeight + 20 && r.outside), JSON.stringify(landscapeRows));
 
-  const navEs = await evalJS(`(async () => {
+  /* Coarse/touch pointer: tapping a bottom destination with touch input. */
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 }).catch(() => {});
+  await sleep(160);
+  const touchTarget = await evalJS(`(() => { const b = document.querySelector('.bottom-nav-item[data-view="calendar"]'); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, touch: navigator.maxTouchPoints, coarse: matchMedia("(pointer: coarse)").matches }; })()`);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: touchTarget.x, y: touchTarget.y, radiusX: 2, radiusY: 2, force: 1, id: 1 }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await sleep(220);
+  const touchResult = await evalJS(`({ view: Focus.App.currentView, primary: Focus.App.primaryView, active: Array.from(document.querySelectorAll(".bottom-nav-item.is-active")).map((b) => b.dataset.view), coarse: matchMedia("(pointer: coarse)").matches, touch: navigator.maxTouchPoints })`);
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false }).catch(() => {});
+  check("touch: a coarse-pointer tap on a bottom navigation item switches the view and keeps the active destination correct", touchTarget.touch >= 1 && touchResult.view === "calendar" && touchResult.primary === "calendar" && touchResult.active.join(",") === "calendar" && /@media \(pointer: coarse\)/.test(mobileCssText), JSON.stringify({ target: touchTarget, result: touchResult }));
+  /* Bottom navigation must never cover the last interactive element. */
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
+  await sleep(150);
+  const overlapRows = await evalJS(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    const esExpected = { dashboard: 'Panel', progress: 'Progreso corporal', calendar: 'Calendario', analytics: 'Analítica', myworkouts: 'Mis entrenamientos', tools: 'Herramientas', data: 'Datos', settings: 'Ajustes' };
-    await Focus.App.setLanguage('es');
-    await sleep(200);
-    const items = Array.from(document.querySelectorAll('.nav-item'));
-    const labels = items.map((b) => ({ view: b.dataset.view, aria: (b.getAttribute('aria-label') || '').trim(), text: document.querySelector('.nav-item[data-view="' + b.dataset.view + '"] span').textContent.trim() }));
-    const tips = [];
-    for (const b of items) {
-      b.focus();
-      await sleep(60);
-      const t = document.getElementById('navTooltip');
-      const r = t.getBoundingClientRect();
-      tips.push({ view: b.dataset.view, hidden: t.hidden, text: t.textContent.trim(), inside: r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 });
-      b.blur();
-      await sleep(8);
+    const rows = [];
+    for (const v of ["dashboard", "calendar", "progress", "analytics", "myworkouts"]) {
+      document.querySelector('.bottom-nav-item[data-view="' + v + '"]').click(); await sleep(110);
+      const se = document.scrollingElement || document.documentElement;
+      se.scrollTop = se.scrollHeight; window.scrollTo(0, se.scrollHeight); await sleep(140);
+      const view = document.getElementById("view-" + v);
+      const isReachable = (el) => {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        if (r.width <= 0 || r.height <= 0 || cs.visibility === "hidden" || cs.display === "none") return false;
+        let a = el;
+        while ((a = a.parentElement)) {
+          const acs = getComputedStyle(a);
+          if (acs.display === "none" || acs.visibility === "hidden") return false;
+          const ar = a.getBoundingClientRect();
+          const top = /(hidden|clip)/.test(acs.overflowY) ? Math.max(r.top, ar.top) : r.top;
+          const bottom = /(hidden|clip)/.test(acs.overflowY) ? Math.min(r.bottom, ar.bottom) : r.bottom;
+          const left = /(hidden|clip)/.test(acs.overflowX) ? Math.max(r.left, ar.left) : r.left;
+          const right = /(hidden|clip)/.test(acs.overflowX) ? Math.min(r.right, ar.right) : r.right;
+          if (bottom - top <= 0.5 || right - left <= 0.5) return false;
+        }
+        return true;
+      };
+      const els = Array.from(view.querySelectorAll("button, a, input, select, textarea, [role=button]")).filter(isReachable);
+      const navTop = document.getElementById("bottomNav").getBoundingClientRect().top;
+      let maxEl = null;
+      els.forEach((el) => { if (!maxEl || el.getBoundingClientRect().bottom > maxEl.getBoundingClientRect().bottom) maxEl = el; });
+      const maxBottom = maxEl ? maxEl.getBoundingClientRect().bottom : 0;
+      rows.push({ view: v, elements: els.length, maxBottom: +maxBottom.toFixed(1), navTop: +navTop.toFixed(1), scrollY: Math.round(window.scrollY), scrollH: se.scrollHeight, innerH: innerHeight, maxEl: maxEl ? (maxEl.tagName + "#" + (maxEl.id || "") + "." + String(maxEl.className || "").split(" ").filter(Boolean).slice(0, 3).join(".") + " " + (maxEl.textContent || "").trim().slice(0, 30)) : "", ok: !els.length || maxBottom <= navTop + 0.5 });
     }
-    return { lang: Focus.I18n.getLanguage(), stored: Focus.Store.settings.language, labels: labels, tips: tips, expected: esExpected, missing: Focus.I18n.getMissingKeys().es || [] };
+    window.scrollTo(0, 0);
+    return rows;
   })()`);
-  const navEsBad = navEs.labels.filter((l) => l.aria !== navEs.expected[l.view] || l.text !== navEs.expected[l.view]);
-  const navEsTipBad = navEs.tips.filter((t) => t.hidden || t.text !== navEs.expected[t.view] || !t.inside);
-  check("compact nav: Spanish accessible names and focus tooltips are localized with no missing keys", navEs.lang === "es" && navEs.stored === "es" && navEs.missing.length === 0 && navEsBad.length === 0 && navEsTipBad.length === 0, JSON.stringify({ bad: navEsBad, tips: navEsTipBad.slice(0, 2), missing: navEs.missing }));
+  check("bottom nav: last interactive element in every primary view scrolls above the fixed bar (no hidden controls)", overlapRows.length === 5 && overlapRows.every((r) => r.ok), JSON.stringify(overlapRows));
 
-  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 375, height: 820, deviceScaleFactor: 1, mobile: false });
-  await sleep(130);
-  const navEsPhone = await evalJS(`(async () => {
+  /* Narrow phone (320px): Tools, Settings and the profile popover fit inside the viewport. */
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 720, deviceScaleFactor: 1, mobile: true });
+  await sleep(150);
+  const smallScreen = await evalJS(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    const checkTip = async (view) => { const b = document.querySelector('.nav-item[data-view="' + view + '"]'); b.focus(); await sleep(70); const t = document.getElementById('navTooltip'); const r = t.getBoundingClientRect(); const out = { hidden: t.hidden, text: t.textContent.trim(), inside: r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 }; b.blur(); await sleep(10); return out; };
-    const settingsTip = await checkTip('settings');
-    const dashboardTip = await checkTip('dashboard');
-    await Focus.App.setLanguage('en');
-    await sleep(200);
-    const en = Array.from(document.querySelectorAll('.nav-item')).map((b) => ({ view: b.dataset.view, aria: (b.getAttribute('aria-label') || '').trim() }));
-    return { settingsTip: settingsTip, dashboardTip: dashboardTip, lang: Focus.I18n.getLanguage(), stored: Focus.Store.settings.language, en: en, missing: Focus.I18n.getMissingKeys().en || [] };
+    const inside = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5; };
+    const activeBottom = () => Array.from(document.querySelectorAll(".bottom-nav-item.is-active")).map((b) => b.dataset.view);
+    const out = { primaryBefore: Focus.App.primaryView };
+    document.getElementById("appbarToolsBtn").click(); await sleep(110);
+    out.tools = { view: Focus.App.currentView, visible: !document.getElementById("view-tools").hidden, bodyFits: document.getElementById("toolsBody").getBoundingClientRect().width <= innerWidth, outside: document.documentElement.scrollWidth <= innerWidth + 1, activeBottom: activeBottom() };
+    document.getElementById("appbarSettingsBtn").click(); await sleep(110);
+    document.querySelector('[data-action="settings-tab"][data-tab="preferences"]').click(); await sleep(110);
+    const segs = Array.from(document.querySelectorAll("#view-settings .seg"));
+    out.settings = { view: Focus.App.currentView, visible: !document.getElementById("view-settings").hidden, outside: document.documentElement.scrollWidth <= innerWidth + 1, segsFit: segs.length >= 2 && segs.every((s) => { const r = s.getBoundingClientRect(); return r.left >= -0.5 && r.right <= innerWidth + 0.5; }), bottomVisible: document.getElementById("bottomNav").getBoundingClientRect().width > 0 };
+    document.getElementById("appbarProfileBtn").click(); await sleep(110);
+    const pop = document.getElementById("profilePopover");
+    const items = Array.from(pop.querySelectorAll(".profile-pop-item"));
+    out.profile = { open: !pop.hidden, inside: inside(pop), items: pop.querySelectorAll('[data-action="profile-switch"]').length, itemHeights: items.map((it) => it.getBoundingClientRect().height), expanded: document.getElementById("appbarProfileBtn").getAttribute("aria-expanded") };
+    document.getElementById("appbarProfileBtn").click(); await sleep(90);
+    out.profileClosed = pop.hidden;
+    document.getElementById("appbarSettingsBtn").click(); await sleep(110);
+    out.returned = { view: Focus.App.currentView, primary: Focus.App.primaryView, activeBottom: activeBottom() };
+    return out;
   })()`);
-  const navEnBad = navEsPhone.en.filter((l) => l.aria !== navExpected[l.view]);
-  check("compact nav: Spanish tooltips stay inside a 375px phone viewport and English is restored", navEsPhone.settingsTip.hidden === false && navEsPhone.settingsTip.text === "Ajustes" && navEsPhone.settingsTip.inside && navEsPhone.dashboardTip.hidden === false && navEsPhone.dashboardTip.text === "Panel" && navEsPhone.dashboardTip.inside && navEsPhone.lang === "en" && navEsPhone.stored === "en" && navEsPhone.missing.length === 0 && navEnBad.length === 0, JSON.stringify({ settings: navEsPhone.settingsTip, dashboard: navEsPhone.dashboardTip, en: navEnBad, lang: navEsPhone.lang }));
+  check("320px: Tools, Settings and the profile popover fit inside the viewport; closing Settings returns to the unchanged primary destination", smallScreen.tools.view === "tools" && smallScreen.tools.visible && smallScreen.tools.bodyFits && smallScreen.tools.outside && smallScreen.tools.activeBottom.join(",") === smallScreen.primaryBefore && smallScreen.settings.view === "settings" && smallScreen.settings.visible && smallScreen.settings.outside && smallScreen.settings.segsFit && smallScreen.settings.bottomVisible && smallScreen.profile.open && smallScreen.profile.inside && smallScreen.profile.items === 1 && smallScreen.profile.itemHeights.every((h) => h >= 44) && smallScreen.profile.expanded === "true" && smallScreen.profileClosed && smallScreen.returned.view === smallScreen.primaryBefore && smallScreen.returned.primary === smallScreen.primaryBefore && smallScreen.returned.activeBottom.join(",") === smallScreen.primaryBefore, JSON.stringify(smallScreen));
+  await evalJS("(async () => { await Focus.Store.setSetting('lastBackupReminderAt', null); if (Focus.UI && Focus.UI.hideBackupBanner) Focus.UI.hideBackupBanner(); return true; })()");
   await cdp.send("Emulation.clearDeviceMetricsOverride");
-  await sleep(130);
+  await sleep(140);
+
 
   // Restore the URL hash without entering Dashboard now, so the existing
   // offline reload check still exercises its once-per-day backup reminder.
@@ -1224,7 +1490,7 @@ try {
     out.afterSkip = {
       active: Focus.Onboarding.isActive(), popover: !!document.querySelector('.driver-popover'), overlay: !!document.querySelector('.driver-overlay'),
       view: Focus.App.currentView, dashboardVisible: !document.getElementById('view-dashboard').hidden,
-      seen: Focus.Onboarding.isSeen(), focusNav: !!(document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('nav-item'))
+      seen: Focus.Onboarding.isSeen(), focusNav: !!(document.activeElement && document.activeElement.classList && (document.activeElement.classList.contains('nav-item') || document.activeElement.classList.contains('bottom-nav-item')))
     };
     return out;
   })()`);

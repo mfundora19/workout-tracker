@@ -359,7 +359,7 @@
 
   function defaultSettings() {
     return {
-      theme: null, selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null,
+      theme: "dark", selectedYear: null, lastBackupAt: null, lastBackupReminderAt: null,
       language: "en",
       appOpenedBefore: false,
       seedVersion: 0, weightUnit: "kg", sex: "male", height: null, heightUnit: "cm",
@@ -393,7 +393,7 @@
     try {
       const s = state.settings || {};
       localStorage.setItem("focus:prefs", JSON.stringify({
-        theme: s.theme || "system",
+        theme: s.theme || "dark",
         ctheme: s.ctheme || "ember",
         animations: s.animations !== false,
         language: s.language === "es" ? "es" : "en"
@@ -723,6 +723,9 @@
       state.rests = restsResult.sort((a, b) => a.date < b.date ? -1 : 1);
       const defaults = defaultSettings();
       state.settings = Object.assign({}, defaults, s);
+      // Appearance: dark is the fallback when no explicit valid preference is
+      // saved; explicit light/dark/system preferences are preserved.
+      if (state.settings.theme !== "light" && state.settings.theme !== "dark" && state.settings.theme !== "system") state.settings.theme = "dark";
       // Color theme: retired Blaze/Custom ids migrate to Cyan. Installs with
       // no ctheme (or a stale value) fall back to Ember, the default theme.
       // A stored Focus Classic is kept as-is. Any stored customPalette from
