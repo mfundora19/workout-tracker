@@ -171,10 +171,13 @@ tour runs once), while a migrated installation keeps its previous
 
 ## 6. Switching, last view and settings
 
-- The sidebar footer has a square avatar button (`#profileSwitcherBtn`) next
-  to the theme toggle. It is collapsed by default and opens a compact popover
-  (`#profilePopover`) listing all profiles, the active marker and **Manage
-  Profiles** (opens Settings → Profiles).
+- On desktop the sidebar footer has a square avatar button
+  (`#profileSwitcherBtn`). Below 1024px the top app bar shows the active
+  profile avatar on the left (`#appbarProfileBtn`). Both buttons reuse the
+  same shared popover (`#profilePopover`), which lists all profiles, the
+  active marker and **Manage Profiles** (opens Settings → Profiles). The
+  standalone theme toggle was removed; theme mode and palette are in
+  Settings → Preferences.
 - `Focus.App.switchProfile(id)` → `Focus.Profiles.switchProfile(id)` activates
   the profile in `appmeta`, loads its settings and data, then
   `App.refreshAfterProfileChange()` applies its theme, language, units, year
@@ -183,7 +186,9 @@ tour runs once), while a migrated installation keeps its previous
   validated against `VIEW_META`; unknown or missing values fall back to
   `dashboard`.
 - Language and theme are per profile: switching updates `Focus.I18n`, theme
-  attributes and the pre-paint `localStorage["focus:prefs"]` cache.
+  attributes and the pre-paint `localStorage["focus:prefs"]` cache. A profile
+  with no valid saved theme mode defaults to dark; an explicit saved
+  light/dark/system preference is preserved.
 
 ## 7. Settings → Profiles management
 

@@ -5,10 +5,11 @@ Fitness Tracker. It is the permanent public reference for future responsive
 work.
 
 > **Status:** Phase 0 (baseline, contracts and guardrails) is complete.
-> **No responsive redesign has been implemented yet.** Every layout decision
-> below is an approved direction for future phases, not a description of the
-> current interface. The current application still uses the existing
-> desktop-first shell and the legacy `app/css/responsive.css` sheet.
+> Phase 1 mobile/tablet shell and theme-control centralization are implemented
+> on `fix` (pending review and merge). Below `1024px` the application uses the
+> new top app bar and fixed bottom navigation; at `1024px` and wider it keeps
+> the existing 232px desktop sidebar. The rest of this document records the
+> contracts, decisions and remaining direction.
 
 ## 1. Single codebase, single application
 
@@ -35,22 +36,22 @@ Phase 0 and must be protected by later responsive work.
 | Area | Confirmed constraint |
 |---|---|
 | Views | 8 destinations: Dashboard, Body Progress, Calendar, Analytics, My Workouts, Tools, Data, Settings. |
-| Navigation | 8 `.nav-item` buttons with `data-view`, `aria-label` and `data-i18n-aria-label`; `VIEW_META`; `App.showView`; `#/view` hash navigation; `#yearSelect`, `#quickAddBtn`, `#themeToggle`, `#profileSwitcherBtn`, `#profilePopover`. |
-| Tour | 26 onboarding steps: 24 targeted steps use 14 `data-tour-target` attributes and 10 IDs. Restoring focus depends on `.nav-item[data-view]`. |
+| Navigation | 8 desktop `.nav-item` buttons plus 5 primary `.bottom-nav-item` buttons with `data-view`, `aria-label` and `data-i18n-aria-label`; `.mobile-appbar` (profile, Tools, Settings); `VIEW_META`; `App.showView` and `App.primaryView`; `#/view` hash navigation; `#yearSelect`, `#quickAddBtn`, `#profileSwitcherBtn`, `#appbarProfileBtn`, `#profilePopover`. No standalone `#themeToggle`. |
+| Tour | 26 onboarding steps: 24 targeted steps use 14 `data-tour-target` attributes and 10 IDs. Targets are centered in the viewport so the fixed bars do not cover them; focus restoration prefers the original control, then the active visible nav button (`.bottom-nav-item` on mobile/tablet). |
 | Actions | 106 verified `data-action` names: 101 literal attribute values (including 2 direct-listener actions), 5 switch-only names, 104 cases in the global switch. Literal values are counted after decoding JavaScript string escapes, so attributes emitted from JS templates count as literal; dynamically generated values only use names already in the switch. |
-| Tests | `app/scripts/quick-check.mjs`, `check-i18n.mjs`, `run-smoke.mjs`, `run-pwa-test.mjs`; smoke includes desktop geometry assertions; the PWA test encodes the current compact navigation at 7 widths and the mobile tour at 390×844. |
+| Tests | `app/scripts/quick-check.mjs`, `check-i18n.mjs`, `run-smoke.mjs`, `run-pwa-test.mjs`; smoke includes desktop geometry, dark-default and shell assertions; the PWA test covers the desktop shell at 1440/1280/1024, the mobile/tablet shell at 12 widths from 320 to 1023, navigation, themes, Spanish, landscape, touch and 320px overlays. |
 | Localization | English and Spanish through `Focus.I18n`; all user-facing text uses dictionary keys; Spanish must not be clipped or ambiguous. |
 | Themes | 6 colour palettes (Ember, Focus Classic, Monokai, Pulse, Forest, Cyan) × light and dark modes. |
 | Storage | IndexedDB `focus-tracker` v4 with `workouts`, `measurements`, `settings`, `rests`, `rests_p`, `profiles`, `appmeta`; profile isolation through `Focus.Store`; backups version 2 and My Workouts export version 1. |
 | PWA | `manifest.webmanifest` with 3 local icons; `sw.js` `PRECACHE` and `CACHE_VERSION`; `?v=N` query strings are part of the cache key; any asset or version change must be coordinated across HTML, CSS imports, lazy loaders, tests and `sw.js`. |
 | Modals | One shared `#modalBackdrop` / `#modal` host (`openModal` / `closeModal`), single active modal, focus trap, Escape, backdrop close, body scroll lock; 28 call sites. |
-| Current CSS | 20 CSS modules; `app/css/responsive.css` is the legacy desktop-down sheet with `@media` queries at 1200, 1100, 1024, 720 and 520 px; view-local legacy `max-width` media queries use 360, 420, 480, 560, 600, 640, 700 and 900 px (13 distinct legacy media-query widths in total). |
-| Current gaps | No `dvh`/`svh` units, no safe-area insets; charts use a fixed 640-unit viewBox and mouse-only tooltips; several shared controls are smaller than 44 px; 14 px inputs can trigger zoom on iOS. |
+| Current CSS | 21 CSS modules; `app/css/mobile-nav.css` owns the `<1024px` top app bar, bottom navigation, safe-area offsets and tablet/landscape rules. `app/css/responsive.css` is the remaining legacy desktop-down sheet (`1200`, `1100`, `720`, `520` px); view-local legacy `max-width` media queries remain in their own modules. |
+| Current gaps | Phase 1 wires `100dvh` and safe-area insets into the new shell; older view CSS still uses fixed chart viewBoxes, mouse-only tooltips and some shared controls below 44px. These remain follow-up responsive work outside the Phase 1 shell scope. |
 
 ## 3. Approved design direction
 
-The following decisions are approved for implementation in later phases.
-They are not active in the current application.
+The shell decisions in 3.2 are active as of Phase 1; the broader component,
+content and view rules remain the direction for later phases.
 
 ### 3.1 Principles
 
@@ -71,28 +72,34 @@ They are not active in the current application.
 
 | Device | Layout |
 |---|---|
-| Phone (<768 px) | Compact top app bar (brand/title, Add, overflow/account button) + fixed bottom tab bar with 5 labelled destinations. One sticky bar only. |
-| Tablet (768–1023 px) | Labelled left rail (icon + label), topbar with title, year picker and Add; no bottom bar. |
-| Desktop (≥1024 px) | Existing 232 px labelled sidebar and multi-column layouts preserved; dense pairings stay at ≥1200 px. |
+| Phone (<768 px) | New top app bar with the profile avatar on the left and Tools then Settings on the right (no logo, no theme toggle) + fixed bottom tab bar with 5 labelled primary destinations. |
+| Tablet (768–1023 px) | The same top app bar and fixed bottom navigation with balanced tablet spacing and sizing in portrait and landscape. |
+| Desktop (≥1024 px) | Existing 232 px labelled sidebar and multi-column layouts preserved; dense pairings stay at ≥1200 px. The standalone theme toggle is removed globally. |
 
-Approved phone navigation decisions:
+Implemented mobile/tablet navigation decisions:
 
-- **Pattern:** bottom tab bar with 5 primary destinations + top app bar with an
-  overflow/account sheet. A drawer is not used.
+- **Pattern:** bottom tab bar with 5 primary destinations + top app bar with
+  profile (left), Tools and Settings (right). No drawer is used.
 - **Tab order:** Dashboard · Calendar · Body Progress · Analytics · My
   Workouts.
-- **Mobile labels:** short mobile-only i18n label keys for the 5 tabs, so
-  labels stay readable at 320 px in English and Spanish. Accessible names keep
-  the full view names (`nav.*` keys).
-- **Overflow sheet order:** profile switcher (profile list, Manage profiles),
-  Tools, Data, Settings, then the light/dark theme toggle.
-- **Language switching:** stays in Settings → Profile. No language shortcut is
-  added to the overflow sheet.
-- **Data and backup:** Data is reachable from the overflow sheet and from the
-  existing Dashboard backup banner.
-- **Year picker:** not in the global phone chrome. On phones it appears in the
-  content headers of the year-based views (Dashboard, Calendar, Body Progress,
-  Analytics). Tablet and desktop keep it in the topbar.
+- **Mobile labels:** short i18n label keys (`nav.short.*`) keep the 5 tabs
+  readable at 320px in English and Spanish. Accessible names keep the full
+  view names (`nav.*` keys).
+- **Secondary views:** Tools and Settings open from the top app bar without
+  changing the selected primary bottom-navigation destination; tapping the
+  active secondary icon returns to that primary destination. Data remains
+  reachable from Settings → Profile (`Open Data`) and the existing Dashboard
+  backup banner.
+- **Profile switcher:** the app bar avatar reuses the shared
+  `#profilePopover`, profile list and Manage Profiles flow. The desktop sidebar
+  footer keeps `#profileSwitcherBtn`.
+- **Language switching:** stays in Settings → Profile.
+- **Theme controls:** theme mode (light/dark/system) and all 6 palettes live
+  only in Settings → Preferences. There is no standalone theme toggle in any
+  view, app bar, sidebar or shared component. The fallback mode is dark when
+  no valid saved preference exists; explicit saved preferences are preserved.
+- **Year picker:** not in the global mobile chrome; it stays in the content
+  headers of the year-based views.
 - **Hash navigation:** keep `#/view` behaviour so browser/Android Back works
   as today.
 
@@ -100,9 +107,9 @@ Approved phone navigation decisions:
 
 | Name | Value | Role |
 |---|---|---|
-| `base` | 0–479 px | Phones: mobile shell, single-column content, 44 px targets, 16 px inputs, sheets/full-screen modals. |
+| `base` | 0–479 px | Phones: new mobile shell, single-column content, 44 px targets, 16 px inputs, sheets/full-screen modals. |
 | `sm` | ≥480 px | Two-column micro-grids (KPI, tiles, quick-add fields, theme grid, export buttons, year month cards). |
-| `md` | ≥768 px | Tablet: labelled rail, centred dialogs, two-column forms and settings rows, inline filters. |
+| `md` | ≥768 px | Tablet: same mobile shell with balanced spacing, centred dialogs, two-column forms and settings rows, inline filters. |
 | `lg` | ≥1024 px | Desktop: full 232 px sidebar, desktop topbar, desktop grids. |
 | `xl` | ≥1200 px | Dense pairings: Analytics two columns, Calendar month + day panel, Body Progress two columns. |
 
@@ -149,15 +156,20 @@ boundary value is verified.
 ## 4. Desktop preservation
 
 Desktop layouts (≥1024 px, dense pairings ≥1200 px) must stay functionally
-and visually equivalent to the current baseline. Later phases may apply only
-documented cleanups, such as removing the 1024/1025 navigation cliff and the
-empty half-grid in Settings. Verify desktop changes against the Phase 0
-baseline at 1024, 1280 and 1440 px before merging.
+and visually equivalent to the current baseline. The only global desktop
+change in Phase 1 is removal of the standalone theme toggle; theme selection
+stays in Settings → Preferences. Later phases may apply only documented
+cleanups, such as the empty half-grid in Settings. Verify desktop changes
+against the Phase 0 baseline at 1024, 1280 and 1440 px before merging.
 
 ## 5. Themes and localization
 
 - Use tokens only; no raw colours in new layout rules.
 - Check every new surface in all 6 palettes × light/dark.
+- Theme mode (light/dark/system) and palette selection live only in
+  Settings → Preferences. Mode defaults to dark when no valid saved preference
+  exists; explicit saved `light`, `dark` or `system` values are preserved per
+  profile.
 - Every new string uses `Focus.I18n` with English and Spanish entries and
   passes `check-i18n.mjs` and `quick-check.mjs`.
 - Layouts must tolerate Spanish expansion at 320 px without ellipsis hiding
@@ -184,8 +196,9 @@ baseline at 1024, 1280 and 1440 px before merging.
   `index.html`, CSS imports, lazy loaders, test HTML, `sw.js` `PRECACHE`,
   `CACHE_VERSION` and required `?v=N` references.
 - No new runtime dependency, remote font, CDN asset or backend.
-- Safe-area padding and `dvh` fallbacks must degrade gracefully in browsers
-  without support.
+- Safe-area padding (`env(safe-area-inset-top/bottom)`) and `100dvh` fallbacks
+  in `app/css/mobile-nav.css` must degrade gracefully in browsers without
+  support.
 - The Service Worker never touches IndexedDB; keep IndexedDB v4 and profile
   isolation unchanged.
 
@@ -244,15 +257,17 @@ Testing rules:
 
 ## 9. Browser support policy
 
-**Actual testing in Phase 0:** headless Chrome 159 on Windows only, through
-the existing scripts and the responsive diagnostic. No Safari, iOS, Firefox,
-Edge, Android, Samsung Internet, physical-device, screen-reader or real
-install testing was executed.
+**Actual testing in Phase 0 and Phase 1:** headless Chrome 159 on Windows
+only, through the existing scripts and the responsive diagnostic (including
+viewport emulation for touch and landscape). No Safari, iOS, Firefox, Edge,
+Android, Samsung Internet, physical-device, screen-reader or real install
+testing was executed.
 
 **Source-code compatibility assessment:** the application uses CSS
 `color-mix()`, `:has()`, container queries and `scrollbar-gutter`, plus modern
-JavaScript syntax (optional chaining, nullish coalescing). It does not use
-`dvh`/`svh` units or `env(safe-area-inset-*)` today.
+JavaScript syntax (optional chaining, nullish coalescing). The Phase 1 shell
+also uses `100dvh` and `env(safe-area-inset-*)`, which are covered by the
+approved target browser versions below.
 
 **Approved target support (unverified in Phase 0):** current Chromium-based
 browsers (Chrome/Edge 111+) on desktop and Android, Firefox 121+ and Safari

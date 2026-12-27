@@ -116,8 +116,9 @@ stop has an `id`, `section`, optional `view`/`tab`/`mode`, one or more stable
 6. `onPopoverRender` updates the progress text and injects/updates the real
    Skip button in the popover footer. `onDestroyed` marks
    `onboardingSeen = true`, restores the original view if it had not been
-   restored yet, and restores focus (original control, or the active nav item
-   as a safe fallback).
+   restored yet, and restores focus (original control, or the active visible
+   nav item as a safe fallback: `.bottom-nav-item` on mobile/tablet, otherwise
+   `.nav-item`).
 
 `showView(name, { forTour: true })` skips three side effects during tour
 navigation: it does not write the URL hash, does not persist `lastView`, and
@@ -126,7 +127,7 @@ manipulation; all rendering goes through the normal app path.
 
 ### Driver.js APIs used (verified against the vendored 1.14.0 bundle)
 
-Config: `animate`, `smoothScroll`, `allowClose`, `allowKeyboardControl`,
+Config: `animate`, `smoothScroll`, `scrollIntoView: { block: "center", inline: "nearest" }` (centers targets between the fixed top app bar and bottom navigation), `allowClose`, `allowKeyboardControl`,
 `overlayClickBehavior: "close"`, `overlayColor`, `overlayOpacity`,
 `stagePadding`, `stageRadius`, `showProgress`, `showButtons`, `popoverClass`,
 `progressText`, `nextBtnText`, `prevBtnText`, `doneBtnText`, `closeBtnLabel`,

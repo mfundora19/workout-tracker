@@ -103,13 +103,16 @@
     const p = P();
     if (!p) return;
     const active = p.getActive();
-    const btn = document.getElementById("profileSwitcherBtn");
-    if (btn && active) {
+    const buttons = [document.getElementById("profileSwitcherBtn"), document.getElementById("appbarProfileBtn")];
+    if (active) {
       const label = tr("profiles.switcher.aria", { name: active.name }, "Profile: {name}. Switch profile.");
-      btn.innerHTML = avatarHTML(avatarFor(active));
-      btn.title = label;
-      btn.setAttribute("aria-label", label);
-      btn.setAttribute("data-profile-id", active.id);
+      buttons.forEach((btn) => {
+        if (!btn) return;
+        btn.innerHTML = avatarHTML(avatarFor(active));
+        btn.title = label;
+        btn.setAttribute("aria-label", label);
+        btn.setAttribute("data-profile-id", active.id);
+      });
     }
     renderProfilePopover();
   }
@@ -117,11 +120,15 @@
   function setPopoverOpen(open) {
     const pop = popoverEl();
     const btn = document.getElementById("profileSwitcherBtn");
-    if (!pop || !btn) return;
+    const appbarBtn = document.getElementById("appbarProfileBtn");
+    if (!pop || (!btn && !appbarBtn)) return;
     if (open) renderProfilePopover();
     pop.hidden = !open;
-    btn.setAttribute("aria-expanded", open ? "true" : "false");
-    btn.classList.toggle("is-open", !!open);
+    [btn, appbarBtn].forEach((b) => {
+      if (!b) return;
+      b.setAttribute("aria-expanded", open ? "true" : "false");
+      b.classList.toggle("is-open", !!open);
+    });
   }
   function togglePopover() {
     const pop = popoverEl();
@@ -633,7 +640,7 @@
     if (initProfilesUI._done) return;
     initProfilesUI._done = true;
     document.addEventListener("click", (e) => {
-      if (!e.target.closest || !e.target.closest("#profilePopover, #profileSwitcherBtn")) closePopoverIfOpen();
+      if (!e.target.closest || !e.target.closest("#profilePopover, #profileSwitcherBtn, #appbarProfileBtn")) closePopoverIfOpen();
     });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") closePopoverIfOpen();

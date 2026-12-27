@@ -12,19 +12,9 @@
   .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .settings-grid { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 1024px) {
-  .sidebar { width: 78px; flex: 0 0 78px; padding: 18px 10px 14px; }
-  .brand-text, .nav-item span { display: none; }
-  .nav-item { justify-content: center; padding: 11px; }
-  .sidebar-foot { justify-content: center; }
-  .main { padding: 0 20px 50px; }
-}
+/* Below 1024px the shell lives in mobile-nav.css (top app bar + bottom nav).
+   These blocks keep only the content grid rules for narrow viewports. */
 @media (max-width: 720px) {
-  .app { flex-direction: column; }
-  .sidebar { width: 100%; height: auto; flex: none; flex-direction: row; align-items: center; gap: 6px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--border); position: sticky; top: 0; }
-  .brand { padding: 0 10px 0 0; }
-  .nav { min-width: 0; flex: 1 1 0; flex-direction: row; overflow-x: auto; gap: 2px; }
-  .nav-item { width: auto; flex: 0 0 auto; padding: 9px 12px; }
   .topbar { flex-wrap: wrap; }
   .quick-add .form-grid, .quick-add .qa-workout-grid { grid-template-columns: minmax(0, 1fr); }
   .qa-meas-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }

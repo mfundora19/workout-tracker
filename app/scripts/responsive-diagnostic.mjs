@@ -464,11 +464,21 @@ async function applyState(state) {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const st = window.Focus.UI.state;
     const click = (sel) => { const el = document.querySelector(sel); if (!el) throw new Error('missing element ' + sel); el.click(); return true; };
-    const nav = document.querySelector('.nav-item[data-view=' + JSON.stringify(${JSON.stringify(state.view)}) + ']');
-    if (!nav) throw new Error('missing nav item for ${state.view}');
+    const view = ${JSON.stringify(state.view)};
+    const mobile = matchMedia('(max-width: 1023px)').matches;
+    let nav = null;
+    if (mobile && (view === 'tools' || view === 'settings')) {
+      nav = document.getElementById(view === 'tools' ? 'appbarToolsBtn' : 'appbarSettingsBtn');
+    } else if (mobile) {
+      nav = document.querySelector('.bottom-nav-item[data-view=' + JSON.stringify(view) + ']');
+    }
+    if (!nav) nav = document.querySelector('.nav-item[data-view=' + JSON.stringify(view) + ']');
+    if (!nav) throw new Error('missing nav item for ' + view);
     try { const main = document.querySelector('.main'); if (main) main.scrollTop = 0; } catch (e) {}
     try { document.documentElement.scrollTop = 0; document.body.scrollTop = 0; window.scrollTo(0, 0); } catch (e) {}
-    nav.click();
+    // The mobile app-bar Tools/Settings buttons toggle; only click when the
+    // target view is not already open so the requested state is applied.
+    if (!(mobile && (view === 'tools' || view === 'settings') && window.Focus.App.currentView === view)) nav.click();
     await sleep(100);
     ${state.prep}
     await sleep(140);

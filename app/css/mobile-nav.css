@@ -1,0 +1,257 @@
+/* =========================================================================
+   Mobile & tablet app shell (below 1024px)
+   -------------------------------------------------------------------------
+   Desktop (>=1024px) keeps the full sidebar and topbar untouched. Below
+   1024px the sidebar is replaced by a sticky top app bar (profile left,
+   Tools + Settings right) and a fixed bottom navigation for the five
+   primary sections. Navigation state stays in app.js; this module owns only
+   layout, safe areas, touch targets and the surface styling of the shell.
+
+   Height budget: --bottom-nav-h covers the fixed bar itself (item min-height
+   + inner padding + border). Safe-area insets are added on top of it.
+   ========================================================================= */
+
+.mobile-appbar, .bottom-nav { display: none; }
+
+@media (max-width: 1023px) {
+  :root { --bottom-nav-h: 70px; }
+
+  .app { display: block; min-height: 100vh; min-height: 100dvh; }
+  .sidebar { display: none; }
+
+  /* ---------- Top application bar ---------- */
+  .mobile-appbar {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .appbar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 14px;
+    min-width: 0;
+  }
+  .appbar-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+  .appbar-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-dim);
+    -webkit-tap-highlight-color: transparent;
+    transition: background .15s, color .15s, border-color .15s, box-shadow .15s;
+  }
+  .appbar-btn svg {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .appbar-btn:hover { background: var(--surface-2); color: var(--text); border-color: var(--border-strong); }
+  .appbar-btn:active { transform: scale(.96); }
+  .appbar-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .appbar-btn.is-active {
+    background: var(--accent-soft);
+    border-color: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+  .appbar-profile {
+    padding: 0;
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--accent);
+    overflow: hidden;
+  }
+  .appbar-profile .profile-avatar { width: 36px; height: 36px; }
+  .appbar-profile.is-open { background: var(--surface-2); border-color: var(--border-strong); }
+
+  /* ---------- Content area ---------- */
+  .main {
+    max-width: none;
+    margin: 0;
+    padding-top: 0;
+    padding-right: max(clamp(16px, 2.5vw, 24px), env(safe-area-inset-right, 0px));
+    padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 28px);
+    padding-left: max(clamp(16px, 2.5vw, 24px), env(safe-area-inset-left, 0px));
+  }
+  .topbar {
+    position: static;
+    padding: 14px 0 12px;
+    background: none;
+    flex-wrap: wrap;
+    gap: 10px 12px;
+  }
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+  .topbar-right[hidden] { display: none; }
+  .page-title { font-size: 22px; }
+
+  /* ---------- Bottom navigation ---------- */
+  .bottom-nav {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -10px 26px -18px color-mix(in srgb, var(--text) 55%, transparent);
+  }
+  .bottom-nav-inner {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 6px 4px;
+  }
+  .bottom-nav-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 56px;
+    padding: 6px 2px;
+    border: 0;
+    border-radius: 13px;
+    background: transparent;
+    color: var(--text-dim);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    -webkit-tap-highlight-color: transparent;
+    transition: background .15s, color .15s;
+  }
+  .bottom-nav-item svg {
+    width: 22px;
+    height: 22px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .bottom-nav-item span {
+    max-width: 100%;
+    white-space: nowrap;
+  }
+  .bottom-nav-item:hover { background: var(--surface-2); color: var(--text); }
+  .bottom-nav-item:active { background: var(--surface-3); }
+  .bottom-nav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .bottom-nav-item.is-active,
+  .bottom-nav-item.is-active:hover {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    font-weight: 700;
+  }
+  .bottom-nav-item.is-active svg { stroke-width: 2; }
+
+  /* ---------- Shared profile popover (fixed under the top app bar) ---------- */
+  .profile-pop {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 66px);
+    bottom: auto;
+    left: max(10px, env(safe-area-inset-left, 0px));
+    right: auto;
+    width: min(300px, calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+    min-width: 0;
+    max-width: none;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 66px - 16px - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+  }
+  .profile-pop-list { max-height: min(260px, 45dvh); }
+  .profile-pop-item { min-height: 44px; }
+  .profile-pop-manage { min-height: 44px; }
+
+  /* ---------- Overlays clear the bottom navigation + safe areas ---------- */
+  .toast-region {
+    bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 14px);
+    right: max(12px, env(safe-area-inset-right, 0px));
+    left: auto;
+  }
+  .toast { max-width: min(340px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); }
+  .modal-backdrop {
+    padding-top: max(8vh, calc(env(safe-area-inset-top, 0px) + 12px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+  }
+  .modal { padding: 18px; }
+  .pwa-update { bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 12px); }
+
+  /* ---------- Small-screen settings/tools safety ---------- */
+  .settings-tabs, .tools-tabs { align-items: stretch; }
+  .seg { flex-wrap: wrap; max-width: 100%; }
+  .setting-row > .seg { max-width: 100%; }
+  .setting-row .input-with-unit { max-width: 100%; }
+  .theme-grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
+}
+
+/* Balanced tablet sizing: same concept, roomier targets and labels. */
+@media (min-width: 600px) and (max-width: 1023px) {
+  .bottom-nav-item { min-height: 58px; font-size: 12px; gap: 5px; }
+  .bottom-nav-item svg { width: 23px; height: 23px; }
+  .appbar-inner { padding: 10px 18px; }
+  .profile-pop { left: max(18px, env(safe-area-inset-left, 0px)); }
+}
+
+/* Phone landscape: keep the content area usable while targets stay >= 44px. */
+@media (max-width: 1023px) and (max-height: 480px) {
+  :root { --bottom-nav-h: 62px; }
+  .appbar-inner { padding-top: 4px; padding-bottom: 4px; }
+  .bottom-nav-inner { padding-top: 5px; padding-bottom: 5px; }
+  .bottom-nav-item { min-height: 48px; }
+  .profile-pop { top: calc(env(safe-area-inset-top, 0px) + 56px); max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 56px - 12px - env(safe-area-inset-bottom, 0px)); }
+}
+
+/* Coarse pointers: never shrink the profile menu targets, even on a large tablet. */
+@media (pointer: coarse) {
+  .profile-pop-item { min-height: 44px; }
+}
+
+@media (max-width: 400px) {
+  .appbar-inner { padding-left: 10px; padding-right: 10px; }
+  .appbar-actions { gap: 6px; }
+  .bottom-nav-inner { gap: 0; padding-left: 2px; padding-right: 2px; }
+  .bottom-nav-item { font-size: 10.5px; }
+  .main {
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+  }
+  .pwa-update { left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); max-width: none; }
+}
