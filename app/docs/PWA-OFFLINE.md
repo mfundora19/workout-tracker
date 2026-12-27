@@ -331,9 +331,13 @@ Cloudflare Pages configuration (live at <https://focus-fitness.pages.dev/>):
 2. `index.html`, `sw.js`, `manifest.webmanifest` and `app/` are served from
    the site root. No environment variables, Functions/Workers runtime, KV, D1,
    R2 or other backend binding are needed for this PWA layer.
-3. Production deploys come from `main` only. Preview deployments for
-   `develop`, `feature` and `fix` must stay disabled (see
-   `app/docs/GIT-WORKFLOW.md`).
+3. Production deploys come from `main` only. `develop`, `feature` and `fix`
+   are intentional preview branches (see `app/docs/GIT-WORKFLOW.md` §12);
+   other branches are intended to have no previews. The branch build-control
+   list in the Cloudflare dashboard is an owner-verified setting: confirm it
+   uses **Custom branches** with `develop`, `feature` and `fix`. Preview URLs
+   are public and separate origins; test them only with synthetic data and
+   never with real user data.
 4. After a deployment that affects hosting, open the live URL in a fresh
    browser profile; check `manifest.webmanifest` returns
    `application/manifest+json` and `sw.js` returns JavaScript, both `200`, at
