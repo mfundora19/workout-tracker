@@ -5781,6 +5781,249 @@ async function initStore() {
       toastRegion.innerHTML = "";
     }
 
+    // --- Phone-first mobile UX regressions (smoke viewport 764x485 uses the <=767/<=1023 rules) ---
+    {
+      const I18n = Focus.I18n;
+      const vw = window.innerWidth;
+      ok("mobile: smoke viewport exercises the phone and tablet rules", vw > 0 && vw <= 1023, "vw=" + vw);
+
+      // Tools uses the wrench icon in both navigation entry points and the app-bar button opens Tools.
+      const idxText = await (await fetch("../../index.html")).text();
+      const idxDoc = new DOMParser().parseFromString(idxText, "text/html");
+      const sideTools = idxDoc.querySelector('.nav-item[data-view="tools"]');
+      const barTools = idxDoc.getElementById("appbarToolsBtn");
+      const sideWrench = sideTools && sideTools.querySelector("svg path");
+      const barWrench = barTools && barTools.querySelector("svg path");
+      const appSrc = await (await fetch("../js/app.js")).text();
+      ok("mobile: Tools uses the wrench icon in sidebar and top app bar",
+        !!sideWrench && !!barWrench &&
+        (sideWrench.getAttribute("d") || "").startsWith("M14.7 6.3") &&
+        (barWrench.getAttribute("d") || "").startsWith("M14.7 6.3") &&
+        barTools.getAttribute("aria-label") === "Tools",
+        (sideWrench ? sideWrench.getAttribute("d").slice(0, 18) : "no sidebar svg") + " / " + (barWrench ? barWrench.getAttribute("d").slice(0, 18) : "no bar svg"));
+      ok("mobile: top app bar Tools button toggles the tools view",
+        /getElementById\("appbarToolsBtn"\)[\s\S]{0,180}toggleSecondaryView\("tools"\)/.test(appSrc), "handler");
+
+      // Desktop isolation: every phone-only rule lives inside a max-width media query.
+      const ruleIndex = [];
+      const scanSheet = (sheet, media) => {
+        let rules;
+        try { rules = sheet.cssRules; } catch (e) { return; }
+        for (const r of rules) {
+          if (r.type === CSSRule.MEDIA_RULE) scanSheet(r, media.concat(r.conditionText));
+          else if (r.type === CSSRule.IMPORT_RULE && r.styleSheet) scanSheet(r.styleSheet, media);
+          else if (r.selectorText && r.style) ruleIndex.push({ sel: r.selectorText, style: r.style, media });
+        }
+      };
+      for (const sheet of document.styleSheets) scanSheet(sheet, []);
+      const phoneScoped = (selRe, prop, valRe) => {
+        const hits = ruleIndex.filter((r) => selRe.test(r.sel) && valRe.test(r.style.getPropertyValue(prop)));
+        return hits.length > 0 && hits.every((r) => r.media.length > 0 && r.media.every((m) => /max-width:\s*\d+px/.test(m)));
+      };
+      const exactHide = (sel) => {
+        const hits = ruleIndex.filter((r) => r.sel.split(",").some((s) => s.trim() === sel) && /^none$/i.test(r.style.getPropertyValue("display")));
+        return hits.length > 0 && hits.every((r) => r.media.length > 0 && r.media.every((m) => /max-width:\s*\d+px/.test(m)));
+      };
+      ok("mobile: calendar cell text hiding is scoped to phone media queries",
+        exactHide(".day-cell .kcal") && exactHide(".day-cell .mini-bar"), "rules=" + ruleIndex.length);
+      ok("mobile: 44px controls, scrollable tabs, hidden steppers and stacked modals are scoped below desktop",
+        phoneScoped(/\.btn/, "min-height", /^44px$/i) &&
+        phoneScoped(/\.icon-btn/, "width", /^44px$/i) &&
+        phoneScoped(/\.stepper-btn/, "display", /^none$/i) &&
+        phoneScoped(/\.chip-row\.settings-tabs/, "flex-wrap", /^nowrap$/i) &&
+        phoneScoped(/\.modal-actions/, "flex-direction", /^column$/i), "scoped");
+      const baseBtn44 = ruleIndex.filter((r) => r.media.length === 0 && r.sel.split(",").some((s) => s.trim() === ".btn") && /44px/.test(r.style.getPropertyValue("min-height")));
+      ok("mobile: base desktop .btn rule keeps its original sizing", baseBtn44.length === 0, "base44=" + baseBtn44.length);
+
+      // Calendar phone cells: no event text, balanced cells, day selection shows the dated panel.
+      const calSnap = { mode: Focus.UI.state.calMode, month: Focus.UI.state.calMonth, day: Focus.UI.state.calDay };
+      let calNewWorkout = null;
+      if (!Focus.Store.workouts.some((w) => w.date === "2026-08-07")) {
+        calNewWorkout = await Focus.Store.addWorkout({ date: "2026-08-07", type: "Walk", duration: 20, calories: 100 });
+      }
+      Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 8; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+      const monthCells = Array.from(document.querySelectorAll("#calendarBody .day-cell:not(.empty)"));
+      const cellBoxes = monthCells.map((c) => c.getBoundingClientRect());
+      ok("mobile calendar: day cells show no event text",
+        monthCells.length >= 28 &&
+        monthCells.every((c) => { const k = c.querySelector(".kcal"); return !k || getComputedStyle(k).display === "none"; }) &&
+        monthCells.every((c) => !/kcal/i.test(c.innerText)),
+        "cells=" + monthCells.length);
+      ok("mobile calendar: day cells are near-square, at least 44px and evenly sized",
+        cellBoxes.every((r) => r.width >= 44 && r.height >= 44 && r.width / r.height >= 0.8 && r.width / r.height <= 1.4) &&
+        Math.max(...cellBoxes.map((r) => r.height)) - Math.min(...cellBoxes.map((r) => r.height)) <= 2,
+        cellBoxes.slice(0, 3).map((r) => Math.round(r.width) + "x" + Math.round(r.height)).join(" ") + " count=" + cellBoxes.length);
+      Focus.UI.state.calDay = "2026-08-07";
+      Focus.UI.renderCalendar();
+      const selCell = document.querySelector('#calendarBody .day-cell.selected[data-day="2026-08-07"]');
+      const selPanel = document.getElementById("dayPanel");
+      const selPanelBox = selPanel ? selPanel.getBoundingClientRect() : { width: 0, height: 0 };
+      ok("mobile calendar: tapping/selecting a day marks it and shows its dated detail panel",
+        !!selCell && !!selPanel && selPanelBox.width > 0 && selPanelBox.height > 0 &&
+        selPanel.textContent.includes(Focus.Stats.prettyDate("2026-08-07")) &&
+        selPanel.textContent.includes(Focus.Stats.weekdayName("2026-08-07")) &&
+        !!selPanel.querySelector('[data-action="edit-workout"]'),
+        selCell ? selPanel.textContent.replace(/\s+/g, " ").slice(0, 100) : "no selected cell");
+      Focus.UI.state.calMode = calSnap.mode; Focus.UI.state.calMonth = calSnap.month; Focus.UI.state.calDay = calSnap.day;
+      Focus.UI.renderCalendar();
+      if (calNewWorkout) await Focus.Store.deleteWorkout(calNewWorkout.id);
+
+      // Body measurements: compact Intl dates stay paired with each point; units and precision are respected.
+      const measLang = I18n.getLanguage();
+      const prevWU = Focus.Store.settings.weightUnit;
+      Focus.Store.settings.weightUnit = "lb";
+      const measProbe = [
+        { id: "mob-m1", date: "2026-08-02", type: "Weight", value: 152, unit: "lb" },
+        { id: "mob-m2", date: "2026-08-12", type: "Weight", value: 150.5, unit: "lb" },
+        { id: "mob-m3", date: "2026-08-22", type: "Weight", value: 150, unit: "lb" }
+      ];
+      const expectedCompact = (pts, locale) => {
+        const mf = new Intl.DateTimeFormat(locale, { month: "numeric", day: "numeric" });
+        return pts.length === 3 && pts.every((pt, i) => {
+          const rec = measProbe[i];
+          const dateTxt = mf.format(new Date(rec.date + "T12:00:00"));
+          const valTxt = Focus.Stats.fmtNum(rec.value, 1) + " " + rec.unit;
+          return pt.compactNote.startsWith(dateTxt + " ") && pt.compactNote.includes(valTxt) && pt.note !== pt.compactNote;
+        });
+      };
+      I18n.init("en");
+      const enLocale = I18n.getLocale();
+      const enPts = Focus.UI.bodyMeasCompare(2026, 8, measProbe).rows[0].points;
+      const enOk = expectedCompact(enPts, enLocale);
+      I18n.init("es");
+      const esLocale = I18n.getLocale();
+      const esPts = Focus.UI.bodyMeasCompare(2026, 8, measProbe).rows[0].points;
+      const esOk = expectedCompact(esPts, esLocale);
+      I18n.init(measLang);
+      const sampleEn = new Intl.DateTimeFormat(enLocale, { month: "numeric", day: "numeric" }).format(new Date("2026-08-02T12:00:00"));
+      const sampleEs = new Intl.DateTimeFormat(esLocale, { month: "numeric", day: "numeric" }).format(new Date("2026-08-02T12:00:00"));
+      ok("measurements: compact dates use Intl locale, keep units/precision and pair with their point",
+        enOk && esOk && sampleEn !== sampleEs,
+        JSON.stringify({ en: enPts.map((p) => p.compactNote), es: esPts.map((p) => p.compactNote) }));
+      const dbHost = document.createElement("div");
+      dbHost.style.width = "420px";
+      document.body.appendChild(dbHost);
+      const liveRows = Focus.UI.bodyMeasCompare(2026, 8, measProbe).rows;
+      Focus.Charts.dumbbellChart(dbHost, liveRows);
+      const dbMeta = dbHost.querySelector(".db-row .db-meta");
+      const dbCompacts = dbMeta ? Array.from(dbMeta.querySelectorAll(".db-compact")) : [];
+      const dbFulls = dbMeta ? Array.from(dbMeta.querySelectorAll(".db-full")) : [];
+      const compactPhoneRule = ruleIndex.some((r) => r.sel.split(",").some((s) => s.trim() === ".db-meta .db-compact") && /^inline$/.test(r.style.getPropertyValue("display")) && r.media.length > 0 && r.media.every((m) => /max-width:\s*560px/.test(m)));
+      const fullPhoneRule = ruleIndex.some((r) => r.sel.split(",").some((s) => s.trim() === ".db-meta .db-full") && /^none$/i.test(r.style.getPropertyValue("display")) && r.media.length > 0 && r.media.every((m) => /max-width:\s*560px/.test(m)));
+      ok("measurements: chart pairs one compact and one full label per point with phone-only compact display",
+        dbCompacts.length === 3 && dbCompacts.every((el, i) => el.textContent === liveRows[0].points[i].compactNote) &&
+        dbFulls.length === 3 && dbFulls.every((el, i) => el.textContent === liveRows[0].points[i].note) &&
+        compactPhoneRule && fullPhoneRule,
+        (dbCompacts[0] ? dbCompacts[0].textContent : "none") + " / rules=" + compactPhoneRule + "," + fullPhoneRule);
+      Focus.Store.settings.weightUnit = prevWU;
+
+      // Shared touch controls at phone width.
+      const probe = document.createElement("div");
+      probe.innerHTML = '<button type="button" class="btn">Go</button><button type="button" class="icon-btn">i</button><button type="button" class="mini-btn">m</button><span class="chip">c</span><span class="seg"><button type="button" class="seg-btn">s</button></span><input class="input" value="1"><span class="rt-toolbar"><button type="button" class="rt-btn">B</button></span>';
+      document.body.appendChild(probe);
+      const sizeOf = (sel) => { const r = probe.querySelector(sel).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; };
+      const ctlSizes = { btn: sizeOf(".btn"), icon: sizeOf(".icon-btn"), mini: sizeOf(".mini-btn"), chip: sizeOf(".chip"), seg: sizeOf(".seg-btn"), input: sizeOf(".input"), rt: sizeOf(".rt-btn") };
+      const inputFont = getComputedStyle(probe.querySelector(".input")).fontSize;
+      probe.remove();
+      ok("mobile controls: buttons, chips, segments, inputs and rich-text tools meet 44px touch sizing",
+        Object.values(ctlSizes).every(([w, h]) => h >= 44 && w >= 44) && inputFont === "16px",
+        JSON.stringify(ctlSizes) + " font=" + inputFont);
+
+      // Settings and Tools tabs: single scrollable row with the active tab visible.
+      const setSnap = { tab: Focus.UI.state.settingsTab, tools: Focus.UI.state.toolsTab, mw: Focus.UI.state.mwTab };
+      Focus.UI.state.settingsTab = "about";
+      Focus.UI.renderSettings();
+      const setRow = document.querySelector("#settingsBody .settings-tabs");
+      const setChips = setRow ? Array.from(setRow.querySelectorAll(".chip")) : [];
+      const activeSet = setRow ? setRow.querySelector(".chip.is-active") : null;
+      const setRowBox = setRow ? setRow.getBoundingClientRect() : { left: 0, right: 0 };
+      const activeSetBox = activeSet ? activeSet.getBoundingClientRect() : { left: 0, right: 0, top: 0 };
+      ok("mobile settings: eight tabs stay on one scrollable row with the active tab in view",
+        setChips.length === 8 && !!(activeSet && activeSet.dataset.tab === "about") &&
+        getComputedStyle(setRow).flexWrap === "nowrap" && getComputedStyle(setRow).overflowX === "auto" &&
+        setChips.every((c) => Math.abs(c.getBoundingClientRect().top - setChips[0].getBoundingClientRect().top) < 1 && c.getBoundingClientRect().height >= 44) &&
+        activeSetBox.left >= setRowBox.left - 1 && activeSetBox.right <= setRowBox.right + 1 && setRow.scrollLeft > 0,
+        "scroll=" + (setRow ? setRow.scrollLeft + "/" + setRow.scrollWidth + "/" + setRow.clientWidth : "none"));
+      Focus.UI.state.settingsTab = "data";
+      Focus.UI.renderSettings();
+      const infoBtn = document.getElementById("privacyInfoBtn");
+      const infoAfter = infoBtn ? getComputedStyle(infoBtn, "::after") : null;
+      ok("mobile settings: data info icon keeps its 24px look with a 44px hit area",
+        !!infoBtn && Math.round(infoBtn.getBoundingClientRect().width) === 24 &&
+        !!infoAfter && infoAfter.content !== "none" && parseFloat(infoAfter.top) <= -9 && parseFloat(infoAfter.left) <= -9,
+        infoAfter ? infoAfter.top + "/" + infoAfter.left : "no pseudo");
+      Focus.UI.state.toolsTab = "conv";
+      Focus.UI.renderTools();
+      const toolRow = document.querySelector("#toolsBody .tools-tabs");
+      const toolChips = toolRow ? Array.from(toolRow.querySelectorAll(".chip")) : [];
+      const activeTool = toolRow ? toolRow.querySelector(".chip.is-active") : null;
+      const toolRowBox = toolRow ? toolRow.getBoundingClientRect() : { left: 0, right: 0 };
+      const activeToolBox = activeTool ? activeTool.getBoundingClientRect() : { left: 0, right: 0 };
+      ok("mobile tools: calculator tabs stay on one scrollable row with the active tab in view",
+        toolChips.length === 3 && !!(activeTool && activeTool.dataset.toolsTab === "conv") &&
+        getComputedStyle(toolRow).flexWrap === "nowrap" && getComputedStyle(toolRow).overflowX === "auto" &&
+        toolChips.every((c) => Math.abs(c.getBoundingClientRect().top - toolChips[0].getBoundingClientRect().top) < 1 && c.getBoundingClientRect().height >= 44) &&
+        activeToolBox.left >= toolRowBox.left - 1 && activeToolBox.right <= toolRowBox.right + 1,
+        toolChips.map((c) => Math.round(c.getBoundingClientRect().height)).join(","));
+
+      // Modal action buttons stack full width on phones.
+      document.documentElement.classList.add("no-anim");
+      Focus.UI.openWorkoutForm({ date: "2026-09-20" });
+      const modalActions = document.querySelector("#modal .modal-actions");
+      const modalBtns = modalActions ? Array.from(modalActions.querySelectorAll(".btn")) : [];
+      ok("mobile modals: action buttons stack full width and stay 44px tall",
+        !!modalActions && getComputedStyle(modalActions).flexDirection === "column" && modalBtns.length >= 2 &&
+        modalBtns.every((b) => b.getBoundingClientRect().height >= 44 && Math.abs(b.getBoundingClientRect().width - modalActions.getBoundingClientRect().width) <= 1),
+        modalBtns.map((b) => Math.round(b.getBoundingClientRect().width) + "x" + Math.round(b.getBoundingClientRect().height)).join(","));
+      Focus.UI.closeModal();
+      document.documentElement.classList.remove("no-anim");
+
+      // Dashboard cards remain fully visible at phone width.
+      Focus.UI.renderDashboard();
+      const dashGrid = document.getElementById("dashGrid");
+      const dashCards = Array.from(dashGrid.querySelectorAll(".card"));
+      const badCards = dashCards.filter((c) => {
+        const r = c.getBoundingClientRect();
+        const cs = getComputedStyle(c);
+        return !(r.width > 0 && r.height > 0 && cs.display !== "none" && cs.visibility !== "hidden" && r.left >= -1 && r.right <= vw + 1);
+      }).map((c) => (c.className || "card").toString().slice(0, 30));
+      const dashBtns = Array.from(dashGrid.querySelectorAll(".btn")).filter((b) => b.getClientRects().length > 0);
+      ok("mobile dashboard: every card and control stays visible inside the phone viewport",
+        dashCards.length >= 5 && badCards.length === 0 && dashGrid.scrollWidth <= dashGrid.clientWidth + 1 &&
+        dashBtns.length > 0 && dashBtns.every((b) => b.getBoundingClientRect().height >= 44),
+        "cards=" + dashCards.length + " bad=" + badCards.join(",") + " scroll=" + dashGrid.scrollWidth + "/" + dashGrid.clientWidth + " btns=" + dashBtns.map((b) => Math.round(b.getBoundingClientRect().height)).join(","));
+
+      // Spanish views render at phone width without horizontal overflow.
+      I18n.setLanguage("es", { persist: false });
+      const viewRenders = [
+        ["dashboard", "dashGrid", () => Focus.UI.renderDashboard()],
+        ["calendar", "calendarBody", () => { Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 8; Focus.UI.state.calDay = "2026-08-07"; Focus.UI.renderCalendar(); }],
+        ["progress", null, () => Focus.UI.renderProgress()],
+        ["analytics", "analyticsCharts", () => Focus.UI.renderAnalytics()],
+        ["myworkouts", "myWorkoutsBody", () => { Focus.UI.state.mwTab = "groups"; Focus.UI.renderMyWorkouts(); }],
+        ["tools", "toolsBody", () => Focus.UI.renderTools()],
+        ["data", "dataBody", () => Focus.UI.renderData()],
+        ["settings", "settingsBody", () => { Focus.UI.state.settingsTab = "notifications"; Focus.UI.renderSettings(); }]
+      ];
+      const esOverflow = [];
+      for (const [name, hostId, render] of viewRenders) {
+        render();
+        const el = hostId ? document.getElementById(hostId) : null;
+        if (el && el.scrollWidth > el.clientWidth + 1) esOverflow.push(name + ":" + (el.scrollWidth - el.clientWidth));
+        if (document.documentElement.scrollWidth > vw + 1) esOverflow.push("doc:" + name + ":" + document.documentElement.scrollWidth);
+      }
+      const esCopy = document.getElementById("settingsBody").textContent;
+      const esLabelsOk = /Notificaciones|Ajustes/.test(esCopy) && /Perfil/.test(document.querySelector("#settingsBody").textContent || "");
+      I18n.setLanguage(measLang, { persist: false });
+      ok("ES: Spanish views render at phone width without horizontal overflow",
+        esOverflow.length === 0 && esLabelsOk,
+        esOverflow.slice(0, 5).join(" | ") + " es=" + esLabelsOk);
+      Focus.UI.state.settingsTab = setSnap.tab; Focus.UI.state.toolsTab = setSnap.tools; Focus.UI.state.mwTab = setSnap.mw;
+      Focus.UI.state.calMode = calSnap.mode; Focus.UI.state.calMonth = calSnap.month; Focus.UI.state.calDay = calSnap.day;
+      dbHost.remove();
+    }
+
     // --- Stage 3 regression: S-007 chart labels render markup-like text as data ---
     {
       const host = document.createElement("div");
