@@ -694,14 +694,18 @@
       }
       const meta = document.createElement("div");
       meta.className = "db-meta";
-      const side = (r, cls, fallback) => `<span class="${cls}">${r ? r.note : fallback}</span>`;
+      const side = (r, cls, fallback) => {
+        if (!r) return `<span class="${cls}">${fallback}</span>`;
+        const compact = r.compactNote || r.note;
+        return `<span class="${cls} db-full">${r.note}</span><span class="${cls} db-compact">${compact}</span>`;
+      };
       const pts = row.points || [];
       meta.innerHTML = pts.length >= 3
         ? side(pts[0], "db-prev", row.empty) + side(pts[1], "db-mid", row.empty) + side(pts[pts.length - 1], "db-cur", row.empty)
         : pts.length >= 2
           ? side(pts[0], "db-prev", row.empty) + side(pts[pts.length - 1], "db-cur", row.empty)
           : pts.length === 1
-            ? `<span class="db-cur">${pts[0].note}</span>`
+            ? side(pts[0], "db-cur", row.empty)
             : `<span class="db-empty">${row.empty}</span>`;
       box.appendChild(meta);
       wrap.appendChild(box);

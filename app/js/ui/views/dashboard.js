@@ -179,10 +179,25 @@
     const newest = St().latestNOfType(all, type, displayUnit, 3);
     const fmtV = (r) => `${St().fmtNum(r.value, 1)}${r.unit ? " " + r.unit : ""}`;
     const note = (r) => `${St().shortDate(r.date)} \u00B7 ${fmtV(r)}`;
+    const compactDate = (iso) => {
+      const i = I();
+      const loc = (i && i.getLocale && i.getLocale()) || undefined;
+      try {
+        const d = new Date(iso + "T12:00:00");
+        if (!isFinite(d.getTime())) return St().shortDate(iso);
+        return new Intl.DateTimeFormat(loc, { month: "numeric", day: "numeric" }).format(d);
+      } catch (e) {
+        return St().shortDate(iso);
+      }
+    };
     if (!newest.length) {
       return { label, icon, points: [], delta: null, current: null, currentDate: null, empty: tr("views1.dashboard.bodyMeas.empty", { type: label.toLocaleLowerCase((I() && I().getLocale()) || undefined) }) };
     }
-    const points = newest.slice().reverse().map((r) => ({ value: r.value, note: note(r) }));
+    const points = newest.slice().reverse().map((r) => ({
+      value: r.value,
+      note: note(r),
+      compactNote: `${compactDate(r.date)} \u00B7 ${fmtV(r)}`
+    }));
     let delta = null;
     if (points.length >= 2) {
       const d = newest[0].value - newest[1].value;
@@ -550,16 +565,17 @@
   }
 
   function statCard({ title, icon: iconName, cls, rows }) {
+    const hasStatus = rows.some((r) => r.status);
     return `
-      <div class="card stat">
+      <div class="card stat${hasStatus ? " has-status" : ""}">
         <div class="stat-top">
           <span class="stat-label">${esc(title)}</span>
           ${icon(iconName, "stat-icon " + cls)}
         </div>
         ${rows.map((r) => `
           <div class="stat-row">
-            <span class="l">${r.emoji || ""} ${esc(r.label)}${r.tip ? ` <button type="button" class="info-btn" data-stat-tip data-stat-title="${esc(r.label)}" data-stat-text="${esc(r.tip)}" aria-label="${esc(tr("views1.info.about", { label: r.label }))}">${ICONS.info}</button>` : ""}</span>
-            <span class="v">${esc(r.value)} ${r.delta != null ? deltaPill(r.delta) : ""}</span>
+            <span class="l">${r.emoji ? `<span class="sr-emoji" aria-hidden="true">${r.emoji}</span>` : ""}<span class="sr-label">${esc(r.label)}</span>${r.tip ? ` <button type="button" class="info-btn" data-stat-tip data-stat-title="${esc(r.label)}" data-stat-text="${esc(r.tip)}" aria-label="${esc(tr("views1.info.about", { label: r.label }))}">${ICONS.info}</button>` : ""}</span>
+            <span class="v">${r.value != null && r.value !== "" ? `<span class="sr-value">${esc(r.value)}</span>` : ""}${r.status ? ` <span class="sr-status" aria-hidden="true">${r.status}</span>` : ""}${r.delta != null ? ` ${deltaPill(r.delta)}` : ""}</span>
           </div>`).join("")}
       </div>`;
   }
@@ -786,7 +802,12 @@
     const hits = St().dailyGoalStatus(Store().workouts, g).get(today);
     const row = (label, icon, cur, goal, unit, met) => {
       if (goal == null) return null;
-      return { label, value: `${St().fmtNum(cur)} / ${St().fmtNum(goal)} ${unit} ${met ? "✅" : "⏳"}`, emoji: icon };
+      return {
+        label,
+        value: `${St().fmtNum(cur)} / ${St().fmtNum(goal)}${unit ? " " + unit : ""}`,
+        status: met ? "✅" : "⏳",
+        emoji: icon
+      };
     };
     // Weekly recovery quota: used vs allowed rest days this week. A quota
     // indicator, not a requirement — unused days are fine, so no ✅/⏳.
