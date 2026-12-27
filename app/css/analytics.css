@@ -34,3 +34,24 @@
 .bars-track .bt .bw > span { display: block; height: 100%; border-radius: 5px; min-width: 2px; transition: width .6s cubic-bezier(.22, 1, .36, 1); }
 .bars-track .bt small { font-size: 10.5px; color: var(--text-faint); font-weight: 700; width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
 
+/* Comparison controls/summary wrappers are layout-neutral on desktop. */
+.ana-cmp-controls, .ana-cmp-pair { display: contents; }
+.ana-cmp-vs { color: var(--text-faint); }
+.ana-cmp-sum { color: var(--text-dim); font-size: 13px; }
+
+/* Phone-first analytics comparison; desktop keeps the single inline row. */
+@media (max-width: 767px) {
+  .analytics-compare { padding: 12px 14px; gap: 10px 8px; margin-bottom: 14px; }
+  .ana-cmp-controls { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+  .ana-cmp-pair { display: flex; align-items: center; gap: 4px; flex: 1 1 auto; min-width: 0; }
+  .ana-cmp-pair .select.app-select-trigger { flex: 1 1 76px; min-width: 76px; min-height: 44px; justify-content: space-between; }
+  .ana-cmp-vs { flex: none; font-size: 12px; }
+  .ana-cmp-sum { display: flex; flex-direction: column; gap: 3px; width: 100%; font-size: 12.5px; line-height: 1.45; }
+  .ana-cmp-year { display: block; }
+  .ana-cmp-year strong { color: var(--text); }
+  .ana-cmp-sep { display: none; }
+  .stack-legend { gap: 6px 12px; }
+  #analyticsCharts .card-title .info-btn { position: relative; }
+  #analyticsCharts .card-title .info-btn::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; }
+}
+
