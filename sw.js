@@ -49,7 +49,7 @@ const PRECACHE = [
   "./app/icons/avatars/avatar-09-shaker.svg",
   "./app/icons/avatars/avatar-10-weight-plate.svg",
 
-  "./app/css/app.css?v=137",
+  "./app/css/app.css?v=138",
   "./app/css/tokens.css?v=36",
   "./app/css/base.css?v=36",
   "./app/css/controls.css?v=37",
@@ -69,7 +69,7 @@ const PRECACHE = [
   "./app/css/motion.css?v=34",
   "./app/css/onboarding.css?v=2",
   "./app/css/pwa.css?v=2",
-  "./app/css/mobile-nav.css?v=2",
+  "./app/css/mobile-nav.css?v=3",
 
   "./app/js/onboarding.js?v=7",
   "./app/js/version.js?v=10",
