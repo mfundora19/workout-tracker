@@ -66,7 +66,7 @@
           </select>
         </div>
       </div>
-      <span class="ana-cmp-sum"><span class="ana-cmp-year">${a}: <strong>${St().fmtNum(cmp.totals.workouts.a)}</strong> ${esc(tr("views1.analytics.workoutsWord"))} · <strong>${St().fmtNum(cmp.totals.calories.a)}</strong> kcal</span><span class="ana-cmp-sep">&nbsp;·&nbsp;</span><span class="ana-cmp-year">${b}: <strong>${St().fmtNum(cmp.totals.workouts.b)}</strong> ${esc(tr("views1.analytics.workoutsWord"))} · <strong>${St().fmtNum(cmp.totals.calories.b)}</strong> kcal</span></span>` : "";
+      <span class="ana-cmp-sum"><span class="ana-cmp-year">${a}: <strong>${St().fmtNum(cmp.totals.workouts.a)}</strong> ${esc(tr("views1.analytics.workoutsWord"))} · <strong>${St().fmtNum(cmp.totals.calories.a)}</strong> kcal</span> <span class="ana-cmp-sep">&nbsp;·&nbsp;</span> <span class="ana-cmp-year">${b}: <strong>${St().fmtNum(cmp.totals.workouts.b)}</strong> ${esc(tr("views1.analytics.workoutsWord"))} · <strong>${St().fmtNum(cmp.totals.calories.b)}</strong> kcal</span></span>` : "";
 
     const wrap = document.getElementById("analyticsCharts");
     // Year-over-year comparison: A keeps the Workouts metric color, B stays

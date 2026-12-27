@@ -84,8 +84,12 @@
   /* Real container width on phones keeps labels at their declared px size;
    * desktop containers keep the original 640-unit viewBox untouched. */
   function chartWidth(container) {
+    // Only phones use the real container width. Tablets and desktop keep the
+    // original 640 viewBox, even when a desktop two-column card is narrower
+    // than 560px.
+    if (!window.matchMedia || !window.matchMedia("(max-width: 767px)").matches) return 640;
     const cw = container && container.clientWidth ? Math.round(container.clientWidth) : 0;
-    return cw > 0 && cw < 560 ? Math.max(220, cw) : 640;
+    return cw > 0 ? Math.max(220, cw) : 640;
   }
 
   const chartRegistry = [];
@@ -510,7 +514,7 @@
         if (dense && x - lastTickX < 42) return;
         lastTickX = x;
         const anchor = dense && x > W - pad.r - 24 ? "end" : (dense && x < pad.l + 24 ? "start" : "middle");
-        const t = el("text", { x, y: H - 8, "text-anchor": anchor, "font-size": fontAxis, fill: textFaint });
+        const t = el("text", { x, y: H - 8, "text-anchor": anchor, "font-size": dense ? 11 : 10, fill: textFaint });
         t.textContent = String(tick.label);
         svg.appendChild(t);
       });
