@@ -230,9 +230,9 @@
     "myworkouts.inst.sub": ". This edits only this plan's copy — the reusable group stays untouched.",
     "myworkouts.inst.title": "Customize group copy",
 
-    "myworkouts.placeholder.reps": "e.g. 8",
-    "myworkouts.placeholder.seconds": "e.g. 60",
-    "myworkouts.placeholder.weight": "e.g. 60",
+    "myworkouts.placeholder.reps": "8",
+    "myworkouts.placeholder.seconds": "60",
+    "myworkouts.placeholder.weight": "60",
 
     "myworkouts.plan.copySuffix": " (copy)",
     "myworkouts.plan.createBtn": "Create plan",

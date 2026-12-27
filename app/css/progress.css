@@ -94,11 +94,14 @@
 .prog-nav-btn:disabled { opacity: .45; cursor: not-allowed; }
 .prog-nav-btn:disabled:hover { background: var(--surface); color: var(--text-dim); border-color: var(--border); }
 .prog-horizon { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 5px 8px; margin-left: auto; -webkit-user-select: none; user-select: none; }
-.prog-horizon select { font: inherit; font-weight: 600; color: var(--text); background: var(--surface-2); border: 0; outline: none; cursor: pointer; border-radius: 6px; color-scheme: light; max-width: 140px; min-height: 24px; padding: 2px 4px; }
+.prog-horizon select, .prog-horizon .app-select-trigger { font: inherit; font-weight: 600; color: var(--text); background: var(--surface-2); border: 0; outline: none; cursor: pointer; border-radius: 6px; color-scheme: light; max-width: 140px; min-height: 24px; padding: 2px 26px 2px 4px; }
+.prog-horizon .app-select-trigger { position: relative; display: inline-flex; align-items: center; text-align: left; }
+.prog-horizon .app-select-caret { right: 0; width: 20px; height: 20px; }
+.prog-horizon .app-select-caret svg { width: 10px; height: 10px; }
 html[data-theme="dark"] .prog-horizon select { color-scheme: dark; }
 .prog-horizon select option { background: var(--surface); color: var(--text); }
 .prog-horizon:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-@media (max-width: 560px) { .prog-bottom-row { align-items: center; } .prog-horizon { font-size: 13px; padding: 7px 10px; min-height: 44px; } .prog-horizon select { min-height: 32px; } .prog-nav-btn { width: 42px; height: 42px; } }
+@media (max-width: 560px) { .prog-bottom-row { align-items: center; } .prog-horizon { font-size: 13px; padding: 7px 10px; min-height: 44px; } .prog-horizon select, .prog-horizon .app-select-trigger { min-height: 32px; } .prog-nav-btn { width: 42px; height: 42px; } }
 .prog-window-note { margin: 6px 0 0; font-size: 11px; color: var(--text-faint); }
 @media (max-width: 640px) { .prog-horizon { bottom: 30px; right: 4px; font-size: 12px; } }
 .composition-meter { height: 5px; overflow: hidden; margin-top: 10px; border-radius: 99px; background: var(--border); }
@@ -119,4 +122,42 @@ html[data-theme="dark"] .prog-horizon select { color-scheme: dark; }
 .conv-row.source { background: var(--accent-soft); }
 .conv-row.source span { color: var(--accent-ink); font-weight: 700; }
 .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+
+/* Phone-first body progress adjustments; desktop (>767px) keeps its layout. */
+@media (max-width: 767px) {
+  #progressHead { gap: 10px 8px; }
+  #progressHead .chip-row { gap: 6px; }
+  #progressHead .chip { min-height: 44px; display: inline-flex; align-items: center; }
+  #progressHead > .btn { min-height: 44px; }
+  #progressChartCard .card-title { margin-bottom: 6px; }
+  .progress-chart-legend { font-size: 11.5px; gap: 8px 12px; margin-bottom: 8px; }
+  .prog-window-note { font-size: 12px; line-height: 1.5; }
+  .prog-nav-btn { width: 44px; height: 44px; }
+  .prog-horizon { min-height: 44px; padding: 0 10px; }
+  .prog-horizon select, .prog-horizon .app-select-trigger { min-height: 42px; }
+  .progress-more summary { min-height: 44px; display: flex; align-items: center; width: 100%; padding: 0; }
+  .progress-more dl > div { font-size: 12.5px; line-height: 1.45; }
+  .ins-details summary { min-height: 44px; display: inline-flex; align-items: center; padding: 0 2px; }
+  .composition-extras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .composition-extras > .stat-mini:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .comp-tile { padding: 11px 12px; }
+  .comp-val b { font-size: 24px; }
+  #progressTable { margin-top: 18px; }
+  #progressTable .card-title .btn { min-height: 44px; }
+  #progressTable .table-wrap { border: 0; border-radius: 0; overflow: visible; }
+  .meas-table { display: block; background: transparent; }
+  .meas-table thead { display: none; }
+  .meas-table tbody { display: grid; gap: 8px; }
+  .meas-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "date actions" "value actions" "note actions"; column-gap: 10px; row-gap: 1px; align-items: center; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+  .meas-table tr:hover td { background: transparent; }
+  .meas-table td { display: block; padding: 0; border: 0; background: transparent; min-width: 0; }
+  .meas-table td:nth-child(1) { grid-area: date; color: var(--text-dim); font-size: 12.5px; }
+  .meas-table td:nth-child(1) b { font-weight: 600; font-size: 12.5px; }
+  .meas-table td:nth-child(2) { grid-area: value; color: var(--text-dim); font-size: 13px; }
+  .meas-table td:nth-child(2) b { font-size: 16px; font-weight: 700; color: var(--text); }
+  .meas-table td.meas-note { grid-area: note; margin-top: 3px; color: var(--text-faint); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+  .meas-table td:last-child { grid-area: actions; align-self: center; }
+  .meas-table td:last-child .wk-actions { gap: 6px; }
+  .meas-table .mini-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+}
 

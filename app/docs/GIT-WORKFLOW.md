@@ -234,6 +234,27 @@ verify the rules on a real pull request.
 - If the GitHub plan does not offer tag rulesets, protect release tags by
   convention and verify tags manually before and after each release.
 
+### Allowed merge methods
+
+The documented workflow requires merge commits that preserve individual
+commits. To match it, the repository pull-request settings must keep only
+**Allow merge commits** enabled (squash merging and rebase merging disabled),
+and the rulesets for `main` and `develop` must allow the merge method
+**Merge only**.
+
+Manual path:
+
+- **Settings → General → Pull requests:** keep Allow merge commits; disable
+  Allow squash merging and Allow rebase merging; save.
+- **Settings → Rules → Rulesets → Protect main** and **Protect develop:** set
+  Allowed merge methods to Merge only; keep the `Branch policy` required check
+  and the deletion and non-fast-forward protections; save.
+
+**Enforcement status:** as of 2026-12-27 the repository settings and both
+branch rulesets still allow squash and rebase merges. Merge-only enforcement
+is pending owner action in the GitHub UI. Until it is applied, the agent
+workflow still uses merge commits only and never squash or rebase merges.
+
 ## 11. Automated branch policy validation
 
 The workflow `.github/workflows/branch-policy.yml` runs on pull requests
@@ -256,9 +277,43 @@ technically complete until the Rulesets for `main` and `develop` require the
 
 The intended Cloudflare Pages policy is:
 
-- Production branch: `main`.
-- Preview deployments: disabled for all other branches.
-- No deployment from `develop`, `feature` or `fix`.
+| Branch | Deployment |
+|---|---|
+| `main` | Production |
+| `develop` | Preview |
+| `feature` | Preview |
+| `fix` | Preview |
+| Any other branch | No preview |
+
+- Production branch: `main`. Automatic production deployments stay enabled
+  from `main` only.
+- Preview deployments are enabled for the three permanent working and
+  integration branches so responsive and mobile changes can be tested on real
+  devices before production.
+- A preview is a separate deployment with its own URL and browser origin. It
+  does not replace production and does not share the production Service Worker
+  cache or IndexedDB data. Preview URLs are public: use synthetic test data
+  only and never real user data.
+- For one specific pull-request commit, use the deployment-specific URL from
+  the `Cloudflare Pages` check run or pull-request comment (for example
+  `https://<deployment-id>.focus-fitness.pages.dev`). A branch URL such as
+  `https://fix.focus-fitness.pages.dev` moves when the branch changes and is
+  not evidence for one exact commit.
+
+**Observed deployment behavior (verified 2026-12-27):** production
+`https://focus-fitness.pages.dev` serves `main` content (app 1.0.4, Service
+Worker cache `v52`); the `develop`, `feature` and `fix` branch URLs serve app
+1.0.5 / Service Worker cache `v61`; pull-request commits receive a
+`Cloudflare Pages` check run with a deployment-specific URL and a branch URL;
+no production change was observed from non-`main` pushes.
+
+**Dashboard configuration status:** the branch build-control setting was not
+read directly from the Cloudflare dashboard. To match the intended policy, the
+owner must confirm in **Workers & Pages → focus-fitness → Settings → Build →
+Branch control** that the production branch is `main`, and set **Preview
+branch control** to **Custom branches** with include branches `develop`,
+`feature`, `fix` and an empty exclude list. Until that is confirmed, previews
+on other branches cannot be ruled out.
 
 The workflow uses no build command and no dependencies. Do not add a build
 system or application runtime dependency for Git governance.

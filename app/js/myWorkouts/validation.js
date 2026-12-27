@@ -84,8 +84,8 @@
   function checkReps(v) {
     if (v == null || v === "") return pass(null);
     var n = Number(v);
-    if (!isFinite(n) || Math.floor(n) !== n || n < 1 || n > 10000) {
-      return fail("INVALID_REPETITION_COUNT", tr("domain1.validation.invalidReps", null, "Reps must be a whole number from 1 to 10000."), "reps");
+    if (!isFinite(n) || Math.floor(n) !== n || n < 1 || n > 1000) {
+      return fail("INVALID_REPETITION_COUNT", tr("domain1.validation.invalidReps", null, "Reps must be a whole number from 1 to 1000."), "reps");
     }
     return pass(n);
   }
@@ -93,10 +93,10 @@
   function checkDurationSec(v) {
     if (v == null || v === "") return pass(null);
     var n = Number(v);
-    if (!isFinite(n) || n <= 0 || n > 24 * 3600) {
-      return fail("INVALID_DURATION", tr("domain1.validation.invalidDuration", null, "Duration must be a positive number of seconds (max 24h)."), "durationSec");
+    if (!isFinite(n) || Math.floor(n) !== n || n < 1 || n > 12 * 3600) {
+      return fail("INVALID_DURATION", tr("domain1.validation.invalidDuration", null, "Duration must be a whole number of seconds from 1 to 43200 (max 12h)."), "durationSec");
     }
-    return pass(Math.round(n));
+    return pass(n);
   }
 
   function checkVideoUrl(v) {
@@ -111,11 +111,14 @@
     return pass(s);
   }
 
-  function checkWeight(v) {
+  function checkWeight(v, unit) {
     if (v == null || v === "") return pass(null);
     var n = Number(v);
-    if (!isFinite(n) || n <= 0 || n > 5000) {
-      return fail("INVALID_WEIGHT", tr("domain1.validation.invalidWeight", null, "Weight must be a positive number up to 5000."), "weight");
+    var isLb = unit != null && String(unit).toLowerCase() === "lb";
+    var max = isLb ? 2205 : 1000;
+    var unitLabel = isLb ? "lb" : "kg";
+    if (!isFinite(n) || n < 0.1 || n > max) {
+      return fail("INVALID_WEIGHT", tr("domain1.validation.invalidWeight", { min: 0.1, max: max, unit: unitLabel }, "Weight must be a positive number from 0.1 to " + max + " " + unitLabel + "."), "weight");
     }
     return pass(Math.round(n * 100) / 100);
   }
@@ -203,7 +206,7 @@
         return fail("DURATION_WITHOUT_MODE", tr("domain1.validation.durationWithoutMode", null, "Choose the duration mode to set a time target."), "durationSec");
       }
     }
-    var weight = checkWeight(input.weight);
+    var weight = checkWeight(input.weight, input.weightUnit);
     if (!weight.ok) return weight;
     var wUnit = checkWeightUnit(input.weightUnit);
     if (!wUnit.ok) return wUnit;

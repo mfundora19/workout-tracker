@@ -179,10 +179,25 @@
     const newest = St().latestNOfType(all, type, displayUnit, 3);
     const fmtV = (r) => `${St().fmtNum(r.value, 1)}${r.unit ? " " + r.unit : ""}`;
     const note = (r) => `${St().shortDate(r.date)} \u00B7 ${fmtV(r)}`;
+    const compactDate = (iso) => {
+      const i = I();
+      const loc = (i && i.getLocale && i.getLocale()) || undefined;
+      try {
+        const d = new Date(iso + "T12:00:00");
+        if (!isFinite(d.getTime())) return St().shortDate(iso);
+        return new Intl.DateTimeFormat(loc, { month: "numeric", day: "numeric" }).format(d);
+      } catch (e) {
+        return St().shortDate(iso);
+      }
+    };
     if (!newest.length) {
       return { label, icon, points: [], delta: null, current: null, currentDate: null, empty: tr("views1.dashboard.bodyMeas.empty", { type: label.toLocaleLowerCase((I() && I().getLocale()) || undefined) }) };
     }
-    const points = newest.slice().reverse().map((r) => ({ value: r.value, note: note(r) }));
+    const points = newest.slice().reverse().map((r) => ({
+      value: r.value,
+      note: note(r),
+      compactNote: `${compactDate(r.date)} \u00B7 ${fmtV(r)}`
+    }));
     let delta = null;
     if (points.length >= 2) {
       const d = newest[0].value - newest[1].value;
@@ -450,6 +465,8 @@
     const types = measurementTypes();
     const opts = types.map((t) => `<option value="${esc(t)}" ${t === selectedType ? "selected" : ""}>${esc(measLabel(t))}</option>`).join("");
     const id = "qm" + (index === 0 ? "" : index + 1);
+    const initUnit = unitDefault(selectedType);
+    const lim = Focus.UI.measurementLimits ? Focus.UI.measurementLimits(selectedType, initUnit) : { min: 0, max: 100000 };
     return `<div class="qa-meas-row" data-qa-row="${index}">
       <div class="field">
         <label for="${id}Type">${esc(qaMeasRowLabel(index))}</label>
@@ -460,7 +477,7 @@
       </div>
       <div class="field">
         <label for="${id}Value">${esc(tr("views1.quick.value"))}</label>
-        <input class="input qm-value" id="${id}Value" type="number" step="any" min="0" placeholder="${esc(tr("views1.quick.valuePlaceholder"))}">
+        <input class="input qm-value" id="${id}Value" type="number" step="any" min="${lim.min}" max="${lim.max}" placeholder="${esc(tr("views1.quick.valuePlaceholder"))}">
       </div>
       <div class="field">
         <label for="${id}Unit">${esc(tr("views1.quick.unit"))}</label>
@@ -501,7 +518,7 @@
           </div>
         </form>
         <form id="quickAddForm" ${mode === "workout" ? "" : "hidden"}>
-          <div class="form-grid">
+          <div class="form-grid qa-workout-grid">
             <div class="field">
               <label for="qaDate">${esc(tr("views1.quick.date"))}</label>
               <input class="input" id="qaDate" name="date" type="date" max="${St().todayISO()}" value="${St().todayISO()}">
@@ -513,12 +530,12 @@
             </div>
             <div class="field">
               <label for="qaDuration">${esc(tr("views1.quick.duration"))}</label>
-              <input class="input" id="qaDuration" name="duration" type="number" min="0" step="1" placeholder="${esc(tr("views1.quick.durationPlaceholder"))}">
+              <input class="input" id="qaDuration" name="duration" type="number" min="1" max="720" step="1" placeholder="${esc(tr("views1.quick.durationPlaceholder"))}">
             </div>
             <div class="field">
               <label for="qaCalories">${esc(tr("views1.quick.calories"))}</label>
-              <div style="display:flex;gap:8px;align-items:stretch">
-                <input class="input" id="qaCalories" name="calories" type="number" min="0" step="1" placeholder="${esc(tr("views1.quick.caloriesPlaceholder"))}" style="flex:1;min-width:0">
+              <div class="qa-calories-row" style="display:flex;gap:8px;align-items:stretch">
+                <input class="input" id="qaCalories" name="calories" type="number" min="0" max="10000" step="1" placeholder="${esc(tr("views1.quick.caloriesPlaceholder"))}" style="flex:1;min-width:0">
                 <button type="button" class="mini-btn" data-action="toggle-qa-notes" title="${esc(tr("views1.quick.addNotes"))}" aria-label="${esc(tr("views1.quick.addNotes"))}" style="flex:0 0 auto;width:auto;white-space:nowrap;padding:0 12px;height:auto;align-self:stretch;font-size:13px;font-weight:600;gap:6px">${esc(tr("views1.quick.notesBtn"))}</button>
               </div>
             </div>
@@ -548,16 +565,17 @@
   }
 
   function statCard({ title, icon: iconName, cls, rows }) {
+    const hasStatus = rows.some((r) => r.status);
     return `
-      <div class="card stat">
+      <div class="card stat${hasStatus ? " has-status" : ""}">
         <div class="stat-top">
           <span class="stat-label">${esc(title)}</span>
           ${icon(iconName, "stat-icon " + cls)}
         </div>
         ${rows.map((r) => `
           <div class="stat-row">
-            <span class="l">${r.emoji || ""} ${esc(r.label)}${r.tip ? ` <button type="button" class="info-btn" data-stat-tip data-stat-title="${esc(r.label)}" data-stat-text="${esc(r.tip)}" aria-label="${esc(tr("views1.info.about", { label: r.label }))}">${ICONS.info}</button>` : ""}</span>
-            <span class="v">${esc(r.value)} ${r.delta != null ? deltaPill(r.delta) : ""}</span>
+            <span class="l">${r.emoji ? `<span class="sr-emoji" aria-hidden="true">${r.emoji}</span>` : ""}<span class="sr-label">${esc(r.label)}</span>${r.tip ? ` <button type="button" class="info-btn" data-stat-tip data-stat-title="${esc(r.label)}" data-stat-text="${esc(r.tip)}" aria-label="${esc(tr("views1.info.about", { label: r.label }))}">${ICONS.info}</button>` : ""}</span>
+            <span class="v">${r.value != null && r.value !== "" ? `<span class="sr-value">${esc(r.value)}</span>` : ""}${r.status ? ` <span class="sr-status" aria-hidden="true">${r.status}</span>` : ""}${r.delta != null ? ` ${deltaPill(r.delta)}` : ""}</span>
           </div>`).join("")}
       </div>`;
   }
@@ -784,7 +802,12 @@
     const hits = St().dailyGoalStatus(Store().workouts, g).get(today);
     const row = (label, icon, cur, goal, unit, met) => {
       if (goal == null) return null;
-      return { label, value: `${St().fmtNum(cur)} / ${St().fmtNum(goal)} ${unit} ${met ? "✅" : "⏳"}`, emoji: icon };
+      return {
+        label,
+        value: `${St().fmtNum(cur)} / ${St().fmtNum(goal)}${unit ? " " + unit : ""}`,
+        status: met ? "✅" : "⏳",
+        emoji: icon
+      };
     };
     // Weekly recovery quota: used vs allowed rest days this week. A quota
     // indicator, not a requirement — unused days are fine, so no ✅/⏳.

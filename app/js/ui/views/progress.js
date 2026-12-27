@@ -592,14 +592,15 @@
       const svg = plot.querySelector("svg");
       if (svg && projAvailable) {
         const NS = "http://www.w3.org/2000/svg";
-        const W = 640, pl = 44, pr = 10;
+        const vb = svg.viewBox && svg.viewBox.baseVal;
+        const W = (vb && vb.width) || 640, pl = 44, pr = 10;
         const xAt = (xv) => pl + ((xv - 0) / Math.max(1e-9, xMax - 0)) * (W - pl - pr);
         const lx = xAt(Math.min(Math.max(monthIdx(analysis.latest.date), 0), xMax));
         const rx = xAt(xMax);
         const mk = (t, at) => { const e = document.createElementNS(NS, t); for (const k in at) e.setAttribute(k, at[k]); return e; };
         svg.insertBefore(mk("rect", { x: lx, y: 14, width: Math.max(0, rx - lx), height: 195, fill: "var(--warn)", opacity: 0.04, class: "prog-future-shade" }), svg.firstChild);
         svg.appendChild(mk("line", { x1: lx, y1: 14, x2: lx, y2: 209, stroke: "var(--warn)", "stroke-width": 1.2, "stroke-dasharray": "4 3", opacity: 0.8, class: "prog-divider" }));
-        const label = mk("text", { x: Math.min(lx + 5, rx - 52), y: 26, "font-size": 10, fill: "var(--warn)", class: "prog-divider-label" });
+        const label = mk("text", { x: Math.min(lx + 5, rx - 52), y: 26, "font-size": W < 560 ? 11 : 10, fill: "var(--warn)", class: "prog-divider-label" });
         label.textContent = seriesProjection;
         svg.appendChild(label);
       }
@@ -660,7 +661,7 @@
     const recent = allRecs.slice(0, 4);
     const rowHTML = (r) => measurementRowHTML(r, analysis.type);
     const typeLabel = measLabel(analysis.type);
-    document.getElementById("progressTable").innerHTML = `<div class="card"><div class="card-title"><h2>${esc(tr("views1.progress.table.title", { type: typeLabel }))}</h2><button class="btn btn-sm btn-ghost" data-action="view-all-measurements" data-type="${esc(analysis.type)}">${ICONS.eye} ${esc(tr("views1.progress.table.viewAll", { count: allRecs.length, n: St().fmtNum(allRecs.length) }))}</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>${esc(tr("views1.progress.table.date"))}</th><th>${esc(tr("views1.progress.table.value"))}</th><th>${esc(tr("views1.progress.table.notes"))}</th><th style="width:110px"></th></tr></thead><tbody>${recent.map(rowHTML).join("")}</tbody></table></div>${allRecs.length > 4 ? `<p class="progress-table-note">${esc(tr("views1.progress.table.showing", { count: allRecs.length, shown: St().fmtNum(4), total: St().fmtNum(allRecs.length) }))}</p>` : ""}</div>`;
+    document.getElementById("progressTable").innerHTML = `<div class="card"><div class="card-title"><h2>${esc(tr("views1.progress.table.title", { type: typeLabel }))}</h2><button class="btn btn-sm btn-ghost" data-action="view-all-measurements" data-type="${esc(analysis.type)}">${ICONS.eye} ${esc(tr("views1.progress.table.viewAll", { count: allRecs.length, n: St().fmtNum(allRecs.length) }))}</button></div><div class="table-wrap"><table class="data-table meas-table"><thead><tr><th>${esc(tr("views1.progress.table.date"))}</th><th>${esc(tr("views1.progress.table.value"))}</th><th>${esc(tr("views1.progress.table.notes"))}</th><th style="width:110px"></th></tr></thead><tbody>${recent.map(rowHTML).join("")}</tbody></table></div>${allRecs.length > 4 ? `<p class="progress-table-note">${esc(tr("views1.progress.table.showing", { count: allRecs.length, shown: St().fmtNum(4), total: St().fmtNum(allRecs.length) }))}</p>` : ""}</div>`;
   }
 
   function openMeasurementList(type) {
@@ -670,7 +671,7 @@
       <h2>${esc(tr("views1.progress.modal.title", { type: typeLabel }))}</h2>
       <p class="modal-sub">${esc(tr("views1.progress.modal.sub", { count: recs.length, records: tr("views1.progress.records", { count: recs.length, n: St().fmtNum(recs.length) }) }))}</p>
       <div class="preview-scroll">
-        <table class="data-table">
+        <table class="data-table meas-table">
           <thead><tr><th>${esc(tr("views1.progress.table.date"))}</th><th>${esc(tr("views1.progress.table.value"))}</th><th>${esc(tr("views1.progress.table.notes"))}</th><th style="width:110px"></th></tr></thead>
           <tbody>
             ${recs.map((r) => measurementRowHTML(r)).join("")}

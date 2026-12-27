@@ -58,6 +58,7 @@
 .pdf-opts .select:hover { border-color: var(--accent); background-color: var(--surface); }
 .pdf-opts .select:focus-visible, .pdf-opts .select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .pdf-opts .select option { background: var(--surface); color: var(--text); font-weight: 500; }
+.pdf-opts .app-select-trigger { padding-right: 32px; font-weight: 600; background-image: none; }
 .pdf-opt-check { display: flex; align-items: flex-start; gap: 10px; margin: 2px 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); cursor: pointer; }
 .pdf-opt-check input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); cursor: pointer; }
 .pdf-opt-check span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }

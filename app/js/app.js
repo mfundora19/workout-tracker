@@ -57,6 +57,7 @@
     const tr = I();
     if (!tr) return;
     tr.applyTranslations(document);
+    try { if (Focus.UI && typeof Focus.UI.renderProfileSwitcher === "function") Focus.UI.renderProfileSwitcher(); } catch (e) { /* profile labels optional */ }
     try { document.title = tr.t("meta.title"); } catch (e) { /* non-fatal */ }
     const viewEl = document.getElementById("view-" + App.currentView);
     const snap = snapshotFormState(viewEl);
@@ -93,9 +94,11 @@
     tools: ["Tools", "BMI, TDEE & weight converter"],
     settings: ["Settings", "Preferences, units and about"]
   };
+  const PRIMARY_VIEWS = ["dashboard", "calendar", "progress", "analytics", "myworkouts"];
 
   const App = {
     currentView: "dashboard",
+    primaryView: "dashboard",
     _exportBusy: {},
     _suppressBackupReminder: false,
 
@@ -162,7 +165,7 @@
     applyPreferences() {
       const s = Focus.Store.settings;
       const sysPref = () => (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-      const mode = s.theme === "light" || s.theme === "dark" ? s.theme : "system";
+      const mode = (s.theme === "light" || s.theme === "dark" || s.theme === "system") ? s.theme : "dark";
       document.documentElement.setAttribute("data-theme", mode === "system" ? sysPref() : mode);
       applyCtheme(currentCthemeId());
       applyMotionPref();
@@ -195,6 +198,9 @@
       App.applyPreferences();
       const s = st.settings;
       const view = (s && typeof s.lastView === "string" && VIEW_META[s.lastView]) ? s.lastView : "dashboard";
+      // The bottom navigation highlights a primary section only; a profile
+      // whose last view is secondary starts with Dashboard as its primary.
+      App.primaryView = PRIMARY_VIEWS.indexOf(view) >= 0 ? view : "dashboard";
       if (UI && typeof UI.renderProfileSwitcher === "function") UI.renderProfileSwitcher();
       showView(view);
     },
@@ -468,12 +474,11 @@
 
   function initTheme() {
     const sysPref = () => (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-    let saved = Focus.Store.settings.theme;
-    // Legacy installs stored null (follow-system); normalize to "system".
-    if (saved !== "light" && saved !== "dark" && saved !== "system") {
-      saved = "system";
-      Focus.Store.setSetting("theme", "system");
-    }
+    const rawTheme = Focus.Store.settings.theme;
+    // No valid saved preference yet -> dark. Explicit light/dark/system values
+    // (including legacy installs that saved "system") are preserved.
+    let saved = (rawTheme === "light" || rawTheme === "dark" || rawTheme === "system") ? rawTheme : "dark";
+    if (saved !== rawTheme) Focus.Store.setSetting("theme", saved);
     document.documentElement.setAttribute("data-theme", saved === "system" ? sysPref() : saved);
     // Color theme: unknown ids (typos, future removals) fall back to Ember.
     const ctheme = currentCthemeId();
@@ -484,104 +489,70 @@
     if (window.matchMedia) {
       const mq = window.matchMedia("(prefers-color-scheme: light)");
       const onChange = () => {
-        if ((Focus.Store.settings.theme || "system") === "system") {
+        if (Focus.Store.settings.theme === "system") {
           document.documentElement.setAttribute("data-theme", mq.matches ? "light" : "dark");
         }
       };
       if (mq.addEventListener) mq.addEventListener("change", onChange);
       else if (mq.addListener) mq.addListener(onChange);
     }
-    document.getElementById("themeToggle").addEventListener("click", () => {
-      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-      document.documentElement.setAttribute("data-theme", next);
-      Focus.Store.setSetting("theme", next);
-      renderCurrent();
-    });
   }
 
   /* ---------------- navigation ---------------- */
 
-  /* Compact sidebar tooltips. At <=1024px the sidebar is icon-only, so each
-   * button keeps its localized accessible name and shows the same label as a
-   * fixed-position tooltip on hover and keyboard focus. */
-  let navTipEl = null;
-  let navTipBtn = null;
-  function compactNav() {
-    try { return window.matchMedia("(max-width: 1024px)").matches; } catch (e) { return false; }
-  }
-  function hideNavTip() {
-    navTipBtn = null;
-    if (navTipEl) navTipEl.hidden = true;
-  }
-  function showNavTip(btn) {
-    if (!btn || !compactNav()) { hideNavTip(); return; }
-    const span = btn.querySelector("span");
-    const label = (btn.getAttribute("aria-label") || "").trim() || (span ? span.textContent.trim() : "");
-    if (!label) { hideNavTip(); return; }
-    if (!navTipEl) navTipEl = document.getElementById("navTooltip");
-    if (!navTipEl) return;
-    navTipEl.textContent = label;
-    navTipEl.hidden = false;
-    navTipBtn = btn;
-    const br = btn.getBoundingClientRect();
-    const tr = navTipEl.getBoundingClientRect();
-    const gap = 10;
-    let left;
-    let top;
-    if (br.right + gap + tr.width <= window.innerWidth - 8) {
-      left = br.right + gap;
-      top = br.top + (br.height - tr.height) / 2;
-    } else {
-      left = br.left + (br.width - tr.width) / 2;
-      top = br.bottom + gap;
-      if (top + tr.height > window.innerHeight - 8) top = br.top - tr.height - gap;
-    }
-    left = Math.max(8, Math.min(left, window.innerWidth - tr.width - 8));
-    top = Math.max(8, Math.min(top, window.innerHeight - tr.height - 8));
-    navTipEl.style.left = left + "px";
-    navTipEl.style.top = top + "px";
+  function initNav() {
+    document.querySelectorAll(".nav-item, .bottom-nav-item").forEach((btn) => {
+      btn.addEventListener("click", () => showView(btn.dataset.view));
+    });
+    const toggleProfile = () => {
+      if (Focus.UI && typeof Focus.UI.toggleProfilePopover === "function") Focus.UI.toggleProfilePopover();
+    };
+    ["profileSwitcherBtn", "appbarProfileBtn"].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.addEventListener("click", toggleProfile);
+    });
+    const toolsBtn = document.getElementById("appbarToolsBtn");
+    if (toolsBtn) toolsBtn.addEventListener("click", () => toggleSecondaryView("tools"));
+    const settingsBtn = document.getElementById("appbarSettingsBtn");
+    if (settingsBtn) settingsBtn.addEventListener("click", () => toggleSecondaryView("settings"));
+    document.getElementById("quickAddBtn").addEventListener("click", () => Focus.UI.openWorkoutForm({ date: S().todayISO() }));
   }
 
-  function initNav() {
-    document.querySelectorAll(".nav-item").forEach((btn) => {
-      btn.addEventListener("click", () => showView(btn.dataset.view));
-      btn.addEventListener("pointerenter", () => showNavTip(btn));
-      btn.addEventListener("pointerleave", () => { if (navTipBtn === btn) hideNavTip(); });
-      btn.addEventListener("focus", () => showNavTip(btn));
-      btn.addEventListener("blur", () => { if (navTipBtn === btn) hideNavTip(); });
-      btn.addEventListener("click", () => { if (navTipBtn === btn) hideNavTip(); });
-    });
-    // Focusing a compact nav item can scroll the nav strip or the page. Keep
-    // the tooltip attached to a focused/hovered button; otherwise dismiss it.
-    const onNavScroll = () => {
-      if (!navTipBtn) return;
-      const btn = navTipBtn;
-      requestAnimationFrame(() => {
-        if (navTipBtn !== btn) return;
-        if (document.activeElement === btn || btn.matches(":hover")) showNavTip(btn);
-        else hideNavTip();
-      });
-    };
-    const nav = document.querySelector(".nav");
-    if (nav) nav.addEventListener("scroll", onNavScroll, { passive: true });
-    window.addEventListener("scroll", onNavScroll, { passive: true });
-    window.addEventListener("resize", hideNavTip, { passive: true });
-    document.getElementById("quickAddBtn").addEventListener("click", () => Focus.UI.openWorkoutForm({ date: S().todayISO() }));
-    const pbtn = document.getElementById("profileSwitcherBtn");
-    if (pbtn) pbtn.addEventListener("click", () => {
-      if (Focus.UI && typeof Focus.UI.toggleProfilePopover === "function") Focus.UI.toggleProfilePopover();
-    });
+  /** Open a secondary view from the top app bar; tapping the active icon
+   *  again returns to the current primary section without changing it. */
+  function toggleSecondaryView(name) {
+    if (App.currentView === name) showView(App.primaryView || "dashboard");
+    else showView(name);
   }
 
   function showView(name, options) {
     const forTour = !!(options && options.forTour);
     App.currentView = name;
+    const isPrimary = PRIMARY_VIEWS.indexOf(name) >= 0;
+    if (isPrimary) App.primaryView = name;
+    const activePrimary = App.primaryView || "dashboard";
     if (name === "dashboard") Focus.UI.markDashEnter(); // staggered card entrance
     // Entering My Workouts always starts from the configured default plan;
     // picking another plan is a temporary view choice, never a default change.
     if (name === "myworkouts") Focus.UI.state.mwPlanId = null;
     Focus.UI.closeInfoPopover(); // drop any open ⓘ popover when leaving the view
-    document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("is-active", b.dataset.view === name));
+    document.querySelectorAll(".nav-item").forEach((b) => {
+      const active = b.dataset.view === name;
+      b.classList.toggle("is-active", active);
+      if (active) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+    document.querySelectorAll(".bottom-nav-item").forEach((b) => {
+      const active = b.dataset.view === activePrimary;
+      b.classList.toggle("is-active", active);
+      if (active) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+    [["appbarToolsBtn", "tools"], ["appbarSettingsBtn", "settings"]].forEach(([id, view]) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      const active = name === view;
+      btn.classList.toggle("is-active", active);
+      if (active) btn.setAttribute("aria-current", "page"); else btn.removeAttribute("aria-current");
+    });
     document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== "view-" + name));
     const tr = I();
     const titleKey = viewTitleKey(name, "title");
@@ -704,6 +675,16 @@
         if (custom) custom.style.display = e.target.value === "__custom__" ? "" : "none";
         const unit = row && row.querySelector(".qm-unit");
         if (unit) unit.value = Focus.UI.unitDefault(e.target.value);
+        const measInput = row && row.querySelector(".qm-value");
+        if (measInput && Focus.UI.syncMeasurementLimit) Focus.UI.syncMeasurementLimit(measInput, e.target.value === "__custom__" ? "" : e.target.value, unit ? unit.value : "");
+      }
+      if (e.target.classList.contains("qm-unit")) {
+        const row = e.target.closest(".qa-meas-row");
+        const sel = row && row.querySelector(".qm-type");
+        const custom = row && row.querySelector(".qm-custom");
+        const type = sel ? (sel.value === "__custom__" ? (custom ? custom.value.trim() : "") : sel.value) : "";
+        const measInput = row && row.querySelector(".qm-value");
+        if (measInput && Focus.UI.syncMeasurementLimit) Focus.UI.syncMeasurementLimit(measInput, type, e.target.value);
       }
       if (e.target.id === "anaA") { Focus.UI.state.anaA = Number(e.target.value); renderCurrent(); }
       if (e.target.id === "anaB") { Focus.UI.state.anaB = Number(e.target.value); renderCurrent(); }
@@ -791,9 +772,10 @@
       for (const [rowIndex, row] of rows.entries()) {
         const r = readRow(row, rowIndex);
         if (r.raw === "" || r.raw == null) { skipped.push(r); continue; }
-        const value = Number(r.raw);
         if (!r.type) { Focus.UI.toast(t("shell.quickAdd.nameCustomMeasurement"), "warn"); return; }
-        if (!isFinite(value) || value < 0) { Focus.UI.toast(t("shell.quickAdd.valuePositive", { type: displayMeasType(r.type) }), "warn"); return; }
+        const rangeErr = Focus.UI.measurementRangeError(r.type, r.raw, r.unit);
+        if (rangeErr) { Focus.UI.toast(rangeErr, "warn"); return; }
+        const value = Number(r.raw);
         entries.push({ date, type: r.type, value, unit: r.unit, notes: "" });
       }
 
@@ -1807,6 +1789,7 @@
       if (day) {
         Focus.UI.state.calDay = day.dataset.day;
         Focus.UI.renderCalendar();
+        if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel();
       } else if (
         Focus.UI.state.calDay &&
         !e.target.closest("[data-action], [data-cal-mode], button, a, input, select, textarea, label, .day-note-row, #dayPanel, .day-panel, #modalBackdrop")
@@ -1821,6 +1804,7 @@
         e.preventDefault();
         Focus.UI.state.calDay = day.dataset.day;
         Focus.UI.renderCalendar();
+        if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel();
       }
     });
     // day jump -> that day selected in the Calendar month view, with its day
@@ -1832,6 +1816,7 @@
       Focus.UI.state.calDay = iso;
       if (App.currentView === "calendar") renderCurrent();
       else showView("calendar");
+      requestAnimationFrame(() => { if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel(); });
     }
     // My Workouts exercise search: filter the list without rebuilding the
     // toolbar, so the caret never jumps while typing.

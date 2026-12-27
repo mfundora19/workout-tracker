@@ -81,18 +81,56 @@
 
   const tooltipEl = () => document.getElementById("chartTooltip");
 
+  /* Real container width on phones keeps labels at their declared px size;
+   * desktop containers keep the original 640-unit viewBox untouched. */
+  function chartWidth(container) {
+    // Only phones use the real container width. Tablets and desktop keep the
+    // original 640 viewBox, even when a desktop two-column card is narrower
+    // than 560px.
+    if (!window.matchMedia || !window.matchMedia("(max-width: 767px)").matches) return 640;
+    const cw = container && container.clientWidth ? Math.round(container.clientWidth) : 0;
+    return cw > 0 ? Math.max(220, cw) : 640;
+  }
+
+  const chartRegistry = [];
+  function rememberChart(container, draw, W) {
+    container._chartW = W;
+    container._chartDraw = draw;
+    if (!chartRegistry.includes(container)) chartRegistry.push(container);
+  }
+  let chartResizeTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(chartResizeTimer);
+    chartResizeTimer = setTimeout(() => {
+      for (let i = chartRegistry.length - 1; i >= 0; i--) {
+        const c = chartRegistry[i];
+        if (!c || !c.isConnected) { chartRegistry.splice(i, 1); continue; }
+        if (!c.clientWidth) continue;
+        const want = chartWidth(c);
+        if (Math.abs(want - (c._chartW || 0)) >= 20 && typeof c._chartDraw === "function") {
+          try { c._chartDraw(); } catch (e) { /* best-effort redraw */ }
+        }
+      }
+    }, 160);
+  }, { passive: true });
+
   function showTip(html, x, y) {
     const t = tooltipEl();
+    if (!t) return;
     t.innerHTML = html;
     t.hidden = false;
     t.style.left = "0px";
     t.style.top = "0px";
     const r = t.getBoundingClientRect();
-    const pad = 14;
+    const pad = 14, edge = 8;
+    const vw = window.innerWidth, vh = window.innerHeight;
     let tx = x + pad;
     let ty = y - r.height - 10;
-    if (tx + r.width > window.innerWidth - 8) tx = x - r.width - pad;
-    if (ty < 8) ty = y + pad;
+    if (tx + r.width > vw - edge) tx = x - r.width - pad;
+    if (tx < edge) tx = edge;
+    if (tx + r.width > vw - edge) tx = Math.max(edge, vw - edge - r.width);
+    if (ty < edge) ty = y + pad;
+    if (ty + r.height > vh - edge) ty = Math.max(edge, vh - edge - r.height);
     t.style.left = tx + "px";
     t.style.top = ty + "px";
   }
@@ -101,9 +139,23 @@
     if (t) t.hidden = true;
   }
 
+  let tipDismissBound = false;
+  function bindTipDismiss() {
+    if (tipDismissBound) return;
+    tipDismissBound = true;
+    document.addEventListener("pointerdown", hideTip);
+    window.addEventListener("scroll", hideTip, { passive: true, capture: true });
+  }
+
   function bindTip(node, html) {
     node.addEventListener("mousemove", (e) => showTip(html, e.clientX, e.clientY));
     node.addEventListener("mouseleave", hideTip);
+    node.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse") return;
+      e.stopPropagation();
+      showTip(html, e.clientX, e.clientY);
+    });
+    node.addEventListener("pointercancel", hideTip);
   }
 
   function emptyChart(container, msg) {
@@ -141,7 +193,9 @@
   function barChart(container, labels, series, opts = {}) {
     if (!labels.length) { emptyChart(container); return; }
     const H = opts.height || 240;
-    const W = 640;
+    const W = chartWidth(container);
+    const dense = W < 560;
+    const fontAxis = dense ? 11 : 10.5;
     const pad = { t: 14, r: 8, b: 26, l: 44 };
     const plotW = W - pad.l - pad.r;
     const plotH = H - pad.t - pad.b;
@@ -153,8 +207,12 @@
     const gridLines = 4;
     const n = labels.length;
     const groupW = plotW / n;
-    const barGap = 3;
-    const barW = Math.min(34, ((groupW - 6) / series.length) - barGap);
+    const barGap = dense ? (series.length > 1 ? 1.5 : 0) : 3;
+    const barW = dense
+      ? Math.min(34, series.length > 1
+        ? Math.max(3, (groupW - 2) / series.length - barGap)
+        : Math.max(4, groupW * 0.62))
+      : Math.min(34, ((groupW - 6) / series.length) - barGap);
 
     const t = themeVars();
     const accent = t.accent;
@@ -175,7 +233,7 @@
       const y = pad.t + plotH - (plotH * i) / gridLines;
       svg.appendChild(el("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: grid, "stroke-width": 1, class: "grid-major" }));
       const label = yFmt((nice * i) / gridLines);
-      const t = el("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", "font-size": 10.5, fill: textFaint });
+      const t = el("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", "font-size": fontAxis, fill: textFaint });
       t.textContent = label;
       svg.appendChild(t);
     }
@@ -209,7 +267,7 @@
           svg.appendChild(bar);
         });
         if (opts.stackTotals && total > 0) {
-          const t = el("text", { x: x + bw / 2, y: y - 6, "text-anchor": "middle", "font-size": 10.5, "font-weight": 700, fill: textFaint });
+          const t = el("text", { x: x + bw / 2, y: y - 6, "text-anchor": "middle", "font-size": fontAxis, "font-weight": 700, fill: textFaint });
           t.textContent = compact(total);
           svg.appendChild(t);
         }
@@ -234,16 +292,23 @@
     if (anim) svg.setAttribute("class", "anim-bars");
 
     // x labels
-    const every = n > 24 ? 3 : n > 12 ? 2 : 1;
+    const every = dense
+      ? Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 28))))
+      : (n > 24 ? 3 : n > 12 ? 2 : 1);
+    let lastLabelX = -Infinity;
     labels.forEach((lb, i) => {
       if (i % every !== 0 && i !== n - 1) return;
-      const t = el("text", { x: pad.l + i * groupW + groupW / 2, y: H - 8, "text-anchor": "middle", "font-size": 10.5, fill: textFaint });
+      const x = pad.l + i * groupW + groupW / 2;
+      if (dense && x - lastLabelX < 24) return;
+      lastLabelX = x;
+      const t = el("text", { x, y: H - 8, "text-anchor": "middle", "font-size": fontAxis, fill: textFaint });
       t.textContent = String(lb);
       svg.appendChild(t);
     });
 
     container.innerHTML = "";
     container.appendChild(svg);
+    rememberChart(container, () => barChart(container, labels, series, opts), W);
   }
 
   function tipForSeries(s, label, v, opts, fallbackColor) {
@@ -288,7 +353,9 @@
     const xMin = xDomain ? xDomain[0] : rawX ? Math.min(...rawX) : 0;
     const xMax = xDomain ? xDomain[1] : rawX ? Math.max(...rawX) : Math.max(1, labels.length - 1);
     const H = opts.height || 240;
-    const W = 640;
+    const W = chartWidth(container);
+    const dense = W < 560;
+    const fontAxis = dense ? 11 : 10.5;
     const pad = { t: 14, r: 10, b: 26, l: 44 };
     const plotW = W - pad.l - pad.r;
     const plotH = H - pad.t - pad.b;
@@ -314,7 +381,7 @@
     for (let i = 0; i <= 4; i++) {
       const y = pad.t + plotH - (plotH * i) / 4;
       svg.appendChild(el("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: grid, "stroke-width": 1, class: "grid-major" }));
-      const t = el("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", "font-size": 10.5, fill: textFaint });
+      const t = el("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", "font-size": fontAxis, fill: textFaint });
       t.textContent = compact(domainMin + (nice * i) / 4);
       svg.appendChild(t);
     }
@@ -440,17 +507,27 @@
           svg.insertBefore(el("line", { x1: xAt(tick.value), y1: pad.t, x2: xAt(tick.value), y2: pad.t + plotH, stroke: grid, "stroke-width": 1, opacity: 0.8, class: "grid-x-major" }), svg.firstChild);
         });
       }
+      let lastTickX = -Infinity;
       opts.xTicks.forEach((tick) => {
         if (!tick || !Number.isFinite(tick.value) || tick.value < xMin || tick.value > xMax) return;
-        const t = el("text", { x: xAt(tick.value), y: H - 8, "text-anchor": "middle", "font-size": 10, fill: textFaint });
+        const x = xAt(tick.value);
+        if (dense && x - lastTickX < 42) return;
+        lastTickX = x;
+        const anchor = dense && x > W - pad.r - 24 ? "end" : (dense && x < pad.l + 24 ? "start" : "middle");
+        const t = el("text", { x, y: H - 8, "text-anchor": anchor, "font-size": dense ? 11 : 10, fill: textFaint });
         t.textContent = String(tick.label);
         svg.appendChild(t);
       });
     } else {
-      const every = Math.max(1, Math.ceil(n / 7));
+      const maxLabels = dense ? Math.max(2, Math.min(7, Math.floor(plotW / 46))) : 7;
+      const every = Math.max(1, Math.ceil(n / maxLabels));
+      let lastLabelX = -Infinity;
       labels.forEach((lb, i) => {
         if (i % every !== 0 && i !== n - 1) return;
-        const t = el("text", { x: xOf(i), y: H - 8, "text-anchor": "middle", "font-size": 10.5, fill: textFaint });
+        const x = xOf(i);
+        if (dense && x - lastLabelX < 36) return;
+        lastLabelX = x;
+        const t = el("text", { x, y: H - 8, "text-anchor": "middle", "font-size": fontAxis, fill: textFaint });
         t.textContent = String(xLabels[i]);
         svg.appendChild(t);
       });
@@ -458,6 +535,7 @@
 
     container.innerHTML = "";
     container.appendChild(svg);
+    rememberChart(container, () => lineChart(container, labels, series, opts), W);
   }
 
   /** Catmull-Rom → cubic Bézier smoothing. */
@@ -492,7 +570,9 @@
     if (!labels.length) { emptyChart(container); return; }
     const s = (series && series[0]) || { name: "", values: [] };
     const H = opts.height || 240;
-    const W = 640;
+    const W = chartWidth(container);
+    const dense = W < 560;
+    const fontAxis = dense ? 11 : 10.5;
     const pad = { t: 14, r: 8, b: 26, l: 44 };
     const plotW = W - pad.l - pad.r;
     const plotH = H - pad.t - pad.b;
@@ -513,7 +593,7 @@
     for (let i = 0; i <= 4; i++) {
       const y = pad.t + plotH - (plotH * i) / 4;
       svg.appendChild(el("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: grid, "stroke-width": 1, class: "grid-major" }));
-      const t = el("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", "font-size": 10.5, fill: textFaint });
+      const t = el("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", "font-size": fontAxis, fill: textFaint });
       t.textContent = compact((nice * i) / 4);
       svg.appendChild(t);
     }
@@ -537,10 +617,16 @@
       svg.appendChild(hit);
     });
 
-    const every = n > 24 ? 3 : n > 12 ? 2 : 1;
+    const every = dense
+      ? Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 28))))
+      : (n > 24 ? 3 : n > 12 ? 2 : 1);
+    let lastLabelX = -Infinity;
     labels.forEach((lb, i) => {
       if (i % every !== 0 && i !== n - 1) return;
-      const t = el("text", { x: xOf(i), y: H - 8, "text-anchor": "middle", "font-size": 10.5, fill: textFaint });
+      const x = xOf(i);
+      if (dense && x - lastLabelX < 24) return;
+      lastLabelX = x;
+      const t = el("text", { x, y: H - 8, "text-anchor": "middle", "font-size": fontAxis, fill: textFaint });
       t.textContent = String(lb);
       svg.appendChild(t);
     });
@@ -548,6 +634,7 @@
     if (animsOn()) svg.setAttribute("class", "anim-pops");
     container.innerHTML = "";
     container.appendChild(svg);
+    rememberChart(container, () => lollipopChart(container, labels, series, opts), W);
   }
 
   /* ---------------- paired-dot comparison (dumbbell) ---------------- */
@@ -569,7 +656,7 @@
   function dumbbellChart(container, rows, opts = {}) {
     if (!container) return;
     const H = opts.height || 44;
-    const W = 640;
+    const W = chartWidth(container);
     const pad = { l: 16, r: 16 };
     const plotW = W - pad.l - pad.r;
     const t = themeVars();
@@ -611,20 +698,25 @@
       }
       const meta = document.createElement("div");
       meta.className = "db-meta";
-      const side = (r, cls, fallback) => `<span class="${cls}">${r ? r.note : fallback}</span>`;
+      const side = (r, cls, fallback) => {
+        if (!r) return `<span class="${cls}">${fallback}</span>`;
+        const compact = r.compactNote || r.note;
+        return `<span class="${cls} db-full">${r.note}</span><span class="${cls} db-compact">${compact}</span>`;
+      };
       const pts = row.points || [];
       meta.innerHTML = pts.length >= 3
         ? side(pts[0], "db-prev", row.empty) + side(pts[1], "db-mid", row.empty) + side(pts[pts.length - 1], "db-cur", row.empty)
         : pts.length >= 2
           ? side(pts[0], "db-prev", row.empty) + side(pts[pts.length - 1], "db-cur", row.empty)
           : pts.length === 1
-            ? `<span class="db-cur">${pts[0].note}</span>`
+            ? side(pts[0], "db-cur", row.empty)
             : `<span class="db-empty">${row.empty}</span>`;
       box.appendChild(meta);
       wrap.appendChild(box);
     });
     container.innerHTML = "";
     container.appendChild(wrap);
+    rememberChart(container, () => dumbbellChart(container, rows, opts), W);
   }
 
   /* ---------------- HTML comparison bars (year A vs B per month) ---------------- */
@@ -655,10 +747,7 @@
           <div class="bt"><div class="bw"><span style="background:${colorB};width:${(r.b / maxOverall) * 100}%" data-tip="${r.label} ${b}: ${fmt(r.b)}"></span></div><small>${fmt(r.b)}</small></div>
         </div>`;
       const spans = row.querySelectorAll("span[data-tip]");
-      spans.forEach((s) => {
-        s.addEventListener("mousemove", (e) => showTip(`<b>${s.dataset.tip}</b>`, e.clientX, e.clientY));
-        s.addEventListener("mouseleave", hideTip);
-      });
+      spans.forEach((s) => bindTip(s, `<b>${s.dataset.tip}</b>`));
       wrap.appendChild(row);
     });
     container.innerHTML = "";
@@ -668,5 +757,6 @@
   window.Focus = window.Focus || {};
   // showTipHTML is the public entry point for non-chart hover tips (e.g. the
   // dashboard delta pills), so tooltip positioning lives in exactly one place.
+  bindTipDismiss();
   window.Focus.Charts = { barChart, lineChart, lollipopChart, dumbbellChart, compareBars, showTipHTML: showTip, hideTip, compact };
 })();

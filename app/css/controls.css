@@ -39,9 +39,6 @@ html[data-ctheme="monokai"] .btn-primary:hover { background: linear-gradient(135
 }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); border-color: var(--border-strong); }
 .icon-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#themeToggle .icon-sun { display: none; }
-html[data-theme="light"] #themeToggle .icon-sun { display: block; }
-html[data-theme="light"] #themeToggle .icon-moon { display: none; }
 
 /* ---------- Year picker ---------- */
 .year-picker { display: flex; align-items: center; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 3px; }

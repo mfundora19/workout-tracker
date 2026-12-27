@@ -234,7 +234,7 @@ Run from the project root (Git Bash on Windows):
 - `run-pwa-test.mjs`: starts a static server on `127.0.0.1:8932` (a secure
   context) and a fresh temporary Chrome profile, then checks:
   1. First visit: boot, manifest MIME/content, Service Worker registration and
-     scope, cache contents (shell + lazy libraries), IndexedDB v3 stores.
+     scope, cache contents (shell + lazy libraries), IndexedDB v4 stores.
   2. Offline (DevTools offline emulation plus stopped server): cached reload,
      all views render, unknown files are not served, add/edit/delete workouts
      and measurements, settings changes, dashboard refresh, JSON backup, Excel
@@ -269,7 +269,7 @@ site data in a profile that holds real workouts.**
    Service Workers shows `sw.js` activated and running; Cache Storage shows
    `focus-app-<version>` with the shell files and lazy libraries.
 4. Register a workout, a measurement and change a setting. They appear
-   immediately in DevTools → Application → IndexedDB → `focus-tracker` (v3).
+   immediately in DevTools → Application → IndexedDB → `focus-tracker` (v4).
 5. DevTools → Network → **Offline** (or stop the server), reload. Focus opens
    from cache; browse every view; add/edit/delete records; generate a PDF or
    Excel export; close the tab and reopen offline. Saved data must remain.
@@ -331,9 +331,13 @@ Cloudflare Pages configuration (live at <https://focus-fitness.pages.dev/>):
 2. `index.html`, `sw.js`, `manifest.webmanifest` and `app/` are served from
    the site root. No environment variables, Functions/Workers runtime, KV, D1,
    R2 or other backend binding are needed for this PWA layer.
-3. Production deploys come from `main` only. Preview deployments for
-   `develop`, `feature` and `fix` must stay disabled (see
-   `app/docs/GIT-WORKFLOW.md`).
+3. Production deploys come from `main` only. `develop`, `feature` and `fix`
+   are intentional preview branches (see `app/docs/GIT-WORKFLOW.md` §12);
+   other branches are intended to have no previews. The branch build-control
+   list in the Cloudflare dashboard is an owner-verified setting: confirm it
+   uses **Custom branches** with `develop`, `feature` and `fix`. Preview URLs
+   are public and separate origins; test them only with synthetic data and
+   never with real user data.
 4. After a deployment that affects hosting, open the live URL in a fresh
    browser profile; check `manifest.webmanifest` returns
    `application/manifest+json` and `sw.js` returns JavaScript, both `200`, at
