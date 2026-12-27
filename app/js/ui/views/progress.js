@@ -661,7 +661,7 @@
     const recent = allRecs.slice(0, 4);
     const rowHTML = (r) => measurementRowHTML(r, analysis.type);
     const typeLabel = measLabel(analysis.type);
-    document.getElementById("progressTable").innerHTML = `<div class="card"><div class="card-title"><h2>${esc(tr("views1.progress.table.title", { type: typeLabel }))}</h2><button class="btn btn-sm btn-ghost" data-action="view-all-measurements" data-type="${esc(analysis.type)}">${ICONS.eye} ${esc(tr("views1.progress.table.viewAll", { count: allRecs.length, n: St().fmtNum(allRecs.length) }))}</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>${esc(tr("views1.progress.table.date"))}</th><th>${esc(tr("views1.progress.table.value"))}</th><th>${esc(tr("views1.progress.table.notes"))}</th><th style="width:110px"></th></tr></thead><tbody>${recent.map(rowHTML).join("")}</tbody></table></div>${allRecs.length > 4 ? `<p class="progress-table-note">${esc(tr("views1.progress.table.showing", { count: allRecs.length, shown: St().fmtNum(4), total: St().fmtNum(allRecs.length) }))}</p>` : ""}</div>`;
+    document.getElementById("progressTable").innerHTML = `<div class="card"><div class="card-title"><h2>${esc(tr("views1.progress.table.title", { type: typeLabel }))}</h2><button class="btn btn-sm btn-ghost" data-action="view-all-measurements" data-type="${esc(analysis.type)}">${ICONS.eye} ${esc(tr("views1.progress.table.viewAll", { count: allRecs.length, n: St().fmtNum(allRecs.length) }))}</button></div><div class="table-wrap"><table class="data-table meas-table"><thead><tr><th>${esc(tr("views1.progress.table.date"))}</th><th>${esc(tr("views1.progress.table.value"))}</th><th>${esc(tr("views1.progress.table.notes"))}</th><th style="width:110px"></th></tr></thead><tbody>${recent.map(rowHTML).join("")}</tbody></table></div>${allRecs.length > 4 ? `<p class="progress-table-note">${esc(tr("views1.progress.table.showing", { count: allRecs.length, shown: St().fmtNum(4), total: St().fmtNum(allRecs.length) }))}</p>` : ""}</div>`;
   }
 
   function openMeasurementList(type) {
@@ -671,7 +671,7 @@
       <h2>${esc(tr("views1.progress.modal.title", { type: typeLabel }))}</h2>
       <p class="modal-sub">${esc(tr("views1.progress.modal.sub", { count: recs.length, records: tr("views1.progress.records", { count: recs.length, n: St().fmtNum(recs.length) }) }))}</p>
       <div class="preview-scroll">
-        <table class="data-table">
+        <table class="data-table meas-table">
           <thead><tr><th>${esc(tr("views1.progress.table.date"))}</th><th>${esc(tr("views1.progress.table.value"))}</th><th>${esc(tr("views1.progress.table.notes"))}</th><th style="width:110px"></th></tr></thead>
           <tbody>
             ${recs.map((r) => measurementRowHTML(r)).join("")}
