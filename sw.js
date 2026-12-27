@@ -49,7 +49,7 @@ const PRECACHE = [
   "./app/icons/avatars/avatar-09-shaker.svg",
   "./app/icons/avatars/avatar-10-weight-plate.svg",
 
-  "./app/css/app.css?v=135",
+  "./app/css/app.css?v=136",
   "./app/css/tokens.css?v=36",
   "./app/css/base.css?v=36",
   "./app/css/controls.css?v=37",
@@ -62,7 +62,7 @@ const PRECACHE = [
   "./app/css/tools.css?v=38",
   "./app/css/progress.css?v=40",
   "./app/css/settings.css?v=44",
-  "./app/css/myworkouts.css?v=56",
+  "./app/css/myworkouts.css?v=57",
   "./app/css/dashboard.css?v=37",
   "./app/css/responsive.css?v=38",
   "./app/css/milestones.css?v=1",
