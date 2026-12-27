@@ -26,7 +26,6 @@
   .data-status { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .import-grid { grid-template-columns: minmax(0, 1fr); }
   .pdf-opts { grid-template-columns: minmax(0, 1fr); }
-  .month-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dash-greeting h2 { font-size: 18px; }
   .dash-stats, .dash-stats.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

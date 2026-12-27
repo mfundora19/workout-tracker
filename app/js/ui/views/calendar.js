@@ -477,6 +477,22 @@
     });
   }
 
+  /** On phones, bring the selected day panel beneath the app bar so a day tap
+   *  shows its details immediately. Desktop/tablet keep the current scroll. */
+  function revealDayPanel() {
+    if (window.innerWidth >= 768) return;
+    if (!Focus.App || Focus.App.currentView !== "calendar") return;
+    const panel = document.getElementById("dayPanel");
+    if (!panel) return;
+    const bar = document.getElementById("mobileAppbar");
+    const barBottom = bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+    const y = panel.getBoundingClientRect().top + window.scrollY - barBottom - 10;
+    const calm = document.documentElement.classList.contains("no-anim")
+      || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    try { window.scrollTo({ top: Math.max(0, y), behavior: calm ? "auto" : "smooth" }); }
+    catch (e) { window.scrollTo(0, Math.max(0, y)); }
+  }
+
   // Calendar year month cards activate from the keyboard like native buttons.
   function openMonthCard(month) {
     state.calMode = "month";
@@ -501,6 +517,6 @@
 
   Object.assign(Focus.UI, {
     renderCalendar, yearHeatGrid, monthCellsHTML,
-    renderMonthView, dayPanelHTML, openDayNote, openMonthCard
+    renderMonthView, dayPanelHTML, openDayNote, openMonthCard, revealDayPanel
   });
 })(window.Focus);
