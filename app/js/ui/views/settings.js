@@ -522,6 +522,17 @@
           </ul>
         </div>` : ""}
       </div>`;
+    // Keep the active section visible in the single-row phone tab strip.
+    (() => {
+      const row = document.querySelector("#settingsBody .settings-tabs");
+      if (!row) return;
+      const active = row.querySelector(".chip.is-active");
+      if (!active || row.scrollWidth <= row.clientWidth + 1) return;
+      const ar = active.getBoundingClientRect();
+      const rr = row.getBoundingClientRect();
+      const target = row.scrollLeft + (ar.left - rr.left) - (row.clientWidth - ar.width) / 2;
+      row.scrollLeft = Math.max(0, Math.min(row.scrollWidth - row.clientWidth, target));
+    })();
     // Switching a length unit converts the typed value so the measurement stays
     // physically the same (175 cm -> 68.9 in), not 175 inches.
     bindLengthUnitConversion("setHeight", "setHeightUnit", "height");

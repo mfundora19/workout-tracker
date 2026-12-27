@@ -5,10 +5,14 @@ Fitness Tracker. It is the permanent public reference for future responsive
 work.
 
 > **Status:** Phase 0 (baseline, contracts and guardrails) is complete.
-> Phase 1 mobile/tablet shell and theme-control centralization are implemented
-> on `fix` (pending review and merge). Below `1024px` the application uses the
-> new top app bar and fixed bottom navigation; at `1024px` and wider it keeps
-> the existing 232px desktop sidebar. The rest of this document records the
+> Phase 1 mobile/tablet shell and theme-control centralization and Phase 2
+> phone-first mobile UX are implemented on `fix` (pending review and merge).
+> Below `1024px` the application uses the new top app bar and fixed bottom
+> navigation; at `1024px` and wider it keeps the existing 232px desktop
+> sidebar. Phase 2 applies phone layouts below `768px` to charts, dashboard
+> cards, measurements, Calendar, Body Progress, Analytics, My Workouts, Tools,
+> Data, Settings and modals; desktop (`>=1024px`) stays visually unchanged
+> except the global Tools wrench icon. The rest of this document records the
 > contracts, decisions and remaining direction.
 
 ## 1. Single codebase, single application
@@ -36,22 +40,23 @@ Phase 0 and must be protected by later responsive work.
 | Area | Confirmed constraint |
 |---|---|
 | Views | 8 destinations: Dashboard, Body Progress, Calendar, Analytics, My Workouts, Tools, Data, Settings. |
-| Navigation | 8 desktop `.nav-item` buttons plus 5 primary `.bottom-nav-item` buttons with `data-view`, `aria-label` and `data-i18n-aria-label`; `.mobile-appbar` (profile, Tools, Settings); `VIEW_META`; `App.showView` and `App.primaryView`; `#/view` hash navigation; `#yearSelect`, `#quickAddBtn`, `#profileSwitcherBtn`, `#appbarProfileBtn`, `#profilePopover`. No standalone `#themeToggle`. |
+| Navigation | 8 desktop `.nav-item` buttons plus 5 primary `.bottom-nav-item` buttons with `data-view`, `aria-label` and `data-i18n-aria-label`; `.mobile-appbar` (profile, Tools, Settings); `VIEW_META`; `App.showView` and `App.primaryView`; `#/view` hash navigation; `#yearSelect`, `#quickAddBtn`, `#profileSwitcherBtn`, `#appbarProfileBtn`, `#profilePopover`. Tools uses a wrench icon in the desktop sidebar and the mobile/tablet top app bar. No standalone `#themeToggle`. |
 | Tour | 26 onboarding steps: 24 targeted steps use 14 `data-tour-target` attributes and 10 IDs. Targets are centered in the viewport so the fixed bars do not cover them; focus restoration prefers the original control, then the active visible nav button (`.bottom-nav-item` on mobile/tablet). |
 | Actions | 106 verified `data-action` names: 101 literal attribute values (including 2 direct-listener actions), 5 switch-only names, 104 cases in the global switch. Literal values are counted after decoding JavaScript string escapes, so attributes emitted from JS templates count as literal; dynamically generated values only use names already in the switch. |
-| Tests | `app/scripts/quick-check.mjs`, `check-i18n.mjs`, `run-smoke.mjs`, `run-pwa-test.mjs`; smoke includes desktop geometry, dark-default and shell assertions; the PWA test covers the desktop shell at 1440/1280/1024, the mobile/tablet shell at 12 widths from 320 to 1023, navigation, themes, Spanish, landscape, touch and 320px overlays. |
+| Tests | `app/scripts/quick-check.mjs`, `check-i18n.mjs`, `run-smoke.mjs`, `run-pwa-test.mjs`; smoke includes desktop geometry, dark-default, shell assertions and Phase 2 phone regressions (wrench Tools icon and app-bar wiring, scoped phone CSS, Calendar day cells and dated day selection, Intl compact measurement labels, 44px shared controls, scrollable Settings/Tools tabs, stacked modal actions, dashboard card visibility and Spanish phone-width overflow); the PWA test covers the desktop shell at 1440/1280/1024, the mobile/tablet shell at 12 widths from 320 to 1023, navigation, themes, Spanish, landscape, touch and 320px overlays. |
 | Localization | English and Spanish through `Focus.I18n`; all user-facing text uses dictionary keys; Spanish must not be clipped or ambiguous. |
 | Themes | 6 colour palettes (Ember, Focus Classic, Monokai, Pulse, Forest, Cyan) × light and dark modes. |
 | Storage | IndexedDB `focus-tracker` v4 with `workouts`, `measurements`, `settings`, `rests`, `rests_p`, `profiles`, `appmeta`; profile isolation through `Focus.Store`; backups version 2 and My Workouts export version 1. |
 | PWA | `manifest.webmanifest` with 3 local icons; `sw.js` `PRECACHE` and `CACHE_VERSION`; `?v=N` query strings are part of the cache key; any asset or version change must be coordinated across HTML, CSS imports, lazy loaders, tests and `sw.js`. |
 | Modals | One shared `#modalBackdrop` / `#modal` host (`openModal` / `closeModal`), single active modal, focus trap, Escape, backdrop close, body scroll lock; 28 call sites. |
-| Current CSS | 21 CSS modules; `app/css/mobile-nav.css` owns the `<1024px` top app bar, bottom navigation, safe-area offsets and tablet/landscape rules. `app/css/responsive.css` is the remaining legacy desktop-down sheet (`1200`, `1100`, `720`, `520` px); view-local legacy `max-width` media queries remain in their own modules. |
-| Current gaps | Phase 1 wires `100dvh` and safe-area insets into the new shell; older view CSS still uses fixed chart viewBoxes, mouse-only tooltips and some shared controls below 44px. These remain follow-up responsive work outside the Phase 1 shell scope. |
+| Current CSS | 21 CSS modules; `app/css/mobile-nav.css` owns the `<1024px` top app bar, bottom navigation, safe-area offsets, shared touch targets and secondary-screen layout rules. View modules own their `<=767px` phone layouts; `dashboard.css` switches measurement chart labels to their compact form at `<=560px`. `app/css/responsive.css` is the remaining legacy desktop-down sheet (`1200`, `1100`, `720`, `520` px); view-local legacy `max-width` media queries remain in their own modules. |
+| Current gaps | Phase 2 closes the fixed chart viewBox, mouse-only tooltip, sub-44px shared control and cramped phone view gaps on the supported target browsers. Remaining follow-up work is real-device and non-Chromium browser verification, plus progressive migration of legacy desktop-down media queries to mobile-first rules. |
 
 ## 3. Approved design direction
 
-The shell decisions in 3.2 are active as of Phase 1; the broader component,
-content and view rules remain the direction for later phases.
+The shell decisions in 3.2 are active as of Phase 1 and the phone-first view
+and component rules are active below 768px as of Phase 2; the remaining
+broader content rules stay the direction for later phases.
 
 ### 3.1 Principles
 
@@ -72,7 +77,7 @@ content and view rules remain the direction for later phases.
 
 | Device | Layout |
 |---|---|
-| Phone (<768 px) | New top app bar with the profile avatar on the left and Tools then Settings on the right (no logo, no theme toggle) + fixed bottom tab bar with 5 labelled primary destinations. |
+| Phone (<768 px) | New top app bar with the profile avatar on the left and Tools (wrench icon) then Settings on the right (no logo, no theme toggle) + fixed bottom tab bar with 5 labelled primary destinations. |
 | Tablet (768–1023 px) | The same top app bar and fixed bottom navigation with balanced tablet spacing and sizing in portrait and landscape. |
 | Desktop (≥1024 px) | Existing 232 px labelled sidebar and multi-column layouts preserved; dense pairings stay at ≥1200 px. The standalone theme toggle is removed globally. |
 
@@ -102,6 +107,38 @@ Implemented mobile/tablet navigation decisions:
   headers of the year-based views.
 - **Hash navigation:** keep `#/view` behaviour so browser/Android Back works
   as today.
+- **Tools icon:** the wrench icon is the single global desktop-visible change;
+  the desktop sidebar no longer uses the old Tools icon.
+
+Implemented phone-first mobile UX decisions (Phase 2):
+
+- **Scope:** phone layouts are limited to `<=767px`, shared touch/controls and
+  secondary screens to `<=1023px`, and compact measurement labels to
+  `<=560px`. Rules at `>=1024px` are unchanged apart from the Tools wrench
+  icon; no frameworks, dependencies, state, persistence or render paths were
+  added.
+- **Charts and measurements:** charts draw at the real container width with
+  viewport-clamped tap tooltips. Measurement dumbbell labels are paired per
+  point as compact locale-aware dates (`Intl`, units and precision kept) on
+  phones and full dates on desktop, without stacked vertical labels.
+- **Dashboard:** cards stay visible inside the phone viewport with 44px
+  controls. Measurement charts pair one compact label per point with the full
+  label retained for desktop.
+- **Calendar:** phone month cells show indicators only (no event titles or
+  calorie text), are near-square, evenly sized, at least 44px, and work for
+  5/6-week months. Tapping a day marks it and reveals a dated detail panel;
+  desktop day cells keep their event text.
+- **Body Progress, Analytics, My Workouts:** phone controls, filters,
+  comparison selectors and totals are grouped or stacked with 44px targets;
+  My Workouts wraps card actions below the title and sizes tabs, picker, gear,
+  day headers, expanded day controls and collapsible summaries.
+- **Tools, Data, Settings, modals:** Settings (8 tabs) and Tools tabs use one
+  scrollable row that keeps the active tab in view; shared buttons, chips,
+  inputs, segments, selects and rich-text tools meet 44px on touch layouts
+  with 16px input text; number steppers hide on phones outside setup; modal
+  actions stack full width at 44px; info buttons keep their 24px look with a
+  44px hit area; Data export/import/advanced rows become full-width card
+  controls.
 
 ### 3.3 Breakpoints
 
@@ -157,10 +194,11 @@ boundary value is verified.
 
 Desktop layouts (≥1024 px, dense pairings ≥1200 px) must stay functionally
 and visually equivalent to the current baseline. The only global desktop
-change in Phase 1 is removal of the standalone theme toggle; theme selection
-stays in Settings → Preferences. Later phases may apply only documented
-cleanups, such as the empty half-grid in Settings. Verify desktop changes
-against the Phase 0 baseline at 1024, 1280 and 1440 px before merging.
+changes are removal of the standalone theme toggle in Phase 1 (theme
+selection stays in Settings → Preferences) and the wrench Tools icon in
+Phase 2. Later phases may apply only documented cleanups, such as the empty
+half-grid in Settings. Verify desktop changes against the Phase 0 baseline at
+1024, 1280 and 1440 px before merging.
 
 ## 5. Themes and localization
 
@@ -216,9 +254,9 @@ checks that cover its changes:
 
 `app/scripts/responsive-diagnostic.mjs` is the responsive measurement tool.
 It starts a local server on `127.0.0.1`, uses a temporary Chrome profile and
-synthetic data, and checks 8 widths (320, 360, 390, 480, 768, 1024, 1280,
-1440) across the 8 views and the Calendar, My Workouts, Tools and Settings
-subviews. It records window, document and body sizes, the active view and
+synthetic data, and checks 8 default widths (320, 360, 390, 480, 768, 1024,
+1280, 1440; `--widths` accepts others such as 375, 414 and 900) across the 8
+views and the Calendar, My Workouts, Tools and Settings subviews. It records window, document and body sizes, the active view and
 subview, theme, language and overflowing elements, and classifies overflow as
 document-level, clipped internal or intentional internal scroll. Baseline runs
 record existing defects and do not fail; use `--compare` (and optionally
@@ -257,11 +295,12 @@ Testing rules:
 
 ## 9. Browser support policy
 
-**Actual testing in Phase 0 and Phase 1:** headless Chrome 159 on Windows
-only, through the existing scripts and the responsive diagnostic (including
-viewport emulation for touch and landscape). No Safari, iOS, Firefox, Edge,
-Android, Samsung Internet, physical-device, screen-reader or real install
-testing was executed.
+**Actual testing in Phase 0, Phase 1 and Phase 2:** headless Chrome 159 on
+Windows only, through the existing scripts and the responsive diagnostic
+(including viewport emulation for touch and landscape, 11 widths from 320 to
+1440, English and Spanish, light and dark modes and the six palettes). No
+Safari, iOS, Firefox, Edge, Android, Samsung Internet, physical-device,
+screen-reader or real install testing was executed.
 
 **Source-code compatibility assessment:** the application uses CSS
 `color-mix()`, `:has()`, container queries and `scrollbar-gutter`, plus modern

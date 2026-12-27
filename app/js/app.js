@@ -1789,6 +1789,7 @@
       if (day) {
         Focus.UI.state.calDay = day.dataset.day;
         Focus.UI.renderCalendar();
+        if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel();
       } else if (
         Focus.UI.state.calDay &&
         !e.target.closest("[data-action], [data-cal-mode], button, a, input, select, textarea, label, .day-note-row, #dayPanel, .day-panel, #modalBackdrop")
@@ -1803,6 +1804,7 @@
         e.preventDefault();
         Focus.UI.state.calDay = day.dataset.day;
         Focus.UI.renderCalendar();
+        if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel();
       }
     });
     // day jump -> that day selected in the Calendar month view, with its day
@@ -1814,6 +1816,7 @@
       Focus.UI.state.calDay = iso;
       if (App.currentView === "calendar") renderCurrent();
       else showView("calendar");
+      requestAnimationFrame(() => { if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel(); });
     }
     // My Workouts exercise search: filter the list without rebuilding the
     // toolbar, so the caret never jumps while typing.

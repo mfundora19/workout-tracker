@@ -1037,6 +1037,18 @@
 
   /* ---------------- tab shell ---------------- */
 
+  /* Keep the active tab visible in the single-row phone tab strip. */
+  function revealToolsTab() {
+    const row = document.querySelector("#toolsBody .tools-tabs");
+    if (!row) return;
+    const active = row.querySelector(".chip.is-active");
+    if (!active || row.scrollWidth <= row.clientWidth + 1) return;
+    const ar = active.getBoundingClientRect();
+    const rr = row.getBoundingClientRect();
+    const target = row.scrollLeft + (ar.left - rr.left) - (row.clientWidth - ar.width) / 2;
+    row.scrollLeft = Math.max(0, Math.min(row.scrollWidth - row.clientWidth, target));
+  }
+
   function renderTools() {
     stashTools();
     // External sources changed (Settings edit, new records) -> the drafts
@@ -1056,6 +1068,7 @@
       <section id="toolsPanel-bmi" role="tabpanel" aria-labelledby="toolsTab-bmi" ${tab === "bmi" ? "" : "hidden"}>${bmiPanelHTML()}</section>
       <section id="toolsPanel-tdee" role="tabpanel" aria-labelledby="toolsTab-tdee" ${tab === "tdee" ? "" : "hidden"}>${tdeePanelHTML()}</section>
       <section id="toolsPanel-conv" role="tabpanel" aria-labelledby="toolsTab-conv" ${tab === "conv" ? "" : "hidden"}>${convPanelHTML()}</section>`;
+    revealToolsTab();
     document.querySelectorAll("[data-tools-tab]").forEach((b) => {
       b.addEventListener("click", () => {
         stashTools();
@@ -1068,6 +1081,7 @@
         TOOLS_TABS.forEach(([id]) => {
           document.getElementById("toolsPanel-" + id).hidden = id !== state.toolsTab;
         });
+        revealToolsTab();
       });
     });
     // Arrow keys move between tabs like a native tablist.

@@ -131,7 +131,8 @@
      their longest option instead of resizing with the current label. */
   function fitTriggerMinWidth(native, trigger, beforeRect) {
     if (!native.isConnected || !trigger.isConnected || !beforeRect || !beforeRect.width) return;
-    const parent = native.parentElement;
+    let parent = native.parentElement;
+    while (parent && getComputedStyle(parent).display === "contents") parent = parent.parentElement;
     if (!parent) return;
     const pcs = getComputedStyle(parent);
     const pInner = parent.clientWidth - parseFloat(pcs.paddingLeft || 0) - parseFloat(pcs.paddingRight || 0);

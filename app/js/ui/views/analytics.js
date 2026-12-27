@@ -54,18 +54,19 @@
     const cmp = hasCmp ? St().compareYears(all, a, b, restSetNow) : null;
 
     document.getElementById("analyticsCompare").innerHTML = hasCmp ? `
-      <span class="lbl">${esc(tr("views1.analytics.compare"))}</span>
-      <select class="select" id="anaA" aria-label="${esc(tr("views1.analytics.yearA"))}">
-        ${cmpYears.map((y) => `<option value="${y}" ${y === a ? "selected" : ""}>${y}</option>`).join("")}
-      </select>
-      <span style="color:var(--text-faint)">${esc(tr("views1.analytics.vs"))}</span>
-      <select class="select" id="anaB" aria-label="${esc(tr("views1.analytics.yearB"))}">
-        ${cmpYears.map((y) => `<option value="${y}" ${y === b ? "selected" : ""}>${y}</option>`).join("")}
-      </select>
-      <span style="color:var(--text-dim);font-size:13px">
-        ${a}: <strong>${St().fmtNum(cmp.totals.workouts.a)}</strong> ${esc(tr("views1.analytics.workoutsWord"))} · <strong>${St().fmtNum(cmp.totals.calories.a)}</strong> kcal
-        &nbsp;·&nbsp; ${b}: <strong>${St().fmtNum(cmp.totals.workouts.b)}</strong> ${esc(tr("views1.analytics.workoutsWord"))} · <strong>${St().fmtNum(cmp.totals.calories.b)}</strong> kcal
-      </span>` : "";
+      <div class="ana-cmp-controls">
+        <span class="lbl">${esc(tr("views1.analytics.compare"))}</span>
+        <div class="ana-cmp-pair">
+          <select class="select" id="anaA" aria-label="${esc(tr("views1.analytics.yearA"))}">
+            ${cmpYears.map((y) => `<option value="${y}" ${y === a ? "selected" : ""}>${y}</option>`).join("")}
+          </select>
+          <span class="ana-cmp-vs">${esc(tr("views1.analytics.vs"))}</span>
+          <select class="select" id="anaB" aria-label="${esc(tr("views1.analytics.yearB"))}">
+            ${cmpYears.map((y) => `<option value="${y}" ${y === b ? "selected" : ""}>${y}</option>`).join("")}
+          </select>
+        </div>
+      </div>
+      <span class="ana-cmp-sum"><span class="ana-cmp-year">${a}: <strong>${St().fmtNum(cmp.totals.workouts.a)}</strong> ${esc(tr("views1.analytics.workoutsWord"))} · <strong>${St().fmtNum(cmp.totals.calories.a)}</strong> kcal</span> <span class="ana-cmp-sep">&nbsp;·&nbsp;</span> <span class="ana-cmp-year">${b}: <strong>${St().fmtNum(cmp.totals.workouts.b)}</strong> ${esc(tr("views1.analytics.workoutsWord"))} · <strong>${St().fmtNum(cmp.totals.calories.b)}</strong> kcal</span></span>` : "";
 
     const wrap = document.getElementById("analyticsCharts");
     // Year-over-year comparison: A keeps the Workouts metric color, B stays
