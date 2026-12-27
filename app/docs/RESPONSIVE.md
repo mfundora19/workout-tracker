@@ -118,6 +118,13 @@ breakpoints. Map them to the approved breakpoints above as each view is
 migrated (480 px coincides with the approved `sm` breakpoint); do not add new
 one-off widths.
 
+The approved breakpoints are mobile-first `min-width` rules. Legacy
+`max-width` rules at the 480 and 1200 boundaries also apply at the boundary
+value itself: the legacy 480 rule also applies at exactly 480 px, and the
+legacy 1200 rules also apply at exactly 1200 px. Each legacy rule is converted
+to its `min-width` equivalent only in the stage that owns that view, and the
+boundary value is verified.
+
 ### 3.4 Shared components
 
 - **Touch and forms:** ≥44×44 px hit areas on coarse pointers and phones;
@@ -227,6 +234,12 @@ Testing rules:
 - New responsive checks should cover: no unintended horizontal page overflow,
   touch target size, dialog/menu containment, chart readability and tooltips,
   Spanish labels at 320 px, theme contrast and the tour at phone widths.
+- Pull-request builds are available on Cloudflare previews for the permanent
+  branches (`main` is production; `develop`, `feature` and `fix` are
+  previews). Use the deployment-specific preview URL for the exact PR commit,
+  not the moving branch URL, and use synthetic data only: preview URLs are
+  public. Record the app version and Service Worker cache version served by
+  the preview. See `app/docs/GIT-WORKFLOW.md` §12.
 - Record the exact commit, date, commands and results in the phase report.
 
 ## 9. Browser support policy
@@ -258,7 +271,9 @@ promotion, and state any remaining gaps honestly in release notes.
 - Update this document when a responsive decision changes or a phase changes
   the layout.
 - Work stays on the permanent working branches and enters `develop` through a
-  pull request, following `app/docs/GIT-WORKFLOW.md`. Never commit private
+  pull request, following `app/docs/GIT-WORKFLOW.md`. Merge commits only;
+  squash and rebase merges are never used (GitHub enforcement is pending the
+  owner action described in `GIT-WORKFLOW.md` §10). Never commit private
   audit reports, private screenshots or personal data to this repository.
 
 ## 11. Related documents
