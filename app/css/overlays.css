@@ -72,7 +72,13 @@
 .backup-banner-close:hover { background: var(--surface-3); color: var(--text); }
 @media (max-width: 720px) {
   .backup-banner { flex-wrap: wrap; row-gap: 10px; }
-  .backup-banner-actions { width: 100%; justify-content: flex-end; }
+  .backup-banner-actions { width: 100%; min-width: 0; justify-content: flex-end; }
+}
+/* Narrow phones: the three labels cannot share one row, so wrap the action
+   group inside the banner instead of overflowing to the left. 390px+ keeps
+   its existing single-row layout. */
+@media (max-width: 389px) {
+  .backup-banner-actions { flex-wrap: wrap; }
 }
 .setting-row.is-disabled { opacity: .55; }
 
