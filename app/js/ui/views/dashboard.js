@@ -654,14 +654,15 @@
    */
   function periodMetrics(s, opts) {
     const o = opts || {};
+    const activeDays = s.activeDays != null ? s.activeDays : s.days;
     return {
       workouts: s.workouts,
       days: s.days,
-      activeDays: s.activeDays != null ? s.activeDays : s.days,
+      activeDays,
       calories: s.calories,
       duration: s.duration,
-      avgCal: s.days ? s.calories / s.days : null,
-      avgDur: s.days ? s.duration / s.days : null,
+      avgCal: activeDays ? s.calories / activeDays : null,
+      avgDur: activeDays ? s.duration / activeDays : null,
       calPerDay: o.daysInPeriod ? s.calories / o.daysInPeriod : null,
       curStreak: o.currentStreak != null ? o.currentStreak : null,
       bestDay: o.bestDay != null ? o.bestDay : null,

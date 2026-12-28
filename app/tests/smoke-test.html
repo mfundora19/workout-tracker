@@ -65,7 +65,7 @@
 <script src="../js/ui/shared/components.js?v=4"></script>
 <script src="../js/ui/shared/dialogs.js?v=3"></script>
 <script src="../js/ui/shared/forms.js?v=11"></script>
-<script src="../js/ui/views/dashboard.js?v=19"></script>
+<script src="../js/ui/views/dashboard.js?v=22"></script>
 <script src="../js/ui/views/calendar.js?v=22"></script>
 <script src="../js/ui/views/tools.js?v=8"></script>
   <script src="../js/ui/views/settings.js?v=13"></script>
@@ -4669,6 +4669,57 @@ async function initStore() {
     Focus.Store.rests.splice(0, Focus.Store.rests.length, ...dashRestsBefore);
     Focus.UI.renderDashboard();
     ok("dashboard rest-day test cleanup restores rests", Focus.Store.rests.length === dashRestsBefore.length && !Focus.Store.restDateSet().has("2026-08-12"));
+
+    // --- dashboard active-day averages divide by active days incl. Rest Days (#65) ---
+    {
+      const wSave = Focus.Store.workouts.slice();
+      const rSave = Focus.Store.rests.slice();
+      const langSave = Focus.I18n.getLanguage();
+      const avgTile = (card, label) => {
+        const t = [...card.querySelectorAll(".stat-mini")].find((x) => x.querySelector(".l").textContent === label);
+        return t ? t.querySelector(".v").childNodes[0].textContent.replace(/\s+/g, " ").trim() : "";
+      };
+      Focus.Store.workouts.splice(0, Focus.Store.workouts.length, { id: "avg65-w", date: "2026-08-12", type: "Other", duration: 60, calories: 400, notes: "" });
+      Focus.Store.rests.splice(0, Focus.Store.rests.length, { date: "2026-08-11", notes: "" });
+      Focus.UI.renderDashboard();
+      let avgCards = document.querySelectorAll(".period-card");
+      ok("active-day averages divide by active days incl. Rest Days in This week (#65)",
+        /^2\s*active days/.test(avgCards[0].querySelector(".period-value").textContent.replace(/\s+/g, " ").trim()) &&
+        avgTile(avgCards[0], "Avg kcal / active day") === "200" && avgTile(avgCards[0], "Avg time / active day") === "30 min",
+        [avgCards[0].querySelector(".period-value").textContent, avgTile(avgCards[0], "Avg kcal / active day"), avgTile(avgCards[0], "Avg time / active day")].join(" | "));
+      ok("active-day averages divide by active days incl. Rest Days in This month (#65)",
+        /^2\s*active days/.test(avgCards[1].querySelector(".period-value").textContent.replace(/\s+/g, " ").trim()) &&
+        avgTile(avgCards[1], "Avg kcal / active day") === "200" && avgTile(avgCards[1], "Avg time / active day") === "30 min",
+        [avgCards[1].querySelector(".period-value").textContent, avgTile(avgCards[1], "Avg kcal / active day"), avgTile(avgCards[1], "Avg time / active day")].join(" | "));
+      Focus.Store.rests.splice(0, Focus.Store.rests.length);
+      Focus.UI.renderDashboard();
+      avgCards = document.querySelectorAll(".period-card");
+      ok("workout-only periods keep their active-day averages (#65)",
+        avgTile(avgCards[0], "Avg kcal / active day") === "400" && avgTile(avgCards[0], "Avg time / active day") === "1h" &&
+        avgTile(avgCards[1], "Avg kcal / active day") === "400" && avgTile(avgCards[1], "Avg time / active day") === "1h",
+        [avgTile(avgCards[0], "Avg kcal / active day"), avgTile(avgCards[0], "Avg time / active day")].join(" | "));
+      Focus.Store.workouts.splice(0, Focus.Store.workouts.length);
+      Focus.UI.renderDashboard();
+      avgCards = document.querySelectorAll(".period-card");
+      const emptyAvgTxt = avgCards[0].textContent + avgCards[1].textContent;
+      ok("zero active days show em dashes, never NaN or Infinity (#65)",
+        avgTile(avgCards[0], "Avg kcal / active day") === "—" && avgTile(avgCards[0], "Avg time / active day") === "—" &&
+        avgTile(avgCards[1], "Avg kcal / active day") === "—" && avgTile(avgCards[1], "Avg time / active day") === "—" &&
+        !/NaN|Infinity/.test(emptyAvgTxt), avgTile(avgCards[1], "Avg kcal / active day"));
+      Focus.Store.workouts.splice(0, Focus.Store.workouts.length, { id: "avg65-w", date: "2026-08-12", type: "Other", duration: 60, calories: 400, notes: "" });
+      Focus.Store.rests.splice(0, Focus.Store.rests.length, { date: "2026-08-11", notes: "" });
+      Focus.I18n.init("es");
+      Focus.UI.renderDashboard();
+      avgCards = document.querySelectorAll(".period-card");
+      ok("Spanish period cards show the corrected active-day averages (#65)",
+        avgTile(avgCards[0], "Promedio de kcal / día activo") === "200" && avgTile(avgCards[0], "Tiempo medio / día activo") === "30 min" &&
+        avgTile(avgCards[1], "Promedio de kcal / día activo") === "200" && avgTile(avgCards[1], "Tiempo medio / día activo") === "30 min",
+        [avgTile(avgCards[0], "Promedio de kcal / día activo"), avgTile(avgCards[1], "Tiempo medio / día activo")].join(" | "));
+      Focus.I18n.init(langSave);
+      Focus.Store.workouts.splice(0, Focus.Store.workouts.length, ...wSave);
+      Focus.Store.rests.splice(0, Focus.Store.rests.length, ...rSave);
+      Focus.UI.renderDashboard();
+    }
 
     // --- editing a workout date honors dependent rests ---
     Focus.Store.settings.recovery.activationDate = "2026-08-07";
