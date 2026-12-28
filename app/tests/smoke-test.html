@@ -3076,6 +3076,32 @@ async function initStore() {
     const wkTiles = [...periodCards[0].querySelectorAll(".stat-mini")].map((t) => ({ l: t.querySelector(".l").textContent, v: t.querySelector(".v") }));
     const wkStreakTile = wkTiles.find((t) => t.l === "Week streak");
     ok("week card shows the streak of the week (no pill)", !!wkStreakTile && !wkTiles.some((t) => t.l === "Time / day" || t.l === "Current streak") && /^\d+ days/.test(wkStreakTile.v.textContent.trim()) && !wkStreakTile.v.querySelector(".delta"), wkTiles.map((t) => t.l).join(" | "));
+    // Phone 2-column grid with 9 tiles: the odd last tile (Best streak) centers
+    // on its own row; the 3-column layout keeps the normal last cell.
+    const mkPeriodProbe = (w) => {
+      const p = document.createElement("div");
+      p.className = "card period-card";
+      p.style.cssText = "position:absolute;left:-9999px;top:0;width:" + w + "px";
+      p.innerHTML = '<div class="stat-mini-grid">' + Array.from({ length: 9 }, () => '<div class="stat-mini"><div class="l">Tile</div><div class="v">1</div></div>').join("") + '</div>';
+      document.body.appendChild(p);
+      return p;
+    };
+    const narrowProbe = mkPeriodProbe(340);
+    const narrowGrid = narrowProbe.querySelector(".stat-mini-grid");
+    const narrowLast = narrowProbe.querySelector(".stat-mini:last-child");
+    const ngR = narrowGrid.getBoundingClientRect();
+    const nlR = narrowLast.getBoundingClientRect();
+    const narrowCss = getComputedStyle(narrowLast);
+    ok("phone period grid centers the odd last tile (Best streak) in its row",
+      narrowCss.gridColumnStart === "1" && narrowCss.gridColumnEnd === "-1" && narrowCss.justifySelf === "center" &&
+      Math.abs(nlR.width - (ngR.width - 8) / 2) <= 1.5 && Math.abs((nlR.left + nlR.width / 2) - (ngR.left + ngR.width / 2)) <= 1.5,
+      "col=" + narrowCss.gridColumnStart + "/" + narrowCss.gridColumnEnd + " justify=" + narrowCss.justifySelf + " w=" + nlR.width.toFixed(1) + " grid=" + ngR.width.toFixed(1) + " cx=" + ((nlR.left + nlR.width / 2) - (ngR.left + ngR.width / 2)).toFixed(2));
+    const wideProbe = mkPeriodProbe(600);
+    const wideLast = wideProbe.querySelector(".stat-mini:last-child");
+    const wideCss = getComputedStyle(wideLast);
+    ok("3-column period grid leaves the last tile in its normal cell", wideCss.gridColumnStart === "auto" && wideCss.justifySelf !== "center", "col=" + wideCss.gridColumnStart + " justify=" + wideCss.justifySelf);
+    narrowProbe.remove();
+    wideProbe.remove();
     Focus.UI.renderData();
     const dataYour = document.querySelector("#dataBody .data-card");
     ok("Data Your Data separates workout and resting days", !!dataYour && dataYour.textContent.includes("Workout days") && dataYour.textContent.includes("Resting days") && !dataYour.textContent.includes("Workouts"));
