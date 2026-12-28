@@ -22,7 +22,7 @@
 "use strict";
 
 const CACHE_PREFIX = "focus-app-";
-const CACHE_VERSION = "v74";
+const CACHE_VERSION = "v75";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 // Application shell precache list — keep in sync with index.html and lazy
@@ -83,8 +83,8 @@ const PRECACHE = [
   "./app/js/i18n/es/shell.js?v=9",
   "./app/js/i18n/en/profiles.js?v=6",
   "./app/js/i18n/es/profiles.js?v=6",
-  "./app/js/i18n/en/views1.js?v=7",
-  "./app/js/i18n/es/views1.js?v=7",
+  "./app/js/i18n/en/views1.js?v=8",
+  "./app/js/i18n/es/views1.js?v=8",
   "./app/js/i18n/en/views2.js?v=9",
   "./app/js/i18n/es/views2.js?v=9",
   "./app/js/i18n/en/myworkouts.js?v=4",
@@ -118,7 +118,7 @@ const PRECACHE = [
   "./app/js/ui/shared/components.js?v=6",
   "./app/js/ui/shared/dialogs.js?v=3",
   "./app/js/ui/shared/forms.js?v=12",
-  "./app/js/ui/views/dashboard.js?v=22",
+  "./app/js/ui/views/dashboard.js?v=23",
   "./app/js/ui/views/calendar.js?v=24",
   "./app/js/ui/views/tools.js?v=9",
   "./app/js/ui/views/settings.js?v=14",

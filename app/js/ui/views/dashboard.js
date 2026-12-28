@@ -302,8 +302,16 @@
     // "This week" is scoped to the selected year, matching "This month".
     const yearWk = all.filter((w) => St().yearOf(w.date) === year);
     const yearRests = new Set(Array.from(restSetNow).filter((d) => St().yearOf(d) === year));
-    const wk = St().weeklyStats(yearWk, today, weekStartsOn, yearRests);
+    // Historical/future years map today's month/day into the selected year so
+    // the week window and the month/year totals all stay in that year.
+    const isCurrentYear = Number(year) === St().yearOf(today);
+    const todayMonth = St().monthOf(today);
+    const mappedToday = isCurrentYear ? today : St().isoDate(year, todayMonth, Math.min(St().dayOf(today), St().daysInMonth(year, todayMonth)));
+    const wk = St().weeklyStats(yearWk, mappedToday, weekStartsOn, yearRests);
     const weekEndLabel = (I() && I().weekdayLong) ? I().weekdayLong(weekStartsOn === "sunday" ? 6 : 0) : (weekStartsOn === "sunday" ? "Saturday" : "Sunday");
+    const weekSubText = isCurrentYear
+      ? tr("views1.dashboard.period.weekSub", { start: St().shortDate(wk.start), end: St().shortDate(wk.end), day: weekEndLabel })
+      : tr("views1.dashboard.period.weekSubYear", { range: formatWeekRange(wk.start, wk.end), day: weekEndLabel });
     // Longest run of consecutive active days (workout or logged rest) inside each week window.
     const yearActivity = St().activityDaySet(yearWk, yearRests);
     const wkStreak = (start, end) => St().longestStreakInSet(new Set(Array.from(yearActivity).filter((d) => d >= start && d <= end)));
@@ -337,7 +345,7 @@
     parts.push(`<div class="dash-compare">
       ${periodCard({
         title: tr("views1.dashboard.thisWeek"),
-        sub: tr("views1.dashboard.period.weekSub", { start: St().shortDate(wk.start), end: St().shortDate(wk.end), day: weekEndLabel }),
+        sub: weekSubText,
         value: wk.cur.activeDays,
         pct: St().pctVsPrev(wk.cur.activeDays, wk.prev.activeDays),
         vs: tr("views1.dashboard.vs.lastWeek"),
@@ -619,6 +627,7 @@
     const tip = prevDays
       ? { label: tr("views1.dashboard.last." + period), value: activeDaysPhrase(prevDays) }
       : null;
+    const hasAnyActive = Number(value) > 0 || Number(prevDays) > 0;
     return `
       <div class="card period-card">
         <div class="card-title">
@@ -628,7 +637,7 @@
         <div class="period-body">
           <div class="period-hero">
             <div class="period-value">${St().fmtNum(value)}<span>${esc(tr("views1.activeDaysWord", { count: Number(value) }))}</span></div>
-            ${pctPill(pct, vs, tip)}
+            ${hasAnyActive ? pctPill(pct, vs, tip) : ""}
           </div>
           <div class="stat-mini-grid">
             ${metricTile(tr("views1.dashboard.missedDaysStreak"), missedStreak != null ? missedStreak : cur.missedStreak, null, (v) => daysText(v), period, "", { emptyWhenZero: false, tip: tr("views1.dashboard.missedDaysStreakTip") })}

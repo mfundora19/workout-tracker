@@ -19,8 +19,8 @@
   <script src="../js/i18n/es/shell.js?v=8"></script>
   <script src="../js/i18n/en/profiles.js?v=6"></script>
   <script src="../js/i18n/es/profiles.js?v=6"></script>
-<script src="../js/i18n/en/views1.js?v=7"></script>
-<script src="../js/i18n/es/views1.js?v=7"></script>
+<script src="../js/i18n/en/views1.js?v=8"></script>
+<script src="../js/i18n/es/views1.js?v=8"></script>
     <script src="../js/i18n/en/views2.js?v=9"></script>
 <script src="../js/i18n/es/views2.js?v=9"></script>
   <script src="../js/i18n/en/myworkouts.js?v=4"></script>
@@ -65,7 +65,7 @@
 <script src="../js/ui/shared/components.js?v=4"></script>
 <script src="../js/ui/shared/dialogs.js?v=3"></script>
 <script src="../js/ui/shared/forms.js?v=11"></script>
-<script src="../js/ui/views/dashboard.js?v=22"></script>
+<script src="../js/ui/views/dashboard.js?v=23"></script>
 <script src="../js/ui/views/calendar.js?v=22"></script>
 <script src="../js/ui/views/tools.js?v=8"></script>
   <script src="../js/ui/views/settings.js?v=13"></script>
@@ -4716,6 +4716,103 @@ async function initStore() {
         avgTile(avgCards[1], "Promedio de kcal / día activo") === "200" && avgTile(avgCards[1], "Tiempo medio / día activo") === "30 min",
         [avgTile(avgCards[0], "Promedio de kcal / día activo"), avgTile(avgCards[1], "Tiempo medio / día activo")].join(" | "));
       Focus.I18n.init(langSave);
+      Focus.Store.workouts.splice(0, Focus.Store.workouts.length, ...wSave);
+      Focus.Store.rests.splice(0, Focus.Store.rests.length, ...rSave);
+      Focus.UI.renderDashboard();
+    }
+
+    // --- dashboard This week follows the selected year (#70) ---
+    {
+      const wSave = Focus.Store.workouts.slice();
+      const rSave = Focus.Store.rests.slice();
+      const langSave = Focus.I18n.getLanguage();
+      const appSave = Focus.App;
+      const weekSave = Focus.Store.settings.weekStartsOn;
+      const todaySave = S.todayISO;
+      const setYear = (y) => { Focus.App = Object.assign({}, appSave, { year: () => y }); };
+      const weekCard = () => document.querySelectorAll(".period-card")[0];
+      const tile = (card, label) => {
+        const t = [...card.querySelectorAll(".stat-mini")].find((x) => x.querySelector(".l").textContent === label);
+        return t ? t.querySelector(".v").childNodes[0].textContent.replace(/\s+/g, " ").trim() : "";
+      };
+      Focus.Store.workouts.splice(0, Focus.Store.workouts.length,
+        { id: "y70-w1", date: "2025-08-10", type: "Other", duration: 60, calories: 400 },
+        { id: "y70-w2", date: "2025-08-12", type: "Other", duration: 60, calories: 400 },
+        { id: "y70-w3", date: "2026-08-12", type: "Other", duration: 30, calories: 200 });
+      Focus.Store.rests.splice(0, Focus.Store.rests.length, { date: "2025-08-13", notes: "" });
+      Focus.Store.settings.weekStartsOn = "monday";
+      setYear(2025);
+      Focus.UI.renderDashboard();
+      let wc = weekCard();
+      ok("historical year This week maps today into the selected year and shows its own data (#70)",
+        wc.querySelector(".sub").textContent === "Aug 11–17, 2025 · ends Sunday" &&
+        /^2\s*active days/.test(wc.querySelector(".period-value").textContent.replace(/\s+/g, " ").trim()) &&
+        tile(wc, "Avg kcal / active day") === "200" && tile(wc, "Avg time / active day") === "30 min" &&
+        tile(wc, "Calories") === "400" && !wc.textContent.includes("NaN") && !wc.textContent.includes("undefined"),
+        [wc.querySelector(".sub").textContent, wc.querySelector(".period-value").textContent, tile(wc, "Calories"), tile(wc, "Avg kcal / active day")].join(" | ").replace(/\s+/g, " "));
+      Focus.Store.settings.weekStartsOn = "sunday";
+      Focus.UI.renderDashboard();
+      wc = weekCard();
+      ok("selected-year week respects Sunday week-start and its boundary (#70)",
+        wc.querySelector(".sub").textContent === "Aug 10–16, 2025 · ends Saturday" &&
+        /^3\s*active days/.test(wc.querySelector(".period-value").textContent.replace(/\s+/g, " ").trim()) &&
+        tile(wc, "Calories") === "800" && tile(wc, "Avg time / active day") === "40 min",
+        [wc.querySelector(".sub").textContent, wc.querySelector(".period-value").textContent, tile(wc, "Calories"), tile(wc, "Avg time / active day")].join(" | ").replace(/\s+/g, " "));
+      Focus.Store.settings.weekStartsOn = "monday";
+      S.todayISO = () => "2026-12-28";
+      Focus.Store.workouts.splice(0, Focus.Store.workouts.length,
+        { id: "y70-dec1", date: "2025-12-22", type: "Other", duration: 60, calories: 400 },
+        { id: "y70-dec2", date: "2025-12-23", type: "Other", duration: 60, calories: 400 },
+        { id: "y70-cur", date: "2026-12-28", type: "Other", duration: 45, calories: 300 });
+      Focus.Store.rests.splice(0, Focus.Store.rests.length, { date: "2025-12-24", notes: "" });
+      setYear(2025);
+      Focus.UI.renderDashboard();
+      wc = weekCard();
+      ok("december historical-year week is explicitly 2025 (no current-year Dec 28 window) (#70)",
+        wc.querySelector(".sub").textContent === "Dec 22–28, 2025 · ends Sunday" &&
+        /^3\s*active days/.test(wc.querySelector(".period-value").textContent.replace(/\s+/g, " ").trim()) &&
+        tile(wc, "Calories") === "800" && tile(wc, "Calories") !== "—" &&
+        document.querySelectorAll(".period-card")[1].querySelector(".sub").textContent === "December 2025",
+        [wc.querySelector(".sub").textContent, wc.querySelector(".period-value").textContent, tile(wc, "Calories")].join(" | ").replace(/\s+/g, " "));
+      setYear(2026);
+      Focus.UI.renderDashboard();
+      wc = weekCard();
+      ok("switching back to the current year restores the current-week window and values (#70)",
+        wc.querySelector(".sub").textContent === "Dec 28 – Jan 3 · ends Sunday" &&
+        /^1\s*active day/.test(wc.querySelector(".period-value").textContent.replace(/\s+/g, " ").trim()) &&
+        tile(wc, "Calories") === "300" && tile(wc, "Avg kcal / active day") === "300" && tile(wc, "Avg time / active day") === "45 min" &&
+        !/NaN|undefined/.test(wc.textContent + document.querySelectorAll(".period-card")[1].textContent),
+        [wc.querySelector(".sub").textContent, wc.querySelector(".period-value").textContent, tile(wc, "Calories")].join(" | ").replace(/\s+/g, " "));
+      setYear(2024);
+      Focus.UI.renderDashboard();
+      wc = weekCard();
+      ok("empty historical year shows its own week range and an empty state (#70)",
+        wc.querySelector(".sub").textContent === "Dec 23–29, 2024 · ends Sunday" &&
+        /^0\s*active days/.test(wc.querySelector(".period-value").textContent.replace(/\s+/g, " ").trim()) &&
+        tile(wc, "Avg kcal / active day") === "—" && !wc.querySelector(".period-hero .delta") &&
+        !/NaN|undefined/.test(wc.textContent),
+        wc.querySelector(".sub").textContent + " | " + wc.textContent.replace(/\s+/g, " ").slice(0, 120));
+      setYear(2027);
+      Focus.UI.renderDashboard();
+      wc = weekCard();
+      ok("future year with no data maps the week into that year coherently (#70)",
+        wc.querySelector(".sub").textContent === "Dec 27 – Jan 2, 2028 · ends Sunday" &&
+        /^0\s*active days/.test(wc.querySelector(".period-value").textContent.replace(/\s+/g, " ").trim()) &&
+        !/NaN|undefined/.test(wc.textContent + document.querySelectorAll(".period-card")[1].textContent),
+        wc.querySelector(".sub").textContent + " | " + wc.querySelector(".period-value").textContent);
+      Focus.I18n.init("es");
+      setYear(2025);
+      Focus.UI.renderDashboard();
+      wc = weekCard();
+      ok("Spanish historical-year This week names 2025 explicitly (#70)",
+        wc.querySelector(".sub").textContent === "22–28 de diciembre de 2025 · termina el Domingo" &&
+        /^3\s*días activos/.test(wc.querySelector(".period-value").textContent.replace(/\s+/g, " ").trim()) &&
+        tile(wc, "Calorías") === "800" && !wc.textContent.includes("NaN"),
+        [wc.querySelector(".sub").textContent, wc.querySelector(".period-value").textContent, tile(wc, "Calorías")].join(" | "));
+      S.todayISO = todaySave;
+      Focus.I18n.init(langSave);
+      Focus.App = appSave;
+      Focus.Store.settings.weekStartsOn = weekSave;
       Focus.Store.workouts.splice(0, Focus.Store.workouts.length, ...wSave);
       Focus.Store.rests.splice(0, Focus.Store.rests.length, ...rSave);
       Focus.UI.renderDashboard();
