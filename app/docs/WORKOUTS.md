@@ -124,6 +124,11 @@ Configure goals in **Settings → Goals**; leave a field empty to skip it.
   Arm, Thigh**, plus **custom measurements** and custom units. **Neck** lives
   in **Settings → Profile** and still works as a fallback for older Neck
   records.
+- Measurement values accept up to **3 whole digits and 2 decimals** for built-in
+  types (for example `123.45`, never `1234`) and up to **4 whole digits and 2
+  decimals** for custom measurements (for example `1234.56`, never `12345`).
+  Custom measurements also offer a **custom unit** option at the end of the
+  unit list.
 - **Body Progress** has one tab per measurement type in your data. For each
   type the app computes First, Latest, Change, % Change, Average, Lowest,
   Highest and a trend — only from records that actually exist, with no fake

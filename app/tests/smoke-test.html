@@ -4197,6 +4197,13 @@ async function initStore() {
     ok("Progress insights are compact cards with dropdown details", (() => { const cards = [...document.querySelectorAll("#progressStatsCard .ins-card")]; return cards.length >= 1 && cards.length <= 4 && cards.every((c) => c.querySelector("h3") && c.querySelector(".ins-main") && c.querySelector("details.ins-details > summary")); })(), (document.querySelector("#progressStatsCard .progress-insights") || { textContent: "missing" }).textContent.slice(0, 160));
     ok("Progress insight main highlights key values", !!document.querySelector("#progressStatsCard .ins-main b") && !!document.querySelector("#progressStatsCard .ins-main .ins-hl"));
     ok("Progress insight details group evidence rows", (() => { const d = document.querySelector("#progressStatsCard .ins-details"); return d && d.querySelector(".ins-group-h") && d.querySelector(".ins-row dt") && d.querySelector(".ins-row dd"); })());
+    ok("Progress analysis window shows the reading count once and in bold", (() => {
+      const row = [...document.querySelectorAll("#progressStatsCard .ins-row")].find((r) => /analysis window/i.test(r.querySelector("dt").textContent));
+      const dd = row && row.querySelector("dd");
+      const txt = dd ? dd.textContent.trim() : "";
+      const firstB = dd && dd.querySelector("b");
+      return !!dd && /^\d+ readings?/.test(txt) && !/^(\d+)\s+\1\b/.test(txt) && !!firstB && /^\d+$/.test(firstB.textContent);
+    })(), (() => { const row = [...document.querySelectorAll("#progressStatsCard .ins-row")].find((r) => /analysis window/i.test(r.querySelector("dt").textContent)); return row ? row.querySelector("dd").innerHTML : "missing"; })());
     ok("Progress outlook card shows a 3-month estimate", /in 3 months|around .* by/i.test(document.querySelector("#progressStatsCard .progress-insights").textContent));
     ok("Progress chart shows actual, trend and projection series", document.querySelectorAll("#progChart svg path.ln").length >= 3 && document.querySelector("#progChart svg path.ln-projection[stroke-dasharray='7 5']"));
     ok("Progress chart hierarchy: readings dominant, trend and projection faded", (() => { const paths = [...document.querySelectorAll("#progChart svg path.ln")]; const dots = document.querySelectorAll("#progChart svg circle.pt").length; const op = (p) => parseFloat(p.getAttribute("opacity") || "1"); const reading = paths[0], trend = paths.find((p) => !p.classList.contains("ln-projection") && p !== reading), proj = paths.find((p) => p.classList.contains("ln-projection")); return dots > 0 && op(reading) === 1 && trend && op(trend) < 1 && proj && op(proj) < op(trend); })(), "paths=" + document.querySelectorAll("#progChart svg path.ln").length);
@@ -5645,6 +5652,58 @@ async function initStore() {
       ok("workout bounds: duration 1-720 whole minutes, calories 0-10000 whole", !!overDur.error && !!overCal.error && !!decDur.error && !!okMax.data && okMax.data.duration === 720 && okMax.data.calories === 10000, JSON.stringify([overDur.error, overCal.error, decDur.error]));
       ok("measurement limits follow type and unit (weight, waist, height, custom fallback)", Focus.UI.measurementLimits("Weight", "kg").min === 30 && Focus.UI.measurementLimits("Weight", "kg").max === 300 && Focus.UI.measurementLimits("Weight", "lb").max === 660 && Focus.UI.measurementLimits("Waist", "cm").max === 250 && Focus.UI.measurementLimits("Height", "in").min === 39 && Focus.UI.measurementLimits("Custom Thing", "cm").max === 100000, "");
       ok("measurement range error rejects absurd values and accepts normal ones", !!Focus.UI.measurementRangeError("Weight", "301", "kg") && !!Focus.UI.measurementRangeError("Weight", "29", "kg") && !Focus.UI.measurementRangeError("Weight", "80", "kg") && !!Focus.UI.measurementRangeError("Waist", "251", "cm") && !Focus.UI.measurementRangeError("Waist", "85", "cm"), Focus.UI.measurementRangeError("Weight", "301", "kg"));
+    }
+
+    // --- Measurement digit limits and custom units ---
+    {
+      const stdDig = Focus.UI.measurementDigitLimits("Weight");
+      const cusDig = Focus.UI.measurementDigitLimits("My Custom");
+      ok("measurement digits: built-ins allow 3 whole digits and 2 decimals, custom 4 whole digits and 2 decimals",
+        stdDig.maxInt === 3 && stdDig.maxDec === 2 && cusDig.maxInt === 4 && cusDig.maxDec === 2, JSON.stringify({ stdDig, cusDig }));
+      ok("measurement digits: weight and waist accept 123.45 and reject 1234 or 3 decimals",
+        !Focus.UI.measurementRangeError("Weight", "123.45", "kg") && !Focus.UI.measurementRangeError("Waist", "123.45", "cm")
+        && !!Focus.UI.measurementRangeError("Weight", "1234", "kg") && !!Focus.UI.measurementRangeError("Waist", "1234", "cm")
+        && !!Focus.UI.measurementRangeError("Weight", "80.123", "kg") && !!Focus.UI.measurementRangeError("Waist", "80.123", "cm"),
+        JSON.stringify([Focus.UI.measurementRangeError("Weight", "1234", "kg"), Focus.UI.measurementRangeError("Weight", "80.123", "kg")]));
+      ok("measurement digits: custom accepts 1234.56 and rejects 12345 or 3 decimals",
+        !Focus.UI.measurementRangeError("My Custom", "1234.56", "boxes")
+        && !!Focus.UI.measurementRangeError("My Custom", "12345", "boxes")
+        && !!Focus.UI.measurementRangeError("My Custom", "1234.567", "boxes"),
+        JSON.stringify([Focus.UI.measurementRangeError("My Custom", "12345", "boxes"), Focus.UI.measurementRangeError("My Custom", "1234.567", "boxes")]));
+      const stdInp = document.createElement("input"); stdInp.type = "number"; stdInp.step = "any";
+      stdInp.dataset.maxInt = "3"; stdInp.dataset.maxDec = "2"; stdInp.value = "1234.567";
+      Focus.UI.sanitizeNumberInput(stdInp);
+      const cusInp = document.createElement("input"); cusInp.type = "number"; cusInp.step = "any";
+      cusInp.dataset.maxInt = "4"; cusInp.dataset.maxDec = "2"; cusInp.value = "12345.678";
+      Focus.UI.sanitizeNumberInput(cusInp);
+      ok("numeric guard: integer and decimal budgets are enforced separately", stdInp.value === "123.56" && cusInp.value === "1234.67", JSON.stringify([stdInp.value, cusInp.value]));
+
+      Focus.UI.openMeasurementForm({ date: "2026-08-11" });
+      const ct = document.getElementById("mfType");
+      const cu = document.getElementById("mfUnit");
+      ct.value = "Weight"; ct.dispatchEvent(new Event("change", { bubbles: true }));
+      const builtInHasCustomUnit = !!cu.querySelector('option[value="__custom_unit__"]');
+      ct.value = "__custom__"; ct.dispatchEvent(new Event("change", { bubbles: true }));
+      const unitVals = Array.from(cu.options).map((o) => o.value);
+      const customLast = unitVals[unitVals.length - 1] === "__custom_unit__" && unitVals.filter((v) => v === "__custom_unit__").length === 1;
+      ok("unit picker: built-in has no custom unit, custom adds custom unit at the end", !builtInHasCustomUnit && customLast, JSON.stringify({ builtInHasCustomUnit, customLast, last: unitVals[unitVals.length - 1] }));
+      document.getElementById("mfCustomType").value = "Neck wrap";
+      document.getElementById("mfValue").value = "1234.56";
+      cu.value = "__custom_unit__"; cu.dispatchEvent(new Event("change", { bubbles: true }));
+      const cui = document.getElementById("mfUnitCustom");
+      const customShown = !!cui && cui.style.display !== "none";
+      if (cui) cui.value = "boxes";
+      document.getElementById("measForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      const mbCustom = document.getElementById("modalBackdrop");
+      for (let i = 0; i < 50 && mbCustom && !mbCustom.hidden; i++) await new Promise((r) => setTimeout(r, 20));
+      const savedCustom = Focus.Store.measurements.find((m) => m.date === "2026-08-11" && m.type === "Neck wrap" && m.value === 1234.56 && m.unit === "boxes");
+      ok("custom measurement saves a typed custom unit", customShown && !!savedCustom, JSON.stringify({ customShown, saved: savedCustom && { type: savedCustom.type, value: savedCustom.value, unit: savedCustom.unit } }));
+      Focus.UI.openMeasurementForm({ id: "edit-probe", date: "2026-08-11", type: "Neck wrap", value: 1234.56, unit: "boxes", notes: "" });
+      const editUnit = document.getElementById("mfUnit");
+      const editUnitCustom = document.getElementById("mfUnitCustom");
+      ok("editing a custom measurement keeps its custom unit selected", !!editUnit && editUnit.value === "__custom_unit__" && !!editUnitCustom && editUnitCustom.value === "boxes" && editUnitCustom.style.display !== "none", JSON.stringify({ unit: editUnit && editUnit.value, custom: editUnitCustom && editUnitCustom.value }));
+      Focus.UI.closeModal();
+      if (savedCustom) await Focus.Store.deleteMeasurement(savedCustom.id);
     }
 
     // --- Stage 3 regression: S-004 custom-type emoji values stay data ---

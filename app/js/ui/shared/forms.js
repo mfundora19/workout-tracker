@@ -242,6 +242,7 @@
   /* ---------------- measurement form ---------------- */
 
   const UNITS = ["", "kg", "lb", "g", "cm", "in", "%", "mm", "m"];
+  const CUSTOM_UNIT = "__custom_unit__";
   const UNIT_DEFAULTS = { Weight: "kg", "Body Fat %": "%", Height: "cm", Waist: "cm", Neck: "cm", Chest: "cm", Hips: "cm", Arm: "cm", Thigh: "cm" };
 
   /** Sensible default unit for a measurement type ('' when unknown). Weight honours the user's preferred unit in Settings. */
@@ -264,6 +265,18 @@
     Thigh: { cm: [20, 150], in: [8, 60] }
   };
   const MEAS_FALLBACK_LIMIT = { min: 0.1, max: 100000 };
+  const MEAS_DIGITS = { builtin: { maxInt: 3, maxDec: 2 }, custom: { maxInt: 4, maxDec: 2 } };
+
+  /** Custom measurements are any type without a built-in range entry. */
+  function isCustomMeasurementType(type) {
+    const key = type == null ? "" : String(type);
+    return !Object.prototype.hasOwnProperty.call(MEAS_LIMITS, key);
+  }
+
+  /** Whole digits and decimals allowed for a measurement type. */
+  function measurementDigitLimits(type) {
+    return isCustomMeasurementType(type) ? MEAS_DIGITS.custom : MEAS_DIGITS.builtin;
+  }
 
   function measurementLimits(type, unit) {
     const entry = MEAS_LIMITS[type];
@@ -283,10 +296,21 @@
   function measurementRangeError(type, raw, unit) {
     const s = String(raw == null ? "" : raw).trim();
     if (s === "") return t("shell.forms.errorValuePositive");
+    const label = measLabel(type) || type || t("shell.forms.measurement");
+    const digits = measurementDigitLimits(type);
+    const m = /^(\d*)(?:\.(\d*))?$/.exec(s);
+    const intPart = m ? m[1] : "";
+    const decPart = m && m[2] != null ? m[2] : "";
+    const digitsOk = !!m && (intPart.length > 0 || decPart.length > 0) &&
+      intPart.length <= digits.maxInt && decPart.length <= digits.maxDec;
+    if (!digitsOk) {
+      return t("shell.forms.errorMeasurementDigits", {
+        type: label, maxInt: digits.maxInt, maxDec: digits.maxDec
+      });
+    }
     const lim = measurementLimits(type, unit);
     const v = Number(s);
     if (isFinite(v) && v >= lim.min && v <= lim.max) return "";
-    const label = measLabel(type) || type || t("shell.forms.measurement");
     return t("shell.forms.errorMeasurementRange", {
       type: label,
       min: fmtLimitNum(lim.min),
@@ -298,8 +322,11 @@
   function syncMeasurementLimit(input, type, unit) {
     if (!input) return;
     const lim = measurementLimits(type, unit);
+    const digits = measurementDigitLimits(type);
     input.min = String(lim.min);
     input.max = String(lim.max);
+    input.dataset.maxInt = String(digits.maxInt);
+    input.dataset.maxDec = String(digits.maxDec);
   }
 
   const MEAS_TYPE_OPTIONS = ["Weight", "Body Fat %", "Height", "Neck", "Waist", "Chest", "Hips", "Arm", "Thigh"];
@@ -308,8 +335,23 @@
     return Array.from(new Set([...MEAS_TYPE_OPTIONS, ...existingMeasTypes()])).filter((t) => t !== "Neck");
   }
 
-  function unitOptsHTML(selected) {
-    return UNITS.map((u) => `<option value="${esc(u)}" ${u === selected ? "selected" : ""}>${u === "" ? esc(t("shell.forms.none")) : esc(u)}</option>`).join("");
+  function unitOptsHTML(selected, allowCustom) {
+    const sel = selected == null ? "" : String(selected);
+    const customSelected = !!allowCustom && sel !== "" && !UNITS.includes(sel);
+    const base = UNITS.map((u) => `<option value="${esc(u)}" ${u === sel ? "selected" : ""}>${u === "" ? esc(t("shell.forms.none")) : esc(u)}</option>`).join("");
+    if (!allowCustom) return base;
+    const customOpt = `<option value="${CUSTOM_UNIT}" ${customSelected || sel === CUSTOM_UNIT ? "selected" : ""}>${esc(t("shell.forms.customUnitOption"))}</option>`;
+    return base + customOpt;
+  }
+
+  function customUnitInputHTML(id, value, show) {
+    return `<input class="input" id="${id}" type="text" maxlength="20" placeholder="${esc(t("shell.forms.customUnitPlaceholder"))}" aria-label="${esc(t("shell.forms.customUnit"))}" style="margin-top:8px;display:${show ? "" : "none"}" value="${esc(value || "")}">`;
+  }
+
+  function readMeasurementUnit(unitSelect, customInput) {
+    const raw = unitSelect ? String(unitSelect.value || "") : "";
+    if (raw !== CUSTOM_UNIT) return raw;
+    return customInput ? String(customInput.value || "").trim() : "";
   }
 
   function measurementFormHTML(values = {}) {
@@ -323,9 +365,13 @@
   function singleMeasurementFormHTML(values = {}) {
     const types = measurementTypes();
     const typeOpts = types.map((type) => `<option value="${esc(type)}" ${type === values.type ? "selected" : ""}>${esc(measLabel(type))}</option>`).join("");
-    const unitOpts = unitOptsHTML(values.unit || "");
-    const initialUnit = values.unit != null && values.unit !== "" ? values.unit : unitDefault(values.type || "Weight");
-    const initialLim = measurementLimits(values.type || "Weight", initialUnit);
+    const initialType = values.type || "Weight";
+    const initialUnit = values.unit != null && values.unit !== "" ? values.unit : unitDefault(initialType);
+    const hasCustomUnit = initialUnit !== "" && !UNITS.includes(initialUnit);
+    const allowCustomUnit = isCustomMeasurementType(initialType) || hasCustomUnit;
+    const unitOpts = unitOptsHTML(hasCustomUnit ? CUSTOM_UNIT : initialUnit, allowCustomUnit);
+    const initialLim = measurementLimits(initialType, initialUnit);
+    const initialDigits = measurementDigitLimits(initialType);
     return `
       <h2>${esc(t("shell.forms.editMeasurement"))}</h2>
       <p class="modal-sub">${esc(t("shell.forms.editMeasurementSub"))}</p>
@@ -344,11 +390,12 @@
           </div>
           <div class="field">
             <label for="mfValue">${esc(t("shell.forms.value"))}</label>
-            <input class="input" id="mfValue" name="value" type="number" step="any" min="${initialLim.min}" max="${initialLim.max}" required placeholder="${esc(t("shell.forms.valuePlaceholderGeneral"))}" value="${values.value ?? ""}">
+            <input class="input" id="mfValue" name="value" type="number" step="any" min="${initialLim.min}" max="${initialLim.max}" data-max-int="${initialDigits.maxInt}" data-max-dec="${initialDigits.maxDec}" required placeholder="${esc(t("shell.forms.valuePlaceholderGeneral"))}" value="${values.value ?? ""}">
           </div>
           <div class="field">
             <label for="mfUnit">${esc(t("shell.forms.unit"))}</label>
             <select class="select" id="mfUnit" name="unit">${unitOpts}</select>
+            ${customUnitInputHTML("mfUnitCustom", hasCustomUnit ? initialUnit : "", hasCustomUnit)}
           </div>
         </div>
         <div class="field">
@@ -370,12 +417,13 @@
     const typeOpts = types.map((type) => `<option value="${esc(type)}" ${type === "Weight" ? "selected" : ""}>${esc(measLabel(type))}</option>`).join("");
     const section = (type, id, placeholder, unit) => {
       const lim = measurementLimits(type, unit);
+      const digits = measurementDigitLimits(type);
       return `
       <div class="mtab" data-mpanel="${id}" role="tabpanel" ${id === "Weight" ? "" : "hidden"}>
         <div class="form-grid">
           <div class="field">
             <label for="mValue_${id}">${esc(measLabel(type))} *</label>
-            <input class="input" id="mValue_${id}" type="number" step="any" min="${lim.min}" max="${lim.max}" placeholder="${esc(placeholder)}">
+            <input class="input" id="mValue_${id}" type="number" step="any" min="${lim.min}" max="${lim.max}" data-max-int="${digits.maxInt}" data-max-dec="${digits.maxDec}" placeholder="${esc(placeholder)}">
           </div>
           <div class="field">
             <label for="mUnit_${id}">${esc(t("shell.forms.unit"))}</label>
@@ -389,6 +437,7 @@
       </div>`;
     };
     const otherLim = measurementLimits("Weight", unitDefault("Weight"));
+    const otherDigits = measurementDigitLimits("Weight");
     return `
       <h2>${esc(t("shell.forms.addMeasurements"))}</h2>
       <p class="modal-sub">${esc(t("shell.forms.addMeasurementsSub"))}</p>
@@ -415,11 +464,12 @@
             </div>
             <div class="field">
               <label for="mfValue">${esc(t("shell.forms.value"))}</label>
-              <input class="input" id="mfValue" type="number" step="any" min="${otherLim.min}" max="${otherLim.max}" placeholder="${esc(t("shell.forms.valuePlaceholderGeneral"))}">
+              <input class="input" id="mfValue" type="number" step="any" min="${otherLim.min}" max="${otherLim.max}" data-max-int="${otherDigits.maxInt}" data-max-dec="${otherDigits.maxDec}" placeholder="${esc(t("shell.forms.valuePlaceholderGeneral"))}">
             </div>
             <div class="field">
               <label for="mfUnit">${esc(t("shell.forms.unit"))}</label>
               <select class="select" id="mfUnit">${unitOptsHTML(unitDefault("Weight"))}</select>
+              ${customUnitInputHTML("mfUnitCustom", "", false)}
             </div>
             <div class="field">
               <label for="mfNotes">${esc(t("shell.forms.notes"))}</label>
@@ -447,8 +497,10 @@
         if (values.id) {
           const type = f.querySelector("#mfType").value === "__custom__" ? (f.querySelector("#mfCustomType").value || "").trim() : f.querySelector("#mfType").value;
           const rawVal = f.querySelector("#mfValue").value;
-          const unitVal = f.querySelector("#mfUnit").value;
           if (!type) { err.textContent = t("shell.forms.errorNameMeasurement"); err.hidden = false; return; }
+          const unitSel = f.querySelector("#mfUnit");
+          const unitVal = readMeasurementUnit(unitSel, f.querySelector("#mfUnitCustom"));
+          if (unitSel.value === CUSTOM_UNIT && !unitVal) { err.textContent = t("shell.forms.customUnitRequired"); err.hidden = false; return; }
           const rangeErr = measurementRangeError(type, rawVal, unitVal);
           if (rangeErr) { err.textContent = rangeErr; err.hidden = false; return; }
           const value = Number(rawVal);
@@ -478,7 +530,9 @@
         if (otherRaw !== "" && otherRaw != null) {
           const type = f.querySelector("#mfType").value === "__custom__" ? (f.querySelector("#mfCustomType").value || "").trim() : f.querySelector("#mfType").value;
           if (!type) { err.textContent = t("shell.forms.errorNameMeasurement"); err.hidden = false; return; }
-          const otherUnit = f.querySelector("#mfUnit").value;
+          const otherUnitSel = f.querySelector("#mfUnit");
+          const otherUnit = readMeasurementUnit(otherUnitSel, f.querySelector("#mfUnitCustom"));
+          if (otherUnitSel.value === CUSTOM_UNIT && !otherUnit) { err.textContent = t("shell.forms.customUnitRequired"); err.hidden = false; return; }
           const otherRangeErr = measurementRangeError(type, otherRaw, otherUnit);
           if (otherRangeErr) { err.textContent = otherRangeErr; err.hidden = false; return; }
           toAdd.push({ date, type, value: Number(otherRaw), unit: otherUnit, notes: f.querySelector("#mfNotes").value.trim() });
@@ -503,15 +557,29 @@
         const sel = m.querySelector("#mfType");
         const custom = m.querySelector("#mfCustomType");
         const unit = m.querySelector("#mfUnit");
+        const unitCustom = m.querySelector("#mfUnitCustom");
         const otherValue = m.querySelector("#mfValue");
         const currentOtherType = () => (sel && sel.value === "__custom__" ? (custom ? custom.value.trim() : "") : (sel ? sel.value : ""));
+        const syncUnitCustomVisibility = () => {
+          if (!unitCustom) return;
+          unitCustom.style.display = unit && unit.value === CUSTOM_UNIT ? "" : "none";
+        };
         if (sel) sel.addEventListener("change", () => {
           if (custom) custom.style.display = sel.value === "__custom__" ? "" : "none";
           if (sel.value === "__custom__" && custom) custom.focus();
-          if (unit) unit.value = unitDefault(sel.value);
-          syncMeasurementLimit(otherValue, currentOtherType(), unit ? unit.value : "");
+          const pickedType = sel.value === "__custom__" ? "" : sel.value;
+          if (unit) {
+            const nextUnit = unitDefault(pickedType);
+            unit.innerHTML = unitOptsHTML(nextUnit, isCustomMeasurementType(pickedType));
+            if (unitCustom) unitCustom.value = "";
+          }
+          syncUnitCustomVisibility();
+          syncMeasurementLimit(otherValue, currentOtherType(), unit ? readMeasurementUnit(unit, unitCustom) : "");
         });
-        if (unit) unit.addEventListener("change", () => syncMeasurementLimit(otherValue, currentOtherType(), unit.value));
+        if (unit) unit.addEventListener("change", () => {
+          syncUnitCustomVisibility();
+          syncMeasurementLimit(otherValue, currentOtherType(), readMeasurementUnit(unit, unitCustom));
+        });
         ["Weight", "Waist"].forEach((id) => {
           const inp = m.querySelector(`#mValue_${id}`);
           const uSel = m.querySelector(`#mUnit_${id}`);
@@ -615,7 +683,8 @@
     pickerTypes, typeSummaryHTML, typePickerHTML, typeBadgesHTML,
     openWorkoutForm, readWorkoutForm, openMeasurementForm,
     openRestForm, confirmWorkoutToRest,
-    unitDefault, measurementTypes, unitOptsHTML,
+    unitDefault, measurementTypes, unitOptsHTML, CUSTOM_UNIT,
+    isCustomMeasurementType, measurementDigitLimits, readMeasurementUnit,
     measurementLimits, measurementRangeError, syncMeasurementLimit
   });
 })(window.Focus);
