@@ -174,15 +174,14 @@
   .period-body { min-height: 0; gap: 10px; padding: 2px 0 4px; }
   .period-card .stat-mini-grid { gap: 8px; }
 }
-/* Phone 2-column grid with an odd number of tiles (9): center the last tile
-   (Best streak) on its own row instead of leaving it alone on the left. */
-@media (max-width: 767px) {
-  @container (max-width: 479px) {
-    .period-card .stat-mini-grid > .stat-mini:last-child:nth-child(odd) {
-      grid-column: 1 / -1;
-      justify-self: center;
-      width: calc(50% - 4px);
-    }
+/* 2-column grid with an odd number of tiles (9): center the last tile
+   (Best streak) on its own row instead of leaving it alone on the left.
+   The balanced 3-column layout (9 = 3 x 3) stays unchanged. */
+@container (max-width: 479px) {
+  .period-card .stat-mini-grid > .stat-mini:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - 4px);
   }
 }
 
