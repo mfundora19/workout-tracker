@@ -465,8 +465,11 @@
     const types = measurementTypes();
     const opts = types.map((t) => `<option value="${esc(t)}" ${t === selectedType ? "selected" : ""}>${esc(measLabel(t))}</option>`).join("");
     const id = "qm" + (index === 0 ? "" : index + 1);
-    const initUnit = unitDefault(selectedType);
-    const lim = Focus.UI.measurementLimits ? Focus.UI.measurementLimits(selectedType, initUnit) : { min: 0, max: 100000 };
+    const typeKey = selectedType === "__custom__" ? "" : selectedType;
+    const allowCustom = Focus.UI.isCustomMeasurementType ? Focus.UI.isCustomMeasurementType(typeKey) : false;
+    const initUnit = unitDefault(typeKey);
+    const lim = Focus.UI.measurementLimits ? Focus.UI.measurementLimits(typeKey, initUnit) : { min: 0, max: 100000 };
+    const digitLim = Focus.UI.measurementDigitLimits ? Focus.UI.measurementDigitLimits(typeKey) : { maxInt: 4, maxDec: 2 };
     return `<div class="qa-meas-row" data-qa-row="${index}">
       <div class="field">
         <label for="${id}Type">${esc(qaMeasRowLabel(index))}</label>
@@ -477,11 +480,12 @@
       </div>
       <div class="field">
         <label for="${id}Value">${esc(tr("views1.quick.value"))}</label>
-        <input class="input qm-value" id="${id}Value" type="number" step="any" min="${lim.min}" max="${lim.max}" placeholder="${esc(tr("views1.quick.valuePlaceholder"))}">
+        <input class="input qm-value" id="${id}Value" type="number" step="any" min="${lim.min}" max="${lim.max}" data-max-int="${digitLim.maxInt}" data-max-dec="${digitLim.maxDec}" placeholder="${esc(tr("views1.quick.valuePlaceholder"))}">
       </div>
       <div class="field">
         <label for="${id}Unit">${esc(tr("views1.quick.unit"))}</label>
-        <select class="select qm-unit" id="${id}Unit">${unitOptsHTML(unitDefault(selectedType))}</select>
+        <select class="select qm-unit" id="${id}Unit">${unitOptsHTML(initUnit, allowCustom)}</select>
+        <input class="input qm-custom-unit" id="${id}CustomUnit" type="text" maxlength="20" placeholder="${esc(tr("shell.forms.customUnitPlaceholder"))}" aria-label="${esc(tr("shell.forms.customUnit"))}" style="margin-top:8px;display:none">
       </div>
       <button type="button" class="mini-btn danger qa-meas-remove" data-action="remove-meas-row" aria-label="${esc(tr("views1.quick.removeMeasurement"))}" title="${esc(tr("views1.quick.removeMeasurement"))}">✕</button>
     </div>`;
