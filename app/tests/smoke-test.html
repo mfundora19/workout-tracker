@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=145">
+<link rel="stylesheet" href="../css/app.css?v=146">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -6236,6 +6236,9 @@ async function initStore() {
       ok("mobile: base desktop .btn rule keeps its original sizing", baseBtn44.length === 0, "base44=" + baseBtn44.length);
       ok("mobile: backup banner action row wraps inside the narrow phone media query (#71)",
         phoneScoped(/\.backup-banner-actions/, "flex-wrap", /^wrap$/i), "banner actions wrap");
+      ok("mobile: backup banner close target is 44×44 inside the touch media query (#72)",
+        phoneScoped(/\.backup-banner-close/, "width", /^44px$/i) &&
+        phoneScoped(/\.backup-banner-close/, "height", /^44px$/i), "close 44");
 
       // Calendar phone cells: no event text, balanced cells, day selection shows the dated panel.
       const calSnap = { mode: Focus.UI.state.calMode, month: Focus.UI.state.calMonth, day: Focus.UI.state.calDay };
