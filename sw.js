@@ -22,7 +22,7 @@
 "use strict";
 
 const CACHE_PREFIX = "focus-app-";
-const CACHE_VERSION = "v75";
+const CACHE_VERSION = "v76";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 // Application shell precache list — keep in sync with index.html and lazy
@@ -118,7 +118,7 @@ const PRECACHE = [
   "./app/js/ui/shared/components.js?v=6",
   "./app/js/ui/shared/dialogs.js?v=3",
   "./app/js/ui/shared/forms.js?v=12",
-  "./app/js/ui/views/dashboard.js?v=23",
+  "./app/js/ui/views/dashboard.js?v=24",
   "./app/js/ui/views/calendar.js?v=24",
   "./app/js/ui/views/tools.js?v=9",
   "./app/js/ui/views/settings.js?v=14",
@@ -129,7 +129,7 @@ const PRECACHE = [
   "./app/js/ui/views/myworkouts.js?v=57",
   "./app/js/ui.js?v=45",
   "./app/js/pwa.js?v=5",
-  "./app/js/app.js?v=74",
+  "./app/js/app.js?v=75",
 
   // Lazy-loaded local libraries and modules (optional features offline).
   "./app/lib/xlsx.full.min.js",

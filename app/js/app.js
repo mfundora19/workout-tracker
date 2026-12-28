@@ -758,7 +758,11 @@
       const btn = e.target.closest("[data-qamode]");
       if (!btn) return;
       Focus.UI.state.qaMode = btn.dataset.qamode;
-      document.querySelectorAll("[data-qamode]").forEach((b) => b.classList.toggle("is-active", b.dataset.qamode === Focus.UI.state.qaMode));
+      document.querySelectorAll("[data-qamode]").forEach((b) => {
+        const active = b.dataset.qamode === Focus.UI.state.qaMode;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-pressed", active ? "true" : "false");
+      });
       const wf = document.getElementById("quickAddForm");
       const mf = document.getElementById("quickMeasForm");
       const rf = document.getElementById("quickRestForm");

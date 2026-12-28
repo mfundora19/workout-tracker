@@ -508,9 +508,9 @@
         <div class="card-title">
           <h3>⚡ ${esc(tr("views1.quick.title"))}</h3>
           <div class="seg" role="group" aria-label="${esc(tr("views1.quick.typeAria"))}">
-            <button type="button" class="seg-btn ${mode === "rest" ? "is-active" : ""}" data-qamode="rest">🛌 ${esc(tr("views1.quick.rest"))}</button>
-            <button type="button" class="seg-btn ${mode === "workout" ? "is-active" : ""}" data-qamode="workout">💪 ${esc(tr("views1.quick.workout"))}</button>
-            <button type="button" class="seg-btn ${mode === "measurement" ? "is-active" : ""}" data-qamode="measurement">📏 ${esc(tr("views1.quick.measurementTab"))}</button>
+            <button type="button" class="seg-btn ${mode === "rest" ? "is-active" : ""}" data-qamode="rest" aria-pressed="${mode === "rest" ? "true" : "false"}">🛌 ${esc(tr("views1.quick.rest"))}</button>
+            <button type="button" class="seg-btn ${mode === "workout" ? "is-active" : ""}" data-qamode="workout" aria-pressed="${mode === "workout" ? "true" : "false"}">💪 ${esc(tr("views1.quick.workout"))}</button>
+            <button type="button" class="seg-btn ${mode === "measurement" ? "is-active" : ""}" data-qamode="measurement" aria-pressed="${mode === "measurement" ? "true" : "false"}">📏 ${esc(tr("views1.quick.measurementTab"))}</button>
           </div>
         </div>
         <form id="quickRestForm" ${mode === "rest" ? "" : "hidden"}>
