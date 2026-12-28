@@ -4197,6 +4197,13 @@ async function initStore() {
     ok("Progress insights are compact cards with dropdown details", (() => { const cards = [...document.querySelectorAll("#progressStatsCard .ins-card")]; return cards.length >= 1 && cards.length <= 4 && cards.every((c) => c.querySelector("h3") && c.querySelector(".ins-main") && c.querySelector("details.ins-details > summary")); })(), (document.querySelector("#progressStatsCard .progress-insights") || { textContent: "missing" }).textContent.slice(0, 160));
     ok("Progress insight main highlights key values", !!document.querySelector("#progressStatsCard .ins-main b") && !!document.querySelector("#progressStatsCard .ins-main .ins-hl"));
     ok("Progress insight details group evidence rows", (() => { const d = document.querySelector("#progressStatsCard .ins-details"); return d && d.querySelector(".ins-group-h") && d.querySelector(".ins-row dt") && d.querySelector(".ins-row dd"); })());
+    ok("Progress analysis window shows the reading count once and in bold", (() => {
+      const row = [...document.querySelectorAll("#progressStatsCard .ins-row")].find((r) => /analysis window/i.test(r.querySelector("dt").textContent));
+      const dd = row && row.querySelector("dd");
+      const txt = dd ? dd.textContent.trim() : "";
+      const firstB = dd && dd.querySelector("b");
+      return !!dd && /^\d+ readings?/.test(txt) && !/^(\d+)\s+\1\b/.test(txt) && !!firstB && /^\d+$/.test(firstB.textContent);
+    })(), (() => { const row = [...document.querySelectorAll("#progressStatsCard .ins-row")].find((r) => /analysis window/i.test(r.querySelector("dt").textContent)); return row ? row.querySelector("dd").innerHTML : "missing"; })());
     ok("Progress outlook card shows a 3-month estimate", /in 3 months|around .* by/i.test(document.querySelector("#progressStatsCard .progress-insights").textContent));
     ok("Progress chart shows actual, trend and projection series", document.querySelectorAll("#progChart svg path.ln").length >= 3 && document.querySelector("#progChart svg path.ln-projection[stroke-dasharray='7 5']"));
     ok("Progress chart hierarchy: readings dominant, trend and projection faded", (() => { const paths = [...document.querySelectorAll("#progChart svg path.ln")]; const dots = document.querySelectorAll("#progChart svg circle.pt").length; const op = (p) => parseFloat(p.getAttribute("opacity") || "1"); const reading = paths[0], trend = paths.find((p) => !p.classList.contains("ln-projection") && p !== reading), proj = paths.find((p) => p.classList.contains("ln-projection")); return dots > 0 && op(reading) === 1 && trend && op(trend) < 1 && proj && op(proj) < op(trend); })(), "paths=" + document.querySelectorAll("#progChart svg path.ln").length);

@@ -261,7 +261,7 @@
         details: [{
           heading: tr("views1.progress.details.supporting"),
           rows: [
-            [tr("views1.progress.details.analysisWindow"), `${b(num(fitN, 0))} ${esc(tr("views1.progress.readings", { count: fitN, n: num(fitN, 0) }))}${a.recentWindowStart ? " " + esc(tr("views1.progress.details.since", { date: St().shortDate(a.recentWindowStart) })) : ""}`],
+            [tr("views1.progress.details.analysisWindow"), `${tr("views1.progress.readings", { count: fitN, n: b(num(fitN, 0)) })}${a.recentWindowStart ? " " + esc(tr("views1.progress.details.since", { date: St().shortDate(a.recentWindowStart) })) : ""}`],
             [tr("views1.progress.details.estimatedPace"), b(esc(pace))],
             [tr("views1.progress.details.recentAverage"), b(fmt(a.recentAverage))],
             [tr("views1.progress.details.allTimeAverage"), b(fmt(a.average))],
