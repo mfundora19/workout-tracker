@@ -62,7 +62,7 @@
 <script src="../js/pdf/pdf-document.js?v=5"></script>
 <script src="../js/pdf.js?v=6"></script>
 <script src="../js/ui/core.js?v=11"></script>
-<script src="../js/ui/shared/components.js?v=4"></script>
+<script src="../js/ui/shared/components.js?v=7"></script>
 <script src="../js/ui/shared/dialogs.js?v=3"></script>
 <script src="../js/ui/shared/forms.js?v=13"></script>
 <script src="../js/ui/views/dashboard.js?v=24"></script>
@@ -4158,6 +4158,25 @@ async function initStore() {
     // cap so the up/down buttons sit inside the visible field, not outside it.
     const ageWrap = document.getElementById("tdeeAge") && document.getElementById("tdeeAge").closest(".stepper");
     ok("age stepper keeps its max-width on the wrapper (buttons inside the field)", !!ageWrap && ageWrap.style.maxWidth === "140px", ageWrap ? "maxWidth=" + ageWrap.style.maxWidth : "no wrap");
+    // A dynamically inserted, already-focused number input must keep focus when
+    // the MutationObserver wraps it (Quick Add measurement rows, #67).
+    {
+      const probe = document.createElement("input");
+      probe.className = "input";
+      probe.type = "number";
+      probe.min = "0";
+      probe.max = "10";
+      probe.step = "1";
+      document.body.appendChild(probe);
+      probe.focus();
+      const focusedSync = document.activeElement === probe;
+      await new Promise((r) => setTimeout(r, 25));
+      ok("focused dynamic number input keeps focus after stepper decoration (#67)",
+        focusedSync && document.activeElement === probe && probe.isConnected && !!probe.closest(".stepper") && !!probe.closest(".stepper").querySelector(".stepper-btn.up"),
+        "sync=" + focusedSync + " active=" + (document.activeElement ? document.activeElement.tagName : "none") + " wrapped=" + !!probe.closest(".stepper"));
+      const probeWrap = probe.closest(".stepper");
+      if (probeWrap) probeWrap.remove(); else probe.remove();
+    }
 
     // --- progress view: chips, headline, body-composition card ---
     Focus.UI.renderProgress();
