@@ -134,7 +134,13 @@
     t.style.left = tx + "px";
     t.style.top = ty + "px";
   }
+  // Node whose tooltip was opened by a touch/pen tap. Compatibility mouse
+  // events after a tap must not dismiss it; a real mouse move, outside tap,
+  // scroll or Escape clears it normally.
+  let touchTipNode = null;
+
   function hideTip() {
+    touchTipNode = null;
     const t = tooltipEl();
     if (t) t.hidden = true;
   }
@@ -148,11 +154,22 @@
   }
 
   function bindTip(node, html) {
-    node.addEventListener("mousemove", (e) => showTip(html, e.clientX, e.clientY));
-    node.addEventListener("mouseleave", hideTip);
+    // A real mouse movement takes ownership back from a previous touch tap.
+    node.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "mouse" && touchTipNode) touchTipNode = null;
+    });
+    node.addEventListener("mousemove", (e) => {
+      if (touchTipNode === node) return;
+      showTip(html, e.clientX, e.clientY);
+    });
+    node.addEventListener("mouseleave", () => {
+      if (touchTipNode) return;
+      hideTip();
+    });
     node.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse") return;
       e.stopPropagation();
+      touchTipNode = node;
       showTip(html, e.clientX, e.clientY);
     });
     node.addEventListener("pointercancel", hideTip);

@@ -99,6 +99,7 @@
     "views1.dashboard.openInCalendar": "Abrir en el calendario",
     "views1.dashboard.pctOfDays": "{pct} de los días",
     "views1.dashboard.period.weekSub": "{start} – {end} · termina el {day}",
+    "views1.dashboard.period.weekSubYear": "{range} · termina el {day}",
     "views1.dashboard.recent.empty": "Aún no hay entrenamientos.",
     "views1.dashboard.recent.sub": "últimos 3 días",
     "views1.dashboard.recent.title": "Actividad reciente",

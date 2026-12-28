@@ -302,8 +302,16 @@
     // "This week" is scoped to the selected year, matching "This month".
     const yearWk = all.filter((w) => St().yearOf(w.date) === year);
     const yearRests = new Set(Array.from(restSetNow).filter((d) => St().yearOf(d) === year));
-    const wk = St().weeklyStats(yearWk, today, weekStartsOn, yearRests);
+    // Historical/future years map today's month/day into the selected year so
+    // the week window and the month/year totals all stay in that year.
+    const isCurrentYear = Number(year) === St().yearOf(today);
+    const todayMonth = St().monthOf(today);
+    const mappedToday = isCurrentYear ? today : St().isoDate(year, todayMonth, Math.min(St().dayOf(today), St().daysInMonth(year, todayMonth)));
+    const wk = St().weeklyStats(yearWk, mappedToday, weekStartsOn, yearRests);
     const weekEndLabel = (I() && I().weekdayLong) ? I().weekdayLong(weekStartsOn === "sunday" ? 6 : 0) : (weekStartsOn === "sunday" ? "Saturday" : "Sunday");
+    const weekSubText = isCurrentYear
+      ? tr("views1.dashboard.period.weekSub", { start: St().shortDate(wk.start), end: St().shortDate(wk.end), day: weekEndLabel })
+      : tr("views1.dashboard.period.weekSubYear", { range: formatWeekRange(wk.start, wk.end), day: weekEndLabel });
     // Longest run of consecutive active days (workout or logged rest) inside each week window.
     const yearActivity = St().activityDaySet(yearWk, yearRests);
     const wkStreak = (start, end) => St().longestStreakInSet(new Set(Array.from(yearActivity).filter((d) => d >= start && d <= end)));
@@ -337,7 +345,7 @@
     parts.push(`<div class="dash-compare">
       ${periodCard({
         title: tr("views1.dashboard.thisWeek"),
-        sub: tr("views1.dashboard.period.weekSub", { start: St().shortDate(wk.start), end: St().shortDate(wk.end), day: weekEndLabel }),
+        sub: weekSubText,
         value: wk.cur.activeDays,
         pct: St().pctVsPrev(wk.cur.activeDays, wk.prev.activeDays),
         vs: tr("views1.dashboard.vs.lastWeek"),
@@ -500,9 +508,9 @@
         <div class="card-title">
           <h3>⚡ ${esc(tr("views1.quick.title"))}</h3>
           <div class="seg" role="group" aria-label="${esc(tr("views1.quick.typeAria"))}">
-            <button type="button" class="seg-btn ${mode === "rest" ? "is-active" : ""}" data-qamode="rest">🛌 ${esc(tr("views1.quick.rest"))}</button>
-            <button type="button" class="seg-btn ${mode === "workout" ? "is-active" : ""}" data-qamode="workout">💪 ${esc(tr("views1.quick.workout"))}</button>
-            <button type="button" class="seg-btn ${mode === "measurement" ? "is-active" : ""}" data-qamode="measurement">📏 ${esc(tr("views1.quick.measurementTab"))}</button>
+            <button type="button" class="seg-btn ${mode === "rest" ? "is-active" : ""}" data-qamode="rest" aria-pressed="${mode === "rest" ? "true" : "false"}">🛌 ${esc(tr("views1.quick.rest"))}</button>
+            <button type="button" class="seg-btn ${mode === "workout" ? "is-active" : ""}" data-qamode="workout" aria-pressed="${mode === "workout" ? "true" : "false"}">💪 ${esc(tr("views1.quick.workout"))}</button>
+            <button type="button" class="seg-btn ${mode === "measurement" ? "is-active" : ""}" data-qamode="measurement" aria-pressed="${mode === "measurement" ? "true" : "false"}">📏 ${esc(tr("views1.quick.measurementTab"))}</button>
           </div>
         </div>
         <form id="quickRestForm" ${mode === "rest" ? "" : "hidden"}>
@@ -619,6 +627,7 @@
     const tip = prevDays
       ? { label: tr("views1.dashboard.last." + period), value: activeDaysPhrase(prevDays) }
       : null;
+    const hasAnyActive = Number(value) > 0 || Number(prevDays) > 0;
     return `
       <div class="card period-card">
         <div class="card-title">
@@ -628,7 +637,7 @@
         <div class="period-body">
           <div class="period-hero">
             <div class="period-value">${St().fmtNum(value)}<span>${esc(tr("views1.activeDaysWord", { count: Number(value) }))}</span></div>
-            ${pctPill(pct, vs, tip)}
+            ${hasAnyActive ? pctPill(pct, vs, tip) : ""}
           </div>
           <div class="stat-mini-grid">
             ${metricTile(tr("views1.dashboard.missedDaysStreak"), missedStreak != null ? missedStreak : cur.missedStreak, null, (v) => daysText(v), period, "", { emptyWhenZero: false, tip: tr("views1.dashboard.missedDaysStreakTip") })}
@@ -654,14 +663,15 @@
    */
   function periodMetrics(s, opts) {
     const o = opts || {};
+    const activeDays = s.activeDays != null ? s.activeDays : s.days;
     return {
       workouts: s.workouts,
       days: s.days,
-      activeDays: s.activeDays != null ? s.activeDays : s.days,
+      activeDays,
       calories: s.calories,
       duration: s.duration,
-      avgCal: s.days ? s.calories / s.days : null,
-      avgDur: s.days ? s.duration / s.days : null,
+      avgCal: activeDays ? s.calories / activeDays : null,
+      avgDur: activeDays ? s.duration / activeDays : null,
       calPerDay: o.daysInPeriod ? s.calories / o.daysInPeriod : null,
       curStreak: o.currentStreak != null ? o.currentStreak : null,
       bestDay: o.bestDay != null ? o.bestDay : null,
@@ -715,32 +725,55 @@
   /** Delta pill in the "2026 vs 2025" style — signed percentage, optional period label, and an optional hover tip revealing the previous period's actual value. With lowerIsBetter, colors flip so a decrease reads green (e.g. rest days). */
   function pctPill(pct, vs, tip, lowerIsBetter) {
     const suffix = vs ? " " + tr("views1.dashboard.vsLabel", { label: vs }) : "";
-    const attrs = tip ? ` data-prev="${esc(tip.value)}" data-prev-label="${esc(tip.label)}"` : "";
     const pctSuffix = tr("views1.percentSuffix");
-    if (pct === 0) return `<span class="delta flat"${attrs}>±0${esc(pctSuffix)}${esc(suffix)}</span>`;
-    const up = pct > 0;
-    // Base class follows the raw direction; with lowerIsBetter the good-down /
-    // bad-up marker overrides its colors (a falling rest streak reads green).
-    const cls = up ? "up" : "down";
-    const inv = lowerIsBetter ? (up ? " bad-up" : " good-down") : "";
-    return `<span class="delta ${cls}${inv}"${attrs}>${up ? "▲" : "▼"} ${St().fmtDelta(pct)}${esc(pctSuffix)}${esc(suffix)}</span>`;
+    let cls, text;
+    if (pct === 0) {
+      cls = "flat";
+      text = `±0${pctSuffix}${suffix}`;
+    } else {
+      const up = pct > 0;
+      // Base class follows the raw direction; with lowerIsBetter the good-down /
+      // bad-up marker overrides its colors (a falling rest streak reads green).
+      cls = up ? "up" : "down";
+      if (lowerIsBetter) cls += up ? " bad-up" : " good-down";
+      text = `${up ? "▲" : "▼"} ${St().fmtDelta(pct)}${pctSuffix}${suffix}`;
+    }
+    if (!tip) return `<span class="delta ${cls}">${esc(text)}</span>`;
+    // Previous-period value is part of the button's accessible name, and the
+    // tooltip is revealed by focus, keyboard activation, tap and mouse hover.
+    const attrs = ` data-prev="${esc(tip.value)}" data-prev-label="${esc(tip.label)}" aria-label="${esc(text + " — " + tip.label + " " + tip.value)}"`;
+    return `<button type="button" class="delta ${cls}"${attrs}>${esc(text)}</button>`;
   }
 
-  /* --- hover-to-reveal: previous period's value after a 0.3s hover on a pill --- */
+  /* --- previous-period tooltips: mouse hover, keyboard focus/activation and tap --- */
   let prevTipBound = false;
   let prevTipTimer = null;
+  let prevTipPinned = null;
 
-  /** Show the previous-period value tooltip near the cursor. Positioning lives
-   *  in Charts.showTipHTML so every tooltip edge-flips the same way. */
+  /** Show the previous-period value tooltip near the cursor, or anchored to the
+   *  pill when the interaction has no pointer coordinates (keyboard/touch). */
   function showPrevTip(pill, e) {
-    C().showTipHTML(`<b>${esc(pill.getAttribute("data-prev-label") || "")}</b> ${esc(pill.getAttribute("data-prev") || "")}`, e.clientX, e.clientY);
+    const r = pill.getBoundingClientRect();
+    const hasPoint = e && isFinite(e.clientX) && isFinite(e.clientY) && (e.clientX !== 0 || e.clientY !== 0);
+    const x = hasPoint ? e.clientX : r.left + r.width / 2;
+    const y = hasPoint ? e.clientY : r.bottom;
+    C().showTipHTML(`<b>${esc(pill.getAttribute("data-prev-label") || "")}</b> ${esc(pill.getAttribute("data-prev") || "")}`, x, y);
   }
 
-  /** Event delegation on the dashboard grid: hover a pill 0.3s → show the previous value. */
+  function hidePrevTip() {
+    clearTimeout(prevTipTimer);
+    prevTipTimer = null;
+    prevTipPinned = null;
+    C().hideTip();
+  }
+
+  /** Event delegation on the dashboard grid: hover a pill 0.3s → show; focus,
+   *  Enter/Space and touch pointerdown reveal it immediately and pin it until
+   *  Escape, focus moving away, or a tap/click outside. */
   function bindPrevTipHover(grid) {
     grid.addEventListener("mouseover", (e) => {
       const pill = e.target.closest(".delta[data-prev]");
-      if (!pill) return;
+      if (!pill || prevTipPinned) return;
       clearTimeout(prevTipTimer);
       prevTipTimer = setTimeout(() => {
         prevTipTimer = null;
@@ -749,16 +782,56 @@
     });
     // Once visible, follow the pointer; while the 0.3s is still counting, keep the anchor.
     grid.addEventListener("mousemove", (e) => {
-      if (prevTipTimer) return;
+      if (prevTipTimer || prevTipPinned) return;
       const pill = e.target.closest(".delta[data-prev]");
       if (pill && !document.getElementById("chartTooltip").hidden) showPrevTip(pill, e);
     });
     grid.addEventListener("mouseout", (e) => {
       const pill = e.target.closest(".delta[data-prev]");
+      if (!pill || prevTipPinned === pill) return;
+      clearTimeout(prevTipTimer);
+      prevTipTimer = null;
+      if (!prevTipPinned) Focus.Charts.hideTip();
+    });
+    grid.addEventListener("focusin", (e) => {
+      const pill = e.target.closest(".delta[data-prev]");
       if (!pill) return;
       clearTimeout(prevTipTimer);
       prevTipTimer = null;
-      Focus.Charts.hideTip();
+      prevTipPinned = pill;
+      showPrevTip(pill);
+    });
+    grid.addEventListener("focusout", (e) => {
+      const pill = e.target.closest(".delta[data-prev]");
+      if (pill && prevTipPinned === pill) hidePrevTip();
+    });
+    grid.addEventListener("pointerdown", (e) => {
+      const pill = e.target.closest(".delta[data-prev]");
+      if (!pill || e.pointerType === "mouse") return;
+      e.stopPropagation();
+      clearTimeout(prevTipTimer);
+      prevTipTimer = null;
+      prevTipPinned = pill;
+      showPrevTip(pill, e);
+    });
+    grid.addEventListener("click", (e) => {
+      const pill = e.target.closest(".delta[data-prev]");
+      if (!pill) return;
+      clearTimeout(prevTipTimer);
+      prevTipTimer = null;
+      prevTipPinned = pill;
+      showPrevTip(pill, e);
+    });
+    document.addEventListener("pointerdown", (e) => {
+      const pill = e.target && e.target.closest ? e.target.closest(".delta[data-prev]") : null;
+      clearTimeout(prevTipTimer);
+      prevTipTimer = null;
+      if (pill) { prevTipPinned = null; return; }
+      hidePrevTip();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (prevTipPinned || prevTipTimer || !document.getElementById("chartTooltip").hidden) hidePrevTip();
     });
   }
 

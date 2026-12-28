@@ -43,6 +43,9 @@
   function decorateStepper(input) {
     if (input.dataset.stepper) return;
     input.dataset.stepper = "1";
+    // Reparenting a focused input (e.g. a dynamically added measurement row)
+    // blurs it to <body>; restore focus after the wrapper is built.
+    const wasFocused = document.activeElement === input;
     const wrap = document.createElement("span");
     wrap.className = "stepper";
     // Inline sizing (e.g. the TDEE age field's max-width) belongs on the
@@ -68,6 +71,7 @@
       b.addEventListener("click", (e) => { e.preventDefault(); stepNumber(input, dir === "up" ? 1 : -1); });
       wrap.appendChild(b);
     });
+    if (wasFocused && document.activeElement !== input) input.focus();
   }
 
   function decorateSteppers() {

@@ -688,13 +688,27 @@
       const f = e.target;
       if (!f.date.value) f.date.value = S().todayISO();
       const read = Focus.UI.readWorkoutForm(f);
-      if (read.error) { Focus.UI.toast(read.error, "warn"); return; }
+      if (read.error) {
+        Focus.UI.toast(read.error, "warn");
+        if (read.field) {
+          const target = read.field === "type" ? f.querySelector("#qaPickerToggle") : f.elements[read.field];
+          if (target && typeof target.focus === "function") target.focus();
+        }
+        return;
+      }
       Focus.Store.addWorkout(read.data).then(() => {
         Focus.UI.toast(t("shell.quickAdd.workoutAdded"));
-        f.duration.value = "";
-        f.calories.value = "";
-        if (f.notes) f.notes.value = "";
-        f.calories.focus();
+        // The successful save re-renders the Dashboard, replacing the form and
+        // its inputs; clear and focus the live controls, not the old nodes.
+        const liveForm = document.getElementById("quickAddForm");
+        if (!liveForm) return;
+        const duration = liveForm.querySelector("#qaDuration");
+        const calories = liveForm.querySelector("#qaCalories");
+        const notes = liveForm.querySelector("#qaNotes");
+        if (duration) duration.value = "";
+        if (calories) calories.value = "";
+        if (notes) notes.value = "";
+        if (calories) calories.focus();
       }).catch((e) => Focus.UI.toast((e && e.message) || t("shell.quickAdd.saveWorkoutFailed"), "warn"));
     });
 
@@ -758,7 +772,11 @@
       const btn = e.target.closest("[data-qamode]");
       if (!btn) return;
       Focus.UI.state.qaMode = btn.dataset.qamode;
-      document.querySelectorAll("[data-qamode]").forEach((b) => b.classList.toggle("is-active", b.dataset.qamode === Focus.UI.state.qaMode));
+      document.querySelectorAll("[data-qamode]").forEach((b) => {
+        const active = b.dataset.qamode === Focus.UI.state.qaMode;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-pressed", active ? "true" : "false");
+      });
       const wf = document.getElementById("quickAddForm");
       const mf = document.getElementById("quickMeasForm");
       const rf = document.getElementById("quickRestForm");
