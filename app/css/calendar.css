@@ -313,9 +313,28 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
   .day-cell .goal-badge { width: 13px; height: 13px; font-size: 8px; }
   .day-cell .rest-mark { bottom: 3px; right: 4px; font-size: 11px; }
   .day-cell.is-missed::after { bottom: 4px; }
-  .dash-month .day-cell { min-width: 0; min-height: 42px; aspect-ratio: 1 / 0.94; padding: 4px; border-radius: 9px; }
+  /* Dashboard month grid: square day cells that keep a real 44×44 minimum
+     target at every phone width. Tighter card edge padding and gaps give the
+     seven columns enough room without changing the standalone Calendar. */
+  .dash-month { padding-left: 12px; padding-right: 12px; }
+  .dash-month .weekdays, .dash-month .days-grid { gap: 2px; }
+  .dash-month .day-cell { min-width: 0; width: 100%; min-height: 44px; aspect-ratio: 1 / 1; padding: 4px; border-radius: 9px; }
   .dash-month .day-cell .goal-badges { bottom: 2px; right: 2px; }
   .day-panel, .month-summary { padding: 14px; }
+}
+@media (max-width: 400px) {
+  .dash-month { padding-left: 6px; padding-right: 6px; }
+}
+/* Narrowest phones (320–344px): reclaim the shell's 12px side padding only
+   for the Dashboard month card so its 7 columns can still be 44px wide. */
+@media (max-width: 357px) {
+  .dash-month {
+    padding-left: 2px; padding-right: 2px;
+    margin-left: min(0px, calc((100vw - 344px) / 2));
+    margin-right: min(0px, calc((100vw - 344px) / 2));
+  }
+  .dash-month .weekdays, .dash-month .days-grid { gap: 1px; }
+  .dash-month > .card-title { padding-left: 6px; padding-right: 6px; }
 }
 @media (max-width: 560px) {
   .day-actions-pair { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; }

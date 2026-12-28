@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=146">
+<link rel="stylesheet" href="../css/app.css?v=147">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -6234,6 +6234,11 @@ async function initStore() {
         phoneScoped(/\.modal-actions/, "flex-direction", /^column$/i), "scoped");
       const baseBtn44 = ruleIndex.filter((r) => r.media.length === 0 && r.sel.split(",").some((s) => s.trim() === ".btn") && /44px/.test(r.style.getPropertyValue("min-height")));
       ok("mobile: base desktop .btn rule keeps its original sizing", baseBtn44.length === 0, "base44=" + baseBtn44.length);
+      const dashCell42 = ruleIndex.filter((r) => /\.dash-month \.day-cell/.test(r.sel) && r.media.length > 0 && /42px/.test(r.style.getPropertyValue("min-height")));
+      ok("mobile: dashboard month cells no longer drop below the 44px minimum (#73)",
+        dashCell42.length === 0 &&
+        phoneScoped(/\.dash-month \.day-cell/, "min-height", /^44px$/i) &&
+        phoneScoped(/\.dash-month \.day-cell/, "aspect-ratio", /^1 \/ 1$/i), "42px rules=" + dashCell42.length);
       ok("mobile: backup banner action row wraps inside the narrow phone media query (#71)",
         phoneScoped(/\.backup-banner-actions/, "flex-wrap", /^wrap$/i), "banner actions wrap");
       ok("mobile: backup banner close target is 44×44 inside the touch media query (#72)",
