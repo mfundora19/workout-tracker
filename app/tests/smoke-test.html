@@ -51,7 +51,7 @@
 <script src="../js/insightsEngine.js?v=6"></script>
 <script src="../js/progressEngine.js?v=10"></script>
 <script src="../js/tdeeEngine.js?v=2"></script>
-  <script src="../js/charts.js?v=28"></script>
+  <script src="../js/charts.js?v=36"></script>
 <script src="../js/excel.js?v=3"></script>
 <script src="../js/pdf/pdf-options.js?v=1"></script>
 <script src="../js/pdf/pdf-theme.js?v=3"></script>
@@ -3270,6 +3270,39 @@ async function initStore() {
     ok("dashboard grid marks today and workout days like the calendar", !!document.querySelector("#dashMonthGrid .day-cell.today") && document.querySelectorAll("#dashMonthGrid .day-cell.has-wk").length === 5, "wk=" + document.querySelectorAll("#dashMonthGrid .day-cell.has-wk").length);
     ok("dashboard month cells carry no day-picker selection hooks", !document.querySelector("#dashMonthGrid [data-calday]"));
     ok("dashboard shows a Body Measurements card (no legacy active chart)", !!document.querySelector("#dashBodyMeas .dumbbell") && !document.querySelector("#dashChartActive"), "meas=" + !!document.querySelector("#dashBodyMeas .dumbbell"));
+    // --- Body Measurements touch tooltip stays after finger lift (#69) ---
+    {
+      const measDots = [...document.querySelectorAll("#dashBodyMeas .dumbbell circle")];
+      const dotA = measDots[0], dotB = measDots[1];
+      const tip = document.getElementById("chartTooltip");
+      ok("dashboard body-measurement chart renders tappable dots (#69)", measDots.length >= 2, "dots=" + measDots.length);
+      if (dotA && dotB) {
+        const tap = (node) => node.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: "touch", clientX: 120, clientY: 120 }));
+        tap(dotA);
+        const firstText = tip.textContent.replace(/\s+/g, " ").trim();
+        const shownTouch = tip.hidden === false && firstText.length > 0;
+        dotA.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+        dotA.dispatchEvent(new MouseEvent("mouseleave", { bubbles: false }));
+        ok("touch-tapped measurement tooltip survives compatibility mouseleave (#69)",
+          shownTouch && tip.hidden === false && tip.textContent.replace(/\s+/g, " ").trim() === firstText,
+          "shown=" + shownTouch + " hidden=" + tip.hidden + " text=" + tip.textContent.trim());
+        tap(dotB);
+        const secondText = tip.textContent.replace(/\s+/g, " ").trim();
+        ok("tapping another measurement point replaces the tooltip (#69)",
+          secondText.length > 0 && secondText !== firstText && tip.hidden === false,
+          firstText + " -> " + secondText);
+        dotA.dispatchEvent(new MouseEvent("mouseleave", { bubbles: false }));
+        ok("old point mouseleave does not dismiss the newly tapped tooltip (#69)",
+          tip.hidden === false && tip.textContent.replace(/\s+/g, " ").trim() === secondText, "hidden=" + tip.hidden);
+        document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: "touch", clientX: 2, clientY: 2 }));
+        ok("tapping outside dismisses the measurement tooltip (#69)", tip.hidden === true, "hidden=" + tip.hidden);
+        dotA.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 130, clientY: 130 }));
+        const hoverShown = tip.hidden === false;
+        dotA.dispatchEvent(new MouseEvent("mouseleave", { bubbles: false }));
+        ok("desktop mouse hover/leave on measurement dots still shows then hides (#69)",
+          hoverShown && tip.hidden === true, "shown=" + hoverShown + " hidden=" + tip.hidden);
+      }
+    }
     // --- dashboard header + Active-days layout ---
     const dashMonthCard = document.getElementById("dashMonthGrid").closest(".card");
     ok("month card title carries the Open button, not a caption", !!dashMonthCard.querySelector(".card-title [data-action=\"openmonth\"]") && !dashMonthCard.textContent.includes("same view as Calendar"));
