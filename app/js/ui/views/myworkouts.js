@@ -239,6 +239,7 @@
       if (day.notes) body += "<p class=\"mw-day-notes\">" + richText(day.notes) + "</p>";
     }
     var ctrls = "<div class=\"mw-day-controls\">" +
+      "<div class=\"mw-day-actions\">" +
       "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-add-group\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"" + esc(T("myworkouts.day.addGroupTitle")) + "\">+ " + esc(T("myworkouts.common.group")) + "</button>" +
       "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-add-ex\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"" + esc(T("myworkouts.day.addExTitle")) + "\">+ " + esc(T("myworkouts.common.exercise")) + "</button>" +
       "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-copy\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"" + esc(T("myworkouts.day.copyTitle")) + "\">" + esc(T("myworkouts.day.copy")) + "</button>" +
@@ -246,6 +247,7 @@
         ? "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-rest\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" data-rest=\"0\" title=\"" + esc(T("myworkouts.day.clearRestTitle")) + "\">" + esc(T("myworkouts.day.clearRest")) + "</button>"
         : "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-rest\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" data-rest=\"1\" title=\"" + esc(T("myworkouts.day.restTitle")) + "\">" + esc(T("myworkouts.day.rest")) + "</button>") +
       "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-notes\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"" + esc(T("myworkouts.day.notesTitle")) + "\">" + esc(T("myworkouts.day.notes")) + "</button>" +
+      "</div>" +
       "<div class=\"mw-day-controls-end\">" +
       (nick ? "" : "<button type=\"button\" class=\"mini-btn\" data-action=\"mw-day-nickname\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"" + esc(T("myworkouts.day.nicknameTitle")) + "\">" + esc(T("myworkouts.day.nickname")) + "</button>") +
       "<button type=\"button\" class=\"mini-btn danger mw-day-clear\" data-action=\"mw-day-clear\" data-plan=\"" + esc(plan.id) + "\" data-day=\"" + idx + "\" title=\"" + esc(T("myworkouts.day.clearTitle")) + "\">" + esc(T("myworkouts.day.clear")) + "</button>" +

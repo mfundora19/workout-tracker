@@ -108,6 +108,11 @@
 
     async setYear(y) {
       y = Number(y);
+      const years = S().yearPickerYears(Focus.Store.workouts, Focus.Store.measurements);
+      if (!years.includes(y)) {
+        populateYearSelect(App.year());
+        return;
+      }
       Focus.Store.settings.selectedYear = y;
       await Focus.Store.setSetting("selectedYear", y);
       populateYearSelect(y);
@@ -190,9 +195,10 @@
         UI.state.anaA = null; UI.state.anaB = null; UI.state.progType = null;
         UI.state.calMonth = new Date().getMonth() + 1;
       }
-      const years = S().availableYears(st.workouts, st.measurements);
+      const dataYears = S().availableYears(st.workouts, st.measurements);
+      const pickerYears = S().yearPickerYears(st.workouts, st.measurements);
       let y = st.settings.selectedYear;
-      if (!y || !years.includes(Number(y))) y = years[0] || new Date().getFullYear();
+      if (!y || !pickerYears.includes(Number(y))) y = dataYears[0] || new Date().getFullYear();
       populateYearSelect(y);
       st.settings.selectedYear = y;
       App.applyPreferences();
@@ -356,9 +362,10 @@
     if (Focus.UI && typeof Focus.UI.renderProfileSwitcher === "function") Focus.UI.renderProfileSwitcher();
 
     // default year: last one in settings, else latest year with data, else this year
-    const years = S().availableYears(Focus.Store.workouts, Focus.Store.measurements);
+    const dataYears = S().availableYears(Focus.Store.workouts, Focus.Store.measurements);
+    const pickerYears = S().yearPickerYears(Focus.Store.workouts, Focus.Store.measurements);
     let y = Focus.Store.settings.selectedYear;
-    if (!y || !years.includes(Number(y))) y = years[0] || new Date().getFullYear();
+    if (!y || !pickerYears.includes(Number(y))) y = dataYears[0] || new Date().getFullYear();
     populateYearSelect(y);
     Focus.Store.settings.selectedYear = y;
 
@@ -525,8 +532,14 @@
     else showView(name);
   }
 
+  function isPhoneViewport() {
+    try { return window.matchMedia("(max-width: 767px)").matches; }
+    catch (e) { return window.innerWidth < 768; }
+  }
+
   function showView(name, options) {
     const forTour = !!(options && options.forTour);
+    const keepCal = !!(options && options.keepCal);
     App.currentView = name;
     const isPrimary = PRIMARY_VIEWS.indexOf(name) >= 0;
     if (isPrimary) App.primaryView = name;
@@ -535,6 +548,14 @@
     // Entering My Workouts always starts from the configured default plan;
     // picking another plan is a temporary view choice, never a default change.
     if (name === "myworkouts") Focus.UI.state.mwPlanId = null;
+    // Phones open the Calendar on the current month instead of the year grid:
+    // the current month card sits far down a single-column list (e.g. December).
+    // Explicit month/day jumps keep their target via keepCal.
+    if (name === "calendar" && !forTour && !keepCal && isPhoneViewport()) {
+      Focus.UI.state.calMode = "month";
+      Focus.UI.state.calMonth = new Date().getMonth() + 1;
+      Focus.UI.state.calDay = null;
+    }
     Focus.UI.closeInfoPopover(); // drop any open ⓘ popover when leaving the view
     document.querySelectorAll(".nav-item").forEach((b) => {
       const active = b.dataset.view === name;
@@ -592,19 +613,43 @@
 
   /* ---------------- year control ---------------- */
 
+  function yearPickerYearsNow() {
+    return S().yearPickerYears(Focus.Store.workouts, Focus.Store.measurements);
+  }
+
+  function syncYearNav(current) {
+    const years = yearPickerYearsNow();
+    const prev = document.getElementById("yearPrev");
+    const next = document.getElementById("yearNext");
+    if (prev) prev.disabled = S().adjacentYear(years, current, -1) == null;
+    if (next) next.disabled = S().adjacentYear(years, current, 1) == null;
+  }
+
   function populateYearSelect(current) {
     const sel = document.getElementById("yearSelect");
-    const years = S().availableYears(Focus.Store.workouts, Focus.Store.measurements);
-    if (!years.includes(Number(current))) years.push(Number(current));
-    years.sort((a, b) => b - a);
-    sel.innerHTML = years.map((y) => `<option value="${y}" ${Number(y) === Number(current) ? "selected" : ""}>${y}</option>`).join("");
+    if (!sel) return;
+    const years = yearPickerYearsNow().slice().reverse();
+    let selected = Number(current);
+    if (!years.includes(selected)) selected = new Date().getFullYear();
+    sel.innerHTML = years.map((y) => `<option value="${y}" ${y === selected ? "selected" : ""}>${y}</option>`).join("");
+    sel.value = String(selected);
+    syncYearNav(selected);
+  }
+
+  function stepYear(delta) {
+    const target = S().adjacentYear(yearPickerYearsNow(), App.year(), delta);
+    if (target != null) App.setYear(target);
   }
 
   function initYearControl() {
     const sel = document.getElementById("yearSelect");
+    if (!sel) return;
     sel.addEventListener("change", () => App.setYear(sel.value));
-    document.getElementById("yearPrev").addEventListener("click", () => App.setYear(App.year() - 1));
-    document.getElementById("yearNext").addEventListener("click", () => App.setYear(App.year() + 1));
+    const prev = document.getElementById("yearPrev");
+    const next = document.getElementById("yearNext");
+    if (prev) prev.addEventListener("click", () => stepYear(-1));
+    if (next) next.addEventListener("click", () => stepYear(1));
+    populateYearSelect(App.year());
   }
 
   /* ---------------- quick add (dashboard inline) ---------------- */
@@ -1570,7 +1615,7 @@
           Focus.UI.state.calMonth = Number(target.dataset.month);
           Focus.UI.state.calDay = null;
           if (App.currentView === "calendar") renderCurrent();
-          else showView("calendar");
+          else showView("calendar", { keepCal: true });
           const monthLabel = document.getElementById("calMonthLabel");
           if (monthLabel) { try { monthLabel.focus({ preventScroll: true }); } catch (e) { monthLabel.focus(); } }
           break;
@@ -1815,7 +1860,7 @@
       Focus.UI.state.calMonth = Number(iso.slice(5, 7));
       Focus.UI.state.calDay = iso;
       if (App.currentView === "calendar") renderCurrent();
-      else showView("calendar");
+      else showView("calendar", { keepCal: true });
       requestAnimationFrame(() => { if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel(); });
     }
     // My Workouts exercise search: filter the list without rebuilding the

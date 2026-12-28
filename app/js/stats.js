@@ -1497,13 +1497,33 @@
   }
 
   /** The current year plus every year present in data (sorted desc) — never
-   *  empty phantom years, so the year selector only offers years that
+   *  empty phantom years, so exports and reports only offer years that
    *  actually have something to show. */
   function availableYears(workouts, measurements) {
     const set = new Set([new Date().getFullYear()]);
     workouts.forEach((w) => set.add(yearOf(w.date)));
     measurements.forEach((m) => set.add(yearOf(m.date)));
     return Array.from(set).sort((a, b) => b - a);
+  }
+
+  /** Years reachable from the top-bar year picker (sorted asc): data years
+   *  plus the current year and its two neighbours (current ± 1). Empty
+   *  far-away years such as 2024/2028 stay out while this year, last year
+   *  and next year are always available. */
+  function yearPickerYears(workouts, measurements, currentYear) {
+    const cur = isFinite(Number(currentYear)) ? Number(currentYear) : new Date().getFullYear();
+    const set = new Set([cur - 1, cur, cur + 1]);
+    availableYears(workouts, measurements).forEach((y) => set.add(Number(y)));
+    return Array.from(set).filter((y) => isFinite(y)).sort((a, b) => a - b);
+  }
+
+  /** Adjacent year inside an ascending picker-year list, or null at the ends. */
+  function adjacentYear(years, current, delta) {
+    const list = (years || []).map(Number).sort((a, b) => a - b);
+    const idx = list.indexOf(Number(current));
+    if (idx < 0) return null;
+    const next = list[idx + (Number(delta) < 0 ? -1 : 1)];
+    return next == null ? null : next;
   }
 
   /** Years with at least one workout, newest first — the Analytics year-over-year
@@ -1971,7 +1991,7 @@
     calcNavyBodyFat, bodyCompClass, bfInfoRanges,
     pctChange, pctVsPrev, monthlyAnalysis, plural, volumeInsights, monthlyInsights, comparisonInsights,
     measurementInsights, consistencyInsights, chartCaptions, execSummary, keyTakeaways, yearActivityGrid,
-    monthDayMap, availableYears, workoutYears, longestStreakInSet, longestRestStreak, restStreakEnd, backupReminderDue, REMINDER_UNIT_DAYS, dailyGoalStatus,
+    monthDayMap, availableYears, yearPickerYears, adjacentYear, workoutYears, longestStreakInSet, longestRestStreak, restStreakEnd, backupReminderDue, REMINDER_UNIT_DAYS, dailyGoalStatus,
     weekStartIndex, weekStartOffset, weekdayLabels,
     workoutReportAnalytics, compareYearsEquivalent, bodyCompositionSnapshot,
     fmtNum, fmtDuration, fmtCal, fmtDelta, prettyDate, shortDate, weekdayName

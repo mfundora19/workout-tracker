@@ -38,6 +38,8 @@ html[data-ctheme="monokai"] .btn-primary:hover { background: linear-gradient(135
   transition: background .15s, color .15s, border-color .15s;
 }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); border-color: var(--border-strong); }
+.icon-btn:disabled { opacity: .4; cursor: not-allowed; }
+.icon-btn:disabled:hover { background: var(--surface); color: var(--text-dim); border-color: var(--border); }
 .icon-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- Year picker ---------- */

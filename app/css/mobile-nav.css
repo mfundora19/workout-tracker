@@ -329,9 +329,15 @@
   .goal-actions .btn { width: 100%; margin-left: 0; }
   .goal-form .goal-field-wide .input-with-unit { max-width: none; }
   .theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .profile-row { padding: 10px; }
-  .profile-row-actions { width: 100%; justify-content: flex-end; }
-  .profile-row-actions .btn-sm { flex: 0 0 auto; }
+  /* Profiles stay on one compact row like desktop: avatar + name on the
+     left, actions inline on the right (no second line of empty height). */
+  .profile-row { padding: 8px 10px; gap: 8px; flex-wrap: nowrap; }
+  .profile-row .profile-avatar { width: 32px; height: 32px; }
+  .profile-row-main { flex: 1 1 auto; min-width: 0; gap: 6px; flex-wrap: nowrap; overflow: hidden; }
+  .profile-row-main b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .profile-active-pill { flex: none; }
+  .profile-row-actions { width: auto; flex: 0 0 auto; justify-content: flex-end; flex-wrap: nowrap; gap: 4px; }
+  .profile-row-actions .btn-sm { flex: 0 0 auto; padding-left: 8px; padding-right: 8px; }
   .profile-create-row .btn { width: 100%; }
   .avatar-grid { gap: 8px; }
   .info-pop { width: min(300px, calc(100vw - 24px)); }
