@@ -64,7 +64,7 @@
 <script src="../js/ui/core.js?v=11"></script>
 <script src="../js/ui/shared/components.js?v=4"></script>
 <script src="../js/ui/shared/dialogs.js?v=3"></script>
-<script src="../js/ui/shared/forms.js?v=11"></script>
+<script src="../js/ui/shared/forms.js?v=13"></script>
 <script src="../js/ui/views/dashboard.js?v=24"></script>
 <script src="../js/ui/views/calendar.js?v=22"></script>
 <script src="../js/ui/views/tools.js?v=8"></script>
@@ -4575,6 +4575,22 @@ async function initStore() {
     ok("quick add notes toggle sits next to the calories box, not the label", (() => { const b = document.querySelector('#quickAddForm [data-action="toggle-qa-notes"]'); const box = document.getElementById("qaCalories"); const lab = document.querySelector('#quickAddForm label[for="qaCalories"]'); const dur = document.getElementById("qaDuration"); return !!b && !!box && b.textContent.includes("Notes") && b.textContent.includes("📝") && b.parentElement !== lab && !lab.contains(b) && box.placeholder === "420" && dur.placeholder === "45"; })());
     ok("quick add notes stay plain inputs without rich text toolbar", !document.querySelector("#quickAddForm .rt-toolbar") && !document.querySelector("#quickRestForm .rt-toolbar") && !document.querySelector("#quickAddForm .rt-editor") && !document.querySelector("#quickRestForm .rt-editor") && document.getElementById("qaNotes").tagName === "INPUT" && document.getElementById("qaRestNotes").tagName === "INPUT");
     ok("quick add workout notes keep rich markers", (() => { const qaF = document.getElementById("quickAddForm"); qaF.date.value = "2026-08-07"; qaF.type.value = "Strength"; qaF.notes.value = "Felt ==strong== and **good**"; qaF.duration.value = "30"; qaF.calories.value = "200"; const parsed = Focus.UI.readWorkoutForm(qaF); return !!parsed.data && parsed.data.notes === "Felt ==strong== and **good**"; })());
+    // --- quick add workout focus targets live fields and reports invalid fields (#66) ---
+    {
+      const rf = (o) => Focus.UI.readWorkoutForm(Object.assign({ date: { value: "2026-08-12" }, type: { value: "Other" }, duration: { value: "30" }, calories: { value: "200" }, notes: { value: "" } }, o));
+      ok("readWorkoutForm names the field to focus for validation errors (#66)",
+        rf({ date: { value: "2026-08-13" } }).field === "date" &&
+        rf({ type: { value: "" } }).field === "type" &&
+        rf({ duration: { value: "0" } }).field === "duration" &&
+        rf({ calories: { value: "-1" } }).field === "calories",
+        JSON.stringify([rf({ date: { value: "2026-08-13" } }).field, rf({ type: { value: "" } }).field, rf({ duration: { value: "0" } }).field, rf({ calories: { value: "-1" } }).field]));
+      const qaAppSrc = await (await fetch("../js/app.js")).text();
+      const qaHandlerSrc = (qaAppSrc.match(/if \(e\.target\.id !== "quickAddForm"\)[\s\S]*?\.catch\(/) || [""])[0];
+      ok("quick add workout focuses the live Calories input after re-render (#66)",
+        qaHandlerSrc.includes('getElementById("quickAddForm")') && qaHandlerSrc.includes('querySelector("#qaCalories")') &&
+        /\.focus\(\)/.test(qaHandlerSrc) && !/f\.calories\.focus\(\)/.test(qaHandlerSrc) && qaHandlerSrc.includes("read.field"),
+        qaHandlerSrc.slice(0, 260));
+    }
     Focus.UI.openRestForm({ date: "2026-08-12" });
     ok("rest modal opens with date + notes", !!document.getElementById("rfDate") && !!document.getElementById("rfNotes"));
     Focus.UI.closeModal();

@@ -160,11 +160,11 @@
     const type = f.type.value;
     const duration = f.duration.value === "" ? null : Number(f.duration.value);
     const calories = f.calories.value === "" ? null : Number(f.calories.value);
-    if (!date) return { error: t("shell.forms.errorPickDate") };
-    if (date > St_todayISO()) return { error: t("shell.forms.errorFutureDate") };
-    if (!type) return { error: t("shell.forms.errorPickType") };
-    if (duration != null && (!isFinite(duration) || Math.floor(duration) !== duration || duration < 1 || duration > WORKOUT_DURATION_MAX)) return { error: t("shell.forms.errorDuration") };
-    if (calories != null && (!isFinite(calories) || Math.floor(calories) !== calories || calories < 0 || calories > WORKOUT_CALORIES_MAX)) return { error: t("shell.forms.errorCalories") };
+    if (!date) return { error: t("shell.forms.errorPickDate"), field: "date" };
+    if (date > St_todayISO()) return { error: t("shell.forms.errorFutureDate"), field: "date" };
+    if (!type) return { error: t("shell.forms.errorPickType"), field: "type" };
+    if (duration != null && (!isFinite(duration) || Math.floor(duration) !== duration || duration < 1 || duration > WORKOUT_DURATION_MAX)) return { error: t("shell.forms.errorDuration"), field: "duration" };
+    if (calories != null && (!isFinite(calories) || Math.floor(calories) !== calories || calories < 0 || calories > WORKOUT_CALORIES_MAX)) return { error: t("shell.forms.errorCalories"), field: "calories" };
     return { data: { date, type, duration, calories, notes: f.notes ? f.notes.value.trim() : "" } };
   }
 
