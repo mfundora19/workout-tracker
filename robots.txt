@@ -1,0 +1,14 @@
+# Focus is a static single-page application served from the site root.
+# Views use URL hash fragments (#/dashboard, #/calendar, #/settings, ...),
+# which are not separate crawlable URLs. Personal data is stored in the
+# browser and is never exposed through URL paths.
+
+User-agent: *
+Allow: /
+
+# Repository development, test and documentation files are not part of the
+# public application interface.
+Disallow: /app/docs/
+Disallow: /app/scripts/
+Disallow: /app/tests/
+Disallow: /app/tools/
