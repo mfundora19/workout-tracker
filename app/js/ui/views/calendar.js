@@ -269,6 +269,11 @@
     const nextM = month === 12 ? 1 : month + 1;
     const prevY = month === 1 ? year - 1 : year;
     const nextY = month === 12 ? year + 1 : year;
+    // Month arrows follow the same picker-year window as the top-bar control:
+    // never cross into a year the picker cannot visit (e.g. 2024/2028).
+    const pickerYears = St().yearPickerYears ? St().yearPickerYears(all, Store().measurements) : null;
+    const canPrevMonth = month !== 1 || !pickerYears || pickerYears.includes(prevY);
+    const canNextMonth = month !== 12 || !pickerYears || pickerYears.includes(nextY);
 
     const gParts = [];
     if (g.calPerDay != null) gParts.push(`<b class="goal-hit-count cal">🔥 ${esc(tr("views1.calendar.goalSummary.cal", { count: calHits, n: St().fmtNum(calHits) }))}</b>`);
@@ -300,9 +305,9 @@
     body.innerHTML = `
       <div class="cal-toolbar" style="justify-content:space-between;margin-top:0">
         <div class="year-picker" style="padding:3px">
-          <button class="icon-btn" id="calMonthPrev" title="${esc(tr("views1.calendar.prevMonth"))}" aria-label="${esc(tr("views1.calendar.prevMonth"))}">${ICONS.back}</button>
+          <button class="icon-btn" id="calMonthPrev" title="${esc(tr("views1.calendar.prevMonth"))}" aria-label="${esc(tr("views1.calendar.prevMonth"))}"${canPrevMonth ? "" : " disabled"}>${ICONS.back}</button>
           <span class="cal-month-label" id="calMonthLabel" tabindex="-1" style="font-weight:700;min-width:130px;text-align:center">${esc(monthName(month))} ${esc(String(year))}</span>
-          <button class="icon-btn" id="calMonthNext" title="${esc(tr("views1.calendar.nextMonth"))}" aria-label="${esc(tr("views1.calendar.nextMonth"))}">${ICONS.back.replace('M15 18l-6-6 6-6', 'M9 6l6 6-6 6')}</button>
+          <button class="icon-btn" id="calMonthNext" title="${esc(tr("views1.calendar.nextMonth"))}" aria-label="${esc(tr("views1.calendar.nextMonth"))}"${canNextMonth ? "" : " disabled"}>${ICONS.back.replace('M15 18l-6-6 6-6', 'M9 6l6 6-6 6')}</button>
         </div>
         <button class="btn btn-ghost btn-sm" data-action="cal-year">${esc(tr("views1.calendar.backToYear"))}</button>
       </div>
@@ -314,8 +319,8 @@
         <div id="dayPanel">${dayPanel}</div>
       </div>`;
 
-    body.querySelector("#calMonthPrev").onclick = () => { state.calMonth = prevM; if (month === 1) Focus.App.setYear(prevY); state.calDay = null; renderCalendar(); };
-    body.querySelector("#calMonthNext").onclick = () => { state.calMonth = nextM; if (month === 12) Focus.App.setYear(nextY); state.calDay = null; renderCalendar(); };
+    body.querySelector("#calMonthPrev").onclick = () => { if (!canPrevMonth) return; state.calMonth = prevM; if (month === 1) Focus.App.setYear(prevY); state.calDay = null; renderCalendar(); };
+    body.querySelector("#calMonthNext").onclick = () => { if (!canNextMonth) return; state.calMonth = nextM; if (month === 12) Focus.App.setYear(nextY); state.calDay = null; renderCalendar(); };
     syncWorkoutCardLayout(body);
   }
 

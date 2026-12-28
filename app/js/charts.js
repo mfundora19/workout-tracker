@@ -178,6 +178,17 @@
 
   /* ---------------- bar chart ---------------- */
 
+  /* Bar with rounded top corners that always stays inside its own box:
+   * the radius shrinks for narrow or very short bars, so zero/tiny months
+   * never spill below the baseline. */
+  function topRoundedBarPath(x, y, w, h, r) {
+    if (!(h > 0) || !(w > 0)) return "";
+    const base = y + h;
+    const rr = Math.max(0, Math.min(r == null ? 5 : r, w / 2, h));
+    if (rr <= 0) return `M${x} ${base}L${x} ${y}L${x + w} ${y}L${x + w} ${base}Z`;
+    return `M${x} ${base}L${x} ${y + rr}Q${x} ${y} ${x + rr} ${y}L${x + w - rr} ${y}Q${x + w} ${y} ${x + w} ${y + rr}L${x + w} ${base}Z`;
+  }
+
   /**
    * opts: { labels[], series: [{name, values[], color}], height, unit,
    *         valueFmt(v), yFmt, highlight: [idx...], gridLines: 4,
@@ -186,9 +197,13 @@
    *           the tallest stack; stackTotals: bool — print the stack total
    *           above each bar; stackTip(i, label, series, colors) — custom
    *           hover HTML for a whole stacked column (e.g. counts +
-   *           percentages for every segment); without it each segment
+      *         percentages for every segment); without it each segment
    *           shows only its own value; yFmt(v) — custom y-axis tick labels
-   *           (default: compact numbers, e.g. hours with one decimal) }
+   *           (default: compact numbers, e.g. hours with one decimal);
+   *         currentColumn: idx — highlight one stacked column (bar) with a
+   *           soft blurred primary-color glow and accent its x label (e.g. today);
+   *         xLabels: [axis strings] — optional shorter axis text (tooltips keep
+   *           labels); allXLabels: bool — keep every x label in dense mode }
    */
   function barChart(container, labels, series, opts = {}) {
     if (!labels.length) { emptyChart(container); return; }
@@ -206,6 +221,7 @@
     const nice = niceMax(max);
     const gridLines = 4;
     const n = labels.length;
+    const axisLabels = Array.isArray(opts.xLabels) && opts.xLabels.length === labels.length ? opts.xLabels : labels;
     const groupW = plotW / n;
     const barGap = dense ? (series.length > 1 ? 1.5 : 0) : 3;
     const barW = dense
@@ -245,7 +261,9 @@
         const total = series.reduce((a, s) => a + (Number(s.values[i]) || 0), 0);
         const bw = Math.min(38, groupW * 0.55);
         const x = pad.l + i * groupW + groupW / 2 - bw / 2;
-        let y = pad.t + plotH;
+        const baseY = pad.t + plotH;
+        const firstBarIndex = svg.childNodes.length;
+        let y = baseY;
         let topSi = -1;
         series.forEach((s, si) => { if (Number(s.values[i]) > 0) topSi = si; });
         series.forEach((s, si) => {
@@ -259,7 +277,7 @@
           // when it is tall enough for the curve to fit inside it).
           const bar = (si === topSi && bh > 6)
             ? el("path", {
-              d: `M${x} ${y + 5}Q${x} ${y} ${x + 5} ${y}L${x + bw - 5} ${y}Q${x + bw} ${y} ${x + bw} ${y + 5}L${x + bw} ${y + bh}L${x} ${y + bh}Z`,
+              d: topRoundedBarPath(x, y, bw, bh, 5),
               fill: colors[si], opacity: dim, style: delay
             })
             : el("rect", { x, y, width: bw, height: bh, fill: colors[si], opacity: dim, style: delay });
@@ -271,16 +289,30 @@
           t.textContent = compact(total);
           svg.appendChild(t);
         }
+        // Current column (e.g. today's weekday): a faint blurred glow in the
+        // primary color behind the bar — no hard border. Empty stacks keep a
+        // small soft baseline glow so the current day stays visible.
+        if (Number.isInteger(opts.currentColumn) && opts.currentColumn === i) {
+          const topY = total > 0 ? y : baseY - 5;
+          const glow = el("rect", {
+            x: x - 3, y: topY - 2, width: bw + 6, height: Math.max(4, baseY - topY) + 2,
+            rx: 8, ry: 8, fill: accent, stroke: "none", opacity: 0.28,
+            style: "filter: blur(5px)", "pointer-events": "none", class: "bar-current-day", "data-column": i
+          });
+          const anchor = svg.childNodes[firstBarIndex] || null;
+          svg.insertBefore(glow, anchor);
+        }
         return;
       }
       series.forEach((s, si) => {
         const v = s.values[i];
         if (v == null) return;
         const bh = Math.max(v > 0 ? 2 : 0, (v / nice) * plotH);
+        if (!(bh > 0)) return; // zero month: no bar, never a stray shape under the axis
         const x = pad.l + i * groupW + groupW / 2 - (series.length * barW + (series.length - 1) * barGap) / 2 + si * (barW + barGap);
         const y = pad.t + plotH - bh;
         const bar = el("path", {
-          d: `M${x} ${y + 5}Q${x} ${y} ${x + 5} ${y}L${x + barW - 5} ${y}Q${x + barW} ${y} ${x + barW} ${y + 5}L${x + barW} ${pad.t + plotH}L${x} ${pad.t + plotH}Z`,
+          d: topRoundedBarPath(x, y, barW, bh, 5),
           fill: colors[si],
           opacity: opts.highlight && !opts.highlight.includes(i) ? 0.4 : 0.88,
           style: anim ? `--bd:${Math.min((i + si) * 35, 420)}ms` : ""
@@ -292,16 +324,21 @@
     if (anim) svg.setAttribute("class", "anim-bars");
 
     // x labels
-    const every = dense
+    const every = opts.allXLabels ? 1 : (dense
       ? Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 28))))
-      : (n > 24 ? 3 : n > 12 ? 2 : 1);
+      : (n > 24 ? 3 : n > 12 ? 2 : 1));
+    const axisMaxLen = Math.max(1, ...axisLabels.map((lb) => String(lb).length));
+    const minLabelGap = opts.allXLabels ? Math.max(10, axisMaxLen * 7 + 4) : 20;
     let lastLabelX = -Infinity;
-    labels.forEach((lb, i) => {
-      if (i % every !== 0 && i !== n - 1) return;
+    axisLabels.forEach((lb, i) => {
+      const isCurrent = Number.isInteger(opts.currentColumn) && opts.currentColumn === i;
+      if (i % every !== 0 && i !== n - 1 && !isCurrent) return;
       const x = pad.l + i * groupW + groupW / 2;
-      if (dense && x - lastLabelX < 24) return;
+      if (dense && x - lastLabelX < minLabelGap && !isCurrent) return;
       lastLabelX = x;
-      const t = el("text", { x, y: H - 8, "text-anchor": "middle", "font-size": fontAxis, fill: textFaint });
+      const attrs = { x, y: H - 8, "text-anchor": "middle", "font-size": fontAxis, fill: isCurrent ? accent : textFaint };
+      if (isCurrent) { attrs["font-weight"] = 600; attrs.class = "bar-current-label"; }
+      const t = el("text", attrs);
       t.textContent = String(lb);
       svg.appendChild(t);
     });
@@ -520,15 +557,17 @@
       });
     } else {
       const maxLabels = dense ? Math.max(2, Math.min(7, Math.floor(plotW / 46))) : 7;
-      const every = Math.max(1, Math.ceil(n / maxLabels));
+      const every = opts.allXLabels ? 1 : Math.max(1, Math.ceil(n / maxLabels));
+      const axisMaxLen = Math.max(1, ...xLabels.map((lb) => String(lb).length));
+      const minLabelGap = opts.allXLabels ? Math.max(10, axisMaxLen * 7 + 4) : 36;
       let lastLabelX = -Infinity;
-      labels.forEach((lb, i) => {
+      xLabels.forEach((lb, i) => {
         if (i % every !== 0 && i !== n - 1) return;
         const x = xOf(i);
-        if (dense && x - lastLabelX < 36) return;
+        if (dense && x - lastLabelX < minLabelGap) return;
         lastLabelX = x;
         const t = el("text", { x, y: H - 8, "text-anchor": "middle", "font-size": fontAxis, fill: textFaint });
-        t.textContent = String(xLabels[i]);
+        t.textContent = String(lb);
         svg.appendChild(t);
       });
     }
@@ -579,6 +618,7 @@
     const finite = s.values.filter((v) => v != null && Number.isFinite(v));
     const nice = niceMax(Math.max(1, finite.length ? Math.max(...finite) : 1));
     const n = labels.length;
+    const axisLabels = Array.isArray(opts.xLabels) && opts.xLabels.length === labels.length ? opts.xLabels : labels;
     const slotW = plotW / n;
     const xOf = (i) => pad.l + (i + 0.5) * slotW;
     const base = pad.t + plotH;
@@ -617,14 +657,16 @@
       svg.appendChild(hit);
     });
 
-    const every = dense
+    const every = opts.allXLabels ? 1 : (dense
       ? Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 28))))
-      : (n > 24 ? 3 : n > 12 ? 2 : 1);
+      : (n > 24 ? 3 : n > 12 ? 2 : 1));
+    const axisMaxLen = Math.max(1, ...axisLabels.map((lb) => String(lb).length));
+    const minLabelGap = opts.allXLabels ? Math.max(10, axisMaxLen * 7 + 4) : 24;
     let lastLabelX = -Infinity;
-    labels.forEach((lb, i) => {
+    axisLabels.forEach((lb, i) => {
       if (i % every !== 0 && i !== n - 1) return;
       const x = xOf(i);
-      if (dense && x - lastLabelX < 24) return;
+      if (dense && x - lastLabelX < minLabelGap) return;
       lastLabelX = x;
       const t = el("text", { x, y: H - 8, "text-anchor": "middle", "font-size": fontAxis, fill: textFaint });
       t.textContent = String(lb);

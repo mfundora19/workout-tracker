@@ -909,6 +909,14 @@ async function initStore() {
     ok("cleanup restores fixture workouts after round-trip suite", Focus.Store.workouts.length === TD.totals.workouts, "n=" + Focus.Store.workouts.length);
     const availYears = S.availableYears(Focus.Store.workouts, Focus.Store.measurements);
     ok("year selector offers only the current year + data years (no phantom 2024/2025)", JSON.stringify(availYears) === JSON.stringify([2026]), JSON.stringify(availYears));
+    const pickerYears = S.yearPickerYears(Focus.Store.workouts, Focus.Store.measurements);
+    ok("year picker window is current year ±1 without empty far years (2024/2028)", JSON.stringify(pickerYears) === JSON.stringify([2025, 2026, 2027]), JSON.stringify(pickerYears));
+    const pickerWithData = S.yearPickerYears([{ date: "2024-03-01" }, { date: "2028-05-05" }], []);
+    ok("year picker adds data years outside the current-year window", JSON.stringify(pickerWithData) === JSON.stringify([2024, 2025, 2026, 2027, 2028]), JSON.stringify(pickerWithData));
+    ok("year picker arrows stop at the ends of the available years (2025 / 2027)",
+      S.adjacentYear(pickerYears, 2026, -1) === 2025 && S.adjacentYear(pickerYears, 2026, 1) === 2027 &&
+      S.adjacentYear(pickerYears, 2025, -1) === null && S.adjacentYear(pickerYears, 2027, 1) === null,
+      JSON.stringify([S.adjacentYear(pickerYears, 2025, -1), S.adjacentYear(pickerYears, 2027, 1)]));
 
     // --- report insights engine (pure; runs on the pristine synthetic fixture) ---
     const pct = S.pctChange;
@@ -1531,6 +1539,17 @@ async function initStore() {
             !!end && endBtns.length === 2 && endBtns[0].dataset.action === "mw-day-nickname" &&
             endBtns[1].dataset.action === "mw-day-clear" && endBtns[1].classList.contains("mw-day-clear");
         });
+    })());
+    ok("day actions cluster together while Clear stays last in controls-end", (() => {
+      const cards = Array.from(document.querySelectorAll("#myWorkoutsBody .mw-day"));
+      return cards.length === 7 && cards.every((card) => {
+        const cluster = card.querySelector(".mw-day-actions");
+        const end = card.querySelector(".mw-day-controls-end");
+        const clusterActs = cluster ? Array.from(cluster.querySelectorAll(".mini-btn")).map((b) => b.dataset.action).join(",") : "";
+        const endActs = end ? Array.from(end.querySelectorAll(".mini-btn")).map((b) => b.dataset.action).join(",") : "";
+        return clusterActs === "mw-day-add-group,mw-day-add-ex,mw-day-copy,mw-day-rest,mw-day-notes" &&
+          endActs === "mw-day-nickname,mw-day-clear";
+      });
     })());
     ok("daily plan days render as horizontal expandable cards with prominent weekdays",
       document.querySelectorAll("#myWorkoutsBody .mw-day").length === 7 &&
@@ -2527,6 +2546,14 @@ async function initStore() {
       const h1 = document.createElement("div"); document.body.appendChild(h1);
       Focus.Charts.barChart(h1, ms.map((m) => m.label), [{ name: "w", values: ms.map((m) => m.workouts) }], { height: 100 });
       ok("barChart renders svg", h1.querySelectorAll("svg").length === 1);
+      const hEdge = document.createElement("div"); document.body.appendChild(hEdge);
+      Focus.Charts.barChart(hEdge, ["Zero", "Tiny", "Nov", "Big"], [{ name: "v", values: [0, 0.1, 2.5, 10] }], { height: 120 });
+      const edgeBars = [...hEdge.querySelectorAll("svg path")];
+      const edgeBase = 120 - 26; // height minus bottom plot padding
+      const edgeBoxes = edgeBars.map((b) => b.getBBox());
+      ok("barChart zero months draw no stray bar and tiny bars stay above the baseline",
+        edgeBars.length === 3 && edgeBoxes.every((bb) => bb.height >= 2 && bb.y + bb.height <= edgeBase + 0.01 && !/NaN/.test(edgeBars[edgeBoxes.indexOf(bb)].getAttribute("d"))),
+        edgeBars.map((b, bi) => "h=" + Math.round(edgeBoxes[bi].height * 10) / 10 + " bottom=" + Math.round((edgeBoxes[bi].y + edgeBoxes[bi].height) * 10) / 10).join(", "));
       ok("barChart has a fainter minor grid (12 minor + 5 major lines)", h1.querySelectorAll("line.grid-minor").length === 12 && h1.querySelectorAll("line.grid-major").length === 5 && Array.from(h1.querySelectorAll("line.grid-minor")).every((l) => l.getAttribute("opacity") === "0.35"));
       const h2 = document.createElement("div"); document.body.appendChild(h2);
       Focus.Charts.lineChart(h2, ms.map((m) => m.label), [{ name: "c", values: ms.map((m) => m.calories) }], { height: 100 });
@@ -2736,14 +2763,39 @@ async function initStore() {
     ok("duration chart reads in hours", !!document.querySelector("#acDuration svg") && [...document.querySelectorAll("#analyticsCharts .card")].some((c) => c.textContent.includes("Workout duration") && c.querySelector(".sub") && c.querySelector(".sub").textContent === "hours"), document.querySelector("#acDuration") && document.querySelector("#acDuration").textContent.slice(0, 60));
     ok("columns have day-of-week + avg-duration, no Active days or Cumulative workouts", gridA && gridA.textContent.includes("Workouts by day of week") && gridA.textContent.includes("Average workout duration") && !gridA.textContent.includes("Active days") && !gridA.textContent.includes("Cumulative workouts"), gridA && gridA.textContent.slice(0, 160));
     // --- new analytics charts: rendering, empty states, week-start order ---
+    // Smoke runs at 764px (phone rules): weekday axes use 3 letters and month
+    // axes use single-letter initials; desktop keeps the full labels.
     const DOW_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-    const dowXTicks = [...document.querySelectorAll("#acDayOfWeek svg text")].map((t) => t.textContent).filter((t) => DOW_DAYS.includes(t));
-    ok("day-of-week chart renders all seven weekdays in Monday order", !!document.querySelector("#acDayOfWeek svg") && dowXTicks.join(",") === "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday", dowXTicks.join(","));
+    const DOW_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const dowXTicks = [...document.querySelectorAll("#acDayOfWeek svg text")].map((t) => t.textContent).filter((t) => DOW_SHORT.includes(t));
+    ok("phone day-of-week chart renders all seven 3-letter weekdays in Monday order", !!document.querySelector("#acDayOfWeek svg") && dowXTicks.join(",") === "Mon,Tue,Wed,Thu,Fri,Sat,Sun", dowXTicks.join(","));
+    const monthInitials = Focus.Stats.monthlyStats(Focus.Store.workouts, 2026).map((m) => String(m.label).charAt(0)).join("");
+    const phoneMonthTicks = [...document.querySelectorAll("#acMonthly svg text")].map((t) => t.textContent).filter((t) => /^[A-Z]$/.test(t)).join("");
+    ok("phone monthly charts use single-letter month initials", phoneMonthTicks === monthInitials && phoneMonthTicks.length === 12, phoneMonthTicks + " vs " + monthInitials);
+    const tvDowJs = new Date().getDay();
+    const tvDowName = (Focus.I18n && Focus.I18n.weekdayLong) ? Focus.I18n.weekdayLong(tvDowJs) : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][tvDowJs];
+    const tvDowIdx = DOW_SHORT.indexOf(tvDowName.slice(0, 3));
+    const tvAccent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().toLowerCase();
+    const tvDowOutline = document.querySelector("#acDayOfWeek svg .bar-current-day");
+    const tvDowLabel = document.querySelector("#acDayOfWeek svg .bar-current-label");
+    ok("day-of-week highlights today's bar with a soft primary-color blur (no border) and accents its label", !!tvDowOutline && tvDowOutline.getAttribute("data-column") === String(tvDowIdx) && tvDowOutline.getAttribute("fill").toLowerCase() === tvAccent && tvDowOutline.getAttribute("stroke") === "none" && /blur\(/.test(tvDowOutline.getAttribute("style") || "") && !!tvDowLabel && tvDowLabel.textContent === tvDowName.slice(0, 3), tvDowName + " col=" + (tvDowOutline && tvDowOutline.getAttribute("data-column")) + " fill=" + (tvDowOutline && tvDowOutline.getAttribute("fill")) + " style=" + (tvDowOutline && tvDowOutline.getAttribute("style")));
+    const realMatchMediaNow = window.matchMedia;
+    window.matchMedia = function (q) {
+      if (q === "(max-width: 767px)") return { matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} };
+      return realMatchMediaNow.call(window, q);
+    };
+    Focus.UI.renderAnalytics();
+    const deskDowTicks = [...document.querySelectorAll("#acDayOfWeek svg text")].map((t) => t.textContent).filter((t) => DOW_DAYS.includes(t));
+    const DESK_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const deskMonthTicks = [...document.querySelectorAll("#acMonthly svg text")].map((t) => t.textContent).filter((t) => DESK_MONTHS.includes(t));
+    ok("desktop analytics keeps full weekday and month labels", deskDowTicks.join(",") === DOW_DAYS.join(",") && deskMonthTicks.join(",") === DESK_MONTHS.join(","), deskDowTicks.join(",") + " | " + deskMonthTicks.join(","));
+    window.matchMedia = realMatchMediaNow;
+    Focus.UI.renderAnalytics();
     ok("avg-duration shows an empty state when no durations are recorded", !!document.querySelector("#acAvgDur .chart-empty") && document.querySelector("#acAvgDur").textContent.includes("No recorded durations in 2026."), document.querySelector("#acAvgDur").textContent);
     Focus.Store.settings.weekStartsOn = "sunday";
     Focus.UI.renderAnalytics();
-    const dowSunTicks = [...document.querySelectorAll("#acDayOfWeek svg text")].map((t) => t.textContent).filter((t) => DOW_DAYS.includes(t));
-    ok("day-of-week follows the Sunday week start", dowSunTicks[0] === "Sunday" && dowSunTicks[6] === "Saturday", dowSunTicks.join(","));
+    const dowSunTicks = [...document.querySelectorAll("#acDayOfWeek svg text")].map((t) => t.textContent).filter((t) => DOW_SHORT.includes(t));
+    ok("day-of-week follows the Sunday week start", dowSunTicks[0] === "Sun" && dowSunTicks[6] === "Sat", dowSunTicks.join(","));
     Focus.Store.settings.weekStartsOn = "monday";
     const durA = await Focus.Store.addWorkout({ date: "2026-03-05", type: "Cardio", duration: 30, calories: 200 });
     const durB = await Focus.Store.addWorkout({ date: "2026-03-06", type: "Cardio", duration: 60, calories: 200 });
@@ -2767,6 +2819,8 @@ async function initStore() {
     ok("recovery chart sits below the goals/day-of-week cards", recCards.length === 1 && anaText.indexOf("Workouts by day of week") < anaText.indexOf("Active / Rest / Missed"), "order ok=" + (anaText.indexOf("Workouts by day of week") < anaText.indexOf("Active / Rest / Missed")));
     const recCard = [...document.querySelectorAll("#analyticsCharts .card")].find((c) => c.textContent.includes("Active / Rest / Missed"));
     const recSvg = recCard && recCard.querySelector("#acRecoveryDow svg");
+    const recCurOutline = recSvg && recSvg.querySelector(".bar-current-day");
+    ok("recovery chart also highlights today's bar with a soft primary-color blur", !!recCurOutline && recCurOutline.getAttribute("fill").toLowerCase() === tvAccent && recCurOutline.getAttribute("stroke") === "none" && /blur\(/.test(recCurOutline.getAttribute("style") || "") && recSvg.querySelector(".bar-current-label"), recCurOutline ? recCurOutline.getAttribute("style") : "no glow");
     ok("recovery chart stacks orange workout, blue rest, gray missed", (() => {
       if (!recSvg) return false;
       const roles = { "--chart-recovery-workout": "#f97316", "--chart-recovery-rest": "#0ea5e9", "--chart-recovery-missed": "#94a3b8" };
@@ -3022,6 +3076,32 @@ async function initStore() {
     const wkTiles = [...periodCards[0].querySelectorAll(".stat-mini")].map((t) => ({ l: t.querySelector(".l").textContent, v: t.querySelector(".v") }));
     const wkStreakTile = wkTiles.find((t) => t.l === "Week streak");
     ok("week card shows the streak of the week (no pill)", !!wkStreakTile && !wkTiles.some((t) => t.l === "Time / day" || t.l === "Current streak") && /^\d+ days/.test(wkStreakTile.v.textContent.trim()) && !wkStreakTile.v.querySelector(".delta"), wkTiles.map((t) => t.l).join(" | "));
+    // 2-column grid with 9 tiles: the odd last tile (Best streak) centers
+    // on its own row on any viewport; the 3-column layout keeps the normal last cell.
+    const mkPeriodProbe = (w) => {
+      const p = document.createElement("div");
+      p.className = "card period-card";
+      p.style.cssText = "position:absolute;left:-9999px;top:0;width:" + w + "px";
+      p.innerHTML = '<div class="stat-mini-grid">' + Array.from({ length: 9 }, () => '<div class="stat-mini"><div class="l">Tile</div><div class="v">1</div></div>').join("") + '</div>';
+      document.body.appendChild(p);
+      return p;
+    };
+    const narrowProbe = mkPeriodProbe(340);
+    const narrowGrid = narrowProbe.querySelector(".stat-mini-grid");
+    const narrowLast = narrowProbe.querySelector(".stat-mini:last-child");
+    const ngR = narrowGrid.getBoundingClientRect();
+    const nlR = narrowLast.getBoundingClientRect();
+    const narrowCss = getComputedStyle(narrowLast);
+    ok("2-column period grid centers the odd last tile (Best streak) in its row",
+      narrowCss.gridColumnStart === "1" && narrowCss.gridColumnEnd === "-1" && narrowCss.justifySelf === "center" &&
+      Math.abs(nlR.width - (ngR.width - 8) / 2) <= 1.5 && Math.abs((nlR.left + nlR.width / 2) - (ngR.left + ngR.width / 2)) <= 1.5,
+      "col=" + narrowCss.gridColumnStart + "/" + narrowCss.gridColumnEnd + " justify=" + narrowCss.justifySelf + " w=" + nlR.width.toFixed(1) + " grid=" + ngR.width.toFixed(1) + " cx=" + ((nlR.left + nlR.width / 2) - (ngR.left + ngR.width / 2)).toFixed(2));
+    const wideProbe = mkPeriodProbe(600);
+    const wideLast = wideProbe.querySelector(".stat-mini:last-child");
+    const wideCss = getComputedStyle(wideLast);
+    ok("3-column period grid leaves the last tile in its normal cell", wideCss.gridColumnStart === "auto" && wideCss.justifySelf !== "center", "col=" + wideCss.gridColumnStart + " justify=" + wideCss.justifySelf);
+    narrowProbe.remove();
+    wideProbe.remove();
     Focus.UI.renderData();
     const dataYour = document.querySelector("#dataBody .data-card");
     ok("Data Your Data separates workout and resting days", !!dataYour && dataYour.textContent.includes("Workout days") && dataYour.textContent.includes("Resting days") && !dataYour.textContent.includes("Workouts"));
@@ -5795,12 +5875,13 @@ async function initStore() {
       const sideWrench = sideTools && sideTools.querySelector("svg path");
       const barWrench = barTools && barTools.querySelector("svg path");
       const appSrc = await (await fetch("../js/app.js")).text();
-      ok("mobile: Tools uses the wrench icon in sidebar and top app bar",
+      ok("mobile: Tools uses the same valid wrench icon in sidebar and top app bar",
         !!sideWrench && !!barWrench &&
+        sideWrench.getAttribute("d") === barWrench.getAttribute("d") &&
         (sideWrench.getAttribute("d") || "").startsWith("M14.7 6.3") &&
-        (barWrench.getAttribute("d") || "").startsWith("M14.7 6.3") &&
+        (sideWrench.getAttribute("d") || "").includes("a6 6 0 0 1-7.94 7.94") &&
         barTools.getAttribute("aria-label") === "Tools",
-        (sideWrench ? sideWrench.getAttribute("d").slice(0, 18) : "no sidebar svg") + " / " + (barWrench ? barWrench.getAttribute("d").slice(0, 18) : "no bar svg"));
+        (sideWrench ? sideWrench.getAttribute("d").slice(0, 44) : "no sidebar svg") + " / " + (barWrench ? barWrench.getAttribute("d").slice(0, 44) : "no bar svg"));
       ok("mobile: top app bar Tools button toggles the tools view",
         /getElementById\("appbarToolsBtn"\)[\s\S]{0,180}toggleSecondaryView\("tools"\)/.test(appSrc), "handler");
 
