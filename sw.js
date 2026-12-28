@@ -22,7 +22,7 @@
 "use strict";
 
 const CACHE_PREFIX = "focus-app-";
-const CACHE_VERSION = "v78";
+const CACHE_VERSION = "v79";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 // Application shell precache list — keep in sync with index.html and lazy
@@ -49,7 +49,7 @@ const PRECACHE = [
   "./app/icons/avatars/avatar-09-shaker.svg",
   "./app/icons/avatars/avatar-10-weight-plate.svg",
 
-  "./app/css/app.css?v=143",
+  "./app/css/app.css?v=144",
   "./app/css/tokens.css?v=36",
   "./app/css/base.css?v=36",
   "./app/css/controls.css?v=38",
@@ -63,7 +63,7 @@ const PRECACHE = [
   "./app/css/progress.css?v=40",
   "./app/css/settings.css?v=44",
   "./app/css/myworkouts.css?v=58",
-  "./app/css/dashboard.css?v=39",
+  "./app/css/dashboard.css?v=40",
   "./app/css/responsive.css?v=38",
   "./app/css/milestones.css?v=1",
   "./app/css/motion.css?v=34",
@@ -118,7 +118,7 @@ const PRECACHE = [
   "./app/js/ui/shared/components.js?v=7",
   "./app/js/ui/shared/dialogs.js?v=3",
   "./app/js/ui/shared/forms.js?v=13",
-  "./app/js/ui/views/dashboard.js?v=24",
+  "./app/js/ui/views/dashboard.js?v=25",
   "./app/js/ui/views/calendar.js?v=24",
   "./app/js/ui/views/tools.js?v=9",
   "./app/js/ui/views/settings.js?v=14",

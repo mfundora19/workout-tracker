@@ -65,7 +65,7 @@
 <script src="../js/ui/shared/components.js?v=7"></script>
 <script src="../js/ui/shared/dialogs.js?v=3"></script>
 <script src="../js/ui/shared/forms.js?v=13"></script>
-<script src="../js/ui/views/dashboard.js?v=24"></script>
+<script src="../js/ui/views/dashboard.js?v=25"></script>
 <script src="../js/ui/views/calendar.js?v=22"></script>
 <script src="../js/ui/views/tools.js?v=8"></script>
   <script src="../js/ui/views/settings.js?v=13"></script>
@@ -3216,6 +3216,37 @@ async function initStore() {
     ok("prev-value tooltip appears after 0.3s hover", tipEl.hidden === false && tipEl.textContent.includes("Last week: 2 active days"), tipEl.textContent.replace(/\s+/g, " "));
     heroPill.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
     ok("prev-value tooltip hides on leave", tipEl.hidden === true, "hidden=" + tipEl.hidden);
+
+    // --- comparison pills are reachable by keyboard and touch (#68) ---
+    const prevPills = [...document.querySelectorAll(".period-card .delta[data-prev]")];
+    ok("comparison pills are focusable buttons naming their previous-period value (#68)",
+      prevPills.length > 0 && prevPills.every((p) => p.tagName === "BUTTON" && p.tabIndex === 0 && !p.disabled &&
+        (p.getAttribute("aria-label") || "").includes(p.getAttribute("data-prev")) &&
+        (p.getAttribute("aria-label") || "").includes(p.getAttribute("data-prev-label"))),
+      prevPills.slice(0, 2).map((p) => p.tagName + ":" + p.getAttribute("aria-label")).join(" | "));
+    const pillA = prevPills[0], pillB = prevPills[1];
+    if (pillA && pillB) {
+      pillA.focus();
+      ok("focusing a comparison pill reveals its previous-period value (#68)",
+        tipEl.hidden === false && tipEl.textContent.includes(pillA.getAttribute("data-prev-label")) && tipEl.textContent.includes(pillA.getAttribute("data-prev")),
+        tipEl.textContent.replace(/\s+/g, " "));
+      pillB.focus();
+      ok("focusing another pill replaces the tooltip — one tooltip only (#68)",
+        tipEl.hidden === false && tipEl.textContent.includes(pillB.getAttribute("data-prev")) &&
+        document.querySelectorAll("#chartTooltip:not([hidden])").length === 1, tipEl.textContent.replace(/\s+/g, " "));
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      ok("Escape dismisses the focused comparison tooltip (#68)", tipEl.hidden === true, "hidden=" + tipEl.hidden);
+      pillA.focus();
+      pillA.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: "touch", clientX: 120, clientY: 120 }));
+      ok("touch pointerdown reveals a comparison tooltip while pinned (#68)",
+        tipEl.hidden === false && tipEl.textContent.includes(pillA.getAttribute("data-prev")),
+        tipEl.textContent.replace(/\s+/g, " "));
+      pillA.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+      ok("touch-revealed comparison tooltip survives synthetic mouseout (#68)", tipEl.hidden === false, "hidden=" + tipEl.hidden);
+      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: "touch", clientX: 1, clientY: 1 }));
+      ok("tapping outside dismisses the comparison tooltip (#68)", tipEl.hidden === true, "hidden=" + tipEl.hidden);
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    }
 
     // --- missed-streak tile: centralized engine, only a workout resets it ---
     // End-to-end wiring: the week card's first tile always matches
