@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=149">
+<link rel="stylesheet" href="../css/app.css?v=160">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -19,8 +19,8 @@
   <script src="../js/i18n/es/shell.js?v=8"></script>
   <script src="../js/i18n/en/profiles.js?v=6"></script>
   <script src="../js/i18n/es/profiles.js?v=6"></script>
-<script src="../js/i18n/en/views1.js?v=8"></script>
-<script src="../js/i18n/es/views1.js?v=8"></script>
+<script src="../js/i18n/en/views1.js?v=16"></script>
+<script src="../js/i18n/es/views1.js?v=16"></script>
     <script src="../js/i18n/en/views2.js?v=9"></script>
 <script src="../js/i18n/es/views2.js?v=9"></script>
   <script src="../js/i18n/en/myworkouts.js?v=4"></script>
@@ -37,7 +37,7 @@
 <script src="../js/i18n/es/content.js?v=1"></script>
 <script src="../js/i18n/catalog.js?v=1"></script>
 <script src="../js/onboarding.js?v=7"></script>
-<script src="../js/version.js"></script>
+<script src="../js/version.js?v=12"></script>
 <script src="../js/recoveryEngine.js?v=6"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=2"></script>
   <script src="../js/myWorkouts/validation.js?v=7"></script>
@@ -47,11 +47,11 @@
   <script src="../js/profiles.js?v=3"></script>
   <script src="../js/myWorkouts/service.js?v=7"></script>
 <script src="../js/myWorkouts/index.js?v=1"></script>
-<script src="../js/stats.js?v=23"></script>
+<script src="../js/stats.js?v=25"></script>
 <script src="../js/insightsEngine.js?v=6"></script>
 <script src="../js/progressEngine.js?v=10"></script>
 <script src="../js/tdeeEngine.js?v=2"></script>
-  <script src="../js/charts.js?v=36"></script>
+  <script src="../js/charts.js?v=38"></script>
 <script src="../js/excel.js?v=3"></script>
 <script src="../js/pdf/pdf-options.js?v=1"></script>
 <script src="../js/pdf/pdf-theme.js?v=3"></script>
@@ -62,17 +62,17 @@
 <script src="../js/pdf/pdf-document.js?v=5"></script>
 <script src="../js/pdf.js?v=6"></script>
 <script src="../js/ui/core.js?v=11"></script>
-<script src="../js/ui/shared/components.js?v=7"></script>
+<script src="../js/ui/shared/components.js?v=8"></script>
 <script src="../js/ui/shared/dialogs.js?v=3"></script>
 <script src="../js/ui/shared/forms.js?v=13"></script>
 <script src="../js/ui/views/dashboard.js?v=25"></script>
 <script src="../js/ui/views/calendar.js?v=22"></script>
-<script src="../js/ui/views/tools.js?v=8"></script>
+<script src="../js/ui/views/tools.js?v=10"></script>
   <script src="../js/ui/views/settings.js?v=13"></script>
   <script src="../js/ui/views/profiles.js?v=9"></script>
 <script src="../js/ui/views/progress.js?v=8"></script>
   <script src="../js/ui/views/data.js?v=17"></script>
-  <script src="../js/ui/views/analytics.js?v=8"></script>
+  <script src="../js/ui/views/analytics.js?v=13"></script>
   <script src="../js/ui/views/myworkouts.js?v=56"></script>
 <script src="../js/ui.js?v=45"></script>
 <script src="../js/pwa.js?v=5"></script>
@@ -2385,6 +2385,33 @@ async function initStore() {
         cmpEq.rangeA.end === "2026-08-12" && cmpEq.rangeB.end === "2025-08-12" && cmpEq.months.length === 8 &&
         cmpEq.totals.workouts.a === 3 && cmpEq.totals.workouts.b === 1 && cmpEq.partialA === true && cmpEq.partialB === true,
         JSON.stringify({ ra: cmpEq.rangeA, rb: cmpEq.rangeB, wa: cmpEq.totals.workouts.a, wb: cmpEq.totals.workouts.b }));
+      const eqCutW = [
+        { id: "ec1", date: "2026-01-10", type: "Run", calories: 100 },
+        { id: "ec2", date: "2026-06-20", type: "Run", calories: 100 },
+        { id: "ec3", date: "2026-08-01", type: "Run", calories: 100 },
+        { id: "ec4", date: "2025-02-05", type: "Run", calories: 100 },
+        { id: "ec5", date: "2025-07-07", type: "Run", calories: 100 },
+        { id: "ec6", date: "2025-09-20", type: "Run", calories: 100 },
+        { id: "ec7", date: "2025-10-10", type: "Run", calories: 100 },
+        { id: "ec8", date: "2024-03-01", type: "Run", calories: 100 },
+        { id: "ec9", date: "2024-12-31", type: "Run", calories: 100 }
+      ];
+      const eqCut = S.compareYearsEquivalent(eqCutW, 2026, 2025, null, []);
+      ok("equivalent comparison caps current year A and excludes later previous-year records",
+        eqCut.rangeA.end === "2026-08-12" && eqCut.rangeB.end === "2025-08-12" && eqCut.months.length === 8 &&
+        eqCut.totals.workouts.a === 3 && eqCut.totals.workouts.b === 2 && eqCut.totals.workouts.diff === 1 &&
+        eqCut.months[7].b.workouts === 0,
+        JSON.stringify({ ra: eqCut.rangeA, rb: eqCut.rangeB, months: eqCut.months.length, totals: eqCut.totals.workouts }));
+      const eqCutB = S.compareYearsEquivalent(eqCutW, 2025, 2026, null, []);
+      ok("equivalent comparison also caps when the current year is side B",
+        eqCutB.rangeA.end === "2025-08-12" && eqCutB.rangeB.end === "2026-08-12" && eqCutB.months.length === 8 &&
+        eqCutB.totals.workouts.a === 2 && eqCutB.totals.workouts.b === 3 && eqCutB.totals.workouts.diff === -1,
+        JSON.stringify({ ra: eqCutB.rangeA, rb: eqCutB.rangeB, totals: eqCutB.totals.workouts }));
+      const eqCutFull = S.compareYearsEquivalent(eqCutW, 2025, 2024, null, []);
+      ok("completed years selected on both sides still compare full calendar years",
+        eqCutFull.rangeA.end === "2025-12-31" && eqCutFull.rangeB.end === "2024-12-31" && eqCutFull.months.length === 12 &&
+        eqCutFull.totals.workouts.a === 4 && eqCutFull.totals.workouts.b === 2,
+        JSON.stringify({ ra: eqCutFull.rangeA, rb: eqCutFull.rangeB, totals: eqCutFull.totals.workouts }));
       const synCmpModel = Focus.PdfReportData.build({
         workouts: synW, measurements: [], settings: {}, year: 2026, compareYear: 2025, todayISO: "2026-08-12"
       });
@@ -2539,6 +2566,27 @@ async function initStore() {
     const mstats4 = S.monthlyStats(Focus.Store.workouts, 2026)[3]; // April
     ok("monthly avgCal is per workout (April fixture)", Math.abs(mstats4.avgCal - TD.totals.bestMonthCalories / TD.totals.bestMonthDays) < 0.001, "avgCal=" + mstats4.avgCal);
     ok("empty month avgCal is null (no misleading 0)", S.monthlyStats(Focus.Store.workouts, 2026)[8].avgCal === null);
+    const missingDenW = [
+      { date: "2026-01-05", calories: 500, duration: 30 },
+      { date: "2026-01-06", duration: 40 },
+      { date: "2026-07-07", calories: 350, duration: null },
+      { date: "2026-02-01" },
+      { date: "2026-03-01", calories: 0, duration: 0 },
+      { date: "2026-04-01", calories: null, duration: null }
+    ];
+    const msDen = S.monthlyStats(missingDenW, 2026);
+    ok("monthly averages exclude missing calories and durations from the denominator",
+      msDen[0].avgCal === 500 && msDen[0].avgDur === 35 &&
+      msDen[1].avgCal === null && msDen[1].avgDur === null &&
+      msDen[2].avgCal === 0 && msDen[2].avgDur === 0 &&
+      msDen[3].avgCal === null && msDen[3].avgDur === null &&
+      msDen[6].avgCal === 350 && msDen[6].avgDur === null,
+      JSON.stringify(msDen.slice(0, 4).concat([msDen[6]]).map((m) => ({ m: m.month, cal: m.avgCal, dur: m.avgDur }))));
+    const ysDen = S.yearlyStats(missingDenW, 2026);
+    ok("yearly averages use recorded-only denominators and count recorded zeros",
+      Math.abs(ysDen.avgCal - 850 / 3) < 0.001 && Math.abs(ysDen.avgDur - 70 / 3) < 0.001 &&
+      S.yearlyStats([{ date: "2026-01-01" }], 2026).avgCal === null,
+      JSON.stringify({ avgCal: ysDen.avgCal, avgDur: ysDen.avgDur }));
 
     // --- charts render without throwing ---
     const ms = S.monthlyStats(Focus.Store.workouts, 2026);
@@ -2735,7 +2783,12 @@ async function initStore() {
     Focus.UI.renderAnalytics();
     // seed has workouts only in the current year -> no comparison at all
     ok("no comparison defaults with a single data year", Focus.UI.state.anaA === null && Focus.UI.state.anaB === null, Focus.UI.state.anaA + " vs " + Focus.UI.state.anaB);
-    ok("comparison row hidden with a single data year", document.getElementById("analyticsCompare").innerHTML.trim() === "" && !document.querySelector("#acCompareWk"), "cmp html: " + document.getElementById("analyticsCompare").innerHTML.slice(0, 40));
+    (() => {
+      const ce = document.getElementById("analyticsCompare");
+      ok("comparison row hidden with a single data year reserves no vertical space",
+        ce.innerHTML.trim() === "" && !document.querySelector("#acCompareWk") && ce.hidden === true && getComputedStyle(ce).display === "none" && ce.getBoundingClientRect().height === 0,
+        JSON.stringify({ html: ce.innerHTML.slice(0, 40), hidden: ce.hidden, display: getComputedStyle(ce).display, h: ce.getBoundingClientRect().height }));
+    })();
     // add a second year (plus a future-dated workout) -> comparison appears with only valid years
     const cmpA = await Focus.Store.addWorkout({ date: "2025-01-10", type: "Other", calories: 500 });
     const cmpB = await Focus.Store.addWorkout({ date: "2025-02-10", type: "Other", calories: 600 });
@@ -2752,11 +2805,208 @@ async function initStore() {
     ok("comparison defaults to current vs previous data year", Focus.UI.state.anaA === 2026 && Focus.UI.state.anaB === 2025, Focus.UI.state.anaA + " vs " + Focus.UI.state.anaB);
     ok("future years are not offered for comparison", anaOpts.every((s) => !s.includes("2028")), JSON.stringify(anaOpts));
     ok("comparison charts render for two data years", !!document.querySelector("#acCompareWk svg") && !!document.querySelector("#acCompareCum svg"), "wk=" + !!document.querySelector("#acCompareWk svg"));
+    ok("comparison container reappears once a second data year exists",
+      document.getElementById("analyticsCompare").hidden === false && getComputedStyle(document.getElementById("analyticsCompare")).display !== "none" && document.getElementById("analyticsCompare").getBoundingClientRect().height > 10,
+      JSON.stringify({ hidden: document.getElementById("analyticsCompare").hidden, display: getComputedStyle(document.getElementById("analyticsCompare")).display, h: document.getElementById("analyticsCompare").getBoundingClientRect().height }));
+    // --- #114 monthly bar dimming uses future months only, never empty arrays ---
+    (() => {
+      const d = document.createElement("div");
+      document.body.appendChild(d);
+      Focus.Charts.barChart(d, ["Jan", "Feb", "Mar"], [{ name: "w", values: [1, 2, 3] }], { height: 100, highlight: [] });
+      const ops = [...d.querySelectorAll("svg path")].map((p) => p.getAttribute("opacity"));
+      d.remove();
+      ok("empty highlight array leaves all bars at normal opacity", ops.length === 3 && ops.every((o) => o === "0.88"), ops.join(","));
+    })();
+    (() => {
+      const saved = Focus.Store.workouts.slice();
+      const temp = [
+        { id: "d14-past", date: "2026-01-06", type: "Run", duration: 20, calories: 100, notes: "" },
+        { id: "d14-now", date: "2026-08-06", type: "Run", duration: 20, calories: 100, notes: "" },
+        { id: "d14-future", date: "2026-12-06", type: "Run", duration: 20, calories: 100, notes: "" }
+      ];
+      temp.forEach((w) => Focus.Store.workouts.push(w));
+      Focus.UI.renderAnalytics();
+      const curOps = [...document.querySelectorAll("#acMonthly svg path")].map((p) => p.getAttribute("opacity"));
+      ok("current year keeps elapsed months normal and dims only future months",
+        curOps.length >= 3 && curOps[0] === "0.88" && curOps[curOps.length - 2] === "0.88" && curOps[curOps.length - 1] === "0.4",
+        curOps.join(","));
+      temp.forEach((w) => { const i = Focus.Store.workouts.indexOf(w); if (i >= 0) Focus.Store.workouts.splice(i, 1); });
+      saved.forEach((w) => { if (!Focus.Store.workouts.includes(w)) Focus.Store.workouts.push(w); });
+      Focus.App = Object.assign({}, Focus.App, { year: () => 2025 });
+      Focus.UI.renderAnalytics();
+      const pastOps = [...document.querySelectorAll("#acMonthly svg path")].map((p) => p.getAttribute("opacity"));
+      ok("non-current year never dims any monthly bars", pastOps.length > 0 && pastOps.every((o) => o === "0.88"), pastOps.join(","));
+      Focus.App = Object.assign({}, Focus.App, { year: () => 2026 });
+      Focus.UI.renderAnalytics();
+    })();
+    // --- #110 accessible chart data: named keyboard slots + descriptive SVGs ---
+    const chartIds110 = ["#acMonthly", "#acCalories", "#acDuration", "#acDayOfWeekChart", "#acCompareWk"];
+    ok("bar and stacked charts expose named keyboard data slots", chartIds110.every((id) => {
+      const svg = document.querySelector(id + " svg");
+      const slots = svg ? [...svg.querySelectorAll(".bar-slot")] : [];
+      return !!svg && slots.length > 0 && slots.every((s) => s.getAttribute("tabindex") === "0" && s.getAttribute("role") === "img" && (s.getAttribute("aria-label") || "").length > 10 && /\d/.test(s.getAttribute("aria-label") || ""));
+    }), chartIds110.map((id) => id + ":" + document.querySelectorAll(id + " svg .bar-slot").length).join(","));
+    const monAria110 = (document.querySelector("#acMonthly svg") || { getAttribute: () => "" }).getAttribute("aria-label") || "";
+    const monSlot110 = document.querySelector("#acMonthly svg rect.bar-slot");
+    ok("chart SVG descriptions include the chart title and series values",
+      monAria110.includes("Workouts per month · 2026") && /Jan/.test(monAria110) && /\d/.test(monAria110) &&
+      (monSlot110.getAttribute("aria-label") || "").includes("Workouts per month · 2026") &&
+      /Jan/.test(monSlot110.getAttribute("aria-label") || "") && /workout/i.test(monSlot110.getAttribute("aria-label") || ""),
+      monAria110.slice(0, 180));
+    // #111 comparison selects restore focus to the newly rendered trigger.
+    await new Promise((r) => setTimeout(r, 30));
+    const focusTrigger111 = (id) => document.getElementById(id);
+    const pickYear111 = async (id, val) => {
+      const trig = focusTrigger111(id + "__trigger");
+      if (!trig) return { ok: false, why: "no trigger " + id };
+      trig.click();
+      const opt = [...document.querySelectorAll(".app-select-menu .app-select-option")].find((b) => b.dataset.value === String(val));
+      if (!opt) return { ok: false, why: "no option " + val };
+      opt.click();
+      await new Promise((r) => setTimeout(r, 30));
+      const now = document.activeElement;
+      const fresh = focusTrigger111(id + "__trigger");
+      const stateVal = id === "anaA" ? Focus.UI.state.anaA : Focus.UI.state.anaB;
+      const label = fresh ? fresh.textContent.trim() : "";
+      return { ok: !!fresh && now === fresh && label === String(stateVal) && (id !== "anaA" || stateVal === val) && fresh.getAttribute("aria-expanded") === "false", active: now && (now.id || now.tagName), label, stateVal, requested: val, expanded: fresh && fresh.getAttribute("aria-expanded") };
+    };
+    const onAnaChange111 = (e) => {
+      if (!e.target || e.target.tagName !== "SELECT") return;
+      if (e.target.id === "anaA") { Focus.UI.setAnalyticsYear("A", e.target.value); Focus.UI.renderAnalytics(); }
+      else if (e.target.id === "anaB") { Focus.UI.setAnalyticsYear("B", e.target.value); Focus.UI.renderAnalytics(); }
+    };
+    document.addEventListener("change", onAnaChange111);
+    const fA111a = await pickYear111("anaA", 2025);
+    const fA111b = await pickYear111("anaA", 2026);
+    const fB111 = await pickYear111("anaB", 2026);
+    ok("changing Year A or Year B keeps focus on the replacement trigger with aria-expanded=false",
+      fA111a.ok && fA111b.ok && fB111.ok, JSON.stringify({ a2025: fA111a, a2026: fA111b, b: fB111 }));
+    // #116 choosing the same year as the other side swaps instead of resetting,
+    // so A-then-B and B-then-A orderings end on the same distinct pair.
+    const savedW116 = Focus.Store.workouts.slice();
+    Focus.Store.workouts.push({ id: "d16-2024", date: "2024-03-01", type: "Run", duration: 20, calories: 100, notes: "" });
+    const onAnaChange116 = (e) => {
+      if (!e.target || e.target.tagName !== "SELECT") return;
+      if (e.target.id === "anaA") { Focus.UI.setAnalyticsYear("A", e.target.value); Focus.UI.renderAnalytics(); }
+      else if (e.target.id === "anaB") { Focus.UI.setAnalyticsYear("B", e.target.value); Focus.UI.renderAnalytics(); }
+    };
+    document.addEventListener("change", onAnaChange116);
+    const choose116 = (id, val) => {
+      const sel = document.getElementById(id);
+      if (!sel) return false;
+      sel.value = String(val);
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    };
+    const snap116 = () => ({
+      a: Focus.UI.state.anaA, b: Focus.UI.state.anaB,
+      cmp: document.getElementById("analyticsCompare").textContent.replace(/\s+/g, " ").trim(),
+      slots: document.querySelectorAll("#acCompareCum .hover-slot").length
+    });
+    Focus.UI.state.anaA = 2026; Focus.UI.state.anaB = 2025; Focus.UI.renderAnalytics();
+    choose116("anaA", 2024); choose116("anaB", 2026);
+    const order116a = snap116();
+    Focus.UI.state.anaA = 2026; Focus.UI.state.anaB = 2025; Focus.UI.renderAnalytics();
+    choose116("anaB", 2026);
+    const swapped116 = { a: Focus.UI.state.anaA, b: Focus.UI.state.anaB };
+    choose116("anaA", 2024);
+    const order116b = snap116();
+    document.removeEventListener("change", onAnaChange116);
+    ok("choosing a year equal to the other side swaps the pair instead of resetting",
+      swapped116.a === 2025 && swapped116.b === 2026 && order116a.a === 2024 && order116a.b === 2026,
+      JSON.stringify({ swapped116, order116a }));
+    ok("comparison selection order A-then-B equals B-then-A in state, summary and charts",
+      order116b.a === 2024 && order116b.b === 2026 && JSON.stringify(order116a) === JSON.stringify(order116b),
+      JSON.stringify({ order116a, order116b }));
+    Focus.Store.workouts.length = 0;
+    savedW116.forEach((w) => Focus.Store.workouts.push(w));
+    // #108 comparison summary count words use singular/plural in EN and ES.
+    const savedW108 = Focus.Store.workouts.slice();
+    Focus.Store.workouts.length = 0;
+    Focus.Store.workouts.push(
+      { id: "d8-1", date: "2026-01-05", type: "Run", duration: 20, calories: 120, notes: "" },
+      { id: "d8-2", date: "2024-01-05", type: "Run", duration: 20, calories: 500, notes: "" }
+    );
+    Focus.UI.state.anaA = 2026; Focus.UI.state.anaB = 2024;
+    Focus.UI.renderAnalytics();
+    const sumEn108 = document.querySelector("#analyticsCompare .ana-cmp-sum").textContent.replace(/\s+/g, " ").trim();
+    ok("comparison summary uses singular workout for a one-workout year",
+      sumEn108.includes("2026: 1 workout · 120 kcal") && sumEn108.includes("2024: 1 workout · 500 kcal"), sumEn108);
+    const deltaEn108 = document.querySelector("#analyticsCompare .ana-cmp-delta");
+    ok("comparison summary shows a zero workout delta when both years match",
+      sumEn108.includes("(0)") && deltaEn108 && deltaEn108.getAttribute("aria-label") === "1 vs 1 (0)",
+      JSON.stringify({ summary: sumEn108, aria: deltaEn108 && deltaEn108.getAttribute("aria-label") }));
+    Focus.I18n.init("es");
+    Focus.UI.renderAnalytics();
+    const sumEs108 = document.querySelector("#analyticsCompare .ana-cmp-sum").textContent.replace(/\s+/g, " ").trim();
+    ok("comparison summary singular is localized in Spanish",
+      sumEs108.includes("2026: 1 entrenamiento · 120 kcal") && sumEs108.includes("2024: 1 entrenamiento · 500 kcal"), sumEs108);
+    ok("comparison summary shows the localized zero delta in Spanish", sumEs108.includes("(0)"), sumEs108);
+    Focus.I18n.init("en");
+    Focus.Store.workouts.push({ id: "d8-3", date: "2024-02-05", type: "Run", duration: 20, calories: 300, notes: "" });
+    Focus.UI.renderAnalytics();
+    const sumPlEn108 = document.querySelector("#analyticsCompare .ana-cmp-sum").textContent.replace(/\s+/g, " ").trim();
+    Focus.I18n.init("es");
+    Focus.UI.renderAnalytics();
+    const sumPlEs108 = document.querySelector("#analyticsCompare .ana-cmp-sum").textContent.replace(/\s+/g, " ").trim();
+    Focus.I18n.init("en");
+    ok("comparison summary keeps plural workouts/entrenamientos for 2+ and 0",
+      sumPlEn108.includes("2024: 2 workouts · 800 kcal") && sumPlEs108.includes("2024: 2 entrenamientos · 800 kcal") &&
+      Focus.I18n.t("views1.analytics.workoutWord", { count: 0 }) === "workouts",
+      JSON.stringify({ en: sumPlEn108, es: sumPlEs108, zero: Focus.I18n.t("views1.analytics.workoutWord", { count: 0 }) }));
+    ok("comparison summary shows the signed workout delta when years differ",
+      sumPlEn108.includes("(-1)") && sumPlEs108.includes("(-1)"), JSON.stringify({ en: sumPlEn108, es: sumPlEs108 }));
+    Focus.I18n.init("es");
+    const zeroEs108 = Focus.I18n.t("views1.analytics.workoutWord", { count: 0 });
+    Focus.I18n.init("en");
+    ok("comparison plural noun is correct for zero in Spanish", zeroEs108 === "entrenamientos", zeroEs108);
+    Focus.Store.workouts.length = 0;
+    savedW108.forEach((w) => Focus.Store.workouts.push(w));
+    Focus.UI.state.anaA = 2026; Focus.UI.state.anaB = 2025;
+    Focus.UI.renderAnalytics();
+    await new Promise((r) => setTimeout(r, 20));
+    const cmpSlot110 = document.querySelector("#acCompareWk svg rect.bar-slot[aria-label*='2026'][aria-label*='2025']");
+    const avgSlot110 = document.querySelector("#acAvgCal .hover-slot");
+    ok("comparison and average calories data slots carry chart context, category and value",
+      !!cmpSlot110 && /Jan/.test(cmpSlot110.getAttribute("aria-label") || "") &&
+      !!avgSlot110 && (avgSlot110.getAttribute("aria-label") || "").includes("Average calories / workout · 2026") && /kcal/.test(avgSlot110.getAttribute("aria-label") || ""),
+      JSON.stringify({ cmp: cmpSlot110 && cmpSlot110.getAttribute("aria-label"), avg: avgSlot110 && avgSlot110.getAttribute("aria-label") }));
+    ok("decorative chart shapes never enter the keyboard tab order",
+      !document.querySelector("#analyticsCharts svg path[tabindex='0']") &&
+      [...document.querySelectorAll("#acMonthly svg path")].every((p) => p.getAttribute("tabindex") === "-1"),
+      "monthly paths=" + document.querySelectorAll("#acMonthly svg path").length);
+    const slotFocus110 = document.querySelector("#acMonthly svg rect.bar-slot");
+    if (slotFocus110) {
+      slotFocus110.focus({ preventScroll: true });
+      const active110 = document.activeElement === slotFocus110;
+      const tipOpen110 = !document.getElementById("chartTooltip").hidden;
+      slotFocus110.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      const tipEsc110 = document.getElementById("chartTooltip").hidden;
+      slotFocus110.blur();
+      ok("focusing a named chart data slot shows its tooltip and Escape dismisses it",
+        active110 && tipOpen110 && tipEsc110, "active=" + active110 + " open=" + tipOpen110 + " esc=" + tipEsc110);
+    }
     await Focus.Store.deleteWorkout(cmpA.id);
     await Focus.Store.deleteWorkout(cmpB.id);
     const fwIdx = Focus.Store.workouts.indexOf(futureW);
     if (fwIdx >= 0) Focus.Store.workouts.splice(fwIdx, 1);
     ok("cleanup restores fixture count after comparison tests", Focus.Store.workouts.length === TD.totals.workouts, "len=" + Focus.Store.workouts.length);
+    const eqLateEarly = { id: "eq-early", date: "2025-01-15", type: "Other", duration: null, calories: 200, notes: "" };
+    const eqLateAfter = { id: "eq-late", date: "2025-09-20", type: "Other", duration: null, calories: 200, notes: "" };
+    Focus.Store.workouts.push(eqLateEarly, eqLateAfter);
+    Focus.UI.state.anaA = 2026; Focus.UI.state.anaB = 2025;
+    Focus.UI.renderAnalytics();
+    const eqAnaSummary = document.getElementById("analyticsCompare").textContent.replace(/\s+/g, " ");
+    const eqAnaSlots = document.querySelectorAll("#acCompareCum .hover-slot").length;
+    const eqAnaMonths = [...document.querySelectorAll("#acCompareWk svg text")].map((t) => t.textContent);
+    ok("analytics in-progress comparison excludes post-cutoff previous-year workouts",
+      eqAnaSummary.includes("2025: 1") && eqAnaSlots === 8 && !eqAnaMonths.includes("Sep"),
+      JSON.stringify({ summary: eqAnaSummary, slots: eqAnaSlots, months: eqAnaMonths }));
+    [eqLateEarly, eqLateAfter].forEach((rec) => {
+      const idx = Focus.Store.workouts.indexOf(rec);
+      if (idx >= 0) Focus.Store.workouts.splice(idx, 1);
+    });
+    Focus.UI.renderAnalytics();
     ok("month-by-month has no [object Object]", !document.getElementById("analyticsCharts").textContent.includes("[object Object]"));
     const gridA = document.querySelector("#analyticsCharts .ana-cols");
     ok("analytics columns hold the 7 chart cards", gridA && gridA.querySelectorAll(".card").length === 7, "cards=" + (gridA ? gridA.querySelectorAll(".card").length : 0));
@@ -2791,6 +3041,29 @@ async function initStore() {
     const DESK_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const deskMonthTicks = [...document.querySelectorAll("#acMonthly svg text")].map((t) => t.textContent).filter((t) => DESK_MONTHS.includes(t));
     ok("desktop analytics keeps full weekday and month labels", deskDowTicks.join(",") === DOW_DAYS.join(",") && deskMonthTicks.join(",") === DESK_MONTHS.join(","), deskDowTicks.join(",") + " | " + deskMonthTicks.join(","));
+    // #109 crossing the 767px breakpoint recomputes axis labels on resize alone.
+    window.matchMedia = function (q) {
+      if (q === "(max-width: 767px)") return { matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} };
+      return realMatchMediaNow.call(window, q);
+    };
+    window.dispatchEvent(new Event("resize"));
+    await new Promise((r) => setTimeout(r, 260));
+    const resPhoneMonth = [...document.querySelectorAll("#acMonthly svg text")].map((t) => t.textContent).filter((t) => /^[A-Z]$/.test(t)).join("");
+    const resPhoneDow = [...document.querySelectorAll("#acDayOfWeek svg text")].map((t) => t.textContent).filter((t) => DOW_SHORT.includes(t));
+    ok("resizing desktop to phone recomputes compact axis labels without reload",
+      resPhoneMonth === monthInitials && resPhoneMonth.length === 12 && resPhoneDow.join(",") === DOW_SHORT.join(","),
+      JSON.stringify({ month: resPhoneMonth, dow: resPhoneDow }));
+    window.matchMedia = function (q) {
+      if (q === "(max-width: 767px)") return { matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} };
+      return realMatchMediaNow.call(window, q);
+    };
+    window.dispatchEvent(new Event("resize"));
+    await new Promise((r) => setTimeout(r, 260));
+    const resDeskMonth = [...document.querySelectorAll("#acMonthly svg text")].map((t) => t.textContent).filter((t) => DESK_MONTHS.includes(t));
+    const resDeskDow = [...document.querySelectorAll("#acDayOfWeek svg text")].map((t) => t.textContent).filter((t) => DOW_DAYS.includes(t));
+    ok("resizing phone back to desktop restores full axis labels without reload",
+      resDeskMonth.join(",") === DESK_MONTHS.join(",") && resDeskDow.join(",") === DOW_DAYS.join(","),
+      JSON.stringify({ month: resDeskMonth, dow: resDeskDow }));
     window.matchMedia = realMatchMediaNow;
     Focus.UI.renderAnalytics();
     ok("avg-duration shows an empty state when no durations are recorded", !!document.querySelector("#acAvgDur .chart-empty") && document.querySelector("#acAvgDur").textContent.includes("No recorded durations in 2026."), document.querySelector("#acAvgDur").textContent);
@@ -2805,12 +3078,30 @@ async function initStore() {
     Focus.UI.renderAnalytics();
     ok("avg-duration renders once durations exist (missing excluded)", !!document.querySelector("#acAvgDur svg") && !document.querySelector("#acAvgDur .chart-empty"), document.querySelector("#acAvgDur").textContent.slice(0, 60));
     ok("avg-duration draws one lollipop dot for March only", document.querySelectorAll("#acAvgDur svg circle.pop").length === 1, "dots=" + document.querySelectorAll("#acAvgDur svg circle.pop").length);
+    const durSlot110 = document.querySelector("#acAvgDur .pop-slot");
+    ok("avg-duration lollipop exposes a named keyboard data slot with chart context",
+      document.querySelectorAll("#acAvgDur .pop-slot").length === 1 && !!durSlot110 &&
+      (durSlot110.getAttribute("tabindex") === "0" && durSlot110.getAttribute("role") === "img") &&
+      (durSlot110.getAttribute("aria-label") || "").includes("Average workout duration · 2026") &&
+      /Mar/.test(durSlot110.getAttribute("aria-label") || "") && /min/.test(durSlot110.getAttribute("aria-label") || ""),
+      durSlot110 ? durSlot110.getAttribute("aria-label") : "missing");
     ok("type-breakdown share never shows 0% for a trained type", Focus.UI.fmtTypePct(0.33, 1) === "0.3%" && Focus.UI.fmtTypePct(0.01, 1) === "<0.1%" && Focus.UI.fmtTypePct(0, 0) === "0%" && Focus.UI.fmtTypePct(50, 46) === "50%");
     ok("day-of-week has no legend, only an info button", !document.querySelector("#acDayOfWeek .stack-legend") && !!document.querySelector("#analyticsCharts [data-dow-info]") && document.querySelector("#analyticsCharts [data-dow-info]").getAttribute("aria-label") === "About workouts by day of week" && !document.querySelector("#analyticsCharts .type-hint") && !document.getElementById("analyticsCharts").textContent.includes("sessions per weekday"));
-    document.querySelector("#analyticsCharts [data-dow-info]").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    const dowInfoBtn = document.querySelector("#analyticsCharts [data-dow-info]");
+    const wasExpanded112 = dowInfoBtn.getAttribute("aria-expanded");
+    dowInfoBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await new Promise((r) => setTimeout(r, 50));
-    ok("day-of-week info opens the shared popover", !!document.querySelector(".info-pop") && document.querySelector(".info-pop").textContent.includes("top 5") && document.querySelector(".info-pop").textContent.includes("match the Workout types card"), (document.querySelector(".info-pop") || {}).textContent);
+    const infoPop112 = document.querySelector(".info-pop");
+    ok("day-of-week info opens the shared popover", !!infoPop112 && infoPop112.textContent.includes("top 5") && infoPop112.textContent.includes("match the Workout types card"), (infoPop112 || {}).textContent);
+    ok("day-of-week info trigger exposes expanded state and references the popover id",
+      wasExpanded112 === "false" && !!infoPop112 && !!infoPop112.id && infoPop112.getAttribute("role") === "tooltip" &&
+      dowInfoBtn.getAttribute("aria-expanded") === "true" && dowInfoBtn.getAttribute("aria-describedby") === infoPop112.id &&
+      dowInfoBtn.getAttribute("aria-controls") === infoPop112.id && dowInfoBtn.getAttribute("aria-label") === "About workouts by day of week",
+      JSON.stringify({ before: wasExpanded112, id: infoPop112 && infoPop112.id, expanded: dowInfoBtn.getAttribute("aria-expanded"), describedby: dowInfoBtn.getAttribute("aria-describedby"), controls: dowInfoBtn.getAttribute("aria-controls") }));
     Focus.UI.closeInfoPopover();
+    ok("closing the info popover clears its trigger association and resets expanded",
+      !document.querySelector(".info-pop") && dowInfoBtn.getAttribute("aria-expanded") === "false" && !dowInfoBtn.hasAttribute("aria-describedby") && !dowInfoBtn.hasAttribute("aria-controls"),
+      JSON.stringify({ expanded: dowInfoBtn.getAttribute("aria-expanded"), describedby: dowInfoBtn.getAttribute("aria-describedby") }));
     // --- recovery breakdown chart: Workout / Rest / Missed by day of week ---
     const anaActPrev = Focus.Store.settings.recovery.activationDate;
     Focus.Store.settings.recovery.activationDate = "2026-08-01";
@@ -2825,13 +3116,20 @@ async function initStore() {
     ok("recovery chart also highlights today's bar with a soft primary-color blur", !!recCurOutline && recCurOutline.getAttribute("fill").toLowerCase() === tvAccent && recCurOutline.getAttribute("stroke") === "none" && /blur\(/.test(recCurOutline.getAttribute("style") || "") && recSvg.querySelector(".bar-current-label"), recCurOutline ? recCurOutline.getAttribute("style") : "no glow");
     ok("recovery chart stacks orange workout, blue rest, gray missed", (() => {
       if (!recSvg) return false;
-      const roles = { "--chart-recovery-workout": "#f97316", "--chart-recovery-rest": "#0ea5e9", "--chart-recovery-missed": "#94a3b8" };
+      const darkNow = document.documentElement.getAttribute("data-theme") === "dark";
+      const roles = darkNow
+        ? { "--chart-recovery-workout": "#f97316", "--chart-recovery-rest": "#0ea5e9", "--chart-recovery-missed": "#94a3b8" }
+        : { "--chart-recovery-workout": "#c2410c", "--chart-recovery-rest": "#0369a1", "--chart-recovery-missed": "#64748b" };
       const cs = getComputedStyle(document.documentElement);
       return Object.keys(roles).every((v) => {
         return recSvg.querySelector(`[fill="var(${v})"]`) && cs.getPropertyValue(v).trim().toLowerCase() === roles[v];
       });
     })(), recSvg ? recSvg.innerHTML.length + " chars" : "no svg");
     ok("recovery legend names all three states", !!recCard && ["Workout", "Rest", "Missed"].every((t) => recCard.querySelector(".stack-legend").textContent.includes(t)), recCard && recCard.querySelector(".stack-legend").textContent.trim());
+    const recSlots110 = recSvg ? [...recSvg.querySelectorAll(".bar-slot")] : [];
+    ok("recovery stacked chart exposes seven named keyboard data slots",
+      recSlots110.length === 7 && recSlots110.every((s) => (s.getAttribute("aria-label") || "").includes("Active / Rest / Missed") && /Workout:/.test(s.getAttribute("aria-label") || "") && /Rest:/.test(s.getAttribute("aria-label") || "") && /Missed:/.test(s.getAttribute("aria-label") || "")),
+      recSlots110.map((s) => (s.getAttribute("aria-label") || "").slice(0, 80)).join(" | "));
     ok("recovery stacks print eligible-day totals", !!recSvg && [...recSvg.querySelectorAll("text")].filter((t) => /^\d+$/.test(t.textContent.trim())).length >= 7, "totals present");
     const recSeg = recSvg && recSvg.querySelector("rect[fill], path[fill]");
     recSeg.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 120, clientY: 120 }));
@@ -2842,10 +3140,78 @@ async function initStore() {
     const appPrev = Focus.App;
     Focus.App = Object.assign({}, appPrev, { year: () => 2020 });
     Focus.UI.renderAnalytics();
-    ok("pre-activation year shows a recovery empty state", document.getElementById("analyticsCharts").textContent.includes("No recovery data in 2020 yet"), document.getElementById("analyticsCharts").textContent.slice(0, 120));
+    const recEmptyEn107 = document.getElementById("analyticsCharts").textContent.replace(/\s+/g, " ");
+    const recStartEn107 = Focus.Stats.prettyDate("2026-08-01");
+    ok("pre-activation year shows a recovery empty state naming the year and tracking start date",
+      recEmptyEn107.includes("No recovery data in 2020 yet") && recEmptyEn107.includes("Tracking starts " + recStartEn107), recEmptyEn107.slice(-180));
+    Focus.I18n.init("es");
+    Focus.UI.renderAnalytics();
+    const recEmptyEs107 = document.getElementById("analyticsCharts").textContent.replace(/\s+/g, " ");
+    const recStartEs107 = Focus.Stats.prettyDate("2026-08-01");
+    ok("recovery empty state is localized in Spanish with the tracking start date",
+      recEmptyEs107.includes("Aún no hay datos de recuperación en 2020") && recEmptyEs107.includes("El seguimiento empieza el " + recStartEs107), recEmptyEs107.slice(-180));
+    Focus.I18n.init("en");
     Focus.App = appPrev;
     await Focus.Store.deleteRest("2026-08-08");
     Focus.Store.settings.recovery.activationDate = anaActPrev;
+    Focus.UI.renderAnalytics();
+    // --- #103 recorded 0 kcal average is a point, not a gap ---
+    const savedW103 = Focus.Store.workouts.slice();
+    Focus.Store.workouts.length = 0;
+    Focus.Store.workouts.push(
+      { id: "h103-1", date: "2026-02-05", type: "Run", duration: 20, calories: 0, notes: "" },
+      { id: "h103-2", date: "2026-03-05", type: "Run", duration: 20, notes: "" }
+    );
+    Focus.UI.renderAnalytics();
+    const zeroSlots103 = [...document.querySelectorAll("#acAvgCal .hover-slot")];
+    const zeroAria103 = zeroSlots103.map((s) => s.getAttribute("aria-label") || "");
+    const zeroSvgAria103 = (document.querySelector("#acAvgCal svg") || { getAttribute: () => "" }).getAttribute("aria-label") || "";
+    ok("average calories plots a recorded 0 kcal month and keeps missing months as gaps",
+      zeroSlots103.length === 1 && zeroAria103[0].includes("Feb") && zeroAria103[0].includes("0 kcal") &&
+      !zeroAria103[0].includes("Mar") && zeroSvgAria103.includes("Feb 0 kcal") && !zeroSvgAria103.includes("Mar"),
+      JSON.stringify({ count: zeroSlots103.length, slots: zeroAria103, svg: zeroSvgAria103 }));
+    Focus.Store.workouts.length = 0;
+    savedW103.forEach((w) => Focus.Store.workouts.push(w));
+    Focus.UI.renderAnalytics();
+    // --- #104 empty states for monthly, calories and average calories ---
+    const appPrev104 = Focus.App;
+    Focus.App = Object.assign({}, appPrev104, { year: () => 2020 });
+    Focus.UI.renderAnalytics();
+    const emptyIds104 = ["#acMonthly", "#acCalories", "#acAvgCal"];
+    ok("empty year shows explanatory empty states instead of blank monthly/calorie axes",
+      emptyIds104.every((id) => {
+        const el = document.querySelector(id);
+        return !!el && !!el.querySelector(".chart-empty") && !el.querySelector("svg") && el.textContent.includes("No workouts in 2020.");
+      }), emptyIds104.map((id) => id + ":" + document.querySelector(id).textContent.trim()).join(" | "));
+    Focus.I18n.init("es");
+    Focus.UI.renderAnalytics();
+    ok("empty chart states are localized in Spanish",
+      emptyIds104.every((id) => document.querySelector(id).textContent.includes("No hay entrenamientos en 2020.")),
+      document.querySelector("#acMonthly").textContent.trim());
+    Focus.I18n.init("en");
+    Focus.App = appPrev104;
+    Focus.Store.workouts.length = 0;
+    Focus.Store.workouts.push(
+      { id: "e104-1", date: "2026-03-05", type: "Run", duration: 20, notes: "" },
+      { id: "e104-2", date: "2026-04-05", type: "Run", duration: 20, notes: "" }
+    );
+    Focus.UI.renderAnalytics();
+    const noCalMsg104 = document.querySelector("#acCalories").textContent.trim();
+    const avgCalMsg104 = document.querySelector("#acAvgCal").textContent.trim();
+    ok("workouts without recorded calories show a distinct no-calories empty state (workouts chart stays)",
+      noCalMsg104 === "No recorded calories in 2026." && avgCalMsg104 === "No recorded calories in 2026." &&
+      !document.querySelector("#acCalories svg") && !document.querySelector("#acAvgCal svg") &&
+      !!document.querySelector("#acMonthly svg"),
+      JSON.stringify({ cal: noCalMsg104, avgCal: avgCalMsg104, monthlySvg: !!document.querySelector("#acMonthly svg") }));
+    Focus.I18n.init("es");
+    Focus.UI.renderAnalytics();
+    ok("no-calories empty state is localized in Spanish",
+      document.querySelector("#acCalories").textContent.includes("No hay calorías registradas en 2026.") &&
+      document.querySelector("#acAvgCal").textContent.includes("No hay calorías registradas en 2026."),
+      document.querySelector("#acAvgCal").textContent.trim());
+    Focus.I18n.init("en");
+    Focus.Store.workouts.length = 0;
+    savedW103.forEach((w) => Focus.Store.workouts.push(w));
     Focus.UI.renderAnalytics();
     // --- color theme system ---
     ok("six curated color themes, ember default", Focus.UI.COLOR_THEMES.length === 6 && Focus.UI.currentCtheme() === "ember" && Focus.Store.settings.ctheme === "ember", Focus.UI.COLOR_THEMES.map((t) => t.id).join(","));
@@ -2901,7 +3267,108 @@ async function initStore() {
       return okAll || false;
     })());
     ok("workouts role follows the primary accent (ember reference mapping)", (() => { const r = document.documentElement; const prev = r.getAttribute("data-ctheme"); r.setAttribute("data-ctheme", "ember"); const cs = getComputedStyle(r); const w = cs.getPropertyValue("--chart-workouts").trim().toLowerCase(); const c = cs.getPropertyValue("--chart-calories").trim().toLowerCase(); const d = cs.getPropertyValue("--chart-duration").trim().toLowerCase(); if (prev) r.setAttribute("data-ctheme", prev); return (w === "#e6a04b" || w === "#b06a1f" || w === "#94591a") && c !== w && d !== w; })());
-    ok("recovery roles stay orange/blue/gray in designed themes", (() => { const r = document.documentElement; const prev = r.getAttribute("data-ctheme"); let all = true; ["ember", "monokai", "pulse", "forest", "focus-classic", "cyan"].forEach((id) => { r.setAttribute("data-ctheme", id); const cs = getComputedStyle(r); if (cs.getPropertyValue("--chart-recovery-workout").trim().toLowerCase() !== "#f97316" || cs.getPropertyValue("--chart-recovery-rest").trim().toLowerCase() !== "#0ea5e9" || cs.getPropertyValue("--chart-recovery-missed").trim().toLowerCase() !== "#94a3b8") all = false; }); if (prev) r.setAttribute("data-ctheme", prev); return all; })());
+    ok("recovery roles stay orange/blue/gray in designed themes", (() => {
+      const r = document.documentElement;
+      const prevC = r.getAttribute("data-ctheme");
+      const prevT = r.getAttribute("data-theme");
+      const light = { workout: "#c2410c", rest: "#0369a1", missed: "#64748b" };
+      const dark = { workout: "#f97316", rest: "#0ea5e9", missed: "#94a3b8" };
+      let all = true;
+      ["ember", "monokai", "pulse", "forest", "focus-classic", "cyan"].forEach((id) => {
+        ["light", "dark"].forEach((mode) => {
+          r.setAttribute("data-ctheme", id);
+          r.setAttribute("data-theme", mode);
+          const cs = getComputedStyle(r);
+          const want = mode === "dark" ? dark : light;
+          if (cs.getPropertyValue("--chart-recovery-workout").trim().toLowerCase() !== want.workout ||
+              cs.getPropertyValue("--chart-recovery-rest").trim().toLowerCase() !== want.rest ||
+              cs.getPropertyValue("--chart-recovery-missed").trim().toLowerCase() !== want.missed) all = false;
+        });
+      });
+      if (prevC) r.setAttribute("data-ctheme", prevC); else r.removeAttribute("data-ctheme");
+      if (prevT) r.setAttribute("data-theme", prevT); else r.removeAttribute("data-theme");
+      return all;
+    })());
+    ok("comparison series colors stay distinct and above 3:1 in all 12 themes/modes including Monokai", (() => {
+      const r = document.documentElement;
+      const prevC = r.getAttribute("data-ctheme");
+      const prevT = r.getAttribute("data-theme");
+      const toRgb = (s) => {
+        s = String(s || "").trim();
+        if (s[0] === "#") {
+          let h = s.slice(1);
+          if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+          return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+        }
+        const m = s.match(/\d+(?:\.\d+)?/g) || [0, 0, 0];
+        return m.slice(0, 3).map(Number);
+      };
+      const lum = (rgb) => {
+        const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+        const [rr, gg, bb] = rgb.map(f);
+        return 0.2126 * rr + 0.7152 * gg + 0.0722 * bb;
+      };
+      const ratio = (a, b) => { const x = lum(toRgb(a)), y = lum(toRgb(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const detail = [];
+      let all = true;
+      ["ember", "monokai", "pulse", "forest", "focus-classic", "cyan"].forEach((id) => {
+        ["light", "dark"].forEach((mode) => {
+          r.setAttribute("data-ctheme", id);
+          r.setAttribute("data-theme", mode);
+          const cs = getComputedStyle(r);
+          const work = cs.getPropertyValue("--chart-workouts").trim();
+          const succ = cs.getPropertyValue("--success").trim();
+          const bg = cs.getPropertyValue("--color-surface").trim();
+          if (work.toLowerCase() === succ.toLowerCase() || ratio(work, bg) < 3 || ratio(succ, bg) < 3) {
+            all = false;
+            detail.push(id + "/" + mode + " " + work + " vs " + succ);
+          }
+        });
+      });
+      if (prevC) r.setAttribute("data-ctheme", prevC); else r.removeAttribute("data-ctheme");
+      if (prevT) r.setAttribute("data-theme", prevT); else r.removeAttribute("data-theme");
+      return { ok: all, detail: detail.join(" | ") };
+    })().ok);
+    ok("recovery role colors keep 3:1 non-text contrast and stay distinct in all 12 themes/modes", (() => {
+      const r = document.documentElement;
+      const prevC = r.getAttribute("data-ctheme");
+      const prevT = r.getAttribute("data-theme");
+      const toRgb = (s) => {
+        s = String(s || "").trim();
+        if (s[0] === "#") {
+          let h = s.slice(1);
+          if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+          return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+        }
+        const m = s.match(/\d+(?:\.\d+)?/g) || [0, 0, 0];
+        return m.slice(0, 3).map(Number);
+      };
+      const lum = (rgb) => {
+        const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+        const [rr, gg, bb] = rgb.map(f);
+        return 0.2126 * rr + 0.7152 * gg + 0.0722 * bb;
+      };
+      const ratio = (a, b) => { const x = lum(toRgb(a)), y = lum(toRgb(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const detail = [];
+      let all = true;
+      ["ember", "monokai", "pulse", "forest", "focus-classic", "cyan"].forEach((id) => {
+        ["light", "dark"].forEach((mode) => {
+          r.setAttribute("data-ctheme", id);
+          r.setAttribute("data-theme", mode);
+          const cs = getComputedStyle(r);
+          const bg = cs.getPropertyValue("--color-surface").trim();
+          const vals = ["--chart-recovery-workout", "--chart-recovery-rest", "--chart-recovery-missed"].map((v) => cs.getPropertyValue(v).trim());
+          const ratios = vals.map((v) => ratio(v, bg));
+          if (new Set(vals.map((v) => v.toLowerCase())).size !== 3 || ratios.some((x) => x < 3)) {
+            all = false;
+            detail.push(id + "/" + mode + ":" + ratios.map((x) => x.toFixed(2)).join("/"));
+          }
+        });
+      });
+      if (prevC) r.setAttribute("data-ctheme", prevC); else r.removeAttribute("data-ctheme");
+      if (prevT) r.setAttribute("data-theme", prevT); else r.removeAttribute("data-theme");
+      return { ok: all, detail: detail.join(" ") };
+    })().ok);
     // --- text contrast guard (WCAG AA): body/dim/faint text, accents and
     // status colors stay readable on their surfaces in every theme and mode,
     // and heat-day numbers use the verified ink on each tint (not the accent).
@@ -3748,6 +4215,22 @@ async function initStore() {
     Focus.UI.renderAnalytics();
     const gaRows = document.querySelectorAll("#analyticsCharts .goal-hits .type-bar-row");
     ok("analytics shows both enabled calorie and time goals", gaRows.length === 2 && document.getElementById("analyticsCharts").textContent.includes("Calorie goal") && document.getElementById("analyticsCharts").textContent.includes("Duration goal"), "rows=" + gaRows.length);
+    // #106 0% goal rows render an empty track; nonzero rows keep a visible bar.
+    const prevGoals106 = Focus.Store.settings.goals;
+    Focus.Store.settings.goals = { calPerDay: 50000, durPerDay: 1000 };
+    Focus.UI.renderAnalytics();
+    const zeroRows106 = [...document.querySelectorAll("#analyticsCharts .goal-hits .type-bar-row .tbr-track span")];
+    ok("0% calorie and duration goal rows render no filled progress segment",
+      zeroRows106.length === 2 && zeroRows106.every((b) => b.style.width === "0%" && b.classList.contains("is-zero") && getComputedStyle(b).minWidth === "0px" && b.getBoundingClientRect().width < 1),
+      zeroRows106.map((b) => b.style.width + "/" + b.getBoundingClientRect().width + "/" + getComputedStyle(b).minWidth).join(" | "));
+    Focus.Store.settings.goals = { calPerDay: 1, durPerDay: 1 };
+    Focus.UI.renderAnalytics();
+    const posRows106 = [...document.querySelectorAll("#analyticsCharts .goal-hits .type-bar-row .tbr-track span")];
+    ok("nonzero calorie and duration goal rows keep a visible progress segment",
+      posRows106.length === 2 && posRows106.every((b) => !b.classList.contains("is-zero") && b.style.width !== "0%" && parseFloat(b.style.width) > 0 && getComputedStyle(b).minWidth === "3px"),
+      posRows106.map((b) => b.style.width + "/" + getComputedStyle(b).minWidth).join(" | "));
+    Focus.Store.settings.goals = prevGoals106 || {};
+    Focus.UI.renderAnalytics();
 
     await Focus.Store.deleteWorkout(Focus.Store.workouts.find((x) => x.date === "2026-09-10").id);
     await Focus.Store.deleteWorkout(Focus.Store.workouts.find((x) => x.date === "2026-09-11").id);

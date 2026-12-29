@@ -106,12 +106,18 @@
   /* Compact ⓘ popover explaining the body-fat reference ranges. */
   let infoPopEl = null;
   let infoAnchor = null;
+  let infoPopSeq = 0;
   function closeInfoPopover() {
     if (infoPopEl) {
       infoPopEl.remove();
       infoPopEl = null;
     }
-    infoAnchor = null;
+    if (infoAnchor) {
+      infoAnchor.setAttribute("aria-expanded", "false");
+      infoAnchor.removeAttribute("aria-describedby");
+      infoAnchor.removeAttribute("aria-controls");
+      infoAnchor = null;
+    }
     document.removeEventListener("click", onInfoDocClick);
     document.removeEventListener("keydown", onInfoEsc);
     document.removeEventListener("scroll", onInfoScroll, true);
@@ -159,10 +165,17 @@
     closeInfoPopover();
     infoAnchor = anchor;
     infoPopEl = document.createElement("div");
+    const popId = "info-pop-" + (++infoPopSeq);
+    infoPopEl.id = popId;
     infoPopEl.className = "info-pop";
     infoPopEl.setAttribute("role", "tooltip");
     infoPopEl.innerHTML = html;
     document.body.appendChild(infoPopEl);
+    if (anchor) {
+      anchor.setAttribute("aria-expanded", "true");
+      anchor.setAttribute("aria-describedby", popId);
+      anchor.setAttribute("aria-controls", popId);
+    }
     positionInfoPop();
     infoPopEl.classList.add("show");
     setTimeout(() => document.addEventListener("click", onInfoDocClick), 0);

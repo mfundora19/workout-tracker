@@ -759,8 +759,8 @@
         const unitVal = Focus.UI.readMeasurementUnit ? Focus.UI.readMeasurementUnit(e.target, unitCustom) : e.target.value;
         if (measInput && Focus.UI.syncMeasurementLimit) Focus.UI.syncMeasurementLimit(measInput, type, unitVal);
       }
-      if (e.target.id === "anaA") { Focus.UI.state.anaA = Number(e.target.value); renderCurrent(); }
-      if (e.target.id === "anaB") { Focus.UI.state.anaB = Number(e.target.value); renderCurrent(); }
+      if (e.target.id === "anaA") { Focus.UI.setAnalyticsYear("A", e.target.value); renderCurrent(); }
+      if (e.target.id === "anaB") { Focus.UI.setAnalyticsYear("B", e.target.value); renderCurrent(); }
       if (e.target.id === "mwExSort") { Focus.UI.state.mwExSort = e.target.value; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwExMuscle") { Focus.UI.state.mwExMuscle = e.target.value; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwExArchived") { Focus.UI.state.mwExArchived = e.target.checked; Focus.UI.refreshMwExList(); }
