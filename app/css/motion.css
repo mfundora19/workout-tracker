@@ -7,6 +7,9 @@
 html:not(.no-anim) .view:not([hidden]) { animation: viewIn .28s ease; }
 html:not(.no-anim) #modalBackdrop:not([hidden]) { animation: fadeIn .18s ease; }
 html:not(.no-anim) #modal { animation: modalIn .22s ease; }
+/* Contextual Today button: soft fade/slide in from the mode switch each time it is revealed. */
+html:not(.no-anim) #calTodayBtn:not([hidden]) { animation: todayBtnIn .26s cubic-bezier(.22, .61, .36, 1); }
+@keyframes todayBtnIn { from { opacity: 0; transform: translateX(-6px) scale(.94); } to { opacity: 1; transform: none; } }
 html:not(.no-anim) .card { transition: transform .18s ease, box-shadow .18s ease, border-color .15s ease; }
 html:not(.no-anim) .stat:hover, html:not(.no-anim) .month-card:hover, html:not(.no-anim) .data-card:hover, html:not(.no-anim) .big-card:hover, html:not(.no-anim) .period-card:hover, html:not(.no-anim) .day-panel:hover { transform: translateY(-2px); box-shadow: var(--shadow-md), 0 0 0 1px var(--accent-soft), 0 14px 34px -14px var(--accent-soft); }
 

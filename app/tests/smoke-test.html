@@ -7189,12 +7189,16 @@ async function initStore() {
       Focus.App = Object.assign({}, appPrevToday, { year: () => ty - 1, setYear: async () => {} });
       Focus.UI.state.calMonth = tm; Focus.UI.renderCalendar();
       const shownOtherYear = !!todayBtn && todayBtn.hidden === false;
+      const todayAnim = todayBtn ? getComputedStyle(todayBtn).animationName : "none";
       Focus.App = Object.assign({}, appPrevToday, { year: () => ty, setYear: async () => {} });
       Focus.UI.state.calMode = "year"; Focus.UI.state.calMonth = tm; Focus.UI.renderCalendar();
       const shownYearMode = !!todayBtn && todayBtn.hidden === false;
       ok("calendar Today button hides in current month and shows in other months/years and Year mode",
         hiddenCurrent && shownOtherMonth && shownOtherYear && shownYearMode,
         "today=" + tISO + " hiddenCurrent=" + hiddenCurrent + " shownOtherMonth=" + shownOtherMonth + " shownOtherYear=" + shownOtherYear + " shownYearMode=" + shownYearMode);
+      ok("calendar Today button uses the subtle appearance animation when shown",
+        todayAnim === "todayBtnIn",
+        "animationName=" + todayAnim);
       Focus.App = appPrevToday;
       Focus.UI.state.calMode = snapToday.mode; Focus.UI.state.calMonth = snapToday.month; Focus.UI.state.calDay = snapToday.day;
       Focus.UI.renderCalendar();
