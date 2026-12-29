@@ -2974,6 +2974,46 @@ async function initStore() {
     Focus.Store.workouts.length = 0;
     savedW103.forEach((w) => Focus.Store.workouts.push(w));
     Focus.UI.renderAnalytics();
+    // --- #104 empty states for monthly, calories and average calories ---
+    const appPrev104 = Focus.App;
+    Focus.App = Object.assign({}, appPrev104, { year: () => 2020 });
+    Focus.UI.renderAnalytics();
+    const emptyIds104 = ["#acMonthly", "#acCalories", "#acAvgCal"];
+    ok("empty year shows explanatory empty states instead of blank monthly/calorie axes",
+      emptyIds104.every((id) => {
+        const el = document.querySelector(id);
+        return !!el && !!el.querySelector(".chart-empty") && !el.querySelector("svg") && el.textContent.includes("No workouts in 2020.");
+      }), emptyIds104.map((id) => id + ":" + document.querySelector(id).textContent.trim()).join(" | "));
+    Focus.I18n.init("es");
+    Focus.UI.renderAnalytics();
+    ok("empty chart states are localized in Spanish",
+      emptyIds104.every((id) => document.querySelector(id).textContent.includes("No hay entrenamientos en 2020.")),
+      document.querySelector("#acMonthly").textContent.trim());
+    Focus.I18n.init("en");
+    Focus.App = appPrev104;
+    Focus.Store.workouts.length = 0;
+    Focus.Store.workouts.push(
+      { id: "e104-1", date: "2026-03-05", type: "Run", duration: 20, notes: "" },
+      { id: "e104-2", date: "2026-04-05", type: "Run", duration: 20, notes: "" }
+    );
+    Focus.UI.renderAnalytics();
+    const noCalMsg104 = document.querySelector("#acCalories").textContent.trim();
+    const avgCalMsg104 = document.querySelector("#acAvgCal").textContent.trim();
+    ok("workouts without recorded calories show a distinct no-calories empty state (workouts chart stays)",
+      noCalMsg104 === "No recorded calories in 2026." && avgCalMsg104 === "No recorded calories in 2026." &&
+      !document.querySelector("#acCalories svg") && !document.querySelector("#acAvgCal svg") &&
+      !!document.querySelector("#acMonthly svg"),
+      JSON.stringify({ cal: noCalMsg104, avgCal: avgCalMsg104, monthlySvg: !!document.querySelector("#acMonthly svg") }));
+    Focus.I18n.init("es");
+    Focus.UI.renderAnalytics();
+    ok("no-calories empty state is localized in Spanish",
+      document.querySelector("#acCalories").textContent.includes("No hay calorías registradas en 2026.") &&
+      document.querySelector("#acAvgCal").textContent.includes("No hay calorías registradas en 2026."),
+      document.querySelector("#acAvgCal").textContent.trim());
+    Focus.I18n.init("en");
+    Focus.Store.workouts.length = 0;
+    savedW103.forEach((w) => Focus.Store.workouts.push(w));
+    Focus.UI.renderAnalytics();
     // --- color theme system ---
     ok("six curated color themes, ember default", Focus.UI.COLOR_THEMES.length === 6 && Focus.UI.currentCtheme() === "ember" && Focus.Store.settings.ctheme === "ember", Focus.UI.COLOR_THEMES.map((t) => t.id).join(","));
     ok("theme order is ember, focus-classic, monokai, pulse, forest, cyan", JSON.stringify(Focus.UI.COLOR_THEMES.map((t) => t.id)) === JSON.stringify(["ember", "focus-classic", "monokai", "pulse", "forest", "cyan"]), Focus.UI.COLOR_THEMES.map((t) => t.id).join(","));

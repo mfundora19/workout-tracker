@@ -268,6 +268,7 @@
     "views1.analytics.durationGoal": "Objetivo de duración",
     "views1.analytics.eligibleDaysCount.one": "{n} día elegible",
     "views1.analytics.eligibleDaysCount.other": "{n} días elegibles",
+    "views1.analytics.empty.noCalories": "No hay calorías registradas en {year}.",
     "views1.analytics.empty.noDurations": "No hay duraciones registradas en {year}.",
     "views1.analytics.empty.year": "No hay entrenamientos en {year}.",
     "views1.analytics.loggedDays": "días registrados",

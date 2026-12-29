@@ -51,6 +51,9 @@
     const year = Focus.App.year();
     const restSetNow = (Store().restDateSet) ? Store().restDateSet() : new Set();
     const ms = St().monthlyStats(all, year, restSetNow);
+    const hasYearWorkouts = all.some((w) => St().yearOf(w.date) === year);
+    const hasCalData = ms.some((m) => m.avgCal != null);
+    const emptyHTML = (msg) => `<div class="chart-empty">${esc(msg)}</div>`;
     // An in-progress current year compares equal elapsed ranges (Jan 1 through
     // today) on both sides; two completed years compare full calendar years.
     const cmpCurrent = a === curYear || b === curYear;
@@ -227,8 +230,13 @@
     const axisOpts = phoneAxis ? { xLabels: monthAxis, allXLabels: true } : {};
     // Monthly metric charts reference the centralized chart roles, so one
     // metric keeps one color everywhere (averages included).
-    C().barChart(document.getElementById("acMonthly"), labels, [{ name: tr("views1.analytics.series.workouts"), values: ms.map((m) => m.workouts), color: "var(--chart-workouts)" }], { height: 180, title: tr("views1.analytics.monthly.title", { year }), valueFmt: (v) => workoutCountText(v), highlight: hl, ...axisOpts });
-    C().barChart(document.getElementById("acCalories"), labels, [{ name: "kcal", values: ms.map((m) => m.calories), color: "var(--chart-calories)" }], { height: 180, title: tr("views1.analytics.calories.title", { year }), valueFmt: (v) => St().fmtNum(v) + " kcal", highlight: hl, ...axisOpts });
+    const monthlyEl = document.getElementById("acMonthly");
+    if (!hasYearWorkouts) monthlyEl.innerHTML = emptyHTML(tr("views1.analytics.empty.year", { year }));
+    else C().barChart(monthlyEl, labels, [{ name: tr("views1.analytics.series.workouts"), values: ms.map((m) => m.workouts), color: "var(--chart-workouts)" }], { height: 180, title: tr("views1.analytics.monthly.title", { year }), valueFmt: (v) => workoutCountText(v), highlight: hl, ...axisOpts });
+    const caloriesEl = document.getElementById("acCalories");
+    if (!hasYearWorkouts) caloriesEl.innerHTML = emptyHTML(tr("views1.analytics.empty.year", { year }));
+    else if (!hasCalData) caloriesEl.innerHTML = emptyHTML(tr("views1.analytics.empty.noCalories", { year }));
+    else C().barChart(caloriesEl, labels, [{ name: "kcal", values: ms.map((m) => m.calories), color: "var(--chart-calories)" }], { height: 180, title: tr("views1.analytics.calories.title", { year }), valueFmt: (v) => St().fmtNum(v) + " kcal", highlight: hl, ...axisOpts });
     // Monthly training time reads in hours on both the axis and the hover —
     // minutes pile up into unreadable 4-digit ticks over a full year.
     const trimH = (h) => {
@@ -238,7 +246,10 @@
     };
     C().barChart(document.getElementById("acDuration"), labels, [{ name: tr("views1.analytics.series.hours"), values: ms.map((m) => m.duration / 60), color: "var(--chart-duration)" }], { height: 180, title: tr("views1.analytics.duration.title", { year }), valueFmt: (v) => trimH(v) + " " + tr("views1.unit.h"), yFmt: (v) => trimH(v), highlight: hl, ...axisOpts });
     // Only a null average is a gap; a recorded 0 kcal average is a real point.
-    C().lineChart(document.getElementById("acAvgCal"), labels, [{ name: tr("views1.analytics.series.kcalPerWorkout"), values: ms.map((m) => (m.avgCal == null ? null : Math.round(m.avgCal))), color: "var(--chart-calories)" }], { height: 180, title: tr("views1.analytics.avgCal.title", { year }), valueFmt: (v) => St().fmtNum(v) + " kcal", hoverSlot: true, ...(phoneAxis ? { xLabels: monthAxis, allXLabels: true } : {}) });
+    const avgCalEl = document.getElementById("acAvgCal");
+    if (!hasYearWorkouts) avgCalEl.innerHTML = emptyHTML(tr("views1.analytics.empty.year", { year }));
+    else if (!hasCalData) avgCalEl.innerHTML = emptyHTML(tr("views1.analytics.empty.noCalories", { year }));
+    else C().lineChart(avgCalEl, labels, [{ name: tr("views1.analytics.series.kcalPerWorkout"), values: ms.map((m) => (m.avgCal == null ? null : Math.round(m.avgCal))), color: "var(--chart-calories)" }], { height: 180, title: tr("views1.analytics.avgCal.title", { year }), valueFmt: (v) => St().fmtNum(v) + " kcal", hoverSlot: true, ...(phoneAxis ? { xLabels: monthAxis, allXLabels: true } : {}) });
 
     // workout types — clean horizontal bars instead of the donut
     document.getElementById("acTypeBars").innerHTML = tb.length

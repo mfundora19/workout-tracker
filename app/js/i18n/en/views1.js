@@ -268,6 +268,7 @@
     "views1.analytics.durationGoal": "Duration goal",
     "views1.analytics.eligibleDaysCount.one": "{n} eligible day",
     "views1.analytics.eligibleDaysCount.other": "{n} eligible days",
+    "views1.analytics.empty.noCalories": "No recorded calories in {year}.",
     "views1.analytics.empty.noDurations": "No recorded durations in {year}.",
     "views1.analytics.empty.year": "No workouts in {year}.",
     "views1.analytics.loggedDays": "logged days",
