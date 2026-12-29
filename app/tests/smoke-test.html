@@ -2566,6 +2566,27 @@ async function initStore() {
     const mstats4 = S.monthlyStats(Focus.Store.workouts, 2026)[3]; // April
     ok("monthly avgCal is per workout (April fixture)", Math.abs(mstats4.avgCal - TD.totals.bestMonthCalories / TD.totals.bestMonthDays) < 0.001, "avgCal=" + mstats4.avgCal);
     ok("empty month avgCal is null (no misleading 0)", S.monthlyStats(Focus.Store.workouts, 2026)[8].avgCal === null);
+    const missingDenW = [
+      { date: "2026-01-05", calories: 500, duration: 30 },
+      { date: "2026-01-06", duration: 40 },
+      { date: "2026-07-07", calories: 350, duration: null },
+      { date: "2026-02-01" },
+      { date: "2026-03-01", calories: 0, duration: 0 },
+      { date: "2026-04-01", calories: null, duration: null }
+    ];
+    const msDen = S.monthlyStats(missingDenW, 2026);
+    ok("monthly averages exclude missing calories and durations from the denominator",
+      msDen[0].avgCal === 500 && msDen[0].avgDur === 35 &&
+      msDen[1].avgCal === null && msDen[1].avgDur === null &&
+      msDen[2].avgCal === 0 && msDen[2].avgDur === 0 &&
+      msDen[3].avgCal === null && msDen[3].avgDur === null &&
+      msDen[6].avgCal === 350 && msDen[6].avgDur === null,
+      JSON.stringify(msDen.slice(0, 4).concat([msDen[6]]).map((m) => ({ m: m.month, cal: m.avgCal, dur: m.avgDur }))));
+    const ysDen = S.yearlyStats(missingDenW, 2026);
+    ok("yearly averages use recorded-only denominators and count recorded zeros",
+      Math.abs(ysDen.avgCal - 850 / 3) < 0.001 && Math.abs(ysDen.avgDur - 70 / 3) < 0.001 &&
+      S.yearlyStats([{ date: "2026-01-01" }], 2026).avgCal === null,
+      JSON.stringify({ avgCal: ysDen.avgCal, avgDur: ysDen.avgDur }));
 
     // --- charts render without throwing ---
     const ms = S.monthlyStats(Focus.Store.workouts, 2026);
