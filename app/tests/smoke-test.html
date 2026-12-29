@@ -2864,16 +2864,54 @@ async function initStore() {
     };
     const onAnaChange111 = (e) => {
       if (!e.target || e.target.tagName !== "SELECT") return;
-      if (e.target.id === "anaA") { Focus.UI.state.anaA = Number(e.target.value); Focus.UI.renderAnalytics(); }
-      else if (e.target.id === "anaB") { Focus.UI.state.anaB = Number(e.target.value); Focus.UI.renderAnalytics(); }
+      if (e.target.id === "anaA") { Focus.UI.setAnalyticsYear("A", e.target.value); Focus.UI.renderAnalytics(); }
+      else if (e.target.id === "anaB") { Focus.UI.setAnalyticsYear("B", e.target.value); Focus.UI.renderAnalytics(); }
     };
     document.addEventListener("change", onAnaChange111);
     const fA111a = await pickYear111("anaA", 2025);
     const fA111b = await pickYear111("anaA", 2026);
     const fB111 = await pickYear111("anaB", 2026);
-    document.removeEventListener("change", onAnaChange111);
     ok("changing Year A or Year B keeps focus on the replacement trigger with aria-expanded=false",
       fA111a.ok && fA111b.ok && fB111.ok, JSON.stringify({ a2025: fA111a, a2026: fA111b, b: fB111 }));
+    // #116 choosing the same year as the other side swaps instead of resetting,
+    // so A-then-B and B-then-A orderings end on the same distinct pair.
+    const savedW116 = Focus.Store.workouts.slice();
+    Focus.Store.workouts.push({ id: "d16-2024", date: "2024-03-01", type: "Run", duration: 20, calories: 100, notes: "" });
+    const onAnaChange116 = (e) => {
+      if (!e.target || e.target.tagName !== "SELECT") return;
+      if (e.target.id === "anaA") { Focus.UI.setAnalyticsYear("A", e.target.value); Focus.UI.renderAnalytics(); }
+      else if (e.target.id === "anaB") { Focus.UI.setAnalyticsYear("B", e.target.value); Focus.UI.renderAnalytics(); }
+    };
+    document.addEventListener("change", onAnaChange116);
+    const choose116 = (id, val) => {
+      const sel = document.getElementById(id);
+      if (!sel) return false;
+      sel.value = String(val);
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    };
+    const snap116 = () => ({
+      a: Focus.UI.state.anaA, b: Focus.UI.state.anaB,
+      cmp: document.getElementById("analyticsCompare").textContent.replace(/\s+/g, " ").trim(),
+      slots: document.querySelectorAll("#acCompareCum .hover-slot").length
+    });
+    Focus.UI.state.anaA = 2026; Focus.UI.state.anaB = 2025; Focus.UI.renderAnalytics();
+    choose116("anaA", 2024); choose116("anaB", 2026);
+    const order116a = snap116();
+    Focus.UI.state.anaA = 2026; Focus.UI.state.anaB = 2025; Focus.UI.renderAnalytics();
+    choose116("anaB", 2026);
+    const swapped116 = { a: Focus.UI.state.anaA, b: Focus.UI.state.anaB };
+    choose116("anaA", 2024);
+    const order116b = snap116();
+    document.removeEventListener("change", onAnaChange116);
+    ok("choosing a year equal to the other side swaps the pair instead of resetting",
+      swapped116.a === 2025 && swapped116.b === 2026 && order116a.a === 2024 && order116a.b === 2026,
+      JSON.stringify({ swapped116, order116a }));
+    ok("comparison selection order A-then-B equals B-then-A in state, summary and charts",
+      order116b.a === 2024 && order116b.b === 2026 && JSON.stringify(order116a) === JSON.stringify(order116b),
+      JSON.stringify({ order116a, order116b }));
+    Focus.Store.workouts.length = 0;
+    savedW116.forEach((w) => Focus.Store.workouts.push(w));
     Focus.UI.state.anaA = 2026; Focus.UI.state.anaB = 2025;
     Focus.UI.renderAnalytics();
     await new Promise((r) => setTimeout(r, 20));

@@ -32,6 +32,24 @@
    * ANALYTICS
    * =================================================================== */
 
+  function setAnalyticsYear(side, value) {
+    const y = Number(value);
+    if (!isFinite(y)) return false;
+    const a = state.anaA, b = state.anaB;
+    if (side === "A") {
+      // Choosing the year already on side B swaps the two sides so both last
+      // in the pair and the same final selections keep the same order.
+      if (b === y && a !== y) { state.anaA = y; state.anaB = a; }
+      else state.anaA = y;
+    } else if (side === "B") {
+      if (a === y && b !== y) { state.anaB = y; state.anaA = b; }
+      else state.anaB = y;
+    } else {
+      return false;
+    }
+    return true;
+  }
+
   function renderAnalytics() {
     const all = Store().workouts;
     const curYear = new Date().getFullYear();
@@ -374,6 +392,7 @@
   /* ---------------- public ---------------- */
 
   Object.assign(Focus.UI, {
-    renderAnalytics
+    renderAnalytics,
+    setAnalyticsYear
   });
 })(window.Focus);
