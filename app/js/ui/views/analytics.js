@@ -77,7 +77,9 @@
     const cmpCurrent = a === curYear || b === curYear;
     const cmp = hasCmp ? (cmpCurrent ? St().compareYearsEquivalent(all, a, b, null, restSetNow) : St().compareYears(all, a, b, restSetNow)) : null;
 
-    document.getElementById("analyticsCompare").innerHTML = hasCmp ? `
+    const cmpWrap = document.getElementById("analyticsCompare");
+    cmpWrap.hidden = !hasCmp;
+    cmpWrap.innerHTML = hasCmp ? `
       <div class="ana-cmp-controls">
         <span class="lbl">${esc(tr("views1.analytics.compare"))}</span>
         <div class="ana-cmp-pair">

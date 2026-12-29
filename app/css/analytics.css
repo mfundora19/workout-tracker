@@ -5,6 +5,7 @@
 .ana-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .ana-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .analytics-compare { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; }
+.analytics-compare[hidden] { display: none; }
 .analytics-compare .lbl { font-size: 13px; font-weight: 700; color: var(--text-dim); }
 .analytics-compare .select { width: auto; }
 .big-card { grid-column: 1 / -1; }

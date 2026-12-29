@@ -2783,7 +2783,12 @@ async function initStore() {
     Focus.UI.renderAnalytics();
     // seed has workouts only in the current year -> no comparison at all
     ok("no comparison defaults with a single data year", Focus.UI.state.anaA === null && Focus.UI.state.anaB === null, Focus.UI.state.anaA + " vs " + Focus.UI.state.anaB);
-    ok("comparison row hidden with a single data year", document.getElementById("analyticsCompare").innerHTML.trim() === "" && !document.querySelector("#acCompareWk"), "cmp html: " + document.getElementById("analyticsCompare").innerHTML.slice(0, 40));
+    (() => {
+      const ce = document.getElementById("analyticsCompare");
+      ok("comparison row hidden with a single data year reserves no vertical space",
+        ce.innerHTML.trim() === "" && !document.querySelector("#acCompareWk") && ce.hidden === true && getComputedStyle(ce).display === "none" && ce.getBoundingClientRect().height === 0,
+        JSON.stringify({ html: ce.innerHTML.slice(0, 40), hidden: ce.hidden, display: getComputedStyle(ce).display, h: ce.getBoundingClientRect().height }));
+    })();
     // add a second year (plus a future-dated workout) -> comparison appears with only valid years
     const cmpA = await Focus.Store.addWorkout({ date: "2025-01-10", type: "Other", calories: 500 });
     const cmpB = await Focus.Store.addWorkout({ date: "2025-02-10", type: "Other", calories: 600 });
@@ -2800,6 +2805,9 @@ async function initStore() {
     ok("comparison defaults to current vs previous data year", Focus.UI.state.anaA === 2026 && Focus.UI.state.anaB === 2025, Focus.UI.state.anaA + " vs " + Focus.UI.state.anaB);
     ok("future years are not offered for comparison", anaOpts.every((s) => !s.includes("2028")), JSON.stringify(anaOpts));
     ok("comparison charts render for two data years", !!document.querySelector("#acCompareWk svg") && !!document.querySelector("#acCompareCum svg"), "wk=" + !!document.querySelector("#acCompareWk svg"));
+    ok("comparison container reappears once a second data year exists",
+      document.getElementById("analyticsCompare").hidden === false && getComputedStyle(document.getElementById("analyticsCompare")).display !== "none" && document.getElementById("analyticsCompare").getBoundingClientRect().height > 10,
+      JSON.stringify({ hidden: document.getElementById("analyticsCompare").hidden, display: getComputedStyle(document.getElementById("analyticsCompare")).display, h: document.getElementById("analyticsCompare").getBoundingClientRect().height }));
     // --- #114 monthly bar dimming uses future months only, never empty arrays ---
     (() => {
       const d = document.createElement("div");
