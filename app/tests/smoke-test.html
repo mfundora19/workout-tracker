@@ -4499,6 +4499,63 @@ async function initStore() {
       Focus.UI.closeModal();
     }
 
+    // --- Body Progress #83: focus restoration after save/delete ---
+    {
+      const wait83 = (ms) => new Promise((r) => setTimeout(r, ms));
+      Focus.UI.state.progType = "Weight";
+      Focus.UI.renderProgress();
+      const editBtn83 = document.querySelector('#progressTable [data-action="edit-measurement"]');
+      const editId83 = editBtn83.dataset.id;
+      editBtn83.focus();
+      Focus.UI.openMeasurementForm(Object.assign({}, Focus.Store.measurements.find((m) => m.id === editId83)));
+      Focus.UI.renderProgress(); // simulates the store-driven re-render disconnecting the opener
+      Focus.UI.closeModal();
+      await wait83(25);
+      const restored83 = document.activeElement;
+      ok("#83 modal close after re-render restores focus to the equivalent action button by id",
+        !!restored83 && restored83 !== document.body && restored83.getAttribute("data-action") === "edit-measurement" && restored83.getAttribute("data-id") === editId83 && document.getElementById("progressTable").contains(restored83),
+        restored83 ? restored83.outerHTML.slice(0, 120) : "no active");
+      const addBtn83 = document.querySelector('#progressHead [data-action="add-measurement"]');
+      addBtn83.focus();
+      Focus.UI.openMeasurementForm({ date: Focus.Stats.todayISO() });
+      Focus.UI.renderProgress();
+      Focus.UI.closeModal();
+      await wait83(25);
+      ok("#83 add-measurement button is refocused by data-action after a re-render",
+        !!document.activeElement && document.activeElement.getAttribute("data-action") === "add-measurement" && document.getElementById("progressHead").contains(document.activeElement),
+        document.activeElement ? document.activeElement.outerHTML.slice(0, 120) : "no active");
+      Focus.UI.state.progType = "Weight";
+      Focus.UI.renderProgress();
+      const delBtn83 = document.querySelector('#progressTable [data-action="delete-measurement"]');
+      const delId83 = delBtn83.dataset.id;
+      const realM83 = Focus.Store.measurements.find((m) => m.id === delId83);
+      const snapM83 = Focus.Store.measurements.slice();
+      try {
+        delBtn83.focus();
+        Focus.UI.openModal("<h2>Delete</h2><p>Delete?</p><div class=\"modal-actions\"><button class=\"btn\" data-close>Cancel</button><button class=\"btn\" id=\"ok83\">Delete</button></div>");
+        Focus.Store.measurements.splice(Focus.Store.measurements.indexOf(realM83), 1);
+        Focus.UI.renderProgress();
+        Focus.UI.closeModal();
+        await wait83(25);
+      } finally {
+        Focus.Store.measurements.length = 0;
+        snapM83.forEach((m) => Focus.Store.measurements.push(m));
+      }
+      const tab83 = document.querySelector('#progressHead [role="tab"][aria-selected="true"]');
+      ok("#83 disconnected opener without a replacement falls back to the selected progress tab",
+        !!tab83 && document.activeElement === tab83,
+        document.activeElement ? document.activeElement.outerHTML.slice(0, 120) : "no active");
+      Focus.UI.renderProgress();
+      const viewBtn83 = document.querySelector('#progressTable [data-action="view-all-measurements"]');
+      viewBtn83.focus();
+      Focus.UI.openMeasurementList(viewBtn83.dataset.type);
+      Focus.UI.closeModal();
+      await wait83(25);
+      ok("#83 closing the View all modal returns focus to its still-connected opener",
+        document.activeElement === viewBtn83 && document.activeElement.isConnected,
+        document.activeElement ? document.activeElement.outerHTML.slice(0, 100) : "no active");
+    }
+
     // --- progress view: 2-row table, narrative insights, fit and forecast ---
     Focus.UI.renderProgress();
     ok("progress table shows 4 most recent rows", document.querySelectorAll("#progressTable tbody tr").length === 4, "rows=" + document.querySelectorAll("#progressTable tbody tr").length);

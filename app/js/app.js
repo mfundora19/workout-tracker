@@ -1166,10 +1166,27 @@
         case "delete-measurement": {
           const m = Focus.Store.measurements.find((x) => x.id === id);
           if (!m) break;
+          // The deleted row may take focus with it when the store re-renders:
+          // land on the selected type tab (or Add measurement) instead of body.
+          const refocusProgress = () => {
+            const view = document.getElementById("view-progress");
+            if (!view || view.hidden) return;
+            const active = document.activeElement;
+            if (active && active !== document.body && view.contains(active)) return;
+            const target = view.querySelector('#progressHead [role="tab"][aria-selected="true"]') ||
+              view.querySelector('#progressHead [data-action="add-measurement"]');
+            if (!target) return;
+            try { target.focus({ preventScroll: true }); } catch (e) { try { target.focus(); } catch (e2) { /* ignore */ } }
+          };
           Focus.UI.confirmDialog({
             title: t("shell.delete.measurementTitle"),
             message: t("shell.delete.measurementMessage", { type: displayMeasType(m.type), date: S().prettyDate(m.date) }),
-            onConfirm: () => Focus.Store.deleteMeasurement(id).then(() => Focus.UI.toast(t("shell.toast.measurementDeleted"))),
+            onConfirm: () => Focus.Store.deleteMeasurement(id).then(() => {
+              Focus.UI.toast(t("shell.toast.measurementDeleted"));
+              refocusProgress();
+              // Retry after any deferred store-driven re-render.
+              setTimeout(refocusProgress, 0);
+            }),
             confirmLabel: t("shell.common.delete")
           });
           break;
