@@ -703,7 +703,7 @@
         <table class="data-table meas-table">
           <thead><tr><th>${esc(tr("views1.progress.table.date"))}</th><th>${esc(tr("views1.progress.table.value"))}</th><th>${esc(tr("views1.progress.table.notes"))}</th><th style="width:110px"></th></tr></thead>
           <tbody>
-            ${recs.map((r) => measurementRowHTML(r)).join("")}
+            ${recs.map((r) => measurementRowHTML(r, type)).join("")}
           </tbody>
         </table>
       </div>

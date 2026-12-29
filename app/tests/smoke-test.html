@@ -4343,6 +4343,20 @@ async function initStore() {
       }
     }
 
+    // --- Body Progress #78: View all rows keep accessible edit/delete names ---
+    {
+      Focus.UI.openMeasurementList("Weight");
+      const listRows = [...document.querySelectorAll("#modal tbody tr")];
+      const editBtns = [...document.querySelectorAll('#modal [data-action="edit-measurement"]')];
+      const delBtns = [...document.querySelectorAll('#modal [data-action="delete-measurement"]')];
+      ok("#78 View all measurement rows label edit and delete buttons with type and date",
+        listRows.length > 0 && editBtns.length === listRows.length && delBtns.length === listRows.length &&
+        editBtns.every((b) => /^Edit Weight from \d{4}-\d{2}-\d{2}$/.test(b.getAttribute("aria-label") || "")) &&
+        delBtns.every((b) => /^Delete Weight from \d{4}-\d{2}-\d{2}$/.test(b.getAttribute("aria-label") || "")),
+        (editBtns[0] && editBtns[0].getAttribute("aria-label")) + " | " + (delBtns[0] && delBtns[0].getAttribute("aria-label")));
+      Focus.UI.closeModal();
+    }
+
     // --- progress view: 2-row table, narrative insights, fit and forecast ---
     Focus.UI.renderProgress();
     ok("progress table shows 4 most recent rows", document.querySelectorAll("#progressTable tbody tr").length === 4, "rows=" + document.querySelectorAll("#progressTable tbody tr").length);
