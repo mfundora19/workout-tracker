@@ -3180,6 +3180,46 @@ async function initStore() {
       if (prevT) r.setAttribute("data-theme", prevT); else r.removeAttribute("data-theme");
       return all;
     })());
+    ok("comparison series colors stay distinct and above 3:1 in all 12 themes/modes including Monokai", (() => {
+      const r = document.documentElement;
+      const prevC = r.getAttribute("data-ctheme");
+      const prevT = r.getAttribute("data-theme");
+      const toRgb = (s) => {
+        s = String(s || "").trim();
+        if (s[0] === "#") {
+          let h = s.slice(1);
+          if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+          return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+        }
+        const m = s.match(/\d+(?:\.\d+)?/g) || [0, 0, 0];
+        return m.slice(0, 3).map(Number);
+      };
+      const lum = (rgb) => {
+        const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+        const [rr, gg, bb] = rgb.map(f);
+        return 0.2126 * rr + 0.7152 * gg + 0.0722 * bb;
+      };
+      const ratio = (a, b) => { const x = lum(toRgb(a)), y = lum(toRgb(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const detail = [];
+      let all = true;
+      ["ember", "monokai", "pulse", "forest", "focus-classic", "cyan"].forEach((id) => {
+        ["light", "dark"].forEach((mode) => {
+          r.setAttribute("data-ctheme", id);
+          r.setAttribute("data-theme", mode);
+          const cs = getComputedStyle(r);
+          const work = cs.getPropertyValue("--chart-workouts").trim();
+          const succ = cs.getPropertyValue("--success").trim();
+          const bg = cs.getPropertyValue("--color-surface").trim();
+          if (work.toLowerCase() === succ.toLowerCase() || ratio(work, bg) < 3 || ratio(succ, bg) < 3) {
+            all = false;
+            detail.push(id + "/" + mode + " " + work + " vs " + succ);
+          }
+        });
+      });
+      if (prevC) r.setAttribute("data-ctheme", prevC); else r.removeAttribute("data-ctheme");
+      if (prevT) r.setAttribute("data-theme", prevT); else r.removeAttribute("data-theme");
+      return { ok: all, detail: detail.join(" | ") };
+    })().ok);
     ok("recovery role colors keep 3:1 non-text contrast and stay distinct in all 12 themes/modes", (() => {
       const r = document.documentElement;
       const prevC = r.getAttribute("data-ctheme");

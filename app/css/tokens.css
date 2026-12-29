@@ -506,8 +506,8 @@ html[data-ctheme="monokai"] {
   --accent-soft: var(--color-primary-soft);
   --accent-contrast: #fff;
   --accent-shadow: rgba(77, 124, 15, .40);
-  --success: #48730E;
-  --success-soft: rgba(77, 124, 15, .13);
+  --success: #B45309;
+  --success-soft: rgba(180, 83, 9, .13);
   --danger: #b91c1c;
   --danger-soft: rgba(185, 28, 28, .12);
   --warn: #92400e;
@@ -588,8 +588,8 @@ html[data-ctheme="monokai"][data-theme="dark"] {
   --accent-soft: rgba(166, 226, 46, .15);
   --accent-contrast: #272822;
   --accent-shadow: rgba(166, 226, 46, .40);
-  --success: #A6E22E;
-  --success-soft: rgba(166, 226, 46, .13);
+  --success: #FD971F;
+  --success-soft: rgba(253, 151, 31, .13);
   --danger: #FB5E97;
   --danger-soft: rgba(249, 38, 114, .14);
   --warn: #E6DB74;

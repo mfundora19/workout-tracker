@@ -38,7 +38,10 @@ sidebar, app bar or views.
 
 Monokai's main UI accent is green. Pink (`#F92672`),
 orange (`#FD971F`), cyan (`#66D9EF`), purple (`#AE81FF`) and yellow
-(`#E6DB74`) stay available for semantic/secondary uses only.
+(`#E6DB74`) stay available for semantic/secondary uses only. `--success`
+uses the palette orange (`#FD971F` dark, readable `#B45309` companion in
+light) so comparison series B stays visually distinct from the green
+workouts series.
 
 ## Semantic token contract
 
