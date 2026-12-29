@@ -7057,6 +7057,49 @@ async function initStore() {
       Focus.UI.renderCalendar();
     }
 
+    // --- Calendar repair regression: #92 workout/rest validation accessibility ---
+    {
+      const fire92 = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+      const wfCountBefore92 = Focus.Store.workouts.length;
+      Focus.UI.openWorkoutForm({ date: Focus.Stats.todayISO() });
+      const wf92 = document.getElementById("workoutForm");
+      document.getElementById("wfDuration").value = "20";
+      document.getElementById("wfCalories").value = "150";
+      fire92(wf92, "submit");
+      const wfErr92 = document.getElementById("wfError");
+      const wfToggle92 = document.getElementById("wfPickerToggle");
+      ok("calendar #92 missing workout type is announced, marked invalid and focused",
+        !!wfErr92 && wfErr92.getAttribute("role") === "alert" && wfErr92.getAttribute("aria-atomic") === "true" &&
+        !wfErr92.hidden && /Pick at least one workout type/i.test(wfErr92.textContent) &&
+        wfToggle92.getAttribute("aria-invalid") === "true" && wfToggle92.getAttribute("aria-describedby") === "wfError" &&
+        document.getElementById("wfType").getAttribute("aria-describedby") === "wfError" &&
+        document.activeElement === wfToggle92 && document.getElementById("wfDuration").value === "20" && document.getElementById("wfCalories").value === "150" &&
+        Focus.Store.workouts.length === wfCountBefore92,
+        "err=" + (wfErr92 && wfErr92.textContent) + " active=" + (document.activeElement && document.activeElement.id));
+      fire92(document.getElementById("wfDuration"), "input");
+      ok("calendar #92 editing the workout form clears error and invalid state",
+        wfErr92.hidden === true && wfToggle92.getAttribute("aria-invalid") === null && wfToggle92.getAttribute("aria-describedby") === null && document.getElementById("wfType").getAttribute("aria-describedby") === null,
+        "hidden=" + wfErr92.hidden);
+      Focus.UI.closeModal();
+      Focus.UI.openRestForm({ date: "2026-12-11" });
+      const rf92 = document.getElementById("restForm");
+      const rfDate92 = document.getElementById("rfDate");
+      const rfErr92 = document.getElementById("rfError");
+      rfDate92.value = "";
+      document.getElementById("rfNotes").value = "Recovery walk";
+      fire92(rf92, "submit");
+      ok("calendar #92 rest date error is announced, marked invalid and focused",
+        !!rfErr92 && rfErr92.getAttribute("role") === "alert" && rfErr92.getAttribute("aria-atomic") === "true" && !rfErr92.hidden &&
+        /pick a date/i.test(rfErr92.textContent) && rfDate92.getAttribute("aria-invalid") === "true" && rfDate92.getAttribute("aria-describedby") === "rfError" &&
+        document.activeElement === rfDate92 && document.getElementById("rfNotes").value === "Recovery walk",
+        "err=" + (rfErr92 && rfErr92.textContent) + " active=" + (document.activeElement && document.activeElement.id));
+      fire92(rfDate92, "change");
+      ok("calendar #92 editing the rest date clears error and invalid state",
+        rfErr92.hidden === true && rfDate92.getAttribute("aria-invalid") === null && rfDate92.getAttribute("aria-describedby") === null,
+        "hidden=" + rfErr92.hidden);
+      Focus.UI.closeModal();
+    }
+
     // --- Custom app-styled select dropdowns (replace native select popups) ---
     {
       const host = document.createElement("div");

@@ -143,7 +143,7 @@
           <label for="wfNotes">${esc(t("shell.forms.notes"))}</label>
           <input class="input" id="wfNotes" name="notes" type="text" placeholder="${esc(t("shell.forms.workoutNotesPlaceholder"))}" value="${esc(values.notes || "")}">
         </div>
-        <p class="form-error" id="wfError" hidden></p>
+        <p class="form-error" id="wfError" role="alert" aria-atomic="true" hidden></p>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" data-close>${esc(t("shell.forms.cancel"))}</button>
           ${values.id ? "" : `<button type="button" class="btn btn-ghost" id="saveAnother">${esc(t("shell.forms.saveAddAnother"))}</button>`}
@@ -169,12 +169,40 @@
   }
 
   function openWorkoutForm(values = {}) {
+    const wfErrEl = (f) => f.querySelector("#wfError");
+    const wfClearInvalid = (f) => {
+      f.querySelectorAll('[aria-invalid="true"], [aria-describedby="wfError"]').forEach((el) => {
+        el.removeAttribute("aria-invalid");
+        if (el.getAttribute("aria-describedby") === "wfError") el.removeAttribute("aria-describedby");
+      });
+    };
+    const wfClearErr = (f) => {
+      const err = wfErrEl(f);
+      if (err) { err.hidden = true; err.textContent = ""; }
+      wfClearInvalid(f);
+    };
+    const wfShowErr = (f, message, fieldName) => {
+      const err = wfErrEl(f);
+      if (!err) return;
+      err.textContent = message;
+      err.hidden = false;
+      wfClearInvalid(f);
+      const ids = { date: "wfDate", type: "wfPickerToggle", duration: "wfDuration", calories: "wfCalories" };
+      const target = f.querySelector("#" + (ids[fieldName] || ""));
+      if (fieldName === "type") {
+        const hiddenType = f.querySelector("#wfType");
+        if (hiddenType) hiddenType.setAttribute("aria-describedby", "wfError");
+      }
+      if (!target) return;
+      target.setAttribute("aria-invalid", "true");
+      target.setAttribute("aria-describedby", "wfError");
+      try { target.focus({ preventScroll: false }); } catch (e) { target.focus(); }
+    };
     UI().openModal(workoutFormHTML(values), {
       onSubmit: (f, { close }) => {
-        const err = f.querySelector("#wfError");
         const read = readWorkoutForm(f);
-        if (read.error) { err.textContent = read.error; err.hidden = false; return; }
-        err.hidden = true;
+        if (read.error) { wfShowErr(f, read.error, read.field); return; }
+        wfClearErr(f);
         const data = read.data;
         if (values.id) {
           const old = Store().workouts.find((x) => x.id === values.id);
@@ -224,11 +252,20 @@
         }
       },
       onOpen: (m) => {
+        const wfForm = m.querySelector("#workoutForm");
+        if (wfForm) {
+          wfForm.addEventListener("input", () => wfClearErr(wfForm));
+          wfForm.addEventListener("change", () => wfClearErr(wfForm));
+          wfForm.addEventListener("click", (e) => {
+            const pick = e.target && e.target.closest ? e.target.closest('[data-action="toggle-type"], [data-action="add-type"]') : null;
+            if (pick) wfClearErr(wfForm);
+          });
+        }
         m.querySelector("#saveAnother")?.addEventListener("click", () => {
           const f = m.querySelector("#workoutForm");
-          f.querySelector("#wfError").hidden = true;
+          wfClearErr(f);
           const read = readWorkoutForm(f);
-          if (read.error) { UI().toast(read.error, "warn"); return; }
+          if (read.error) { wfShowErr(f, read.error, read.field); return; }
           Store().addWorkout(read.data).then(() => {
             UI().toast(t("shell.forms.workoutAddedKeepGoing"));
             f.duration.value = ""; f.calories.value = ""; f.notes.value = "";
@@ -719,7 +756,7 @@
           <label for="rfNotes">${esc(t("shell.forms.notes"))}</label>
           <input class="input" id="rfNotes" name="notes" type="text" maxlength="500" placeholder="${esc(t("shell.forms.restNotesPlaceholder"))}" value="${esc(values.notes || "")}">
         </div>
-        <p class="form-error" id="rfError" hidden></p>
+        <p class="form-error" id="rfError" role="alert" aria-atomic="true" hidden></p>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" data-close>${esc(t("shell.forms.cancel"))}</button>
           <button type="submit" class="btn btn-primary">${esc(t("shell.forms.addRestDayButton"))}</button>
@@ -735,23 +772,52 @@
   }
 
   function openRestForm(values = {}) {
+    const rfErrEl = (f) => f.querySelector("#rfError");
+    const rfClearInvalid = (f) => {
+      f.querySelectorAll('[aria-invalid="true"], [aria-describedby="rfError"]').forEach((el) => {
+        el.removeAttribute("aria-invalid");
+        if (el.getAttribute("aria-describedby") === "rfError") el.removeAttribute("aria-describedby");
+      });
+    };
+    const rfClearErr = (f) => {
+      const err = rfErrEl(f);
+      if (err) { err.hidden = true; err.textContent = ""; }
+      rfClearInvalid(f);
+    };
+    const rfShowErr = (f, message) => {
+      const err = rfErrEl(f);
+      if (!err) return;
+      err.textContent = message;
+      err.hidden = false;
+      rfClearInvalid(f);
+      const dateEl = f.querySelector("#rfDate");
+      if (!dateEl) return;
+      dateEl.setAttribute("aria-invalid", "true");
+      dateEl.setAttribute("aria-describedby", "rfError");
+      try { dateEl.focus({ preventScroll: false }); } catch (e) { dateEl.focus(); }
+    };
     UI().openModal(restFormHTML(values), {
       onSubmit: (f, { close }) => {
-        const err = f.querySelector("#rfError");
         const date = f.querySelector("#rfDate").value;
         const notes = f.querySelector("#rfNotes").value.trim().slice(0, 500);
-        if (!date) { err.textContent = t("shell.forms.errorPickDate"); err.hidden = false; return; }
-        if (date > St_todayISO()) { err.textContent = t("shell.forms.errorRestFuture"); err.hidden = false; return; }
-        err.hidden = true;
+        if (!date) { rfShowErr(f, t("shell.forms.errorPickDate")); return; }
+        if (date > St_todayISO()) { rfShowErr(f, t("shell.forms.errorRestFuture")); return; }
+        rfClearErr(f);
         Store().addRest({ date, notes }).then((res) => {
           if (!res || !res.ok) {
-            err.textContent = (res && res.message) || t("shell.forms.restInvalid");
-            err.hidden = false;
+            rfShowErr(f, (res && res.message) || t("shell.forms.restInvalid"));
             return;
           }
           UI().toast(t("shell.forms.restAdded"));
           close();
         });
+      },
+      onOpen: (m) => {
+        const rfForm = m.querySelector("#restForm");
+        if (rfForm) {
+          rfForm.addEventListener("input", () => rfClearErr(rfForm));
+          rfForm.addEventListener("change", () => rfClearErr(rfForm));
+        }
       }
     });
   }
