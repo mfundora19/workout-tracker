@@ -44,8 +44,8 @@
     }
   }
 
-  /* Empty year: no month cards at all, just the call to action. Shared by
-   * the year heatmap and the month view. */
+  /* Empty year: no month cards at all, just the call to action. Used by the
+   * year heatmap; Month mode keeps its toolbar and day grid. */
   function emptyYearHTML(year) {
     return `<div class="empty-state card big-card">
       <div class="es-icon">${ICONS.calendar}</div>
@@ -241,12 +241,11 @@
     const all = Store().workouts;
     const restSetNow = (Store().restDateSet) ? Store().restDateSet() : new Set();
     const body = document.getElementById("calendarBody");
-    // No active days anywhere this year: no month grid, just the empty state.
-    if (St().monthlyStats(all, year, restSetNow).reduce((s, m) => s + m.activeDays, 0) === 0) {
-      body.innerHTML = emptyYearHTML(year);
-      return;
-    }
-    const mStats = St().monthlyStats(all, year, restSetNow)[month - 1];
+    // Month mode always keeps its toolbar, seven-column grid and day panel,
+    // including years with no active days; the empty year gets an in-grid note.
+    const yearStats = St().monthlyStats(all, year, restSetNow);
+    const emptyYear = yearStats.reduce((s, m) => s + m.activeDays, 0) === 0;
+    const mStats = yearStats[month - 1];
     const weekStartsOn = Store().settings.weekStartsOn;
     const today = St().todayISO();
     const sel = state.calDay;
@@ -314,6 +313,7 @@
       <div class="month-detail">
         <div>
           <div class="weekdays">${St().weekdayLabels(weekStartsOn).map((d) => `<span>${esc(d)}</span>`).join("")}</div>
+          ${emptyYear ? `<div class="month-empty-note chart-empty" role="status">${esc(tr("views1.calendar.empty.month", { month: monthName(month), year }))}</div>` : ""}
           <div class="days-grid">${cells}</div>
         </div>
         <div id="dayPanel">${dayPanel}</div>

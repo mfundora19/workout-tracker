@@ -193,6 +193,7 @@
     "views1.calendar.editWorkoutAria": "Editar entrenamiento",
     "views1.calendar.empty.body": "Tu calendario está vacío para este año. Añade un entrenamiento y se iluminará aquí.",
     "views1.calendar.empty.cta": "Añade tu primer entrenamiento",
+    "views1.calendar.empty.month": "No hay entrenamientos en {month} {year}.",
     "views1.calendar.empty.title": "No hay entrenamientos en {year}",
     "views1.calendar.goal.calMet": "Objetivo de calorías cumplido",
     "views1.calendar.goal.calNotMet": "Objetivo de calorías no cumplido",

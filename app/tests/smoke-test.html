@@ -6811,6 +6811,43 @@ async function initStore() {
       host.remove();
     }
 
+    // --- Calendar repair regression: #84 empty year keeps Month view ---
+    {
+      const appPrev = Focus.App;
+      let mockYear = 2027;
+      Focus.App = Object.assign({}, appPrev, { year: () => mockYear, setYear: async (y) => { mockYear = Number(y); Focus.UI.renderCalendar(); } });
+      Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 1; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+      const emptyBody = document.getElementById("calendarBody");
+      ok("calendar #84 empty year in Month mode keeps toolbar, grid, panel and in-grid note",
+        document.getElementById("calMonthLabel")?.textContent === "January 2027" &&
+        emptyBody.querySelectorAll(".days-grid .day-cell[data-calday]").length === 31 &&
+        !!document.getElementById("calMonthPrev") && !!document.getElementById("calMonthNext") &&
+        !!emptyBody.querySelector('[data-action="cal-year"]') && !!document.getElementById("dayPanel") &&
+        !!emptyBody.querySelector(".month-empty-note") && /No workouts in January 2027/.test(emptyBody.textContent) &&
+        !emptyBody.querySelector(".empty-state"),
+        emptyBody.textContent.replace(/\s+/g, " ").slice(0, 120));
+      mockYear = 2026; Focus.UI.state.calMonth = 12; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+      document.getElementById("calMonthNext").click();
+      ok("calendar #84 Next month from Dec 2026 into empty Jan 2027 stays in Month mode",
+        mockYear === 2027 && Focus.UI.state.calMonth === 1 && Focus.UI.state.calMode === "month" &&
+        document.getElementById("calMonthLabel")?.textContent === "January 2027" &&
+        document.querySelectorAll("#calendarBody .days-grid .day-cell[data-calday]").length === 31 &&
+        !!document.getElementById("calMonthPrev") && !!document.getElementById("dayPanel"),
+        "year=" + mockYear + " month=" + Focus.UI.state.calMonth);
+      mockYear = 2027; Focus.UI.state.calMonth = 2; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+      ok("calendar #84 empty February 2027 keeps 28 cells and empty summary",
+        document.querySelectorAll("#calendarBody .days-grid .day-cell[data-calday]").length === 28 &&
+        document.querySelector("#dayPanel .month-summary") &&
+        document.querySelector("#dayPanel").textContent.includes("No workout recorded this month."),
+        document.getElementById("dayPanel")?.textContent.replace(/\s+/g, " ").slice(0, 100));
+      Focus.App = appPrev;
+      Focus.UI.state.calMode = "year"; Focus.UI.state.calMonth = 8; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+    }
+
     // --- Custom app-styled select dropdowns (replace native select popups) ---
     {
       const host = document.createElement("div");

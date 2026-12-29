@@ -193,6 +193,7 @@
     "views1.calendar.editWorkoutAria": "Edit workout",
     "views1.calendar.empty.body": "Your calendar is empty for this year. Add a workout and it will light up here.",
     "views1.calendar.empty.cta": "Add your first workout",
+    "views1.calendar.empty.month": "No workouts in {month} {year}.",
     "views1.calendar.empty.title": "No workouts in {year}",
     "views1.calendar.goal.calMet": "Calorie goal met",
     "views1.calendar.goal.calNotMet": "Calorie goal not met",
