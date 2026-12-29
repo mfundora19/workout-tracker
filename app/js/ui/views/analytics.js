@@ -79,6 +79,8 @@
     const cmp = hasCmp ? (cmpCurrent ? St().compareYearsEquivalent(all, a, b, null, restSetNow) : St().compareYears(all, a, b, restSetNow)) : null;
 
     const cmpWrap = document.getElementById("analyticsCompare");
+    const cmpDelta = hasCmp ? St().fmtDelta(cmp.totals.workouts.diff) : "";
+    const cmpDeltaLabel = hasCmp ? tr("views1.analytics.compareSub", { a: St().fmtNum(cmp.totals.workouts.a), b: St().fmtNum(cmp.totals.workouts.b), delta: cmpDelta }) : "";
     cmpWrap.hidden = !hasCmp;
     cmpWrap.innerHTML = hasCmp ? `
       <div class="ana-cmp-controls">
@@ -93,7 +95,7 @@
           </select>
         </div>
       </div>
-      <span class="ana-cmp-sum"><span class="ana-cmp-year">${a}: <strong>${St().fmtNum(cmp.totals.workouts.a)}</strong> ${esc(workoutWord(cmp.totals.workouts.a))} · <strong>${St().fmtNum(cmp.totals.calories.a)}</strong> kcal</span> <span class="ana-cmp-sep">&nbsp;·&nbsp;</span> <span class="ana-cmp-year">${b}: <strong>${St().fmtNum(cmp.totals.workouts.b)}</strong> ${esc(workoutWord(cmp.totals.workouts.b))} · <strong>${St().fmtNum(cmp.totals.calories.b)}</strong> kcal</span></span>` : "";
+      <span class="ana-cmp-sum"><span class="ana-cmp-year">${a}: <strong>${St().fmtNum(cmp.totals.workouts.a)}</strong> ${esc(workoutWord(cmp.totals.workouts.a))} · <strong>${St().fmtNum(cmp.totals.calories.a)}</strong> kcal</span> <span class="ana-cmp-sep">&nbsp;·&nbsp;</span> <span class="ana-cmp-year">${b}: <strong>${St().fmtNum(cmp.totals.workouts.b)}</strong> ${esc(workoutWord(cmp.totals.workouts.b))} · <strong>${St().fmtNum(cmp.totals.calories.b)}</strong> kcal <span class="ana-cmp-delta" aria-label="${esc(cmpDeltaLabel)}">(${esc(cmpDelta)})</span></span></span>` : "";
 
     const wrap = document.getElementById("analyticsCharts");
     // Year-over-year comparison: A keeps the Workouts metric color, B stays

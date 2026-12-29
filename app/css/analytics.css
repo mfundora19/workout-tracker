@@ -40,6 +40,7 @@
 .ana-cmp-controls, .ana-cmp-pair { display: contents; }
 .ana-cmp-vs { color: var(--text-faint); }
 .ana-cmp-sum { color: var(--text-dim); font-size: 13px; }
+.ana-cmp-delta { color: var(--text-faint); white-space: nowrap; }
 
 /* Phone-first analytics comparison; desktop keeps the single inline row. */
 @media (max-width: 767px) {
