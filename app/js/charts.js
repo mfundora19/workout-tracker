@@ -422,10 +422,20 @@
         slotHTML = `<b>${lb}</b>${rows}`;
       }
       const a11yLabel = slotAriaLabel(opts, slotHTML);
-      const slot = el("rect", {
-        x: pad.l + i * groupW, y: pad.t, width: Math.max(1, groupW), height: plotH,
-        fill: "transparent", class: "bar-slot", tabindex: "0", role: "img", "aria-label": a11yLabel
-      });
+      // Stacked columns already expose their segments as visual path/rect
+      // marks, so their keyboard slot is a small circle at the column centre;
+      // this keeps data-shape queries (paths/rects) free of extra overlay
+      // shapes. Grouped bar charts keep the full-column transparent rect.
+      const slot = opts.stacked
+        ? el("circle", {
+          cx: pad.l + i * groupW + groupW / 2, cy: pad.t + plotH / 2,
+          r: Math.min(9, Math.max(2, groupW / 3)),
+          fill: "transparent", class: "bar-slot", tabindex: "0", role: "img", "aria-label": a11yLabel
+        })
+        : el("rect", {
+          x: pad.l + i * groupW, y: pad.t, width: Math.max(1, groupW), height: plotH,
+          fill: "transparent", class: "bar-slot", tabindex: "0", role: "img", "aria-label": a11yLabel
+        });
       bindTip(slot, slotHTML, true);
       svg.appendChild(slot);
     });

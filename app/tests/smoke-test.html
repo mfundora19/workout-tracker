@@ -2843,9 +2843,9 @@ async function initStore() {
     const chartIds110 = ["#acMonthly", "#acCalories", "#acDuration", "#acDayOfWeekChart", "#acCompareWk"];
     ok("bar and stacked charts expose named keyboard data slots", chartIds110.every((id) => {
       const svg = document.querySelector(id + " svg");
-      const slots = svg ? [...svg.querySelectorAll("rect.bar-slot")] : [];
+      const slots = svg ? [...svg.querySelectorAll(".bar-slot")] : [];
       return !!svg && slots.length > 0 && slots.every((s) => s.getAttribute("tabindex") === "0" && s.getAttribute("role") === "img" && (s.getAttribute("aria-label") || "").length > 10 && /\d/.test(s.getAttribute("aria-label") || ""));
-    }), chartIds110.map((id) => id + ":" + document.querySelectorAll(id + " svg rect.bar-slot").length).join(","));
+    }), chartIds110.map((id) => id + ":" + document.querySelectorAll(id + " svg .bar-slot").length).join(","));
     const monAria110 = (document.querySelector("#acMonthly svg") || { getAttribute: () => "" }).getAttribute("aria-label") || "";
     const monSlot110 = document.querySelector("#acMonthly svg rect.bar-slot");
     ok("chart SVG descriptions include the chart title and series values",
@@ -3119,7 +3119,7 @@ async function initStore() {
       });
     })(), recSvg ? recSvg.innerHTML.length + " chars" : "no svg");
     ok("recovery legend names all three states", !!recCard && ["Workout", "Rest", "Missed"].every((t) => recCard.querySelector(".stack-legend").textContent.includes(t)), recCard && recCard.querySelector(".stack-legend").textContent.trim());
-    const recSlots110 = recSvg ? [...recSvg.querySelectorAll("rect.bar-slot")] : [];
+    const recSlots110 = recSvg ? [...recSvg.querySelectorAll(".bar-slot")] : [];
     ok("recovery stacked chart exposes seven named keyboard data slots",
       recSlots110.length === 7 && recSlots110.every((s) => (s.getAttribute("aria-label") || "").includes("Active / Rest / Missed") && /Workout:/.test(s.getAttribute("aria-label") || "") && /Rest:/.test(s.getAttribute("aria-label") || "") && /Missed:/.test(s.getAttribute("aria-label") || "")),
       recSlots110.map((s) => (s.getAttribute("aria-label") || "").slice(0, 80)).join(" | "));
