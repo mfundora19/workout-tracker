@@ -165,10 +165,12 @@
     const recEligible = recPer.reduce((a, p) => a + p.eligible, 0);
     const REC_COLORS = { workout: "var(--chart-recovery-workout)", rest: "var(--chart-recovery-rest)", missed: "var(--chart-recovery-missed)" };
     const recoveryTitle = tr("views1.analytics.recovery.title");
+    const recActivation = (recCtx && recCtx.activationDate) || (Store().getRecovery ? Store().getRecovery().activationDate : null);
+    const recStartLabel = recActivation ? St().prettyDate(recActivation) : "";
     const recoveryDowCardHTML = (!recBd || !recEligible)
       ? `<div class="card">
           <div class="card-title"><h2>${esc(recoveryTitle)}</h2><span class="sub">${esc(String(year))}</span></div>
-          <div class="chart-empty">${esc(tr("views1.analytics.recovery.empty", { year }))}</div>
+          <div class="chart-empty">${esc(tr("views1.analytics.recovery.empty", { year, date: recStartLabel }))}</div>
         </div>`
       : `<div class="card">
           <div class="card-title"><h2>${esc(recoveryTitle)}</h2><span class="sub">${esc(tr("views1.analytics.recovery.eligibleDays", { count: recEligible, days: tr("views1.analytics.eligibleDaysCount", { count: recEligible, n: St().fmtNum(recEligible) }) }))}</span></div>

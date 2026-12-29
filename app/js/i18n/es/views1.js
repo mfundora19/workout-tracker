@@ -276,7 +276,7 @@
     "views1.analytics.monthly.title": "Entrenamientos por mes · {year}",
     "views1.analytics.recovery.eligibleDay": "Días elegibles ({day}): {n}",
     "views1.analytics.recovery.eligibleDays": "{days}",
-    "views1.analytics.recovery.empty": "Aún no hay datos de recuperación en {year}.",
+    "views1.analytics.recovery.empty": "Aún no hay datos de recuperación en {year}. El seguimiento empieza el {date}.",
     "views1.analytics.recovery.missed": "Incumplido",
     "views1.analytics.recovery.rest": "Descanso",
     "views1.analytics.recovery.title": "Activo / Descanso / Incumplido",

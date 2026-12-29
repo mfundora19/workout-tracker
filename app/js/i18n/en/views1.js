@@ -276,7 +276,7 @@
     "views1.analytics.monthly.title": "Workouts per month · {year}",
     "views1.analytics.recovery.eligibleDay": "Eligible {day}: {n}",
     "views1.analytics.recovery.eligibleDays": "{days}",
-    "views1.analytics.recovery.empty": "No recovery data in {year} yet.",
+    "views1.analytics.recovery.empty": "No recovery data in {year} yet. Tracking starts {date}.",
     "views1.analytics.recovery.missed": "Missed",
     "views1.analytics.recovery.rest": "Rest",
     "views1.analytics.recovery.title": "Active / Rest / Missed",

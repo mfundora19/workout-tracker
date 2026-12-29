@@ -3087,7 +3087,17 @@ async function initStore() {
     const appPrev = Focus.App;
     Focus.App = Object.assign({}, appPrev, { year: () => 2020 });
     Focus.UI.renderAnalytics();
-    ok("pre-activation year shows a recovery empty state", document.getElementById("analyticsCharts").textContent.includes("No recovery data in 2020 yet"), document.getElementById("analyticsCharts").textContent.slice(0, 120));
+    const recEmptyEn107 = document.getElementById("analyticsCharts").textContent.replace(/\s+/g, " ");
+    const recStartEn107 = Focus.Stats.prettyDate("2026-08-01");
+    ok("pre-activation year shows a recovery empty state naming the year and tracking start date",
+      recEmptyEn107.includes("No recovery data in 2020 yet") && recEmptyEn107.includes("Tracking starts " + recStartEn107), recEmptyEn107.slice(-180));
+    Focus.I18n.init("es");
+    Focus.UI.renderAnalytics();
+    const recEmptyEs107 = document.getElementById("analyticsCharts").textContent.replace(/\s+/g, " ");
+    const recStartEs107 = Focus.Stats.prettyDate("2026-08-01");
+    ok("recovery empty state is localized in Spanish with the tracking start date",
+      recEmptyEs107.includes("Aún no hay datos de recuperación en 2020") && recEmptyEs107.includes("El seguimiento empieza el " + recStartEs107), recEmptyEs107.slice(-180));
+    Focus.I18n.init("en");
     Focus.App = appPrev;
     await Focus.Store.deleteRest("2026-08-08");
     Focus.Store.settings.recovery.activationDate = anaActPrev;
