@@ -291,6 +291,8 @@
     "views1.analytics.workoutDaysCount": "{days}",
     "views1.analytics.workoutDaysWord.one": "{n} día de entrenamiento",
     "views1.analytics.workoutDaysWord.other": "{n} días de entrenamiento",
+    "views1.analytics.workoutWord.one": "entrenamiento",
+    "views1.analytics.workoutWord.other": "entrenamientos",
     "views1.analytics.workoutsWord": "entrenamientos",
     "views1.analytics.yearA": "Año A",
     "views1.analytics.yearB": "Año B",

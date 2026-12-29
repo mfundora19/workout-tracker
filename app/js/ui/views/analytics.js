@@ -22,6 +22,7 @@
     return i && i.workoutTypeLabel ? i.workoutTypeLabel(type) : type;
   };
   const workoutCountText = (v) => tr("views1.workoutCount", { count: Number(v), n: St().fmtNum(v) });
+  const workoutWord = (v) => tr("views1.analytics.workoutWord", { count: Number(v), n: St().fmtNum(v) });
   const pctText = (fraction, digits) => {
     const i = I();
     return i && i.formatPercent ? i.formatPercent(fraction, digits || 0) : Math.round(fraction * 100) + "%";
@@ -92,7 +93,7 @@
           </select>
         </div>
       </div>
-      <span class="ana-cmp-sum"><span class="ana-cmp-year">${a}: <strong>${St().fmtNum(cmp.totals.workouts.a)}</strong> ${esc(tr("views1.analytics.workoutsWord"))} · <strong>${St().fmtNum(cmp.totals.calories.a)}</strong> kcal</span> <span class="ana-cmp-sep">&nbsp;·&nbsp;</span> <span class="ana-cmp-year">${b}: <strong>${St().fmtNum(cmp.totals.workouts.b)}</strong> ${esc(tr("views1.analytics.workoutsWord"))} · <strong>${St().fmtNum(cmp.totals.calories.b)}</strong> kcal</span></span>` : "";
+      <span class="ana-cmp-sum"><span class="ana-cmp-year">${a}: <strong>${St().fmtNum(cmp.totals.workouts.a)}</strong> ${esc(workoutWord(cmp.totals.workouts.a))} · <strong>${St().fmtNum(cmp.totals.calories.a)}</strong> kcal</span> <span class="ana-cmp-sep">&nbsp;·&nbsp;</span> <span class="ana-cmp-year">${b}: <strong>${St().fmtNum(cmp.totals.workouts.b)}</strong> ${esc(workoutWord(cmp.totals.workouts.b))} · <strong>${St().fmtNum(cmp.totals.calories.b)}</strong> kcal</span></span>` : "";
 
     const wrap = document.getElementById("analyticsCharts");
     // Year-over-year comparison: A keeps the Workouts metric color, B stays

@@ -2920,6 +2920,41 @@ async function initStore() {
       JSON.stringify({ order116a, order116b }));
     Focus.Store.workouts.length = 0;
     savedW116.forEach((w) => Focus.Store.workouts.push(w));
+    // #108 comparison summary count words use singular/plural in EN and ES.
+    const savedW108 = Focus.Store.workouts.slice();
+    Focus.Store.workouts.length = 0;
+    Focus.Store.workouts.push(
+      { id: "d8-1", date: "2026-01-05", type: "Run", duration: 20, calories: 120, notes: "" },
+      { id: "d8-2", date: "2024-01-05", type: "Run", duration: 20, calories: 500, notes: "" }
+    );
+    Focus.UI.state.anaA = 2026; Focus.UI.state.anaB = 2024;
+    Focus.UI.renderAnalytics();
+    const sumEn108 = document.querySelector("#analyticsCompare .ana-cmp-sum").textContent.replace(/\s+/g, " ").trim();
+    ok("comparison summary uses singular workout for a one-workout year",
+      sumEn108.includes("2026: 1 workout · 120 kcal") && sumEn108.includes("2024: 1 workout · 500 kcal"), sumEn108);
+    Focus.I18n.init("es");
+    Focus.UI.renderAnalytics();
+    const sumEs108 = document.querySelector("#analyticsCompare .ana-cmp-sum").textContent.replace(/\s+/g, " ").trim();
+    ok("comparison summary singular is localized in Spanish",
+      sumEs108.includes("2026: 1 entrenamiento · 120 kcal") && sumEs108.includes("2024: 1 entrenamiento · 500 kcal"), sumEs108);
+    Focus.I18n.init("en");
+    Focus.Store.workouts.push({ id: "d8-3", date: "2024-02-05", type: "Run", duration: 20, calories: 300, notes: "" });
+    Focus.UI.renderAnalytics();
+    const sumPlEn108 = document.querySelector("#analyticsCompare .ana-cmp-sum").textContent.replace(/\s+/g, " ").trim();
+    Focus.I18n.init("es");
+    Focus.UI.renderAnalytics();
+    const sumPlEs108 = document.querySelector("#analyticsCompare .ana-cmp-sum").textContent.replace(/\s+/g, " ").trim();
+    Focus.I18n.init("en");
+    ok("comparison summary keeps plural workouts/entrenamientos for 2+ and 0",
+      sumPlEn108.includes("2024: 2 workouts · 800 kcal") && sumPlEs108.includes("2024: 2 entrenamientos · 800 kcal") &&
+      Focus.I18n.t("views1.analytics.workoutWord", { count: 0 }) === "workouts",
+      JSON.stringify({ en: sumPlEn108, es: sumPlEs108, zero: Focus.I18n.t("views1.analytics.workoutWord", { count: 0 }) }));
+    Focus.I18n.init("es");
+    const zeroEs108 = Focus.I18n.t("views1.analytics.workoutWord", { count: 0 });
+    Focus.I18n.init("en");
+    ok("comparison plural noun is correct for zero in Spanish", zeroEs108 === "entrenamientos", zeroEs108);
+    Focus.Store.workouts.length = 0;
+    savedW108.forEach((w) => Focus.Store.workouts.push(w));
     Focus.UI.state.anaA = 2026; Focus.UI.state.anaB = 2025;
     Focus.UI.renderAnalytics();
     await new Promise((r) => setTimeout(r, 20));
