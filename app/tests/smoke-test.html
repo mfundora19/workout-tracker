@@ -6990,6 +6990,45 @@ async function initStore() {
       Focus.UI.renderCalendar();
     }
 
+    // --- Calendar repair regression: #90 localized names and selected/today state ---
+    {
+      const appPrev90 = Focus.App;
+      const today90 = Focus.Stats.todayISO();
+      const y90 = Number(today90.slice(0, 4)), m90 = Number(today90.slice(5, 7));
+      const dayNum90 = Number(today90.slice(8, 10)) === 5 ? 6 : 5;
+      const selIso90 = y90 + "-" + String(m90).padStart(2, "0") + "-" + String(dayNum90).padStart(2, "0");
+      const w90 = { id: "tmp90-day", date: selIso90, type: "Cardio", duration: 30, calories: 300, notes: "", createdAt: selIso90 + "T10:00:00.000Z", updatedAt: selIso90 + "T10:00:00.000Z" };
+      Focus.Store.workouts.push(w90);
+      Focus.App = Object.assign({}, appPrev90, { year: () => y90, setYear: async () => {} });
+      const modePrev90 = Focus.UI.state.calMode, monthPrev90 = Focus.UI.state.calMonth, dayPrev90 = Focus.UI.state.calDay;
+      Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = m90; Focus.UI.state.calDay = selIso90;
+      Focus.UI.renderCalendar();
+      const selCell90 = document.querySelector(`#calendarBody .day-cell[data-day="${selIso90}"]`);
+      const todayCell90 = document.querySelector(`#calendarBody .day-cell[data-day="${today90}"]`);
+      const dayCells90 = [...document.querySelectorAll("#calendarBody .day-cell[data-calday]")];
+      ok("calendar #90 selected day uses localized date name and aria-pressed",
+        !!selCell90 && selCell90.getAttribute("aria-label") === Focus.Stats.prettyDate(selIso90) + ", 1 workout" &&
+        selCell90.getAttribute("aria-pressed") === "true" && selCell90.getAttribute("role") === "button",
+        selCell90 ? selCell90.getAttribute("aria-label") + " pressed=" + selCell90.getAttribute("aria-pressed") : "none");
+      ok("calendar #90 today cell exposes aria-current=date and is not pressed",
+        !!todayCell90 && todayCell90.getAttribute("aria-current") === "date" && todayCell90.getAttribute("aria-pressed") === "false" &&
+        todayCell90.getAttribute("aria-label") === Focus.Stats.prettyDate(today90) &&
+        dayCells90.filter((c) => c.getAttribute("aria-current") === "date").length === 1,
+        todayCell90 ? todayCell90.getAttribute("aria-label") + " current=" + todayCell90.getAttribute("aria-current") : "none");
+      ok("calendar #90 day labels are localized, not raw ISO dates",
+        dayCells90.length > 0 && dayCells90.every((c) => !/^\d{4}-\d{2}-\d{2}/.test(c.getAttribute("aria-label") || "")) &&
+        dayCells90.filter((c) => c.getAttribute("aria-pressed") === "true").length === 1,
+        dayCells90[0] ? dayCells90[0].getAttribute("aria-label") : "none");
+      Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
+      ok("calendar #90 clearing selection resets every day aria-pressed to false",
+        [...document.querySelectorAll("#calendarBody .day-cell[data-calday]")].every((c) => c.getAttribute("aria-pressed") === "false"),
+        selCell90 ? selCell90.getAttribute("aria-pressed") : "none");
+      Focus.App = appPrev90;
+      const wi90 = Focus.Store.workouts.indexOf(w90); if (wi90 >= 0) Focus.Store.workouts.splice(wi90, 1);
+      Focus.UI.state.calMode = modePrev90; Focus.UI.state.calMonth = monthPrev90; Focus.UI.state.calDay = dayPrev90;
+      Focus.UI.renderCalendar();
+    }
+
     // --- Custom app-styled select dropdowns (replace native select popups) ---
     {
       const host = document.createElement("div");

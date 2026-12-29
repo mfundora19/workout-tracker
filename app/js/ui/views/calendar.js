@@ -236,10 +236,11 @@
           : isMissed ? ", " + tr("views1.calendar.dayState.missed") : "";
       const linkTitleSuffix = isRest ? " · " + tr("views1.calendar.dayState.rest")
         : isMissed ? " · " + tr("views1.calendar.dayState.missedLog") : "";
+      const pretty = St().prettyDate(iso);
       const hooks = selectable
-        ? ` data-day="${iso}" data-calday="1" role="button" tabindex="0" aria-label="${esc(iso + daySuffix)}"`
+        ? ` data-day="${iso}" data-calday="1" role="button" tabindex="0" aria-label="${esc(pretty + daySuffix)}" aria-pressed="${isSel ? "true" : "false"}"${isToday ? ' aria-current="date"' : ""}`
         : linkDays
-          ? ` data-day="${iso}" data-calinfo="1" role="button" tabindex="0" aria-label="${esc(tr("views1.calendar.openDayTitle", { date: iso, suffix: daySuffix }))}" title="${esc(tr("views1.calendar.openDayTitle", { date: iso, suffix: linkTitleSuffix }))}"`
+          ? ` data-day="${iso}" data-calinfo="1" role="button" tabindex="0" aria-label="${esc(tr("views1.calendar.openDayTitle", { date: pretty, suffix: daySuffix }))}" title="${esc(tr("views1.calendar.openDayTitle", { date: pretty, suffix: linkTitleSuffix }))}"`
           : "";
       const restMark = isRest ? `<span class="rest-mark" aria-hidden="true">🛌</span>` : "";
       cells += `
