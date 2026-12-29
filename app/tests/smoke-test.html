@@ -6599,6 +6599,13 @@ async function initStore() {
         dashCell42.length === 0 &&
         phoneScoped(/\.dash-month \.day-cell/, "min-height", /^44px$/i) &&
         phoneScoped(/\.dash-month \.day-cell/, "aspect-ratio", /^1 \/ 1$/i), "42px rules=" + dashCell42.length);
+      const calCellPhone = ruleIndex.filter((r) => r.media.length > 0 && r.sel.split(",").some((s) => s.trim() === ".day-cell") && /^100%$/i.test(r.style.width) && /^44px$/i.test(r.style.minHeight) && /^1 \/ 0\.94$/i.test(r.style.aspectRatio));
+      const calNarrowGrid = ruleIndex.filter((r) => r.media.some((m) => /max-width:\s*360px/.test(m)) && r.sel.trim() === "#calendarBody" && /-12px/.test(r.style.marginLeft) && /-12px/.test(r.style.marginRight));
+      const calNarrowPanel = ruleIndex.filter((r) => r.media.some((m) => /max-width:\s*360px/.test(m)) && r.sel.includes(".month-detail > #dayPanel") && /^12px$/i.test(r.style.marginLeft) && /^12px$/i.test(r.style.marginRight));
+      const calNarrowGap = ruleIndex.filter((r) => r.media.some((m) => /max-width:\s*360px/.test(m)) && r.sel.includes(".days-grid") && /^2px$/i.test(r.style.gap));
+      ok("mobile: Calendar month cells fit seven 44px columns at 320-360px without forced width overflow (#93)",
+        calCellPhone.length > 0 && calNarrowGrid.length > 0 && calNarrowPanel.length > 0 && calNarrowGap.length > 0,
+        "cell=" + calCellPhone.length + " grid=" + calNarrowGrid.length + " panel=" + calNarrowPanel.length + " gap=" + calNarrowGap.length);
       ok("mobile: backup banner action row wraps inside the narrow phone media query (#71)",
         phoneScoped(/\.backup-banner-actions/, "flex-wrap", /^wrap$/i), "banner actions wrap");
       ok("mobile: backup banner close target is 44×44 inside the touch media query (#72)",
