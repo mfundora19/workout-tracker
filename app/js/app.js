@@ -1700,6 +1700,12 @@
           renderCurrent();
           if (Focus.UI.focusYearMonthCard) Focus.UI.focusYearMonthCard(Focus.UI.state.calMonth);
           break;
+        case "cal-today": {
+          const todayISO = S().todayISO();
+          openDayISO(todayISO);
+          if (Focus.UI.announceCalendar) Focus.UI.announceCalendar(t("views1.calendar.live.selected", { date: S().prettyDate(todayISO) }));
+          break;
+        }
         case "export-excel": {
           if (App._exportBusy.excel) break;
           App._exportBusy.excel = true;

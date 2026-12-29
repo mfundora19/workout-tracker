@@ -33,6 +33,12 @@
       b.classList.toggle("is-active", active);
       b.setAttribute("aria-pressed", active ? "true" : "false");
     });
+    const todayBtn = document.getElementById("calTodayBtn");
+    if (todayBtn) {
+      const todayISO = St().todayISO();
+      const inCurrentMonth = state.calMode === "month" && Number(year) === St().yearOf(todayISO) && Number(state.calMonth) === St().monthOf(todayISO);
+      todayBtn.hidden = inCurrentMonth;
+    }
     document.getElementById("calLegend").innerHTML = `
       <span>${esc(tr("views1.calendar.legend.noWorkout"))}</span>
       ${[1, 2, 3, 4].map((l) => `<span class="lvl lvl-${l}"></span>`).join("")}
@@ -535,9 +541,9 @@
     });
   }
 
-  /** Prepare Calendar state for a dated jump (Dashboard row/embed, heat click):
-   *  switch the selected year to the target date's year as well as month/day
-   *  and Month mode. Returns the target year when it is selectable. */
+  /** Prepare Calendar state for a dated jump (Dashboard row/embed, heat click,
+   *  Today button): switch the selected year to the target date's year as well
+   *  as month/day and Month mode. Returns the target year when selectable. */
   function prepareDayJump(iso) {
     const value = String(iso || "");
     const year = Number(value.slice(0, 4));
