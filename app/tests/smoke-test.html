@@ -2800,6 +2800,40 @@ async function initStore() {
     ok("comparison defaults to current vs previous data year", Focus.UI.state.anaA === 2026 && Focus.UI.state.anaB === 2025, Focus.UI.state.anaA + " vs " + Focus.UI.state.anaB);
     ok("future years are not offered for comparison", anaOpts.every((s) => !s.includes("2028")), JSON.stringify(anaOpts));
     ok("comparison charts render for two data years", !!document.querySelector("#acCompareWk svg") && !!document.querySelector("#acCompareCum svg"), "wk=" + !!document.querySelector("#acCompareWk svg"));
+    // --- #110 accessible chart data: named keyboard slots + descriptive SVGs ---
+    const chartIds110 = ["#acMonthly", "#acCalories", "#acDuration", "#acDayOfWeekChart", "#acCompareWk"];
+    ok("bar and stacked charts expose named keyboard data slots", chartIds110.every((id) => {
+      const svg = document.querySelector(id + " svg");
+      const slots = svg ? [...svg.querySelectorAll("rect.bar-slot")] : [];
+      return !!svg && slots.length > 0 && slots.every((s) => s.getAttribute("tabindex") === "0" && s.getAttribute("role") === "img" && (s.getAttribute("aria-label") || "").length > 10 && /\d/.test(s.getAttribute("aria-label") || ""));
+    }), chartIds110.map((id) => id + ":" + document.querySelectorAll(id + " svg rect.bar-slot").length).join(","));
+    const monAria110 = (document.querySelector("#acMonthly svg") || { getAttribute: () => "" }).getAttribute("aria-label") || "";
+    const monSlot110 = document.querySelector("#acMonthly svg rect.bar-slot");
+    ok("chart SVG descriptions include the chart title and series values",
+      monAria110.includes("Workouts per month · 2026") && /Jan/.test(monAria110) && /\d/.test(monAria110) &&
+      (monSlot110.getAttribute("aria-label") || "").includes("Workouts per month · 2026") &&
+      /Jan/.test(monSlot110.getAttribute("aria-label") || "") && /workout/i.test(monSlot110.getAttribute("aria-label") || ""),
+      monAria110.slice(0, 180));
+    const cmpSlot110 = document.querySelector("#acCompareWk svg rect.bar-slot[aria-label*='2026'][aria-label*='2025']");
+    const avgSlot110 = document.querySelector("#acAvgCal .hover-slot");
+    ok("comparison and average calories data slots carry chart context, category and value",
+      !!cmpSlot110 && /Jan/.test(cmpSlot110.getAttribute("aria-label") || "") &&
+      !!avgSlot110 && (avgSlot110.getAttribute("aria-label") || "").includes("Average calories / workout · 2026") && /kcal/.test(avgSlot110.getAttribute("aria-label") || ""),
+      JSON.stringify({ cmp: cmpSlot110 && cmpSlot110.getAttribute("aria-label"), avg: avgSlot110 && avgSlot110.getAttribute("aria-label") }));
+    ok("decorative chart shapes never enter the keyboard tab order",
+      !document.querySelector("#analyticsCharts svg path[tabindex='0']") &&
+      [...document.querySelectorAll("#acMonthly svg path")].every((p) => p.getAttribute("tabindex") === "-1"),
+      "monthly paths=" + document.querySelectorAll("#acMonthly svg path").length);
+    if (monSlot110) {
+      monSlot110.focus({ preventScroll: true });
+      const active110 = document.activeElement === monSlot110;
+      const tipOpen110 = !document.getElementById("chartTooltip").hidden;
+      monSlot110.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      const tipEsc110 = document.getElementById("chartTooltip").hidden;
+      monSlot110.blur();
+      ok("focusing a named chart data slot shows its tooltip and Escape dismisses it",
+        active110 && tipOpen110 && tipEsc110, "active=" + active110 + " open=" + tipOpen110 + " esc=" + tipEsc110);
+    }
     await Focus.Store.deleteWorkout(cmpA.id);
     await Focus.Store.deleteWorkout(cmpB.id);
     const fwIdx = Focus.Store.workouts.indexOf(futureW);
@@ -2869,6 +2903,13 @@ async function initStore() {
     Focus.UI.renderAnalytics();
     ok("avg-duration renders once durations exist (missing excluded)", !!document.querySelector("#acAvgDur svg") && !document.querySelector("#acAvgDur .chart-empty"), document.querySelector("#acAvgDur").textContent.slice(0, 60));
     ok("avg-duration draws one lollipop dot for March only", document.querySelectorAll("#acAvgDur svg circle.pop").length === 1, "dots=" + document.querySelectorAll("#acAvgDur svg circle.pop").length);
+    const durSlot110 = document.querySelector("#acAvgDur .pop-slot");
+    ok("avg-duration lollipop exposes a named keyboard data slot with chart context",
+      document.querySelectorAll("#acAvgDur .pop-slot").length === 1 && !!durSlot110 &&
+      (durSlot110.getAttribute("tabindex") === "0" && durSlot110.getAttribute("role") === "img") &&
+      (durSlot110.getAttribute("aria-label") || "").includes("Average workout duration · 2026") &&
+      /Mar/.test(durSlot110.getAttribute("aria-label") || "") && /min/.test(durSlot110.getAttribute("aria-label") || ""),
+      durSlot110 ? durSlot110.getAttribute("aria-label") : "missing");
     ok("type-breakdown share never shows 0% for a trained type", Focus.UI.fmtTypePct(0.33, 1) === "0.3%" && Focus.UI.fmtTypePct(0.01, 1) === "<0.1%" && Focus.UI.fmtTypePct(0, 0) === "0%" && Focus.UI.fmtTypePct(50, 46) === "50%");
     ok("day-of-week has no legend, only an info button", !document.querySelector("#acDayOfWeek .stack-legend") && !!document.querySelector("#analyticsCharts [data-dow-info]") && document.querySelector("#analyticsCharts [data-dow-info]").getAttribute("aria-label") === "About workouts by day of week" && !document.querySelector("#analyticsCharts .type-hint") && !document.getElementById("analyticsCharts").textContent.includes("sessions per weekday"));
     document.querySelector("#analyticsCharts [data-dow-info]").dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -2896,6 +2937,10 @@ async function initStore() {
       });
     })(), recSvg ? recSvg.innerHTML.length + " chars" : "no svg");
     ok("recovery legend names all three states", !!recCard && ["Workout", "Rest", "Missed"].every((t) => recCard.querySelector(".stack-legend").textContent.includes(t)), recCard && recCard.querySelector(".stack-legend").textContent.trim());
+    const recSlots110 = recSvg ? [...recSvg.querySelectorAll("rect.bar-slot")] : [];
+    ok("recovery stacked chart exposes seven named keyboard data slots",
+      recSlots110.length === 7 && recSlots110.every((s) => (s.getAttribute("aria-label") || "").includes("Active / Rest / Missed") && /Workout:/.test(s.getAttribute("aria-label") || "") && /Rest:/.test(s.getAttribute("aria-label") || "") && /Missed:/.test(s.getAttribute("aria-label") || "")),
+      recSlots110.map((s) => (s.getAttribute("aria-label") || "").slice(0, 80)).join(" | "));
     ok("recovery stacks print eligible-day totals", !!recSvg && [...recSvg.querySelectorAll("text")].filter((t) => /^\d+$/.test(t.textContent.trim())).length >= 7, "totals present");
     const recSeg = recSvg && recSvg.querySelector("rect[fill], path[fill]");
     recSeg.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 120, clientY: 120 }));

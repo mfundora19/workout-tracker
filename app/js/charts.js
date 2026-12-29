@@ -153,7 +153,7 @@
     window.addEventListener("scroll", hideTip, { passive: true, capture: true });
   }
 
-  function bindTip(node, html) {
+  function bindTip(node, html, keyboard) {
     // Keyboard focus shows the tooltip anchored to the element's centre.
     const centerTip = () => {
       const r = node.getBoundingClientRect ? node.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
@@ -179,7 +179,9 @@
       showTip(html, e.clientX, e.clientY);
     });
     node.addEventListener("pointercancel", hideTip);
-    // Focusable hit areas (chart hover slots) are keyboard operable too.
+    // Only keyboard controls receive focus/blur/key listeners. Decorative
+    // shapes stay pointer-only and never become stray tab stops.
+    if (!keyboard) return;
     node.addEventListener("focus", () => {
       if (touchTipNode === node) return; // touch tap keeps its own position
       centerTip();
@@ -193,6 +195,31 @@
         hideTip();
       }
     });
+  }
+
+  function plainText(html) {
+    return String(html == null ? "" : html).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  }
+
+  /** Full accessible description: chart title plus every visible series value. */
+  function chartAriaLabel(labels, series, opts) {
+    const fmt = opts.valueFmt || ((x) => x);
+    const title = opts.title ? String(opts.title) : "";
+    const base = title || series.map((s) => s.name).join(tr("views1.chart.vs"));
+    const details = series.map((s) => {
+      const vals = labels.map((lb, i) => {
+        const v = s.values ? s.values[i] : null;
+        if (v == null || !Number.isFinite(Number(v))) return null;
+        return `${lb} ${fmt(v)}`;
+      }).filter(Boolean);
+      return vals.length ? `${s.name}: ${vals.join(", ")}` : s.name;
+    }).join("; ");
+    return details ? `${base} — ${details}` : base;
+  }
+
+  function slotAriaLabel(opts, tipHTML) {
+    const text = plainText(tipHTML);
+    return opts.title ? `${opts.title} — ${text}` : text;
   }
 
   function emptyChart(container, msg) {
@@ -277,7 +304,7 @@
     const anim = animsOn();
 
     const colors = series.map((s, i) => s.color || palette[i % palette.length]);
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": series.map((s) => s.name).join(tr("views1.chart.vs")) });
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": chartAriaLabel(labels, series, opts) });
 
     // grid + y labels (a caller-supplied yFmt renders converted units —
     // e.g. hours — while the bars keep their own scale)
@@ -315,9 +342,13 @@
           const bar = (si === topSi && bh > 6)
             ? el("path", {
               d: topRoundedBarPath(x, y, bw, bh, 5),
-              fill: colors[si], opacity: dim, style: delay
+              fill: colors[si], opacity: dim, style: delay,
+              tabindex: "-1", "aria-hidden": "true", focusable: "false"
             })
-            : el("rect", { x, y, width: bw, height: bh, fill: colors[si], opacity: dim, style: delay });
+            : el("rect", {
+              x, y, width: bw, height: bh, fill: colors[si], opacity: dim, style: delay,
+              tabindex: "-1", "aria-hidden": "true", focusable: "false"
+            });
           bindTip(bar, opts.stackTip ? opts.stackTip(i, lb, series, colors) : tipForSeries(s, lb, v, opts, accent));
           svg.appendChild(bar);
         });
@@ -352,13 +383,39 @@
           d: topRoundedBarPath(x, y, barW, bh, 5),
           fill: colors[si],
           opacity: opts.highlight && !opts.highlight.includes(i) ? 0.4 : 0.88,
-          style: anim ? `--bd:${Math.min((i + si) * 35, 420)}ms` : ""
+          style: anim ? `--bd:${Math.min((i + si) * 35, 420)}ms` : "",
+          tabindex: "-1", "aria-hidden": "true", focusable: "false"
         });
         bindTip(bar, tipForSeries(s, lb, v, opts, accent));
         svg.appendChild(bar);
       });
     });
     if (anim) svg.setAttribute("class", "anim-bars");
+
+    // Keyboard data points: one named, focusable slot per category. Decorative
+    // bars stay out of the tab order; focusing a slot exposes category+values.
+    labels.forEach((lb, i) => {
+      let slotHTML;
+      if (typeof opts.stackTip === "function") {
+        slotHTML = opts.stackTip(i, lb, series, colors);
+      } else {
+        const rows = series.map((s, si) => {
+          const v = s.values[i];
+          if (v == null) return "";
+          const color = colors[si];
+          const val = (opts.valueFmt || ((x) => x))(v);
+          return `<div class="row"><span class="sw" style="background:${color}"></span>${s.name}: <strong>${val}</strong></div>`;
+        }).join("");
+        slotHTML = `<b>${lb}</b>${rows}`;
+      }
+      const a11yLabel = slotAriaLabel(opts, slotHTML);
+      const slot = el("rect", {
+        x: pad.l + i * groupW, y: pad.t, width: Math.max(1, groupW), height: plotH,
+        fill: "transparent", class: "bar-slot", tabindex: "0", role: "img", "aria-label": a11yLabel
+      });
+      bindTip(slot, slotHTML, true);
+      svg.appendChild(slot);
+    });
 
     // x labels
     const every = opts.allXLabels ? 1 : (dense
@@ -450,7 +507,7 @@
     const palette = [t.chart1, t.chart2, t.chart3, t.chart4, t.chart5];
 
     const colors = series.map((s, i) => s.color || palette[i % palette.length]);
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": series.map((s) => s.name).join(tr("views1.chart.vs")) });
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": chartAriaLabel(labels, series, opts) });
 
     for (let i = 0; i <= 4; i++) {
       const y = pad.t + plotH - (plotH * i) / 4;
@@ -482,7 +539,7 @@
         const pts = s.values.map((v, i) => `${xOf(i)},${yOf(v)}`);
         const area = el("path", {
           d: `M${xOf(0)},${pad.t + plotH}L${pts.join("L")}L${xOf(n - 1)},${pad.t + plotH}Z`,
-          fill: `url(#${gid})`, stroke: "none", class: "area"
+          fill: `url(#${gid})`, stroke: "none", class: "area", "aria-hidden": "true"
         });
         svg.appendChild(area);
       }
@@ -499,9 +556,9 @@
       const flush = () => {
         if (!seg.length) return;
         if (seg.length === 1) {
-          svg.appendChild(el("circle", { cx: seg[0][0], cy: seg[0][1], r: pointR + 1, fill: colors[si], opacity: seriesOpacity }));
+          svg.appendChild(el("circle", { cx: seg[0][0], cy: seg[0][1], r: pointR + 1, fill: colors[si], opacity: seriesOpacity, "aria-hidden": "true" }));
         } else {
-          svg.appendChild(el("path", { d: smoothPath(seg), fill: "none", stroke: colors[si], opacity: seriesOpacity, "stroke-width": seriesWidth, "stroke-dasharray": dashedSeries.has(si) ? "7 5" : null, "stroke-linecap": "round", "stroke-linejoin": "round", class: "ln" + (dashedSeries.has(si) ? " ln-projection" : ""), pathLength: 1000 }));
+          svg.appendChild(el("path", { d: smoothPath(seg), fill: "none", stroke: colors[si], opacity: seriesOpacity, "stroke-width": seriesWidth, "stroke-dasharray": dashedSeries.has(si) ? "7 5" : null, "stroke-linecap": "round", "stroke-linejoin": "round", class: "ln" + (dashedSeries.has(si) ? " ln-projection" : ""), pathLength: 1000, "aria-hidden": "true" }));
         }
         seg = [];
       };
@@ -516,7 +573,7 @@
       if (s.points) {
         s.values.forEach((v, i) => {
           if (v == null) return;
-          svg.appendChild(el("circle", { cx: xOf(i), cy: yOf(v), r: pointR, fill: colors[si], opacity: seriesOpacity, class: "pt" }));
+          svg.appendChild(el("circle", { cx: xOf(i), cy: yOf(v), r: pointR, fill: colors[si], opacity: seriesOpacity, class: "pt", "aria-hidden": "true" }));
         });
       }
 
@@ -525,16 +582,20 @@
       if (!opts.hoverSlot) {
         s.values.forEach((v, i) => {
           if (v == null) return;
-          const hit = el("circle", { cx: xOf(i), cy: yOf(v), r: 11, fill: "transparent" });
-          // tipFmt(i, label, series, colors, fmt) lets a caller add per-point
-          // context (e.g. a sample count) to the shared tooltip style.
           const html = typeof opts.tipFmt === "function"
             ? opts.tipFmt(i, labels[i], series, colors, opts.valueFmt || ((x) => x))
             : series.map((ss, ssI) => {
               const vv = ss.values[i];
               return `<div class="row"><span class="sw" style="background:${colors[ssI]}"></span>${ss.name}: <strong>${(opts.valueFmt || ((x) => x))(vv)}</strong></div>`;
             }).join("");
-          bindTip(hit, `<b>${labels[i]}</b>${html}`);
+          const tipHTML = `<b>${labels[i]}</b>${html}`;
+          const hit = el("circle", {
+            cx: xOf(i), cy: yOf(v), r: 11, fill: "transparent", class: "point-slot",
+            tabindex: "0", role: "img", "aria-label": slotAriaLabel(opts, tipHTML)
+          });
+          // tipFmt(i, label, series, colors, fmt) lets a caller add per-point
+          // context (e.g. a sample count) to the shared tooltip style.
+          bindTip(hit, tipHTML, true);
           svg.appendChild(hit);
         });
       }
@@ -557,9 +618,11 @@
             return `<div class="row"><span class="sw" style="background:${colors[ssI]}"></span>${ss.name}: <strong>${(opts.valueFmt || ((x) => x))(vv)}</strong></div>`;
           }).join("");
         const tipHTML = `<b>${labels[i]}</b>${html}`;
-        const a11yLabel = tipHTML.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-        const hit = el("rect", { x: lo, y: pad.t, width: Math.max(1, hi - lo), height: plotH, fill: "transparent", class: "hover-slot", tabindex: "0", role: "img", "aria-label": a11yLabel });
-        bindTip(hit, tipHTML);
+        const hit = el("rect", {
+          x: lo, y: pad.t, width: Math.max(1, hi - lo), height: plotH, fill: "transparent",
+          class: "hover-slot", tabindex: "0", role: "img", "aria-label": slotAriaLabel(opts, tipHTML)
+        });
+        bindTip(hit, tipHTML, true);
         svg.appendChild(hit);
       });
     }
@@ -667,7 +730,7 @@
     const color = s.color || t.chart1;
     const grid = t.grid;
     const textFaint = t.textFaint;
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": s.name });
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": chartAriaLabel(labels, series, opts) });
 
     for (let i = 0; i <= 4; i++) {
       const y = pad.t + plotH - (plotH * i) / 4;
@@ -683,16 +746,20 @@
       if (v == null || !Number.isFinite(v)) return;
       const x = xOf(i), y = yOf(v);
       const delay = `--bd:${Math.min(i * 35, 420)}ms`;
-      svg.appendChild(el("line", { x1: x, y1: base, x2: x, y2: y, stroke: color, "stroke-width": 2.5, "stroke-linecap": "round", class: "stem", style: delay }));
-      svg.appendChild(el("circle", { cx: x, cy: y, r: 5.5, fill: color, class: "pop", style: delay }));
+      svg.appendChild(el("line", { x1: x, y1: base, x2: x, y2: y, stroke: color, "stroke-width": 2.5, "stroke-linecap": "round", class: "stem", style: delay, "aria-hidden": "true" }));
+      svg.appendChild(el("circle", { cx: x, cy: y, r: 5.5, fill: color, class: "pop", style: delay, "aria-hidden": "true" }));
       const html = typeof opts.tipFmt === "function"
         ? opts.tipFmt(i, labels[i], v, fmt)
         : `<div class="row"><span class="sw" style="background:${color}"></span>${s.name}: <strong>${fmt(v)}</strong></div>`;
       // Full-slot invisible hit area: hovering anywhere in the month column
       // (stem, dot or the empty space around them) shows the same tip, so the
       // info never depends on hitting the small dot.
-      const hit = el("rect", { x: pad.l + i * slotW, y: pad.t, width: slotW, height: plotH, fill: "transparent" });
-      bindTip(hit, `<b>${labels[i]}</b>${html}`);
+      const tipHTML = `<b>${labels[i]}</b>${html}`;
+      const hit = el("rect", {
+        x: pad.l + i * slotW, y: pad.t, width: slotW, height: plotH, fill: "transparent",
+        class: "pop-slot", tabindex: "0", role: "img", "aria-label": slotAriaLabel(opts, tipHTML)
+      });
+      bindTip(hit, tipHTML, true);
       svg.appendChild(hit);
     });
 
