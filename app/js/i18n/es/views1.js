@@ -237,6 +237,8 @@
     "views1.calendar.summary.bestStreakDays.other": "{n} Días",
     "views1.calendar.summary.duration": "duración",
     "views1.calendar.summary.restMissed": "descanso · incumplidos",
+    "views1.calendar.today": "Hoy",
+    "views1.calendar.todayAria": "Ir a hoy",
     "views1.calendar.summary.avgKcalDay": "Promedio kcal/día",
     "views1.calendar.summary.workoutDays": "días de entrenamiento",
     "views1.calendar.summary.workouts": "entrenamientos",

@@ -2624,6 +2624,7 @@ async function initStore() {
       <div id="toastRegion"></div>
       <div id="chartTooltip" hidden></div>
       <div id="calModeSeg" role="group" aria-label="Calendar mode"><button type="button" class="seg-btn is-active" data-cal-mode="year" aria-pressed="true">Year</button><button type="button" class="seg-btn" data-cal-mode="month" aria-pressed="false">Month</button></div>
+      <button type="button" class="btn btn-primary" id="calTodayBtn" hidden>Today</button>
       <div id="calLegend"></div>
       <div id="calendarBody"></div>
       <div id="calLive" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -7168,6 +7169,35 @@ async function initStore() {
         Focus.App.currentView = snap95.view;
         if (Focus.Store.workouts.some((w) => w.id === temp95.id)) await Focus.Store.deleteWorkout(temp95.id);
       }
+    }
+
+    // --- Calendar Today button: visible only outside the current month/year ---
+    {
+      const appPrevToday = Focus.App;
+      const snapToday = { mode: Focus.UI.state.calMode, month: Focus.UI.state.calMonth, day: Focus.UI.state.calDay };
+      const tISO = Focus.Stats.todayISO();
+      const ty = Focus.Stats.yearOf(tISO), tm = Focus.Stats.monthOf(tISO);
+      const otherM = tm === 1 ? 12 : tm - 1;
+      const todayBtn = document.getElementById("calTodayBtn");
+      Focus.App = Object.assign({}, appPrevToday, { year: () => ty, setYear: async () => {} });
+      Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = tm; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+      const hiddenCurrent = !!todayBtn && todayBtn.hidden === true;
+      Focus.UI.state.calMonth = otherM; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+      const shownOtherMonth = !!todayBtn && todayBtn.hidden === false;
+      Focus.App = Object.assign({}, appPrevToday, { year: () => ty - 1, setYear: async () => {} });
+      Focus.UI.state.calMonth = tm; Focus.UI.renderCalendar();
+      const shownOtherYear = !!todayBtn && todayBtn.hidden === false;
+      Focus.App = Object.assign({}, appPrevToday, { year: () => ty, setYear: async () => {} });
+      Focus.UI.state.calMode = "year"; Focus.UI.state.calMonth = tm; Focus.UI.renderCalendar();
+      const shownYearMode = !!todayBtn && todayBtn.hidden === false;
+      ok("calendar Today button hides in current month and shows in other months/years and Year mode",
+        hiddenCurrent && shownOtherMonth && shownOtherYear && shownYearMode,
+        "today=" + tISO + " hiddenCurrent=" + hiddenCurrent + " shownOtherMonth=" + shownOtherMonth + " shownOtherYear=" + shownOtherYear + " shownYearMode=" + shownYearMode);
+      Focus.App = appPrevToday;
+      Focus.UI.state.calMode = snapToday.mode; Focus.UI.state.calMonth = snapToday.month; Focus.UI.state.calDay = snapToday.day;
+      Focus.UI.renderCalendar();
     }
 
     // --- Custom app-styled select dropdowns (replace native select popups) ---

@@ -32,7 +32,7 @@
     } catch (e) { /* cache unreadable: CSS baseline + boot-time init apply */ }
   })();
   </script>
-  <link rel="stylesheet" href="app/css/app.css?v=154">
+  <link rel="stylesheet" href="app/css/app.css?v=155">
 </head>
 <body>
 <div class="app">
@@ -139,9 +139,15 @@
     <!-- Calendar -->
     <section class="view" id="view-calendar" hidden>
       <div class="cal-toolbar">
-        <div class="seg" id="calModeSeg" role="group" aria-label="Calendar mode" data-i18n-aria-label="shell.calendar.mode">
-          <button type="button" class="seg-btn is-active" data-cal-mode="year" aria-pressed="true" data-i18n="shell.calendar.year">Year</button>
-          <button type="button" class="seg-btn" data-cal-mode="month" aria-pressed="false" data-i18n="shell.calendar.month">Month</button>
+        <div class="cal-toolbar-left">
+          <div class="seg" id="calModeSeg" role="group" aria-label="Calendar mode" data-i18n-aria-label="shell.calendar.mode">
+            <button type="button" class="seg-btn is-active" data-cal-mode="year" aria-pressed="true" data-i18n="shell.calendar.year">Year</button>
+            <button type="button" class="seg-btn" data-cal-mode="month" aria-pressed="false" data-i18n="shell.calendar.month">Month</button>
+          </div>
+          <button type="button" class="btn btn-primary cal-today-btn" id="calTodayBtn" data-action="cal-today" title="Go to today" aria-label="Go to today" data-i18n-title="views1.calendar.todayAria" data-i18n-aria-label="views1.calendar.todayAria" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+            <span data-i18n="views1.calendar.today">Today</span>
+          </button>
         </div>
         <div class="legend" id="calLegend"></div>
       </div>
@@ -239,8 +245,8 @@
   <script src="app/js/i18n/es/shell.js?v=10"></script>
   <script src="app/js/i18n/en/profiles.js?v=6"></script>
   <script src="app/js/i18n/es/profiles.js?v=6"></script>
-  <script src="app/js/i18n/en/views1.js?v=14"></script>
-  <script src="app/js/i18n/es/views1.js?v=14"></script>
+  <script src="app/js/i18n/en/views1.js?v=15"></script>
+  <script src="app/js/i18n/es/views1.js?v=15"></script>
   <script src="app/js/i18n/en/views2.js?v=9"></script>
   <script src="app/js/i18n/es/views2.js?v=9"></script>
   <script src="app/js/i18n/en/myworkouts.js?v=4"></script>
@@ -275,7 +281,7 @@
   <script src="app/js/ui/shared/dialogs.js?v=5"></script>
   <script src="app/js/ui/shared/forms.js?v=18"></script>
   <script src="app/js/ui/views/dashboard.js?v=25"></script>
-  <script src="app/js/ui/views/calendar.js?v=33"></script>
+  <script src="app/js/ui/views/calendar.js?v=34"></script>
   <script src="app/js/ui/views/tools.js?v=9"></script>
   <script src="app/js/ui/views/settings.js?v=14"></script>
   <script src="app/js/ui/views/profiles.js?v=9"></script>
@@ -285,6 +291,6 @@
   <script src="app/js/ui/views/myworkouts.js?v=57"></script>
   <script src="app/js/ui.js?v=45"></script>
   <script src="app/js/pwa.js?v=5"></script>
-  <script src="app/js/app.js?v=83"></script>
+  <script src="app/js/app.js?v=84"></script>
 </body>
 </html>

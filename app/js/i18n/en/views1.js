@@ -237,6 +237,8 @@
     "views1.calendar.summary.bestStreakDays.other": "{n} Days",
     "views1.calendar.summary.duration": "duration",
     "views1.calendar.summary.restMissed": "rest · missed",
+    "views1.calendar.today": "Today",
+    "views1.calendar.todayAria": "Go to today",
     "views1.calendar.summary.avgKcalDay": "Ave Kcal/Day",
     "views1.calendar.summary.workoutDays": "workout days",
     "views1.calendar.summary.workouts": "workouts",
