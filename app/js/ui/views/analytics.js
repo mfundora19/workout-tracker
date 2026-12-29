@@ -207,7 +207,7 @@
             <div class="chart-wrap" id="acDuration"></div>
           </div>
           <div class="card">
-            <div class="card-title"><h2>${esc(tr("views1.analytics.dow.title", { year }))}</h2><span class="sub"><button type="button" class="info-btn" data-dow-info aria-label="${esc(tr("views1.analytics.dow.aria"))}">${ICONS.info}</button></span></div>
+            <div class="card-title"><h2>${esc(tr("views1.analytics.dow.title", { year }))}</h2><span class="sub"><button type="button" class="info-btn" data-dow-info aria-label="${esc(tr("views1.analytics.dow.aria"))}" aria-expanded="false">${ICONS.info}</button></span></div>
             <div class="chart-wrap" id="acDayOfWeek"></div>
           </div>
           ${goalCardHTML}

@@ -3080,10 +3080,21 @@ async function initStore() {
       durSlot110 ? durSlot110.getAttribute("aria-label") : "missing");
     ok("type-breakdown share never shows 0% for a trained type", Focus.UI.fmtTypePct(0.33, 1) === "0.3%" && Focus.UI.fmtTypePct(0.01, 1) === "<0.1%" && Focus.UI.fmtTypePct(0, 0) === "0%" && Focus.UI.fmtTypePct(50, 46) === "50%");
     ok("day-of-week has no legend, only an info button", !document.querySelector("#acDayOfWeek .stack-legend") && !!document.querySelector("#analyticsCharts [data-dow-info]") && document.querySelector("#analyticsCharts [data-dow-info]").getAttribute("aria-label") === "About workouts by day of week" && !document.querySelector("#analyticsCharts .type-hint") && !document.getElementById("analyticsCharts").textContent.includes("sessions per weekday"));
-    document.querySelector("#analyticsCharts [data-dow-info]").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    const dowInfoBtn = document.querySelector("#analyticsCharts [data-dow-info]");
+    const wasExpanded112 = dowInfoBtn.getAttribute("aria-expanded");
+    dowInfoBtn.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await new Promise((r) => setTimeout(r, 50));
-    ok("day-of-week info opens the shared popover", !!document.querySelector(".info-pop") && document.querySelector(".info-pop").textContent.includes("top 5") && document.querySelector(".info-pop").textContent.includes("match the Workout types card"), (document.querySelector(".info-pop") || {}).textContent);
+    const infoPop112 = document.querySelector(".info-pop");
+    ok("day-of-week info opens the shared popover", !!infoPop112 && infoPop112.textContent.includes("top 5") && infoPop112.textContent.includes("match the Workout types card"), (infoPop112 || {}).textContent);
+    ok("day-of-week info trigger exposes expanded state and references the popover id",
+      wasExpanded112 === "false" && !!infoPop112 && !!infoPop112.id && infoPop112.getAttribute("role") === "tooltip" &&
+      dowInfoBtn.getAttribute("aria-expanded") === "true" && dowInfoBtn.getAttribute("aria-describedby") === infoPop112.id &&
+      dowInfoBtn.getAttribute("aria-controls") === infoPop112.id && dowInfoBtn.getAttribute("aria-label") === "About workouts by day of week",
+      JSON.stringify({ before: wasExpanded112, id: infoPop112 && infoPop112.id, expanded: dowInfoBtn.getAttribute("aria-expanded"), describedby: dowInfoBtn.getAttribute("aria-describedby"), controls: dowInfoBtn.getAttribute("aria-controls") }));
     Focus.UI.closeInfoPopover();
+    ok("closing the info popover clears its trigger association and resets expanded",
+      !document.querySelector(".info-pop") && dowInfoBtn.getAttribute("aria-expanded") === "false" && !dowInfoBtn.hasAttribute("aria-describedby") && !dowInfoBtn.hasAttribute("aria-controls"),
+      JSON.stringify({ expanded: dowInfoBtn.getAttribute("aria-expanded"), describedby: dowInfoBtn.getAttribute("aria-describedby") }));
     // --- recovery breakdown chart: Workout / Rest / Missed by day of week ---
     const anaActPrev = Focus.Store.settings.recovery.activationDate;
     Focus.Store.settings.recovery.activationDate = "2026-08-01";
