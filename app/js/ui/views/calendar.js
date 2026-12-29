@@ -28,7 +28,11 @@
     const year = Focus.App.year();
     const all = Store().workouts;
     const seg = document.querySelectorAll("#calModeSeg .seg-btn");
-    seg.forEach((b) => b.classList.toggle("is-active", b.dataset.calMode === state.calMode));
+    seg.forEach((b) => {
+      const active = b.dataset.calMode === state.calMode;
+      b.classList.toggle("is-active", active);
+      b.setAttribute("aria-pressed", active ? "true" : "false");
+    });
     document.getElementById("calLegend").innerHTML = `
       <span>${esc(tr("views1.calendar.legend.noWorkout"))}</span>
       ${[1, 2, 3, 4].map((l) => `<span class="lvl lvl-${l}"></span>`).join("")}
@@ -44,8 +48,8 @@
     }
   }
 
-  /* Empty year: no month cards at all, just the call to action. Shared by
-   * the year heatmap and the month view. */
+  /* Empty year: no month cards at all, just the call to action. Used by the
+   * year heatmap; Month mode keeps its toolbar and day grid. */
   function emptyYearHTML(year) {
     return `<div class="empty-state card big-card">
       <div class="es-icon">${ICONS.calendar}</div>
@@ -112,6 +116,7 @@
     const cards = ms.map((m, i) => {
       const map = monthMapFromAgg(agg, year, i + 1);
       let calCnt = 0, durCnt = 0;
+      let firstHeatCell = false;
       const cells = [];
       const monthStart = St().isoDate(year, i + 1, 1);
       for (let pad = 0; pad < St().weekStartOffset(monthStart, Store().settings.weekStartsOn); pad++) {
@@ -130,7 +135,19 @@
         const dayTitle = info
           ? tr("views1.calendar.dayTitle.workout", { day: d, kcal: St().fmtNum(info.calories), workouts: workoutCountText(info.count) })
           : `${d}${stateTitle}`;
-        cells.push(`<div class="day ${lvl ? "has-workout lvl-" + lvl : ""} ${stateCls} ${isTodayCell ? "today" : ""} ${info && interactive && iso === bestDayISO ? "best-day" : ""}" ${info || dayState === "REST" || dayState === "MISSED" ? `data-day="${iso}" data-calinfo="1"` : ""} title="${esc(dayTitle)}">${d}</div>`);
+        const clickable = !!(info || dayState === "REST" || dayState === "MISSED");
+        const heatAria = clickable ? (info
+          ? tr("views1.calendar.heatDay.workout", { date: St().prettyDate(iso), workouts: workoutCountText(info.count), kcal: St().fmtNum(info.calories) })
+          : tr(dayState === "REST" ? "views1.calendar.heatDay.rest" : "views1.calendar.heatDay.missed", { date: St().prettyDate(iso) })
+        ) : "";
+        const cellCls = `day ${lvl ? "has-workout lvl-" + lvl : ""} ${stateCls} ${isTodayCell ? "today" : ""} ${info && interactive && iso === bestDayISO ? "best-day" : ""}`.replace(/\s+/g, " ").trim();
+        if (clickable) {
+          const tabAttr = firstHeatCell ? ' tabindex="-1"' : ' tabindex="0"';
+          firstHeatCell = true;
+          cells.push(`<button type="button" class="${cellCls}" data-day="${iso}" data-calinfo="1" aria-label="${esc(heatAria)}" title="${esc(dayTitle)}"${tabAttr}>${d}</button>`);
+        } else {
+          cells.push(`<div class="${cellCls}" title="${esc(dayTitle)}">${d}</div>`);
+        }
       }
       // Interactive grids (the real calendar) highlight the current month with
       // a colored border only; the analytics heatmap reuses this renderer.
@@ -147,7 +164,8 @@
       const summaryLabel = m.days ? tr("views1.calendar.month.summary", { days: St().fmtNum(m.days), kcal: St().fmtNum(m.calories) }) : tr("views1.calendar.month.rest");
       const cardLabel = `${monthName(i + 1)} ${year} — ${summaryLabel} — ${tr("views1.dashboard.openInCalendar")}`;
       return `
-        <div class="card month-card ${isCur ? "is-current" : ""}" data-action="openmonth" data-month="${i + 1}" role="button" tabindex="0" aria-label="${esc(cardLabel)}">
+        <div class="card month-card ${isCur ? "is-current" : ""}" data-month="${i + 1}">
+          <button type="button" class="month-open" data-action="openmonth" data-month="${i + 1}" aria-label="${esc(cardLabel)}"></button>
           <div class="month-head"><strong>${esc(m.label)}</strong><span class="${m.days ? "" : "rest"}">${m.days ? esc(tr("views1.calendar.month.summary", { days: St().fmtNum(m.days), kcal: St().fmtNum(m.calories) })) : esc(tr("views1.calendar.month.rest"))}</span></div>
           <div class="heat">${cells.join("")}</div>
           <div class="month-foot">${foot}</div>
@@ -218,10 +236,11 @@
           : isMissed ? ", " + tr("views1.calendar.dayState.missed") : "";
       const linkTitleSuffix = isRest ? " · " + tr("views1.calendar.dayState.rest")
         : isMissed ? " · " + tr("views1.calendar.dayState.missedLog") : "";
+      const pretty = St().prettyDate(iso);
       const hooks = selectable
-        ? ` data-day="${iso}" data-calday="1" role="button" tabindex="0" aria-label="${esc(iso + daySuffix)}"`
+        ? ` data-day="${iso}" data-calday="1" role="button" tabindex="0" aria-label="${esc(pretty + daySuffix)}" aria-pressed="${isSel ? "true" : "false"}"${isToday ? ' aria-current="date"' : ""}`
         : linkDays
-          ? ` data-day="${iso}" data-calinfo="1" role="button" tabindex="0" aria-label="${esc(tr("views1.calendar.openDayTitle", { date: iso, suffix: daySuffix }))}" title="${esc(tr("views1.calendar.openDayTitle", { date: iso, suffix: linkTitleSuffix }))}"`
+          ? ` data-day="${iso}" data-calinfo="1" role="button" tabindex="0" aria-label="${esc(tr("views1.calendar.openDayTitle", { date: pretty, suffix: daySuffix }))}" title="${esc(tr("views1.calendar.openDayTitle", { date: pretty, suffix: linkTitleSuffix }))}"`
           : "";
       const restMark = isRest ? `<span class="rest-mark" aria-hidden="true">🛌</span>` : "";
       cells += `
@@ -241,15 +260,19 @@
     const all = Store().workouts;
     const restSetNow = (Store().restDateSet) ? Store().restDateSet() : new Set();
     const body = document.getElementById("calendarBody");
-    // No active days anywhere this year: no month grid, just the empty state.
-    if (St().monthlyStats(all, year, restSetNow).reduce((s, m) => s + m.activeDays, 0) === 0) {
-      body.innerHTML = emptyYearHTML(year);
-      return;
-    }
-    const mStats = St().monthlyStats(all, year, restSetNow)[month - 1];
+    // Month mode always keeps its toolbar, seven-column grid and day panel,
+    // including years with no active days; the empty year gets an in-grid note.
+    const yearStats = St().monthlyStats(all, year, restSetNow);
+    const emptyYear = yearStats.reduce((s, m) => s + m.activeDays, 0) === 0;
+    const mStats = yearStats[month - 1];
     const weekStartsOn = Store().settings.weekStartsOn;
     const today = St().todayISO();
-    const sel = state.calDay;
+    // A selected day is valid only inside the displayed year and month.
+    let sel = state.calDay;
+    if (sel && (St().yearOf(sel) !== year || St().monthOf(sel) !== month)) {
+      state.calDay = null;
+      sel = null;
+    }
     const g = Store().settings.goals || {};
     // Independent per-day goal statuses (🔥 calories and ⏱️ time evaluated separately).
     const gs = St().dailyGoalStatus(all, g);
@@ -314,13 +337,28 @@
       <div class="month-detail">
         <div>
           <div class="weekdays">${St().weekdayLabels(weekStartsOn).map((d) => `<span>${esc(d)}</span>`).join("")}</div>
+          ${emptyYear ? `<div class="month-empty-note chart-empty" role="status">${esc(tr("views1.calendar.empty.month", { month: monthName(month), year }))}</div>` : ""}
           <div class="days-grid">${cells}</div>
         </div>
         <div id="dayPanel">${dayPanel}</div>
       </div>`;
 
-    body.querySelector("#calMonthPrev").onclick = () => { if (!canPrevMonth) return; state.calMonth = prevM; if (month === 1) Focus.App.setYear(prevY); state.calDay = null; renderCalendar(); };
-    body.querySelector("#calMonthNext").onclick = () => { if (!canNextMonth) return; state.calMonth = nextM; if (month === 12) Focus.App.setYear(nextY); state.calDay = null; renderCalendar(); };
+    body.querySelector("#calMonthPrev").onclick = async () => {
+      if (!canPrevMonth) return;
+      state.calMonth = prevM;
+      state.calDay = null;
+      if (month === 1) await Focus.App.setYear(prevY); else renderCalendar();
+      focusMonthNav("prev");
+      announceCalendar(tr("views1.calendar.live.month", { month: monthName(state.calMonth) + " " + Focus.App.year() }));
+    };
+    body.querySelector("#calMonthNext").onclick = async () => {
+      if (!canNextMonth) return;
+      state.calMonth = nextM;
+      state.calDay = null;
+      if (month === 12) await Focus.App.setYear(nextY); else renderCalendar();
+      focusMonthNav("next");
+      announceCalendar(tr("views1.calendar.live.month", { month: monthName(state.calMonth) + " " + Focus.App.year() }));
+    };
     syncWorkoutCardLayout(body);
   }
 
@@ -409,6 +447,10 @@
     const convertAction = all.length ? `<button class="btn btn-ghost" data-action="convert-workout-rest" data-date="${iso}">🛌 ${esc(tr("views1.calendar.convertToRest"))}</button>` : "";
     const dayNote = Store().getDayNote ? Store().getDayNote(iso) : "";
     const future = iso > St().todayISO();
+    const dateLabel = St().prettyDate(iso);
+    const typeCounts = {};
+    all.forEach((w) => { const key = String(w.type || ""); typeCounts[key] = (typeCounts[key] || 0) + 1; });
+    const typeSeen = {};
     return `
       <div class="card day-panel">
         <div>
@@ -425,6 +467,17 @@
         <div class="day-wk-list">
           ${all.map((w) => {
             const note = w.notes ? String(w.notes).trim() : "";
+            const typeKey = String(w.type || "");
+            const typeLabel = (I() && I().workoutTypesLabel) ? I().workoutTypesLabel(typeKey) : ((I() && I().workoutTypeLabel) ? I().workoutTypeLabel(typeKey) : typeKey);
+            const typeName = typeLabel || tr("views1.calendar.workoutFallback");
+            const sameTotal = typeCounts[typeKey] || 1;
+            const ord = (typeSeen[typeKey] = (typeSeen[typeKey] || 0) + 1);
+            const editAria = sameTotal > 1
+              ? tr("views1.calendar.editWorkoutNamedOrdinal", { type: typeName, index: ord, total: sameTotal, date: dateLabel })
+              : tr("views1.calendar.editWorkoutNamed", { type: typeName, date: dateLabel });
+            const deleteAria = sameTotal > 1
+              ? tr("views1.calendar.deleteWorkoutNamedOrdinal", { type: typeName, index: ord, total: sameTotal, date: dateLabel })
+              : tr("views1.calendar.deleteWorkoutNamed", { type: typeName, date: dateLabel });
             return `
             <div class="wk-item">
               <div class="wk-main">
@@ -432,8 +485,8 @@
                 ${note ? `<span class="wk-note-preview" title="${esc(richPlain(note))}">${richText(notePreview(note))}</span>` : ""}
               </div>
               <div class="wk-actions">
-                <button class="mini-btn" data-action="edit-workout" data-id="${w.id}" title="${esc(tr("views1.calendar.edit"))}" aria-label="${esc(tr("views1.calendar.editWorkoutAria"))}">${ICONS.pencil}</button>
-                <button class="mini-btn danger" data-action="delete-workout" data-id="${w.id}" title="${esc(tr("views1.calendar.delete"))}" aria-label="${esc(tr("views1.calendar.deleteWorkoutAria"))}">${ICONS.trash}</button>
+                <button class="mini-btn" data-action="edit-workout" data-id="${w.id}" title="${esc(editAria)}" aria-label="${esc(editAria)}">${ICONS.pencil}</button>
+                <button class="mini-btn danger" data-action="delete-workout" data-id="${w.id}" title="${esc(deleteAria)}" aria-label="${esc(deleteAria)}">${ICONS.trash}</button>
               </div>
             </div>`;
           }).join("") || (rest ? "" : `<div class="chart-empty">${esc(tr("views1.calendar.dayPanel.empty"))}</div>`)}
@@ -482,6 +535,22 @@
     });
   }
 
+  /** Prepare Calendar state for a dated jump (Dashboard row/embed, heat click):
+   *  switch the selected year to the target date's year as well as month/day
+   *  and Month mode. Returns the target year when it is selectable. */
+  function prepareDayJump(iso) {
+    const value = String(iso || "");
+    const year = Number(value.slice(0, 4));
+    const years = St().yearPickerYears(Store().workouts, Store().measurements);
+    if (!year || !years.includes(year)) return null;
+    Store().settings.selectedYear = year;
+    if (Store().setSetting) Promise.resolve(Store().setSetting("selectedYear", year)).catch(() => {});
+    state.calMode = "month";
+    state.calMonth = Number(value.slice(5, 7));
+    state.calDay = value;
+    return year;
+  }
+
   /** On phones, bring the selected day panel beneath the app bar so a day tap
    *  shows its details immediately. Desktop/tablet keep the current scroll. */
   function revealDayPanel() {
@@ -498,7 +567,75 @@
     catch (e) { window.scrollTo(0, Math.max(0, y)); }
   }
 
-  // Calendar year month cards activate from the keyboard like native buttons.
+  function focusCalendarEl(el) {
+    if (!el || !el.focus) return false;
+    try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) { return false; } }
+    return document.activeElement === el;
+  }
+  function focusCalendarDay(iso) {
+    return focusCalendarEl(document.querySelector(`#calendarBody .day-cell[data-calday][data-day="${iso}"]`));
+  }
+  function focusMonthNav(which) {
+    const id = which === "prev" ? "calMonthPrev" : "calMonthNext";
+    const altId = which === "prev" ? "calMonthNext" : "calMonthPrev";
+    const primary = document.getElementById(id);
+    if (primary && !primary.disabled) return focusCalendarEl(primary);
+    const alt = document.getElementById(altId);
+    if (alt && !alt.disabled) return focusCalendarEl(alt);
+    return focusCalendarEl(document.getElementById("calMonthLabel"));
+  }
+  function focusYearMonthCard(month) {
+    const card = document.querySelector(`#calendarBody .month-card[data-month="${Number(month)}"]`);
+    const target = card ? (card.querySelector('[data-action="openmonth"]') || card) : null;
+    if (target && focusCalendarEl(target)) return true;
+    return focusCalendarEl(document.querySelector('#calModeSeg [data-cal-mode="year"]'));
+  }
+  let announceTimer = null;
+  function announceCalendar(message) {
+    const live = document.getElementById("calLive");
+    if (!live || !message) return;
+    if (announceTimer) clearTimeout(announceTimer);
+    live.textContent = "";
+    announceTimer = setTimeout(() => { live.textContent = message; announceTimer = null; }, 30);
+  }
+
+  /** After a Calendar mutation re-renders the day panel, keep keyboard focus
+   *  inside the Calendar instead of dropping it to <body>. Only moves focus
+   *  when focus is not already on a live control in the Calendar view. */
+  function refocusCalendarAfterMutation(mode, targetDate) {
+    const App = window.Focus && window.Focus.App;
+    if (!App || App.currentView !== "calendar") return false;
+    const view = document.getElementById("view-calendar") || document.getElementById("calendarBody");
+    if (!view || view.hidden) return false;
+    const activeNow = document.activeElement;
+    if (activeNow && activeNow !== document.body && activeNow.isConnected && view.contains(activeNow)) return true;
+    const visible = (el) => !!(el && el.isConnected && typeof el.getClientRects === "function" && el.getClientRects().length > 0);
+    const pick = (sel) => {
+      const list = Array.from(view.querySelectorAll(sel));
+      return list.find(visible) || null;
+    };
+    let target = null;
+    if (mode === "workout-moved" && targetDate) {
+      const dest = view.querySelector(`#calendarBody .day-cell[data-calday][data-day="${targetDate}"]`);
+      if (visible(dest)) target = dest;
+    }
+    if (!target && mode === "rest-added") target = pick('#dayPanel [data-action="delete-rest"]');
+    if (!target && mode === "rest-removed") target = pick('#dayPanel [data-action="quick-rest"]') || pick('#dayPanel [data-action="quick-add"]');
+    if (!target && mode === "workout-deleted") {
+      target = pick('#dayPanel .day-wk-list [data-action="edit-workout"]') ||
+        pick('#dayPanel .day-wk-list [data-action="delete-workout"]') ||
+        pick('#dayPanel [data-action="quick-add"]');
+    }
+    if (!target && mode === "workout-moved") target = pick('#dayPanel .day-wk-list [data-action="edit-workout"]') || pick('#dayPanel [data-action="quick-add"]');
+    if (!target && state.calDay) {
+      const cell = view.querySelector(`#calendarBody .day-cell[data-calday][data-day="${state.calDay}"]`);
+      if (visible(cell)) target = cell;
+    }
+    if (!target) target = pick("#calMonthLabel") || pick('#calModeSeg [data-cal-mode="month"]') || pick('#calModeSeg [data-cal-mode="year"]');
+    if (!visible(target)) return false;
+    return focusCalendarEl(target);
+  }
+
   function openMonthCard(month) {
     state.calMode = "month";
     state.calMonth = Number(month);
@@ -507,12 +644,33 @@
     const label = document.getElementById("calMonthLabel");
     if (label) { try { label.focus({ preventScroll: true }); } catch (e) { label.focus(); } }
   }
+  // Roving arrow-key navigation across the interactive days of each month heat
+  // grid in Year mode. Only one heat day per month is in the Tab sequence.
   document.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    const card = e.target && e.target.closest && e.target.closest('.month-card[data-action="openmonth"]');
-    if (!card || card !== e.target || e.repeat) return;
+    const cell = e.target && e.target.closest && e.target.closest(".heat button.day[data-calinfo]");
+    if (!cell || cell !== e.target) return;
+    const grid = cell.closest(".heat");
+    const all = grid ? Array.from(grid.children) : [];
+    const pos = all.indexOf(cell);
+    if (pos < 0) return;
+    const isCell = (el) => !!(el && el.matches && el.matches("button.day[data-calinfo]"));
+    let target = null;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      const step = e.key === "ArrowLeft" ? -1 : 1;
+      for (let p = pos + step; p >= 0 && p < all.length; p += step) { if (isCell(all[p])) { target = all[p]; break; } }
+    } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      const step = e.key === "ArrowUp" ? -7 : 7;
+      for (let p = pos + step; p >= 0 && p < all.length; p += step) { if (isCell(all[p])) { target = all[p]; break; } }
+    } else if (e.key === "Home" || e.key === "End") {
+      const step = e.key === "Home" ? 1 : -1;
+      for (let p = e.key === "Home" ? 0 : all.length - 1; p >= 0 && p < all.length; p += step) { if (isCell(all[p])) { target = all[p]; break; } }
+    } else {
+      return;
+    }
     e.preventDefault();
-    openMonthCard(card.dataset.month);
+    if (!target || target === cell) return;
+    Array.from(grid.querySelectorAll("button.day[data-calinfo]")).forEach((b) => { b.tabIndex = b === target ? 0 : -1; });
+    try { target.focus({ preventScroll: true }); } catch (err) { target.focus(); }
   });
   window.addEventListener("resize", () => {
     if (state.calMode === "month" && state.calDay) syncWorkoutCardLayout(document.getElementById("dayPanel"));
@@ -522,6 +680,7 @@
 
   Object.assign(Focus.UI, {
     renderCalendar, yearHeatGrid, monthCellsHTML,
-    renderMonthView, dayPanelHTML, openDayNote, openMonthCard, revealDayPanel
+    renderMonthView, dayPanelHTML, openDayNote, openMonthCard, revealDayPanel, prepareDayJump,
+    focusCalendarDay, focusMonthNav, focusYearMonthCard, announceCalendar, refocusCalendarAfterMutation
   });
 })(window.Focus);

@@ -80,12 +80,44 @@
       // A store mutation may have fired while the dialog was open (its
       // refresh was deferred so the page never rebuilds under a modal).
       if (window.Focus && window.Focus.App && typeof window.Focus.App.flushRender === "function") window.Focus.App.flushRender();
-      // Return focus to the trigger after the close/render settles.
+      // Return focus to the trigger after the close/render settles. A
+      // store-driven re-render may have replaced the opener: look for the
+      // equivalent button by action (+ id/type), then fall back to the
+      // selected Body Progress tab or its Add measurement button.
       setTimeout(() => {
         if (activeModalClose) return;
-        if (opener && opener.isConnected && typeof opener.focus === "function") {
-          try { opener.focus({ preventScroll: true }); } catch (e) { try { opener.focus(); } catch (e2) { /* ignore */ } }
+        const focusEl = (el) => {
+          if (!el || typeof el.focus !== "function") return;
+          try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) { /* ignore */ } }
+        };
+        if (opener && opener.isConnected) { focusEl(opener); return; }
+        let target = null;
+        const ds = opener && opener.dataset;
+        if (ds && ds.action) {
+          const sameAction = Array.from(document.querySelectorAll('[data-action="' + String(ds.action).replace(/"/g, '\\"') + '"]'));
+          const dsKeys = Object.keys(ds);
+          const matches = sameAction.filter((el) => {
+            if (!el.isConnected || el === opener) return false;
+            // Same action and exact same data-* set (id/type/date), so identical
+            // buttons in other views are not chosen by mistake.
+            const elKeys = Object.keys(el.dataset);
+            return elKeys.length === dsKeys.length && dsKeys.every((k) => el.dataset[k] === ds[k]);
+          });
+          target = matches.find((el) => el.getClientRects().length > 0) || null;
         }
+        if (!target && window.Focus && window.Focus.App && window.Focus.App.currentView === "calendar" &&
+            window.Focus.UI && typeof window.Focus.UI.refocusCalendarAfterMutation === "function") {
+          const act = opener && opener.dataset ? opener.dataset.action : "";
+          const mode = act === "quick-rest" ? "rest-added" : act === "delete-rest" ? "rest-removed" : act === "delete-workout" ? "workout-deleted" : act === "edit-workout" ? "workout-moved" : "";
+          if (window.Focus.UI.refocusCalendarAfterMutation(mode)) return;
+        }
+        if (!target) {
+          const head = document.getElementById("progressHead");
+          if (head && head.getClientRects().length) {
+            target = head.querySelector('[role="tab"][aria-selected="true"]') || head.querySelector('[data-action="add-measurement"]');
+          }
+        }
+        focusEl(target);
       }, 0);
     };
     activeModalClose = close;

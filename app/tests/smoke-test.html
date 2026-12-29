@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=147">
+<link rel="stylesheet" href="../css/app.css?v=149">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -2623,11 +2623,12 @@ async function initStore() {
       <div class="modal-backdrop" id="modalBackdrop" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
       <div id="toastRegion"></div>
       <div id="chartTooltip" hidden></div>
-      <div id="calModeSeg"><button class="seg-btn is-active" data-cal-mode="year">Year</button><button class="seg-btn" data-cal-mode="month">Month</button></div>
+      <div id="calModeSeg" role="group" aria-label="Calendar mode"><button type="button" class="seg-btn is-active" data-cal-mode="year" aria-pressed="true">Year</button><button type="button" class="seg-btn" data-cal-mode="month" aria-pressed="false">Month</button></div>
       <div id="calLegend"></div>
       <div id="calendarBody"></div>
+      <div id="calLive" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
       <div id="toolsBody"></div>
-      <div id="progressHead"></div><div class="grid-2 progress-grid"><div class="progress-left"><div id="progressChartCard"></div><div id="progressCompCard"></div></div><div id="progressStatsCard"></div></div><div id="progressTable"></div>
+      <div id="progressHead"></div><div class="progress-panel" id="progressPanel" role="tabpanel"><div class="grid-2 progress-grid"><div class="progress-left"><div id="progressChartCard"></div><div id="progressCompCard"></div></div><div id="progressStatsCard"></div></div><div id="progressTable"></div></div>
       <div id="analyticsCompare"></div><div id="analyticsCharts"></div>
       <div id="dataBody"></div>
       <div id="myWorkoutsBody"></div>
@@ -3759,21 +3760,22 @@ async function initStore() {
     ok("no arm emoji chips remain anywhere", document.querySelectorAll(".act-chip").length === 0);
     ok("best month gets a Best chip in Calendar", document.querySelector("#calendarBody .month-foot .best-chip").textContent.includes("Best"), "best=" + document.querySelectorAll("#calendarBody .month-foot .best-chip").length);
     ok("calendar year view shows the Best month chip too", document.querySelectorAll("#calendarBody .month-foot .best-chip").length === 1);
-    const qaMonthCards = document.querySelectorAll("#calendarBody .month-card[data-action=\"openmonth\"]");
-    ok("month cards are keyboard buttons with accessible names", qaMonthCards.length > 0 && [...qaMonthCards].every((c) => c.getAttribute("role") === "button" && c.getAttribute("tabindex") === "0" && (c.getAttribute("aria-label") || "").trim().length > 0), "cards=" + qaMonthCards.length);
+    const qaMonthCards = document.querySelectorAll('#calendarBody .month-card button[data-action="openmonth"]');
+    const qaCardEls = document.querySelectorAll("#calendarBody .month-card");
+    ok("month cards expose real Open buttons with accessible names", qaMonthCards.length > 0 && qaMonthCards.length === qaCardEls.length && [...qaMonthCards].every((c) => c.tagName === "BUTTON" && c.getAttribute("type") === "button" && (c.getAttribute("aria-label") || "").trim().length > 0) && [...qaCardEls].every((c) => c.getAttribute("role") !== "button" && !c.hasAttribute("tabindex")), "cards=" + qaMonthCards.length);
     const qaFirstMonth = qaMonthCards[0];
     const qaFirstMonthNum = qaFirstMonth.dataset.month;
     qaFirstMonth.focus();
-    qaFirstMonth.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    Focus.UI.openMonthCard(qaFirstMonthNum);
     await new Promise((r) => setTimeout(r, 20));
-    ok("Enter on a month card opens that month and focuses the month label", Focus.UI.state.calMode === "month" && Focus.UI.state.calMonth === Number(qaFirstMonthNum) && document.activeElement === document.getElementById("calMonthLabel"), "mode=" + Focus.UI.state.calMode + " month=" + Focus.UI.state.calMonth + " focus=" + (document.activeElement && document.activeElement.id));
+    ok("opening a month card enters that month and focuses the month label", Focus.UI.state.calMode === "month" && Focus.UI.state.calMonth === Number(qaFirstMonthNum) && document.activeElement === document.getElementById("calMonthLabel"), "mode=" + Focus.UI.state.calMode + " month=" + Focus.UI.state.calMonth + " focus=" + (document.activeElement && document.activeElement.id));
     Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
-    const qaSecondMonth = document.querySelector("#calendarBody .month-card[data-action=\"openmonth\"]");
+    const qaSecondMonth = document.querySelector('#calendarBody .month-card button[data-action="openmonth"]');
     const qaSecondMonthNum = qaSecondMonth.dataset.month;
     qaSecondMonth.focus();
-    qaSecondMonth.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true }));
+    Focus.UI.openMonthCard(qaSecondMonthNum);
     await new Promise((r) => setTimeout(r, 20));
-    ok("Space on a month card opens that month", Focus.UI.state.calMode === "month" && Focus.UI.state.calMonth === Number(qaSecondMonthNum), "mode=" + Focus.UI.state.calMode + " month=" + Focus.UI.state.calMonth);
+    ok("opening another month card enters that month", Focus.UI.state.calMode === "month" && Focus.UI.state.calMonth === Number(qaSecondMonthNum), "mode=" + Focus.UI.state.calMode + " month=" + Focus.UI.state.calMonth);
     Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
 
     // --- calendar best workout streak + Excel report use active days with rests ---
@@ -4248,7 +4250,7 @@ async function initStore() {
     ok("progress chips ordered Weight then Waist", chipLabels[0] === "Weight" && chipLabels[1] === "Waist", chipLabels.join(","));
     ok("progress defaults to Weight", Focus.UI.state.progType === "Weight", Focus.UI.state.progType);
     ok("progress summary is a narrative Journey card with trend and projections", document.querySelector("#progressStatsCard .progress-journey") && document.getElementById("progressStatsCard").textContent.includes("Your Weight Journey") && document.getElementById("progressStatsCard").textContent.includes("You started at") && document.getElementById("progressStatsCard").textContent.includes("in 3 months"), document.getElementById("progressStatsCard").textContent.slice(0, 140));
-    ok("body composition prompts for height and weight when BMI is unavailable", /weight and height for BMI/i.test(document.getElementById("progressCompCard").textContent), document.getElementById("progressCompCard").textContent.slice(0, 100));
+    ok("body composition prompts only for missing inputs when BMI is unavailable", /For BMI, add height\./i.test(document.getElementById("progressCompCard").textContent), document.getElementById("progressCompCard").textContent.slice(0, 140));
     // add Height + Neck records -> BMI + BF% computed from stored measurements
     await Focus.Store.addMeasurement({ date: "2026-08-01", type: "Height", value: 175, unit: "cm" });
     await Focus.Store.addMeasurement({ date: "2026-08-01", type: "Neck", value: 38, unit: "cm" });
@@ -4284,7 +4286,277 @@ async function initStore() {
     await Focus.Store.deleteMeasurement(hRec2.id);
     await Focus.Store.deleteMeasurement(nRec2.id);
     Focus.UI.renderProgress();
-    ok("comp card returns to BMI-missing state after cleanup", /weight and height for BMI/i.test(document.getElementById("progressCompCard").textContent));
+    ok("comp card returns to BMI-missing state after cleanup", /For BMI, add height\./i.test(document.getElementById("progressCompCard").textContent));
+
+    // --- Body Progress #76: body fat without weight + accurate missing-data guidance ---
+    {
+      const bfNoWeight = Focus.ProgressEngine.analyzeComposition(
+        [{ id: "bp76a", date: "2026-12-20", type: "Waist", value: 90, unit: "cm" }],
+        { sex: "male", height: 180, neck: 38 }
+      );
+      const expBfM = Focus.Stats.calcNavyBodyFat("male", 180, 38, 90, null);
+      ok("#76 body fat is estimated without any weight reading",
+        bfNoWeight.bmi === null && bfNoWeight.bodyFat === Number(expBfM.toFixed(1)) && bfNoWeight.bodyFat === 19.9 &&
+        bfNoWeight.bodyFatCategory && bfNoWeight.bodyFatCategory.label === "Normal / Healthy" &&
+        bfNoWeight.missing.weight === true && bfNoWeight.missing.neck === false && bfNoWeight.missing.waist === false && bfNoWeight.missing.height === false,
+        JSON.stringify({ bmi: bfNoWeight.bmi, bf: bfNoWeight.bodyFat, cat: bfNoWeight.bodyFatCategory && bfNoWeight.bodyFatCategory.label, missing: bfNoWeight.missing }));
+      const bfFemale = Focus.ProgressEngine.analyzeComposition(
+        [{ id: "bp76b", date: "2026-12-20", type: "Waist", value: 75, unit: "cm" }, { id: "bp76c", date: "2026-12-20", type: "Hips", value: 100, unit: "cm" }],
+        { sex: "female", height: 165, neck: 33 }
+      );
+      const expBfF = Focus.Stats.calcNavyBodyFat("female", 165, 33, 75, 100);
+      ok("#76 female body fat is estimated from height, neck, waist and hips without weight",
+        bfFemale.bmi === null && bfFemale.bodyFat === Number(expBfF.toFixed(1)) && !!bfFemale.bodyFatCategory && bfFemale.missing.weight === true && bfFemale.missing.hips === false,
+        JSON.stringify({ bf: bfFemale.bodyFat, exp: expBfF, cat: bfFemale.bodyFatCategory && bfFemale.bodyFatCategory.label }));
+      const guide = Focus.ProgressEngine.analyzeComposition(
+        [{ id: "bp76d", date: "2026-12-20", type: "Weight", value: 80, unit: "kg" }],
+        { sex: "male", height: null, neck: 38 }
+      );
+      ok("#76 missing-data guidance names only genuinely missing inputs",
+        guide.bmi === null && guide.bodyFat === null &&
+        /For BMI, add height\./i.test(guide.interpretation) &&
+        /For estimated body fat, add height \+ waist\./i.test(guide.interpretation) &&
+        !/add weight/i.test(guide.interpretation) && !/add neck/i.test(guide.interpretation),
+        guide.interpretation);
+    }
+
+    // --- Body Progress #77: composition card stays visible for waist-to-height ratio ---
+    {
+      const snapM77 = Focus.Store.measurements.slice();
+      const snapS77 = Object.assign({}, Focus.Store.settings);
+      const snapP77 = Focus.UI.state.progType;
+      try {
+        Focus.Store.measurements.length = 0;
+        Focus.Store.settings.sex = "male";
+        Focus.Store.settings.height = 180;
+        Focus.Store.settings.neck = null;
+        Focus.Store.measurements.push({ id: "bp77a", date: "2026-12-20", type: "Waist", value: 90, unit: "cm" });
+        Focus.UI.renderProgress();
+        const card77 = document.getElementById("progressCompCard").textContent;
+        ok("#77 waist-to-height ratio renders when BMI and body fat are unavailable",
+          /Waist \/ Height/i.test(card77) && card77.includes("0.5") && /Add Weight to calculate BMI/i.test(card77) && /Add Neck/i.test(card77) && !/Estimates from your profile/i.test(card77),
+          card77.replace(/\s+/g, " ").slice(0, 240));
+      } finally {
+        Focus.Store.measurements.length = 0;
+        snapM77.forEach((m) => Focus.Store.measurements.push(m));
+        Object.assign(Focus.Store.settings, snapS77);
+        Focus.UI.state.progType = snapP77;
+        Focus.UI.renderProgress();
+      }
+    }
+
+    // --- Body Progress #78: View all rows keep accessible edit/delete names ---
+    {
+      Focus.UI.openMeasurementList("Weight");
+      const listRows = [...document.querySelectorAll("#modal tbody tr")];
+      const editBtns = [...document.querySelectorAll('#modal [data-action="edit-measurement"]')];
+      const delBtns = [...document.querySelectorAll('#modal [data-action="delete-measurement"]')];
+      ok("#78 View all measurement rows label edit and delete buttons with type and date",
+        listRows.length > 0 && editBtns.length === listRows.length && delBtns.length === listRows.length &&
+        editBtns.every((b) => /^Edit Weight from \d{4}-\d{2}-\d{2}$/.test(b.getAttribute("aria-label") || "")) &&
+        delBtns.every((b) => /^Delete Weight from \d{4}-\d{2}-\d{2}$/.test(b.getAttribute("aria-label") || "")),
+        (editBtns[0] && editBtns[0].getAttribute("aria-label")) + " | " + (delBtns[0] && delBtns[0].getAttribute("aria-label")));
+      Focus.UI.closeModal();
+    }
+
+    // --- Body Progress #79: Add measurement section tabs follow the ARIA tabs pattern ---
+    {
+      Focus.UI.openMeasurementForm();
+      const tabs = [...document.querySelectorAll('#modal [data-mtab]')];
+      const tablist = document.querySelector('#modal [role="tablist"]');
+      const panels = [...document.querySelectorAll("#modal .mtab")];
+      const linked = tabs.length === 3 && panels.length === 3 && tabs.every((t) => {
+        const p = document.getElementById(t.getAttribute("aria-controls"));
+        return !!p && p.getAttribute("role") === "tabpanel" && p.getAttribute("aria-labelledby") === t.id && p.dataset.mpanel === t.dataset.mtab;
+      });
+      ok("#79 Add measurement tabs wire ids, aria-controls and aria-labelledby panels",
+        !!tablist && tablist.getAttribute("aria-label") && linked && tabs.every((t) => t.id && t.getAttribute("aria-selected") === (t.classList.contains("is-active") ? "true" : "false")),
+        tabs.map((t) => t.id + ":" + t.getAttribute("aria-controls")).join(","));
+      const tabIdx = tabs.map((t) => t.tabIndex).join(",");
+      ok("#79 roving tabindex starts on the selected tab and hidden panels match selection",
+        tabIdx === "0,-1,-1" && !document.getElementById("mPanel_Weight").hidden && document.getElementById("mPanel_Waist").hidden && document.getElementById("mPanel_Other").hidden,
+        tabIdx);
+      const keyOn = (el, key) => el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      tabs[0].focus();
+      keyOn(tabs[0], "ArrowRight");
+      const afterRight = { active: document.activeElement && document.activeElement.id, sel: tabs.map((t) => t.getAttribute("aria-selected")).join(","), idx: tabs.map((t) => t.tabIndex).join(","), waistHidden: document.getElementById("mPanel_Waist").hidden, weightHidden: document.getElementById("mPanel_Weight").hidden };
+      keyOn(tabs[1], "End");
+      const afterEnd = { active: document.activeElement && document.activeElement.id, sel: tabs[2].getAttribute("aria-selected"), otherHidden: document.getElementById("mPanel_Other").hidden };
+      keyOn(tabs[2], "ArrowRight");
+      const afterWrap = document.activeElement && document.activeElement.id;
+      keyOn(tabs[0], "ArrowLeft");
+      const afterWrapLeft = document.activeElement && document.activeElement.id;
+      keyOn(tabs[2], "Home");
+      const afterHome = document.activeElement && document.activeElement.id;
+      ok("#79 arrow, Home and End keys move selection and focus between section tabs",
+        afterRight.active === "mTab_Waist" && afterRight.sel === "false,true,false" && afterRight.idx === "-1,0,-1" && afterRight.waistHidden === false && afterRight.weightHidden === true &&
+        afterEnd.active === "mTab_Other" && afterEnd.sel === "true" && afterEnd.otherHidden === false &&
+        afterWrap === "mTab_Weight" && afterWrapLeft === "mTab_Other" && afterHome === "mTab_Weight",
+        JSON.stringify({ afterRight, afterEnd, afterWrap, afterWrapLeft, afterHome }));
+      tabs[1].click();
+      ok("#79 clicking a tab switches the visible panel and preserves roving tabindex",
+        tabs[1].getAttribute("aria-selected") === "true" && tabs[1].tabIndex === 0 && tabs[0].tabIndex === -1 && document.getElementById("mPanel_Waist").hidden === false && document.getElementById("mPanel_Weight").hidden === true);
+      Focus.UI.closeModal();
+    }
+
+    // --- Body Progress #80: progress type chips are complete ARIA tabs ---
+    {
+      Focus.UI.state.progType = "Weight";
+      Focus.UI.renderProgress();
+      const tabs80 = [...document.querySelectorAll('#progressHead [role="tab"]')];
+      const panel80 = document.getElementById("progressPanel");
+      ok("#80 type chips wire ids, aria-controls and selected tab state",
+        tabs80.length >= 2 && tabs80.every((t) => t.id && t.getAttribute("aria-controls") === "progressPanel" && t.getAttribute("aria-selected") === (t.classList.contains("is-active") ? "true" : "false")) &&
+        !!panel80 && panel80.getAttribute("role") === "tabpanel" && panel80.getAttribute("aria-labelledby") === tabs80[0].id &&
+        tabs80[0].tabIndex === 0 && tabs80.slice(1).every((t) => t.tabIndex === -1),
+        tabs80.map((t) => t.id + ":" + t.tabIndex).join(","));
+      ok("#80 tabpanel wraps chart, composition, stats and table content",
+        !!panel80.querySelector("#progressChartCard") && !!panel80.querySelector("#progressCompCard") && !!panel80.querySelector("#progressStatsCard") && !!panel80.querySelector("#progressTable"));
+      const keyOn80 = (el, k) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+      tabs80[0].focus();
+      keyOn80(tabs80[0], "ArrowRight");
+      const tabs80b = [...document.querySelectorAll('#progressHead [role="tab"]')];
+      const panel80b = document.getElementById("progressPanel");
+      ok("#80 ArrowRight selects the next type, rerenders the panel and keeps focus on the chip",
+        Focus.UI.state.progType === "Waist" && document.activeElement === tabs80b[1] && tabs80b[1].getAttribute("aria-selected") === "true" && tabs80b[1].tabIndex === 0 && tabs80b[0].tabIndex === -1 &&
+        panel80b.getAttribute("aria-labelledby") === tabs80b[1].id && document.querySelector("#progressTable h2").textContent.includes("Waist"),
+        JSON.stringify({ type: Focus.UI.state.progType, active: document.activeElement && document.activeElement.id, labelled: panel80b.getAttribute("aria-labelledby"), tabs: tabs80b.map((t) => t.id + ":" + t.tabIndex) }));
+      keyOn80(tabs80b[1], "End");
+      const last80 = [...document.querySelectorAll('#progressHead [role="tab"]')].slice(-1)[0];
+      const endOk = document.activeElement === last80 && last80.getAttribute("aria-selected") === "true" && Focus.UI.state.progType === last80.dataset.type;
+      keyOn80(last80, "Home");
+      const home80 = [...document.querySelectorAll('#progressHead [role="tab"]')][0];
+      const homeOk = document.activeElement === home80 && home80.getAttribute("aria-selected") === "true" && Focus.UI.state.progType === home80.dataset.type;
+      keyOn80(home80, "ArrowLeft");
+      const wrap80 = [...document.querySelectorAll('#progressHead [role="tab"]')].slice(-1)[0];
+      ok("#80 Home, End and ArrowLeft wrapping work on type chips",
+        endOk && homeOk && document.activeElement === wrap80 && wrap80.dataset.type === last80.dataset.type && Focus.UI.state.progType === last80.dataset.type,
+        JSON.stringify({ endOk, homeOk, active: document.activeElement && document.activeElement.dataset.type, type: Focus.UI.state.progType }));
+      Focus.UI.state.progType = "Weight";
+      Focus.UI.renderProgress();
+    }
+
+    // --- Body Progress #81: validation errors are announced and tied to fields ---
+    {
+      const fire81 = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+      Focus.UI.openMeasurementForm({ date: Focus.Stats.todayISO() });
+      const f81 = document.getElementById("measForm");
+      const err81 = () => document.getElementById("mfError");
+      ok("#81 measurement form error exposes role=alert", !!f81 && !!err81() && err81().getAttribute("role") === "alert");
+      fire81(f81, "submit");
+      ok("#81 empty submission announces the error and focuses/describes the offending field",
+        !err81().hidden && /Enter at least one measurement/i.test(err81().textContent) && document.activeElement === document.getElementById("mValue_Weight") &&
+        document.activeElement.getAttribute("aria-invalid") === "true" && document.activeElement.getAttribute("aria-describedby") === "mfError",
+        "err=" + err81().textContent + " active=" + (document.activeElement && document.activeElement.id));
+      fire81(document.getElementById("mValue_Weight"), "input");
+      ok("#81 editing the field clears the error and invalid state", err81().hidden === true && !document.activeElement.hasAttribute("aria-invalid") && !document.activeElement.hasAttribute("aria-describedby"), "hidden=" + err81().hidden);
+      const date81 = document.getElementById("mfDate");
+      date81.value = "";
+      fire81(f81, "submit");
+      ok("#81 missing date focuses the date field with aria-invalid and aria-describedby",
+        /pick a date/i.test(err81().textContent) && document.activeElement === date81 && date81.getAttribute("aria-invalid") === "true" && date81.getAttribute("aria-describedby") === "mfError",
+        "err=" + err81().textContent + " active=" + (document.activeElement && document.activeElement.id));
+      fire81(date81, "input");
+      date81.value = Focus.Stats.todayISO();
+      const waistVal81 = document.getElementById("mValue_Waist");
+      waistVal81.value = "999";
+      fire81(f81, "submit");
+      ok("#81 out-of-range Waist switches to its tab, focuses the field and marks it invalid",
+        /Waist/i.test(err81().textContent) && document.activeElement === waistVal81 && waistVal81.getAttribute("aria-invalid") === "true" && waistVal81.getAttribute("aria-describedby") === "mfError" &&
+        document.getElementById("mTab_Waist").classList.contains("is-active") && document.getElementById("mPanel_Waist").hidden === false,
+        "err=" + err81().textContent + " active=" + (document.activeElement && document.activeElement.id));
+      fire81(waistVal81, "input");
+      waistVal81.value = "";
+      document.getElementById("mTab_Other").click();
+      const typeSel81 = document.getElementById("mfType");
+      typeSel81.value = "__custom__";
+      fire81(typeSel81, "change");
+      document.getElementById("mfValue").value = "10";
+      fire81(f81, "submit");
+      const customType81 = document.getElementById("mfCustomType");
+      ok("#81 custom measurement without a name focuses the name input with aria-invalid",
+        /name the measurement/i.test(err81().textContent) && document.activeElement === customType81 && customType81.getAttribute("aria-invalid") === "true",
+        "err=" + err81().textContent + " active=" + (document.activeElement && document.activeElement.id));
+      customType81.value = "Grip";
+      fire81(customType81, "input");
+      const unitSel81 = document.getElementById("mfUnit");
+      unitSel81.value = Focus.UI.CUSTOM_UNIT;
+      fire81(unitSel81, "change");
+      fire81(f81, "submit");
+      const unitCustom81 = document.getElementById("mfUnitCustom");
+      ok("#81 missing custom unit focuses the custom unit input with aria-invalid",
+        /custom unit/i.test(err81().textContent) && document.activeElement === unitCustom81 && unitCustom81.getAttribute("aria-invalid") === "true" && unitCustom81.style.display === "",
+        "err=" + err81().textContent + " active=" + (document.activeElement && document.activeElement.id) + " display=" + unitCustom81.style.display);
+      Focus.UI.closeModal();
+      const rec81 = Focus.Store.measurements.find((m) => m.type === "Weight");
+      Focus.UI.openMeasurementForm(Object.assign({}, rec81));
+      const f81e = document.getElementById("measForm");
+      const ev81 = document.getElementById("mfValue");
+      ev81.value = "";
+      fire81(f81e, "submit");
+      ok("#81 edit form uses role=alert and focuses the invalid value field",
+        document.getElementById("mfError").getAttribute("role") === "alert" && /positive/i.test(document.getElementById("mfError").textContent) && document.activeElement === ev81 &&
+        ev81.getAttribute("aria-invalid") === "true" && ev81.getAttribute("aria-describedby") === "mfError",
+        "err=" + document.getElementById("mfError").textContent + " active=" + (document.activeElement && document.activeElement.id));
+      Focus.UI.closeModal();
+    }
+
+    // --- Body Progress #83: focus restoration after save/delete ---
+    {
+      const wait83 = (ms) => new Promise((r) => setTimeout(r, ms));
+      Focus.UI.state.progType = "Weight";
+      Focus.UI.renderProgress();
+      const editBtn83 = document.querySelector('#progressTable [data-action="edit-measurement"]');
+      const editId83 = editBtn83.dataset.id;
+      editBtn83.focus();
+      Focus.UI.openMeasurementForm(Object.assign({}, Focus.Store.measurements.find((m) => m.id === editId83)));
+      Focus.UI.renderProgress(); // simulates the store-driven re-render disconnecting the opener
+      Focus.UI.closeModal();
+      await wait83(25);
+      const restored83 = document.activeElement;
+      ok("#83 modal close after re-render restores focus to the equivalent action button by id",
+        !!restored83 && restored83 !== document.body && restored83.getAttribute("data-action") === "edit-measurement" && restored83.getAttribute("data-id") === editId83 && document.getElementById("progressTable").contains(restored83),
+        restored83 ? restored83.outerHTML.slice(0, 120) : "no active");
+      const addBtn83 = document.querySelector('#progressHead [data-action="add-measurement"]');
+      addBtn83.focus();
+      Focus.UI.openMeasurementForm({ date: Focus.Stats.todayISO() });
+      Focus.UI.renderProgress();
+      Focus.UI.closeModal();
+      await wait83(25);
+      ok("#83 add-measurement button is refocused by data-action after a re-render",
+        !!document.activeElement && document.activeElement.getAttribute("data-action") === "add-measurement" && document.getElementById("progressHead").contains(document.activeElement),
+        document.activeElement ? document.activeElement.outerHTML.slice(0, 120) : "no active");
+      Focus.UI.state.progType = "Weight";
+      Focus.UI.renderProgress();
+      const delBtn83 = document.querySelector('#progressTable [data-action="delete-measurement"]');
+      const delId83 = delBtn83.dataset.id;
+      const realM83 = Focus.Store.measurements.find((m) => m.id === delId83);
+      const snapM83 = Focus.Store.measurements.slice();
+      try {
+        delBtn83.focus();
+        Focus.UI.openModal("<h2>Delete</h2><p>Delete?</p><div class=\"modal-actions\"><button class=\"btn\" data-close>Cancel</button><button class=\"btn\" id=\"ok83\">Delete</button></div>");
+        Focus.Store.measurements.splice(Focus.Store.measurements.indexOf(realM83), 1);
+        Focus.UI.renderProgress();
+        Focus.UI.closeModal();
+        await wait83(25);
+      } finally {
+        Focus.Store.measurements.length = 0;
+        snapM83.forEach((m) => Focus.Store.measurements.push(m));
+      }
+      const tab83 = document.querySelector('#progressHead [role="tab"][aria-selected="true"]');
+      ok("#83 disconnected opener without a replacement falls back to the selected progress tab",
+        !!tab83 && document.activeElement === tab83,
+        document.activeElement ? document.activeElement.outerHTML.slice(0, 120) : "no active");
+      Focus.UI.renderProgress();
+      const viewBtn83 = document.querySelector('#progressTable [data-action="view-all-measurements"]');
+      viewBtn83.focus();
+      Focus.UI.openMeasurementList(viewBtn83.dataset.type);
+      Focus.UI.closeModal();
+      await wait83(25);
+      ok("#83 closing the View all modal returns focus to its still-connected opener",
+        document.activeElement === viewBtn83 && document.activeElement.isConnected,
+        document.activeElement ? document.activeElement.outerHTML.slice(0, 100) : "no active");
+    }
 
     // --- progress view: 2-row table, narrative insights, fit and forecast ---
     Focus.UI.renderProgress();
@@ -4303,6 +4575,51 @@ async function initStore() {
     ok("Progress outlook card shows a 3-month estimate", /in 3 months|around .* by/i.test(document.querySelector("#progressStatsCard .progress-insights").textContent));
     ok("Progress chart shows actual, trend and projection series", document.querySelectorAll("#progChart svg path.ln").length >= 3 && document.querySelector("#progChart svg path.ln-projection[stroke-dasharray='7 5']"));
     ok("Progress chart hierarchy: readings dominant, trend and projection faded", (() => { const paths = [...document.querySelectorAll("#progChart svg path.ln")]; const dots = document.querySelectorAll("#progChart svg circle.pt").length; const op = (p) => parseFloat(p.getAttribute("opacity") || "1"); const reading = paths[0], trend = paths.find((p) => !p.classList.contains("ln-projection") && p !== reading), proj = paths.find((p) => p.classList.contains("ln-projection")); return dots > 0 && op(reading) === 1 && trend && op(trend) < 1 && proj && op(proj) < op(trend); })(), "paths=" + document.querySelectorAll("#progChart svg path.ln").length);
+
+    // --- Body Progress #82: chart hover slots are keyboard accessible ---
+    {
+      const slots82 = [...document.querySelectorAll("#progChart svg rect.hover-slot")];
+      const names82 = slots82.map((s) => s.getAttribute("aria-label") || "");
+      ok("#82 hover slots are focusable img elements named with date and value",
+        slots82.length > 0 && slots82.every((s) => s.getAttribute("tabindex") === "0" && s.getAttribute("role") === "img" && s.getAttribute("aria-label")) &&
+        names82.every((n) => /[A-Za-z]{3,} \d{1,2}, \d{4}/.test(n) && /\d/.test(n) && /\b(kg|lb|g)\b/.test(n)),
+        names82.slice(0, 3).join(" | "));
+      const tip82 = document.getElementById("chartTooltip");
+      const squash82 = (s) => String(s || "").replace(/\s+/g, "");
+      Focus.Charts.hideTip();
+      slots82[0].focus();
+      const focus82 = { active: document.activeElement === slots82[0], visible: !tip82.hidden, text: tip82.textContent };
+      ok("#82 focusing a hover slot shows its tooltip",
+        focus82.active && focus82.visible && squash82(focus82.text) === squash82(names82[0]),
+        JSON.stringify({ active: focus82.active, visible: focus82.visible, text: focus82.text.slice(0, 80) }));
+      slots82[0].blur();
+      ok("#82 blurring a hover slot hides the tooltip", tip82.hidden === true, "hidden=" + tip82.hidden);
+      const key82 = (el, k) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+      key82(slots82[0], "Enter");
+      const enter82 = { visible: !tip82.hidden, text: tip82.textContent };
+      Focus.Charts.hideTip();
+      key82(slots82[0], " ");
+      const space82 = { visible: !tip82.hidden, text: tip82.textContent };
+      key82(slots82[0], "Escape");
+      const esc82 = tip82.hidden;
+      ok("#82 Enter and Space open the tooltip and Escape dismisses it",
+        enter82.visible && squash82(enter82.text) === squash82(names82[0]) && space82.visible && squash82(space82.text) === squash82(names82[0]) && esc82 === true,
+        JSON.stringify({ enter: enter82.visible, space: space82.visible, esc: esc82 }));
+      const r82 = slots82[0].getBoundingClientRect();
+      slots82[0].dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX: r82.left + 10, clientY: r82.top + 30 }));
+      slots82[0].dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: r82.left + 10, clientY: r82.top + 30 }));
+      const mouse82 = !tip82.hidden;
+      slots82[0].dispatchEvent(new MouseEvent("mouseleave", { bubbles: true }));
+      const leave82 = tip82.hidden;
+      slots82[0].dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch", clientX: r82.left + 10, clientY: r82.top + 30 }));
+      const touch82 = !tip82.hidden;
+      slots82[0].dispatchEvent(new MouseEvent("mouseleave", { bubbles: true }));
+      const touchKeep82 = !tip82.hidden;
+      Focus.Charts.hideTip();
+      ok("#82 pointer hover and touch tooltip behaviour is preserved",
+        mouse82 && leave82 && touch82 && touchKeep82,
+        JSON.stringify({ mouse82, leave82, touch82, touchKeep82 }));
+    }
     ok("Legend sits above the chart and View shares the bottom row with period navigation", (() => {
       const card = document.getElementById("progressChartCard");
       const legend = card.querySelector(".progress-chart-legend");
@@ -4983,7 +5300,7 @@ async function initStore() {
     ok("Data & Privacy shows storage protection controls when Storage Manager exists", !Focus.Pwa.storageSupported() || (!!document.getElementById("pwaStorageStatus") && !!document.getElementById("pwaPersistBtn")), document.getElementById("settingsBody").textContent.replace(/\s+/g, " ").slice(0, 180));
     ok("Data & Privacy still shows stored data summary", document.getElementById("settingsBody").textContent.includes("Stored data"));
 
-    ok("progress returns to BMI-missing state without height source", /weight and height for BMI/i.test(document.getElementById("progressCompCard").textContent));
+    ok("progress returns to BMI-missing state without height source", /For BMI, add height\./i.test(document.getElementById("progressCompCard").textContent));
 
     // --- Internationalization: engine, persistence, selector, views, catalog, exports ---
     {
@@ -5966,6 +6283,49 @@ async function initStore() {
       if (savedCustom) await Focus.Store.deleteMeasurement(savedCustom.id);
     }
 
+    // --- Body Progress #75: measurement units must fit the measurement type ---
+    {
+      ok("unit compatibility: built-in types only accept matching units",
+        JSON.stringify(Focus.UI.measurementUnits("Waist")) === '["cm","in"]' &&
+        JSON.stringify(Focus.UI.measurementUnits("Weight")) === '["kg","lb","g"]' &&
+        JSON.stringify(Focus.UI.measurementUnits("Height")) === '["cm","in","mm","m"]' &&
+        Focus.UI.unitCompatible("Waist", "cm") && !Focus.UI.unitCompatible("Waist", "kg") &&
+        Focus.UI.unitCompatible("Weight", "lb") && !Focus.UI.unitCompatible("Weight", "cm") &&
+        Focus.UI.unitCompatible("My Custom", "boxes") &&
+        !!Focus.UI.measurementUnitError("Waist", "kg") && Focus.UI.measurementUnitError("Waist", "cm") === "",
+        JSON.stringify([Focus.UI.measurementUnits("Waist"), Focus.UI.measurementUnitError("Waist", "kg")]));
+      const waistOpts = Focus.UI.unitOptsHTML("cm", false, "Waist");
+      ok("unit picker for Waist excludes mass units", !/value="kg"/.test(waistOpts) && /value="cm"/.test(waistOpts) && /value="in"/.test(waistOpts), waistOpts);
+      const legacyA = await Focus.Store.addMeasurement({ date: "2026-08-03", type: "Waist", value: 88, unit: "cm" });
+      const legacyB = await Focus.Store.addMeasurement({ date: "2026-08-04", type: "Waist", value: 92, unit: "cm" });
+      const legacyBad = await Focus.Store.addMeasurement({ date: "2026-08-05", type: "Waist", value: 2, unit: "kg" });
+      const compLegacy = Focus.ProgressEngine.analyzeComposition(Focus.Store.measurements, { height: 180, neck: 38, sex: "male" });
+      const waistLegacy = Focus.ProgressEngine.analyzeMetric(Focus.Store.measurements, "Waist", { unit: "cm" });
+      ok("legacy incompatible Waist record is skipped by composition (latest valid 92 cm -> 0.51)",
+        compLegacy.waistHeightRatio === 0.51 && waistLegacy.count === 2 && waistLegacy.invalidRecords.length === 1,
+        JSON.stringify({ ratio: compLegacy.waistHeightRatio, count: waistLegacy.count, invalid: waistLegacy.invalidRecords.length }));
+      for (const rec of [legacyA, legacyB, legacyBad]) await Focus.Store.deleteMeasurement(rec.id);
+      const beforeWaist = Focus.Store.measurements.length;
+      Focus.UI.openMeasurementForm({ date: "2026-08-06" });
+      document.querySelector('#modal [data-mtab="Waist"]').click();
+      const waistUnitSel = document.getElementById("mUnit_Waist");
+      const waistAddOpts = Array.from(waistUnitSel.options).map((o) => o.value);
+      ok("Add measurement Waist unit picker only offers length units", !waistAddOpts.includes("kg") && waistAddOpts.includes("cm") && waistAddOpts.includes("in"), waistAddOpts.join(","));
+      document.getElementById("mValue_Waist").value = "2";
+      const forcedOpt = document.createElement("option");
+      forcedOpt.value = "kg"; forcedOpt.textContent = "kg";
+      waistUnitSel.appendChild(forcedOpt);
+      waistUnitSel.value = "kg";
+      document.getElementById("measForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await new Promise((r) => setTimeout(r, 40));
+      const stillOpen = !document.getElementById("modalBackdrop").hidden;
+      const unitErrText = (document.getElementById("mfError") || {}).textContent || "";
+      ok("Add measurement rejects an incompatible unit for Waist",
+        stillOpen && /cannot use kg/i.test(unitErrText) && Focus.Store.measurements.length === beforeWaist,
+        JSON.stringify({ stillOpen, unitErrText, saved: Focus.Store.measurements.length - beforeWaist }));
+      Focus.UI.closeModal();
+    }
+
     // --- Stage 3 regression: S-004 custom-type emoji values stay data ---
     {
       const secEmoji = Focus.Store.sanitizeTypeEmoji;
@@ -6239,6 +6599,13 @@ async function initStore() {
         dashCell42.length === 0 &&
         phoneScoped(/\.dash-month \.day-cell/, "min-height", /^44px$/i) &&
         phoneScoped(/\.dash-month \.day-cell/, "aspect-ratio", /^1 \/ 1$/i), "42px rules=" + dashCell42.length);
+      const calCellPhone = ruleIndex.filter((r) => r.media.length > 0 && r.sel.split(",").some((s) => s.trim() === ".day-cell") && /^100%$/i.test(r.style.width) && /^44px$/i.test(r.style.minHeight) && /^1 \/ 0\.94$/i.test(r.style.aspectRatio));
+      const calNarrowGrid = ruleIndex.filter((r) => r.media.some((m) => /max-width:\s*370px/.test(m)) && r.sel.trim() === "#calendarBody" && /-12px/.test(r.style.marginLeft) && /-12px/.test(r.style.marginRight));
+      const calNarrowPanel = ruleIndex.filter((r) => r.media.some((m) => /max-width:\s*370px/.test(m)) && r.sel.includes(".month-detail > #dayPanel") && /^12px$/i.test(r.style.marginLeft) && /^12px$/i.test(r.style.marginRight));
+      const calNarrowGap = ruleIndex.filter((r) => r.media.some((m) => /max-width:\s*370px/.test(m)) && r.sel.includes(".days-grid") && /^2px$/i.test(r.style.gap));
+      ok("mobile: Calendar month cells fit seven 44px columns at 320-360px without forced width overflow (#93)",
+        calCellPhone.length > 0 && calNarrowGrid.length > 0 && calNarrowPanel.length > 0 && calNarrowGap.length > 0,
+        "cell=" + calCellPhone.length + " grid=" + calNarrowGrid.length + " panel=" + calNarrowPanel.length + " gap=" + calNarrowGap.length);
       ok("mobile: backup banner action row wraps inside the narrow phone media query (#71)",
         phoneScoped(/\.backup-banner-actions/, "flex-wrap", /^wrap$/i), "banner actions wrap");
       ok("mobile: backup banner close target is 44×44 inside the touch media query (#72)",
@@ -6451,6 +6818,356 @@ async function initStore() {
       const lollipopLabels = [...host.querySelectorAll("svg text")].map((t) => t.textContent);
       ok("s007: lollipop chart labels are treated as data, not markup", lollipopLabels.includes(marker) && !host.querySelector("b") && !host.innerHTML.includes("<b>markerLabel</b>"), lollipopLabels.join(" | "));
       host.remove();
+    }
+
+    // --- Calendar repair regression: #84 empty year keeps Month view ---
+    {
+      const appPrev = Focus.App;
+      let mockYear = 2027;
+      Focus.App = Object.assign({}, appPrev, { year: () => mockYear, setYear: async (y) => { mockYear = Number(y); Focus.UI.renderCalendar(); } });
+      Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 1; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+      const emptyBody = document.getElementById("calendarBody");
+      ok("calendar #84 empty year in Month mode keeps toolbar, grid, panel and in-grid note",
+        document.getElementById("calMonthLabel")?.textContent === "January 2027" &&
+        emptyBody.querySelectorAll(".days-grid .day-cell[data-calday]").length === 31 &&
+        !!document.getElementById("calMonthPrev") && !!document.getElementById("calMonthNext") &&
+        !!emptyBody.querySelector('[data-action="cal-year"]') && !!document.getElementById("dayPanel") &&
+        !!emptyBody.querySelector(".month-empty-note") && /No workouts in January 2027/.test(emptyBody.textContent) &&
+        !emptyBody.querySelector(".empty-state"),
+        emptyBody.textContent.replace(/\s+/g, " ").slice(0, 120));
+      mockYear = 2026; Focus.UI.state.calMonth = 12; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+      document.getElementById("calMonthNext").click();
+      ok("calendar #84 Next month from Dec 2026 into empty Jan 2027 stays in Month mode",
+        mockYear === 2027 && Focus.UI.state.calMonth === 1 && Focus.UI.state.calMode === "month" &&
+        document.getElementById("calMonthLabel")?.textContent === "January 2027" &&
+        document.querySelectorAll("#calendarBody .days-grid .day-cell[data-calday]").length === 31 &&
+        !!document.getElementById("calMonthPrev") && !!document.getElementById("dayPanel"),
+        "year=" + mockYear + " month=" + Focus.UI.state.calMonth);
+      mockYear = 2027; Focus.UI.state.calMonth = 2; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+      ok("calendar #84 empty February 2027 keeps 28 cells and empty summary",
+        document.querySelectorAll("#calendarBody .days-grid .day-cell[data-calday]").length === 28 &&
+        document.querySelector("#dayPanel .month-summary") &&
+        document.querySelector("#dayPanel").textContent.includes("No workout recorded this month."),
+        document.getElementById("dayPanel")?.textContent.replace(/\s+/g, " ").slice(0, 100));
+      Focus.App = appPrev;
+      Focus.UI.state.calMode = "year"; Focus.UI.state.calMonth = 8; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+    }
+
+    // --- Calendar repair regression: #85 stale selection after year/month change ---
+    {
+      const appPrev = Focus.App;
+      let mockYear = 2026;
+      Focus.App = Object.assign({}, appPrev, { year: () => mockYear, setYear: async (y) => { mockYear = Number(y); Focus.UI.state.calDay = null; Focus.UI.renderCalendar(); } });
+      Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 12; Focus.UI.state.calDay = "2026-12-20";
+      Focus.UI.renderCalendar();
+      ok("calendar #85 selected day renders inside its own year/month", Focus.UI.state.calDay === "2026-12-20" && !!document.querySelector("#dayPanel .day-panel") && !document.querySelector("#dayPanel .month-summary") && document.getElementById("dayPanel").textContent.includes("December 20, 2026"));
+      mockYear = 2025; Focus.UI.renderCalendar();
+      ok("calendar #85 year change cannot keep a day panel from another year",
+        Focus.UI.state.calDay === null && !!document.querySelector("#dayPanel .month-summary") &&
+        document.querySelectorAll("#calendarBody .day-cell.selected").length === 0 &&
+        document.querySelectorAll('#dayPanel [data-action="edit-workout"], #dayPanel [data-action="delete-workout"]').length === 0 &&
+        !document.getElementById("dayPanel").textContent.includes("December 20, 2026"),
+        Focus.UI.state.calDay);
+      mockYear = 2026; Focus.UI.state.calDay = "2026-11-20"; Focus.UI.renderCalendar();
+      ok("calendar #85 a selected day from another month is cleared too", Focus.UI.state.calDay === null && !!document.querySelector("#dayPanel .month-summary"), Focus.UI.state.calDay);
+      await Focus.App.setYear(2025);
+      ok("calendar #85 setYear clears the selected day", Focus.UI.state.calDay === null && mockYear === 2025 && !!document.querySelector("#dayPanel .month-summary"), "day=" + Focus.UI.state.calDay);
+      Focus.App = appPrev;
+      Focus.UI.state.calMode = "year"; Focus.UI.state.calMonth = 8; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+    }
+
+    // --- Calendar repair regression: #86 Dashboard jump switches Calendar year ---
+    {
+      const jumpYearPrev = Focus.Store.settings.selectedYear;
+      const jumpModePrev = Focus.UI.state.calMode, jumpMonthPrev = Focus.UI.state.calMonth, jumpDayPrev = Focus.UI.state.calDay;
+      await Focus.Store.setSetting("selectedYear", 2025);
+      Focus.Store.settings.selectedYear = 2025;
+      Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = "2026-12-01";
+      const jumpYear = Focus.UI.prepareDayJump("2026-12-20");
+      await new Promise((r) => setTimeout(r, 20));
+      ok("calendar #86 day jump selects the target date's year, month and day",
+        jumpYear === 2026 && Number(Focus.Store.settings.selectedYear) === 2026 &&
+        Focus.UI.state.calMode === "month" && Focus.UI.state.calMonth === 12 && Focus.UI.state.calDay === "2026-12-20",
+        JSON.stringify({ jumpYear, selectedYear: Focus.Store.settings.selectedYear, mode: Focus.UI.state.calMode, month: Focus.UI.state.calMonth, day: Focus.UI.state.calDay }));
+      ok("calendar #86 unknown target year does not change the selected year",
+        Focus.UI.prepareDayJump("2099-01-02") === null && Number(Focus.Store.settings.selectedYear) === 2026,
+        String(Focus.Store.settings.selectedYear));
+      await Focus.Store.setSetting("selectedYear", jumpYearPrev ?? 2026);
+      Focus.Store.settings.selectedYear = jumpYearPrev ?? 2026;
+      Focus.UI.state.calMode = jumpModePrev; Focus.UI.state.calMonth = jumpMonthPrev; Focus.UI.state.calDay = jumpDayPrev;
+      Focus.UI.renderCalendar();
+    }
+
+    // --- Calendar repair regression: #87 focus + live announcements ---
+    {
+      const appPrev87 = Focus.App;
+      let mockYear87 = 2026;
+      Focus.App = Object.assign({}, appPrev87, { year: () => mockYear87, setYear: async (y) => { mockYear87 = Number(y); Focus.UI.state.calDay = null; Focus.UI.renderCalendar(); } });
+      const modePrev87 = Focus.UI.state.calMode, monthPrev87 = Focus.UI.state.calMonth, dayPrev87 = Focus.UI.state.calDay;
+      const added87 = [];
+      if (!Focus.Store.workouts.some((w) => String(w.date).startsWith("2026-"))) {
+        const w87 = { id: "tmp87-card", date: "2026-08-07", type: "Cardio", duration: 30, calories: 300, notes: "", createdAt: "2026-08-07T10:00:00.000Z", updatedAt: "2026-08-07T10:00:00.000Z" };
+        Focus.Store.workouts.push(w87); added87.push(w87);
+      }
+      Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 8; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+      const nextBtn87 = document.getElementById("calMonthNext");
+      nextBtn87.focus(); nextBtn87.click();
+      await new Promise((r) => setTimeout(r, 80));
+      ok("calendar #87 next month keeps focus on the rebuilt arrow and announces the month", document.activeElement === document.getElementById("calMonthNext") && Focus.UI.state.calMonth === 9 && /Showing September 2026/.test(document.getElementById("calLive").textContent), "month=" + Focus.UI.state.calMonth + " focus=" + (document.activeElement && document.activeElement.id) + " live=" + document.getElementById("calLive").textContent);
+      Focus.UI.state.calMonth = 12; Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
+      const nextDec87 = document.getElementById("calMonthNext");
+      nextDec87.focus(); nextDec87.click();
+      await new Promise((r) => setTimeout(r, 100));
+      ok("calendar #87 year-boundary month navigation keeps focus and updates the live region", document.activeElement === document.getElementById("calMonthNext") && mockYear87 === 2027 && Focus.UI.state.calMonth === 1 && /Showing January 2027/.test(document.getElementById("calLive").textContent), "year=" + mockYear87 + " month=" + Focus.UI.state.calMonth + " focus=" + (document.activeElement && document.activeElement.id) + " live=" + document.getElementById("calLive").textContent);
+      mockYear87 = 2026; Focus.UI.state.calMode = "year"; Focus.UI.state.calMonth = 8; Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
+      ok("calendar #87 back-to-year can focus the matching month card", Focus.UI.focusYearMonthCard(8) && document.activeElement && document.activeElement.closest(".month-card") && document.activeElement.closest(".month-card").dataset.month === "8", "cards=" + document.querySelectorAll("#calendarBody .month-card").length + " active=" + (document.activeElement && document.activeElement.className));
+      Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 8; Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
+      ok("calendar #87 focusCalendarDay targets the rebuilt selected day cell", Focus.UI.focusCalendarDay("2026-08-07") && document.activeElement && document.activeElement.dataset && document.activeElement.dataset.day === "2026-08-07", document.activeElement && document.activeElement.tagName);
+      Focus.App = appPrev87;
+      added87.forEach((w) => { const i = Focus.Store.workouts.indexOf(w); if (i >= 0) Focus.Store.workouts.splice(i, 1); });
+      Focus.UI.state.calMode = modePrev87; Focus.UI.state.calMonth = monthPrev87; Focus.UI.state.calDay = dayPrev87;
+      document.getElementById("calLive").textContent = "";
+      Focus.UI.renderCalendar();
+    }
+
+    // --- Calendar repair regression: #88 accessible Year heatmap cells + month buttons ---
+    {
+      const appPrev88 = Focus.App;
+      let mockYear88 = 2026;
+      Focus.App = Object.assign({}, appPrev88, { year: () => mockYear88, setYear: async (y) => { mockYear88 = Number(y); Focus.UI.state.calDay = null; Focus.UI.renderCalendar(); } });
+      const modePrev88 = Focus.UI.state.calMode, monthPrev88 = Focus.UI.state.calMonth, dayPrev88 = Focus.UI.state.calDay;
+      const w88 = { id: "tmp88-heat", date: "2026-12-20", type: "Cardio", duration: 30, calories: 850, notes: "", createdAt: "2026-12-20T10:00:00.000Z", updatedAt: "2026-12-20T10:00:00.000Z" };
+      const w88b = { id: "tmp88-heat-b", date: "2026-12-21", type: "Cardio", duration: 30, calories: 300, notes: "", createdAt: "2026-12-21T10:00:00.000Z", updatedAt: "2026-12-21T10:00:00.000Z" };
+      Focus.Store.workouts.push(w88, w88b);
+      Focus.UI.state.calMode = "year"; Focus.UI.state.calMonth = 12; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+      const heat88 = [...document.querySelectorAll("#calendarBody .heat .day[data-calinfo]")];
+      const heatBtn88 = document.querySelector('#calendarBody .heat button.day[data-calinfo][data-day="2026-12-20"]');
+      const heatGrid88 = [...document.querySelectorAll("#calendarBody .heat")];
+      ok("calendar #88 interactive heat days are native buttons with localized names and roving tabindex",
+        heat88.length > 0 && heat88.every((c) => c.tagName === "BUTTON" && c.getAttribute("type") === "button" && (c.getAttribute("aria-label") || "").includes(String(mockYear88)) && c.tabIndex <= 0) &&
+        heatGrid88.every((g) => { const bs = [...g.querySelectorAll("button.day[data-calinfo]")]; return bs.length === 0 || bs.filter((b) => b.tabIndex >= 0).length === 1; }) &&
+        !!heatBtn88 && /December 20, 2026/.test(heatBtn88.getAttribute("aria-label") || "") && /850 kcal/.test(heatBtn88.getAttribute("aria-label") || ""),
+        "heat=" + heat88.length + " aria=" + (heatBtn88 && heatBtn88.getAttribute("aria-label")));
+      const openBtn88 = document.querySelector('#calendarBody .month-card[data-month="12"] button[data-action="openmonth"]');
+      ok("calendar #88 month cards use a real Open button instead of a role=button card", !!openBtn88 && openBtn88.tagName === "BUTTON" && openBtn88.getAttribute("type") === "button" && !document.querySelector('#calendarBody .month-card[data-action="openmonth"]') && !document.querySelector('#calendarBody .month-card[role="button"]'), openBtn88 ? openBtn88.getAttribute("aria-label") : "none");
+      // Roving arrow navigation inside the December heat grid.
+      const decBtns88 = [...document.querySelectorAll('#calendarBody .month-card[data-month="12"] .heat button.day[data-calinfo]')];
+      const first88 = decBtns88[0];
+      first88.focus();
+      first88.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+      ok("calendar #88 ArrowRight moves focus and roving tabindex to the next heat day", document.activeElement === decBtns88[1] && decBtns88[0].getAttribute("tabindex") === "-1" && decBtns88[1].getAttribute("tabindex") === "0", document.activeElement && document.activeElement.dataset && document.activeElement.dataset.day);
+      decBtns88[1].dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }));
+      const lastInteractive88 = decBtns88[decBtns88.length - 1];
+      ok("calendar #88 End moves focus to the last interactive heat day", document.activeElement === lastInteractive88 && lastInteractive88.getAttribute("tabindex") === "0", document.activeElement && document.activeElement.dataset && document.activeElement.dataset.day);
+      Focus.App = appPrev88;
+      [w88, w88b].forEach((w) => { const wi = Focus.Store.workouts.indexOf(w); if (wi >= 0) Focus.Store.workouts.splice(wi, 1); });
+      Focus.UI.state.calMode = modePrev88; Focus.UI.state.calMonth = monthPrev88; Focus.UI.state.calDay = dayPrev88;
+      Focus.UI.renderCalendar();
+    }
+
+    // --- Calendar repair regression: #89 mode toggle exposes aria-pressed ---
+    {
+      const prevMode89 = Focus.UI.state.calMode, prevMonth89 = Focus.UI.state.calMonth, prevDay89 = Focus.UI.state.calDay;
+      const modeBtns89 = () => [...document.querySelectorAll("#calModeSeg .seg-btn")];
+      const pressed89 = () => Object.fromEntries(modeBtns89().map((b) => [b.dataset.calMode, b.getAttribute("aria-pressed")]));
+      Focus.UI.state.calMode = "month"; Focus.UI.renderCalendar();
+      ok("calendar #89 Month mode exposes aria-pressed on Year/Month toggle",
+        pressed89().year === "false" && pressed89().month === "true" &&
+        modeBtns89().every((b) => b.tagName === "BUTTON" && b.getAttribute("type") === "button") &&
+        modeBtns89().filter((b) => b.getAttribute("aria-pressed") === "true").length === 1 &&
+        modeBtns89().find((b) => b.dataset.calMode === "month").classList.contains("is-active"),
+        JSON.stringify(pressed89()));
+      Focus.UI.state.calMode = "year"; Focus.UI.renderCalendar();
+      ok("calendar #89 Year mode exposes aria-pressed on Year/Month toggle",
+        pressed89().year === "true" && pressed89().month === "false" &&
+        modeBtns89().filter((b) => b.getAttribute("aria-pressed") === "true").length === 1 &&
+        modeBtns89().find((b) => b.dataset.calMode === "year").classList.contains("is-active"),
+        JSON.stringify(pressed89()));
+      for (let i = 0; i < 5; i++) { Focus.UI.state.calMode = "month"; Focus.UI.renderCalendar(); Focus.UI.state.calMode = "year"; Focus.UI.renderCalendar(); }
+      Focus.UI.state.calMode = "month"; Focus.UI.renderCalendar();
+      ok("calendar #89 repeated re-renders keep exactly one aria-pressed mode", pressed89().year === "false" && pressed89().month === "true" && JSON.stringify(pressed89()) === JSON.stringify({ year: "false", month: "true" }), JSON.stringify(pressed89()));
+      Focus.UI.state.calMode = prevMode89; Focus.UI.state.calMonth = prevMonth89; Focus.UI.state.calDay = prevDay89;
+      Focus.UI.renderCalendar();
+    }
+
+    // --- Calendar repair regression: #90 localized names and selected/today state ---
+    {
+      const appPrev90 = Focus.App;
+      const today90 = Focus.Stats.todayISO();
+      const y90 = Number(today90.slice(0, 4)), m90 = Number(today90.slice(5, 7));
+      const dayNum90 = Number(today90.slice(8, 10)) === 5 ? 6 : 5;
+      const selIso90 = y90 + "-" + String(m90).padStart(2, "0") + "-" + String(dayNum90).padStart(2, "0");
+      const w90 = { id: "tmp90-day", date: selIso90, type: "Cardio", duration: 30, calories: 300, notes: "", createdAt: selIso90 + "T10:00:00.000Z", updatedAt: selIso90 + "T10:00:00.000Z" };
+      Focus.Store.workouts.push(w90);
+      Focus.App = Object.assign({}, appPrev90, { year: () => y90, setYear: async () => {} });
+      const modePrev90 = Focus.UI.state.calMode, monthPrev90 = Focus.UI.state.calMonth, dayPrev90 = Focus.UI.state.calDay;
+      Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = m90; Focus.UI.state.calDay = selIso90;
+      Focus.UI.renderCalendar();
+      const selCell90 = document.querySelector(`#calendarBody .day-cell[data-day="${selIso90}"]`);
+      const todayCell90 = document.querySelector(`#calendarBody .day-cell[data-day="${today90}"]`);
+      const dayCells90 = [...document.querySelectorAll("#calendarBody .day-cell[data-calday]")];
+      ok("calendar #90 selected day uses localized date name and aria-pressed",
+        !!selCell90 && selCell90.getAttribute("aria-label") === Focus.Stats.prettyDate(selIso90) + ", 1 workout" &&
+        selCell90.getAttribute("aria-pressed") === "true" && selCell90.getAttribute("role") === "button",
+        selCell90 ? selCell90.getAttribute("aria-label") + " pressed=" + selCell90.getAttribute("aria-pressed") : "none");
+      ok("calendar #90 today cell exposes aria-current=date and is not pressed",
+        !!todayCell90 && todayCell90.getAttribute("aria-current") === "date" && todayCell90.getAttribute("aria-pressed") === "false" &&
+        todayCell90.getAttribute("aria-label") === Focus.Stats.prettyDate(today90) &&
+        dayCells90.filter((c) => c.getAttribute("aria-current") === "date").length === 1,
+        todayCell90 ? todayCell90.getAttribute("aria-label") + " current=" + todayCell90.getAttribute("aria-current") : "none");
+      ok("calendar #90 day labels are localized, not raw ISO dates",
+        dayCells90.length > 0 && dayCells90.every((c) => !/^\d{4}-\d{2}-\d{2}/.test(c.getAttribute("aria-label") || "")) &&
+        dayCells90.filter((c) => c.getAttribute("aria-pressed") === "true").length === 1,
+        dayCells90[0] ? dayCells90[0].getAttribute("aria-label") : "none");
+      Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
+      ok("calendar #90 clearing selection resets every day aria-pressed to false",
+        [...document.querySelectorAll("#calendarBody .day-cell[data-calday]")].every((c) => c.getAttribute("aria-pressed") === "false"),
+        selCell90 ? selCell90.getAttribute("aria-pressed") : "none");
+      Focus.App = appPrev90;
+      const wi90 = Focus.Store.workouts.indexOf(w90); if (wi90 >= 0) Focus.Store.workouts.splice(wi90, 1);
+      Focus.UI.state.calMode = modePrev90; Focus.UI.state.calMonth = monthPrev90; Focus.UI.state.calDay = dayPrev90;
+      Focus.UI.renderCalendar();
+    }
+
+    // --- Calendar repair regression: #91 unique workout action names ---
+    {
+      const appPrev91 = Focus.App;
+      Focus.App = Object.assign({}, appPrev91, { year: () => 2026, setYear: async () => {} });
+      const modePrev91 = Focus.UI.state.calMode, monthPrev91 = Focus.UI.state.calMonth, dayPrev91 = Focus.UI.state.calDay;
+      const w91a = { id: "tmp91-a", date: "2026-12-20", type: "Cardio", duration: 25, calories: 200, notes: "", createdAt: "2026-12-20T10:00:00.000Z", updatedAt: "2026-12-20T10:00:00.000Z" };
+      const w91b = { id: "tmp91-b", date: "2026-12-20", type: "Cardio", duration: 40, calories: 350, notes: "", createdAt: "2026-12-20T11:00:00.000Z", updatedAt: "2026-12-20T11:00:00.000Z" };
+      const w91c = { id: "tmp91-c", date: "2026-12-20", type: "Strength", duration: 60, calories: 600, notes: "", createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" };
+      Focus.Store.workouts.push(w91a, w91b, w91c);
+      Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 12; Focus.UI.state.calDay = "2026-12-20";
+      Focus.UI.renderCalendar();
+      const btns91 = [...document.querySelectorAll('#dayPanel [data-action="edit-workout"], #dayPanel [data-action="delete-workout"]')];
+      const labels91 = btns91.map((b) => b.getAttribute("aria-label"));
+      ok("calendar #91 Edit/Delete buttons on a multi-workout day have unique descriptive names",
+        btns91.length === 6 && new Set(labels91).size === 6 &&
+        labels91.includes("Edit Cardio workout 1 of 2 on December 20, 2026") && labels91.includes("Edit Cardio workout 2 of 2 on December 20, 2026") &&
+        labels91.includes("Delete Cardio workout 1 of 2 on December 20, 2026") && labels91.includes("Delete Cardio workout 2 of 2 on December 20, 2026") &&
+        labels91.includes("Edit Strength workout on December 20, 2026") && labels91.includes("Delete Strength workout on December 20, 2026") &&
+        btns91.every((b) => b.getAttribute("title") === b.getAttribute("aria-label")),
+        JSON.stringify(labels91));
+      await Focus.Store.deleteWorkout(w91b.id);
+      await Focus.Store.deleteWorkout(w91a.id);
+      await Focus.Store.deleteWorkout(w91c.id);
+      Focus.App = appPrev91;
+      Focus.UI.state.calMode = modePrev91; Focus.UI.state.calMonth = monthPrev91; Focus.UI.state.calDay = dayPrev91;
+      Focus.UI.renderCalendar();
+    }
+
+    // --- Calendar repair regression: #92 workout/rest validation accessibility ---
+    {
+      const fire92 = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+      const wfCountBefore92 = Focus.Store.workouts.length;
+      Focus.UI.openWorkoutForm({ date: Focus.Stats.todayISO() });
+      const wf92 = document.getElementById("workoutForm");
+      document.getElementById("wfDuration").value = "20";
+      document.getElementById("wfCalories").value = "150";
+      fire92(wf92, "submit");
+      const wfErr92 = document.getElementById("wfError");
+      const wfToggle92 = document.getElementById("wfPickerToggle");
+      ok("calendar #92 missing workout type is announced, marked invalid and focused",
+        !!wfErr92 && wfErr92.getAttribute("role") === "alert" && wfErr92.getAttribute("aria-atomic") === "true" &&
+        !wfErr92.hidden && /Pick at least one workout type/i.test(wfErr92.textContent) &&
+        wfToggle92.getAttribute("aria-invalid") === "true" && wfToggle92.getAttribute("aria-describedby") === "wfError" &&
+        document.getElementById("wfType").getAttribute("aria-describedby") === "wfError" &&
+        document.activeElement === wfToggle92 && document.getElementById("wfDuration").value === "20" && document.getElementById("wfCalories").value === "150" &&
+        Focus.Store.workouts.length === wfCountBefore92,
+        "err=" + (wfErr92 && wfErr92.textContent) + " active=" + (document.activeElement && document.activeElement.id));
+      fire92(document.getElementById("wfDuration"), "input");
+      ok("calendar #92 editing the workout form clears error and invalid state",
+        wfErr92.hidden === true && wfToggle92.getAttribute("aria-invalid") === null && wfToggle92.getAttribute("aria-describedby") === null && document.getElementById("wfType").getAttribute("aria-describedby") === null,
+        "hidden=" + wfErr92.hidden);
+      Focus.UI.closeModal();
+      Focus.UI.openRestForm({ date: "2026-12-11" });
+      const rf92 = document.getElementById("restForm");
+      const rfDate92 = document.getElementById("rfDate");
+      const rfErr92 = document.getElementById("rfError");
+      rfDate92.value = "";
+      document.getElementById("rfNotes").value = "Recovery walk";
+      fire92(rf92, "submit");
+      ok("calendar #92 rest date error is announced, marked invalid and focused",
+        !!rfErr92 && rfErr92.getAttribute("role") === "alert" && rfErr92.getAttribute("aria-atomic") === "true" && !rfErr92.hidden &&
+        /pick a date/i.test(rfErr92.textContent) && rfDate92.getAttribute("aria-invalid") === "true" && rfDate92.getAttribute("aria-describedby") === "rfError" &&
+        document.activeElement === rfDate92 && document.getElementById("rfNotes").value === "Recovery walk",
+        "err=" + (rfErr92 && rfErr92.textContent) + " active=" + (document.activeElement && document.activeElement.id));
+      fire92(rfDate92, "change");
+      ok("calendar #92 editing the rest date clears error and invalid state",
+        rfErr92.hidden === true && rfDate92.getAttribute("aria-invalid") === null && rfDate92.getAttribute("aria-describedby") === null,
+        "hidden=" + rfErr92.hidden);
+      Focus.UI.closeModal();
+    }
+
+    // --- Calendar repair regression: #94 year heatmap target sizes ---
+    {
+      const snap94 = { mode: Focus.UI.state.calMode, month: Focus.UI.state.calMonth, day: Focus.UI.state.calDay };
+      const year94 = Focus.App.year();
+      const tempW94 = await Focus.Store.addWorkout({ date: "2026-01-15", type: "Walk", duration: 20, calories: 100 });
+      Focus.App.setYear(2026);
+      Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+      const heatBtns94 = [...document.querySelectorAll("#calendarBody .heat button.day[data-calinfo]")];
+      const req94 = window.innerWidth < 1024 ? 44 : 24;
+      const heatSmall94 = heatBtns94.filter((b) => { const r = b.getBoundingClientRect(); return r.width < req94 - 0.05 || r.height < req94 - 0.05; });
+      const heatCards94 = [...document.querySelectorAll("#calendarBody .month-card")].map((c) => c.getBoundingClientRect());
+      const heatClipped94 = heatCards94.filter((r) => r.left < -0.5 || r.right > window.innerWidth + 0.5).length;
+      ok("calendar #94 year heatmap day targets meet 44/24px and cards fit the viewport",
+        heatBtns94.length > 0 && heatSmall94.length === 0 && heatCards94.length === 12 && heatClipped94 === 0 && document.documentElement.scrollWidth <= window.innerWidth,
+        "cells=" + heatBtns94.length + " req=" + req94 + " small=" + heatSmall94.length + " cards=" + heatCards94.length + " clipped=" + heatClipped94 + " sample=" + (heatSmall94[0] ? JSON.stringify(heatSmall94[0].getBoundingClientRect()) : "none"));
+      Focus.App.setYear(year94);
+      Focus.UI.state.calMode = snap94.mode; Focus.UI.state.calMonth = snap94.month; Focus.UI.state.calDay = snap94.day;
+      Focus.UI.renderCalendar();
+      if (tempW94 && tempW94.id) await Focus.Store.deleteWorkout(tempW94.id);
+    }
+
+    // --- Calendar repair regression: #95 focus stays in Calendar after mutations ---
+    {
+      const today95 = Focus.Stats.todayISO();
+      const empty95 = ["2026-01-15", "2026-02-15", "2026-04-15", "2026-05-15", "2026-06-15", "2026-07-15"].find((iso) => iso <= today95 && !Focus.Store.workouts.some((w) => w.date === iso) && !Focus.Store.rests.some((r) => r.date === iso));
+      const temp95 = empty95 ? await Focus.Store.addWorkout({ date: empty95, type: "Walk", duration: 20, calories: 100 }) : null;
+      ok("calendar #95 test day is available for the delete-focus flow", !!temp95, "day=" + empty95);
+      if (temp95) {
+        const y95 = Focus.Stats.yearOf(empty95), m95 = Focus.Stats.monthOf(empty95);
+        const snap95 = { mode: Focus.UI.state.calMode, month: Focus.UI.state.calMonth, day: Focus.UI.state.calDay, view: Focus.App.currentView };
+        Focus.App.currentView = "calendar";
+        await Focus.App.setYear(y95);
+        Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = m95; Focus.UI.state.calDay = empty95;
+        Focus.UI.renderCalendar();
+        const delBtn95 = document.querySelector('#dayPanel [data-action="delete-workout"]');
+        if (delBtn95) {
+          delBtn95.focus();
+          Focus.UI.confirmDialog({
+            title: "Delete workout?", message: "Test delete", confirmLabel: "Delete",
+            onConfirm: () => Focus.Store.deleteWorkout(temp95.id).then(() => {
+              Focus.UI.renderCalendar();
+              Focus.UI.refocusCalendarAfterMutation("workout-deleted");
+            })
+          });
+        }
+        const confirm95 = document.getElementById("confirmBtn");
+        if (confirm95) { confirm95.focus(); confirm95.click(); }
+        await new Promise((r) => setTimeout(r, 350));
+        const active95 = document.activeElement;
+        const view95 = document.getElementById("view-calendar") || document.getElementById("calendarBody");
+        const inside95 = !!(active95 && active95 !== document.body && view95 && view95.contains(active95));
+        const gone95 = !Focus.Store.workouts.some((w) => w.id === temp95.id);
+        ok("calendar #95 confirming workout deletion lands focus on a live Calendar control, never body",
+          !!delBtn95 && !!confirm95 && gone95 && inside95,
+          "day=" + empty95 + " active=" + (active95 ? active95.tagName + ":" + (active95.dataset && active95.dataset.action || active95.id || "") : "null") + " gone=" + gone95);
+        Focus.UI.state.calMode = snap95.mode; Focus.UI.state.calMonth = snap95.month; Focus.UI.state.calDay = snap95.day;
+        Focus.UI.renderCalendar();
+        Focus.App.currentView = snap95.view;
+        if (Focus.Store.workouts.some((w) => w.id === temp95.id)) await Focus.Store.deleteWorkout(temp95.id);
+      }
     }
 
     // --- Custom app-styled select dropdowns (replace native select popups) ---

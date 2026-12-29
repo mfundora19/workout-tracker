@@ -215,6 +215,7 @@
     "shell.forms.errorNameMeasurement": "Please name the measurement.",
     "shell.forms.errorValuePositive": "Value must be a positive number.",
     "shell.forms.errorMeasurementRange": "{type} must be between {min} and {max}{unit}.",
+    "shell.forms.errorMeasurementUnit": "{type} cannot use {unit} as a unit.",
     "shell.forms.errorMeasurementDigits": "{type} allows up to {maxInt} digits before the decimal point and {maxDec} decimals.",
     "shell.forms.errorSectionPositive": "{type} must be a positive number.",
     "shell.forms.errorAtLeastOneMeasurement": "Enter at least one measurement.",

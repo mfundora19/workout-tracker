@@ -32,7 +32,7 @@
     } catch (e) { /* cache unreadable: CSS baseline + boot-time init apply */ }
   })();
   </script>
-  <link rel="stylesheet" href="app/css/app.css?v=147">
+  <link rel="stylesheet" href="app/css/app.css?v=154">
 </head>
 <body>
 <div class="app">
@@ -140,12 +140,13 @@
     <section class="view" id="view-calendar" hidden>
       <div class="cal-toolbar">
         <div class="seg" id="calModeSeg" role="group" aria-label="Calendar mode" data-i18n-aria-label="shell.calendar.mode">
-          <button class="seg-btn is-active" data-cal-mode="year" data-i18n="shell.calendar.year">Year</button>
-          <button class="seg-btn" data-cal-mode="month" data-i18n="shell.calendar.month">Month</button>
+          <button type="button" class="seg-btn is-active" data-cal-mode="year" aria-pressed="true" data-i18n="shell.calendar.year">Year</button>
+          <button type="button" class="seg-btn" data-cal-mode="month" aria-pressed="false" data-i18n="shell.calendar.month">Month</button>
         </div>
         <div class="legend" id="calLegend"></div>
       </div>
       <div id="calendarBody"></div>
+      <div id="calLive" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
     </section>
 
     <!-- Tools -->
@@ -156,14 +157,16 @@
     <!-- Body Progress -->
     <section class="view" id="view-progress" hidden>
       <div class="progress-head" id="progressHead"></div>
-      <div class="grid-2 progress-grid">
-        <div class="progress-left">
-          <div id="progressChartCard"></div>
-          <div id="progressCompCard"></div>
+      <div class="progress-panel" id="progressPanel" role="tabpanel">
+        <div class="grid-2 progress-grid">
+          <div class="progress-left">
+            <div id="progressChartCard"></div>
+            <div id="progressCompCard"></div>
+          </div>
+          <div id="progressStatsCard"></div>
         </div>
-        <div id="progressStatsCard"></div>
+        <div id="progressTable"></div>
       </div>
-      <div id="progressTable"></div>
     </section>
 
     <!-- Analytics -->
@@ -232,20 +235,20 @@
   <script src="app/js/i18n/es/terms.js?v=1"></script>
   <script src="app/js/i18n/en/core.js?v=2"></script>
   <script src="app/js/i18n/es/core.js?v=2"></script>
-  <script src="app/js/i18n/en/shell.js?v=9"></script>
-  <script src="app/js/i18n/es/shell.js?v=9"></script>
+  <script src="app/js/i18n/en/shell.js?v=10"></script>
+  <script src="app/js/i18n/es/shell.js?v=10"></script>
   <script src="app/js/i18n/en/profiles.js?v=6"></script>
   <script src="app/js/i18n/es/profiles.js?v=6"></script>
-  <script src="app/js/i18n/en/views1.js?v=8"></script>
-  <script src="app/js/i18n/es/views1.js?v=8"></script>
+  <script src="app/js/i18n/en/views1.js?v=14"></script>
+  <script src="app/js/i18n/es/views1.js?v=14"></script>
   <script src="app/js/i18n/en/views2.js?v=9"></script>
   <script src="app/js/i18n/es/views2.js?v=9"></script>
   <script src="app/js/i18n/en/myworkouts.js?v=4"></script>
   <script src="app/js/i18n/es/myworkouts.js?v=4"></script>
   <script src="app/js/i18n/en/domain1.js?v=3"></script>
   <script src="app/js/i18n/es/domain1.js?v=3"></script>
-  <script src="app/js/i18n/en/domain2.js?v=2"></script>
-  <script src="app/js/i18n/es/domain2.js?v=2"></script>
+  <script src="app/js/i18n/en/domain2.js?v=3"></script>
+  <script src="app/js/i18n/es/domain2.js?v=3"></script>
   <script src="app/js/i18n/en/excel.js?v=2"></script>
   <script src="app/js/i18n/es/excel.js?v=2"></script>
   <script src="app/js/i18n/en/pdf.js?v=2"></script>
@@ -264,24 +267,24 @@
   <script src="app/js/myWorkouts/index.js?v=1"></script>
   <script src="app/js/stats.js?v=24"></script>
   <script src="app/js/insightsEngine.js?v=6"></script>
-  <script src="app/js/progressEngine.js?v=10"></script>
+  <script src="app/js/progressEngine.js?v=12"></script>
   <script src="app/js/tdeeEngine.js?v=2"></script>
-  <script src="app/js/charts.js?v=36"></script>
+  <script src="app/js/charts.js?v=37"></script>
   <script src="app/js/ui/core.js?v=11"></script>
   <script src="app/js/ui/shared/components.js?v=7"></script>
-  <script src="app/js/ui/shared/dialogs.js?v=3"></script>
-  <script src="app/js/ui/shared/forms.js?v=13"></script>
+  <script src="app/js/ui/shared/dialogs.js?v=5"></script>
+  <script src="app/js/ui/shared/forms.js?v=18"></script>
   <script src="app/js/ui/views/dashboard.js?v=25"></script>
-  <script src="app/js/ui/views/calendar.js?v=24"></script>
+  <script src="app/js/ui/views/calendar.js?v=33"></script>
   <script src="app/js/ui/views/tools.js?v=9"></script>
   <script src="app/js/ui/views/settings.js?v=14"></script>
   <script src="app/js/ui/views/profiles.js?v=9"></script>
-  <script src="app/js/ui/views/progress.js?v=11"></script>
+  <script src="app/js/ui/views/progress.js?v=16"></script>
   <script src="app/js/ui/views/data.js?v=17"></script>
   <script src="app/js/ui/views/analytics.js?v=12"></script>
   <script src="app/js/ui/views/myworkouts.js?v=57"></script>
   <script src="app/js/ui.js?v=45"></script>
   <script src="app/js/pwa.js?v=5"></script>
-  <script src="app/js/app.js?v=76"></script>
+  <script src="app/js/app.js?v=83"></script>
 </body>
 </html>

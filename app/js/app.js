@@ -114,6 +114,9 @@
         return;
       }
       Focus.Store.settings.selectedYear = y;
+      // A selected day belongs to the year it was picked in: clear it before
+      // rendering the new year so the day panel never shows another year.
+      if (Focus.UI && Focus.UI.state) Focus.UI.state.calDay = null;
       await Focus.Store.setSetting("selectedYear", y);
       populateYearSelect(y);
       renderCurrent();
@@ -1139,8 +1142,15 @@
             title: t("shell.delete.workoutTitle"),
             message,
             onConfirm: () => Focus.Store.deleteWorkout(id).then(() => {
+              const refocus = () => { if (Focus.UI.refocusCalendarAfterMutation) Focus.UI.refocusCalendarAfterMutation("workout-deleted"); };
+              refocus();
+              setTimeout(refocus, 0);
               if (!impact.ok && impact.affected.length) {
-                Promise.all(impact.affected.map((d) => Focus.Store.deleteRest(d))).then(() => Focus.UI.toast(t("shell.toast.workoutRestRemoved")));
+                Promise.all(impact.affected.map((d) => Focus.Store.deleteRest(d))).then(() => {
+                  Focus.UI.toast(t("shell.toast.workoutRestRemoved"));
+                  refocus();
+                  setTimeout(refocus, 0);
+                });
               } else {
                 Focus.UI.toast(t("shell.toast.workoutDeleted"));
               }
@@ -1166,18 +1176,40 @@
         case "delete-measurement": {
           const m = Focus.Store.measurements.find((x) => x.id === id);
           if (!m) break;
+          // The deleted row may take focus with it when the store re-renders:
+          // land on the selected type tab (or Add measurement) instead of body.
+          const refocusProgress = () => {
+            const view = document.getElementById("view-progress");
+            if (!view || view.hidden) return;
+            const active = document.activeElement;
+            if (active && active !== document.body && view.contains(active)) return;
+            const target = view.querySelector('#progressHead [role="tab"][aria-selected="true"]') ||
+              view.querySelector('#progressHead [data-action="add-measurement"]');
+            if (!target) return;
+            try { target.focus({ preventScroll: true }); } catch (e) { try { target.focus(); } catch (e2) { /* ignore */ } }
+          };
           Focus.UI.confirmDialog({
             title: t("shell.delete.measurementTitle"),
             message: t("shell.delete.measurementMessage", { type: displayMeasType(m.type), date: S().prettyDate(m.date) }),
-            onConfirm: () => Focus.Store.deleteMeasurement(id).then(() => Focus.UI.toast(t("shell.toast.measurementDeleted"))),
+            onConfirm: () => Focus.Store.deleteMeasurement(id).then(() => {
+              Focus.UI.toast(t("shell.toast.measurementDeleted"));
+              refocusProgress();
+              // Retry after any deferred store-driven re-render.
+              setTimeout(refocusProgress, 0);
+            }),
             confirmLabel: t("shell.common.delete")
           });
           break;
         }
-        case "prog-type":
-          Focus.UI.state.progType = target.dataset.type;
+        case "prog-type": {
+          const type = target.dataset.type;
+          Focus.UI.state.progType = type;
           renderCurrent();
+          // The progress head is rebuilt on render: keep focus on the tab.
+          const selectedTab = Array.from(document.querySelectorAll('#progressHead [role="tab"][data-action="prog-type"]')).find((x) => x.dataset.type === type);
+          if (selectedTab) selectedTab.focus({ preventScroll: true });
           break;
+        }
         case "prog-nav-prev":
           Focus.UI.state.progOffset = Math.max(0, Number(Focus.UI.state.progOffset) || 0) + 1;
           renderCurrent();
@@ -1639,7 +1671,12 @@
             title: t("shell.delete.restTitle"),
             message: r.notes ? t("shell.delete.restMessageWithNotes", { date: S().prettyDate(date), notes: r.notes }) : t("shell.delete.restMessage", { date: S().prettyDate(date) }),
             confirmLabel: t("shell.common.remove"),
-            onConfirm: () => Focus.Store.deleteRest(date).then(() => Focus.UI.toast(t("shell.toast.restRemoved")))
+            onConfirm: () => Focus.Store.deleteRest(date).then(() => {
+              Focus.UI.toast(t("shell.toast.restRemoved"));
+              const refocus = () => { if (Focus.UI.refocusCalendarAfterMutation) Focus.UI.refocusCalendarAfterMutation("rest-removed"); };
+              refocus();
+              setTimeout(refocus, 0);
+            })
           });
           break;
         }
@@ -1661,6 +1698,7 @@
           Focus.UI.state.calMode = "year";
           Focus.UI.state.calDay = null;
           renderCurrent();
+          if (Focus.UI.focusYearMonthCard) Focus.UI.focusYearMonthCard(Focus.UI.state.calMonth);
           break;
         case "export-excel": {
           if (App._exportBusy.excel) break;
@@ -1862,6 +1900,15 @@
       }
     });
 
+    // Selecting a day re-renders the grid; keep focus on the rebuilt day cell
+    // and announce the selection in the polite Calendar live region.
+    function selectCalendarDay(iso) {
+      Focus.UI.state.calDay = iso;
+      Focus.UI.renderCalendar();
+      if (Focus.UI.focusCalendarDay) Focus.UI.focusCalendarDay(iso);
+      if (Focus.UI.announceCalendar) Focus.UI.announceCalendar(t("views1.calendar.live.selected", { date: S().prettyDate(iso) }));
+      if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel();
+    }
     // calendar day click / keyboard — clicking a day selects it; tapping
     // anywhere else (not another day, not a control, not the modal) while a
     // day is selected clears the selection so the right pane shows the
@@ -1869,9 +1916,7 @@
     document.addEventListener("click", (e) => {
       const day = e.target.closest("[data-calday]");
       if (day) {
-        Focus.UI.state.calDay = day.dataset.day;
-        Focus.UI.renderCalendar();
-        if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel();
+        selectCalendarDay(day.dataset.day);
       } else if (
         Focus.UI.state.calDay &&
         !e.target.closest("[data-action], [data-cal-mode], button, a, input, select, textarea, label, .day-note-row, #dayPanel, .day-panel, #modalBackdrop")
@@ -1884,21 +1929,21 @@
       const day = e.target.closest && e.target.closest("[data-calday]");
       if (day && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
-        Focus.UI.state.calDay = day.dataset.day;
-        Focus.UI.renderCalendar();
-        if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel();
+        selectCalendarDay(day.dataset.day);
       }
     });
     // day jump -> that day selected in the Calendar month view, with its day
     // panel (add / edit / delete every log of that day). Shared by heatmap
     // cells, the dashboard month grid and the dashboard recent-activity rows.
     function openDayISO(iso) {
-      Focus.UI.state.calMode = "month";
-      Focus.UI.state.calMonth = Number(iso.slice(5, 7));
-      Focus.UI.state.calDay = iso;
+      const targetYear = Focus.UI.prepareDayJump ? Focus.UI.prepareDayJump(iso) : null;
+      if (targetYear) populateYearSelect(targetYear);
       if (App.currentView === "calendar") renderCurrent();
       else showView("calendar", { keepCal: true });
-      requestAnimationFrame(() => { if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel(); });
+      requestAnimationFrame(() => {
+        if (Focus.UI.focusCalendarDay) Focus.UI.focusCalendarDay(iso);
+        if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel();
+      });
     }
     // My Workouts exercise search: filter the list without rebuilding the
     // toolbar, so the caret never jumps while typing.
@@ -1921,10 +1966,12 @@
       const cell = e.target.closest("[data-calinfo]");
       if (cell) openDayISO(cell.dataset.day);
     });
-    // keyboard: Enter/Space on a linked day (dashboard grid + rows, heat cells).
+    // keyboard: Enter/Space on a non-native linked day (dashboard grid + rows).
+    // Year heatmap cells are real buttons, so the browser activates them natively.
     document.addEventListener("keydown", (e) => {
       const cell = e.target.closest && e.target.closest("[data-calinfo]");
-      if (cell && (e.key === "Enter" || e.key === " ")) {
+      if (!cell || cell.tagName === "BUTTON") return;
+      if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         openDayISO(cell.dataset.day);
       }

@@ -154,6 +154,12 @@
   }
 
   function bindTip(node, html) {
+    // Keyboard focus shows the tooltip anchored to the element's centre.
+    const centerTip = () => {
+      const r = node.getBoundingClientRect ? node.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+      touchTipNode = null;
+      showTip(html, r.left + r.width / 2, r.top + Math.min(r.height / 2, 24));
+    };
     // A real mouse movement takes ownership back from a previous touch tap.
     node.addEventListener("pointermove", (e) => {
       if (e.pointerType === "mouse" && touchTipNode) touchTipNode = null;
@@ -173,6 +179,20 @@
       showTip(html, e.clientX, e.clientY);
     });
     node.addEventListener("pointercancel", hideTip);
+    // Focusable hit areas (chart hover slots) are keyboard operable too.
+    node.addEventListener("focus", () => {
+      if (touchTipNode === node) return; // touch tap keeps its own position
+      centerTip();
+    });
+    node.addEventListener("blur", () => { hideTip(); });
+    node.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
+        e.preventDefault();
+        centerTip();
+      } else if (e.key === "Escape") {
+        hideTip();
+      }
+    });
   }
 
   function emptyChart(container, msg) {
@@ -536,8 +556,10 @@
             const vv = ss.values[i];
             return `<div class="row"><span class="sw" style="background:${colors[ssI]}"></span>${ss.name}: <strong>${(opts.valueFmt || ((x) => x))(vv)}</strong></div>`;
           }).join("");
-        const hit = el("rect", { x: lo, y: pad.t, width: Math.max(1, hi - lo), height: plotH, fill: "transparent", class: "hover-slot" });
-        bindTip(hit, `<b>${labels[i]}</b>${html}`);
+        const tipHTML = `<b>${labels[i]}</b>${html}`;
+        const a11yLabel = tipHTML.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+        const hit = el("rect", { x: lo, y: pad.t, width: Math.max(1, hi - lo), height: plotH, fill: "transparent", class: "hover-slot", tabindex: "0", role: "img", "aria-label": a11yLabel });
+        bindTip(hit, tipHTML);
         svg.appendChild(hit);
       });
     }
