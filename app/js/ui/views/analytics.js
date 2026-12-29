@@ -219,15 +219,15 @@
 
     const labels = ms.map((m) => m.label);
     // Phone axes stay compact so every month fits: single-letter months and
-    // 3-letter weekdays. Desktop keeps the full labels untouched; tooltips
-    // keep the full names in both layouts.
-    const phoneAxis = (() => {
+    // 3-letter weekdays. The getters are evaluated on every chart draw, so a
+    // resize across the 767px breakpoint recomputes the labels without a reload.
+    const phoneAxis = () => {
       try { return !!(window.matchMedia && window.matchMedia("(max-width: 767px)").matches); }
       catch (e) { return false; }
-    })();
-    const monthAxis = phoneAxis ? labels.map((lb) => String(lb).charAt(0)) : labels;
-    const weekdayAxis = (days) => phoneAxis ? days.map((d) => String(d).slice(0, 3)) : days;
-    const axisOpts = phoneAxis ? { xLabels: monthAxis, allXLabels: true } : {};
+    };
+    const monthAxis = () => (phoneAxis() ? labels.map((lb) => String(lb).charAt(0)) : labels);
+    const weekdayAxis = (days) => () => (phoneAxis() ? days.map((d) => String(d).slice(0, 3)) : days);
+    const axisOpts = { xLabels: monthAxis, allXLabels: true };
     // Monthly metric charts reference the centralized chart roles, so one
     // metric keeps one color everywhere (averages included).
     const monthlyEl = document.getElementById("acMonthly");
@@ -249,7 +249,7 @@
     const avgCalEl = document.getElementById("acAvgCal");
     if (!hasYearWorkouts) avgCalEl.innerHTML = emptyHTML(tr("views1.analytics.empty.year", { year }));
     else if (!hasCalData) avgCalEl.innerHTML = emptyHTML(tr("views1.analytics.empty.noCalories", { year }));
-    else C().lineChart(avgCalEl, labels, [{ name: tr("views1.analytics.series.kcalPerWorkout"), values: ms.map((m) => (m.avgCal == null ? null : Math.round(m.avgCal))), color: "var(--chart-calories)" }], { height: 180, title: tr("views1.analytics.avgCal.title", { year }), valueFmt: (v) => St().fmtNum(v) + " kcal", hoverSlot: true, ...(phoneAxis ? { xLabels: monthAxis, allXLabels: true } : {}) });
+    else     C().lineChart(avgCalEl, labels, [{ name: tr("views1.analytics.series.kcalPerWorkout"), values: ms.map((m) => (m.avgCal == null ? null : Math.round(m.avgCal))), color: "var(--chart-calories)" }], { height: 180, title: tr("views1.analytics.avgCal.title", { year }), valueFmt: (v) => St().fmtNum(v) + " kcal", hoverSlot: true, ...axisOpts });
 
     // workout types — clean horizontal bars instead of the donut
     document.getElementById("acTypeBars").innerHTML = tb.length
@@ -280,7 +280,7 @@
       })), {
         height: 280, stacked: true, stackTotals: true, title: tr("views1.analytics.dow.title", { year }), valueFmt: (v) => workoutCountText(v),
         currentColumn: curYearNow ? dws.days.indexOf(todayDowName) : -1,
-        ...(phoneAxis ? { xLabels: weekdayAxis(dws.days), allXLabels: true } : {})
+        xLabels: weekdayAxis(dws.days), allXLabels: true
       });
     }
 
@@ -320,7 +320,7 @@
         stacked: true,
         stackTotals: true,
         currentColumn: curYearNow ? recBd.days.indexOf(todayDowName) : -1,
-        ...(phoneAxis ? { xLabels: weekdayAxis(recBd.days), allXLabels: true } : {}),
+        xLabels: weekdayAxis(recBd.days), allXLabels: true,
         stackTip: (i, label, series, colors) => {
           const p = recPer[i];
           const pct1 = (v) => {
@@ -357,15 +357,15 @@
     // comparison (only rendered when both years actually have workouts)
     if (hasCmp) {
       const cmpLabels = cmp.months.map((m) => m.label);
-      const cmpAxis = phoneAxis ? cmpLabels.map((lb) => String(lb).charAt(0)) : cmpLabels;
+      const cmpAxis = () => (phoneAxis() ? cmpLabels.map((lb) => String(lb).charAt(0)) : cmpLabels);
       C().barChart(document.getElementById("acCompareWk"), cmpLabels, [
         { name: String(a), values: cmp.months.map((m) => m.a.workouts), color: "var(--chart-workouts)" },
         { name: String(b), values: cmp.months.map((m) => m.b.workouts), color: colorB }
-      ], { height: 200, title: tr("views1.analytics.compareMonthly", { a: String(a), b: String(b) }), valueFmt: (v) => workoutCountText(v), ...(phoneAxis ? { xLabels: cmpAxis, allXLabels: true } : {}) });
+      ], { height: 200, title: tr("views1.analytics.compareMonthly", { a: String(a), b: String(b) }), valueFmt: (v) => workoutCountText(v), xLabels: cmpAxis, allXLabels: true });
       C().lineChart(document.getElementById("acCompareCum"), cmpLabels, [
         { name: tr("views1.analytics.yearWorkouts", { year: String(a) }), values: cmp.months.map((m) => m.cumA.workouts), color: "var(--chart-workouts)" },
         { name: tr("views1.analytics.yearWorkouts", { year: String(b) }), values: cmp.months.map((m) => m.cumB.workouts), color: colorB }
-      ], { height: 200, area: false, title: tr("views1.analytics.compareCumulative", { a: String(a), b: String(b) }), valueFmt: (v) => workoutCountText(v), hoverSlot: true, ...(phoneAxis ? { xLabels: cmpAxis, allXLabels: true } : {}) });
+      ], { height: 200, area: false, title: tr("views1.analytics.compareCumulative", { a: String(a), b: String(b) }), valueFmt: (v) => workoutCountText(v), hoverSlot: true, xLabels: cmpAxis, allXLabels: true });
     }
   }
 

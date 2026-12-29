@@ -2889,6 +2889,29 @@ async function initStore() {
     const DESK_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const deskMonthTicks = [...document.querySelectorAll("#acMonthly svg text")].map((t) => t.textContent).filter((t) => DESK_MONTHS.includes(t));
     ok("desktop analytics keeps full weekday and month labels", deskDowTicks.join(",") === DOW_DAYS.join(",") && deskMonthTicks.join(",") === DESK_MONTHS.join(","), deskDowTicks.join(",") + " | " + deskMonthTicks.join(","));
+    // #109 crossing the 767px breakpoint recomputes axis labels on resize alone.
+    window.matchMedia = function (q) {
+      if (q === "(max-width: 767px)") return { matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} };
+      return realMatchMediaNow.call(window, q);
+    };
+    window.dispatchEvent(new Event("resize"));
+    await new Promise((r) => setTimeout(r, 260));
+    const resPhoneMonth = [...document.querySelectorAll("#acMonthly svg text")].map((t) => t.textContent).filter((t) => /^[A-Z]$/.test(t)).join("");
+    const resPhoneDow = [...document.querySelectorAll("#acDayOfWeek svg text")].map((t) => t.textContent).filter((t) => DOW_SHORT.includes(t));
+    ok("resizing desktop to phone recomputes compact axis labels without reload",
+      resPhoneMonth === monthInitials && resPhoneMonth.length === 12 && resPhoneDow.join(",") === DOW_SHORT.join(","),
+      JSON.stringify({ month: resPhoneMonth, dow: resPhoneDow }));
+    window.matchMedia = function (q) {
+      if (q === "(max-width: 767px)") return { matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} };
+      return realMatchMediaNow.call(window, q);
+    };
+    window.dispatchEvent(new Event("resize"));
+    await new Promise((r) => setTimeout(r, 260));
+    const resDeskMonth = [...document.querySelectorAll("#acMonthly svg text")].map((t) => t.textContent).filter((t) => DESK_MONTHS.includes(t));
+    const resDeskDow = [...document.querySelectorAll("#acDayOfWeek svg text")].map((t) => t.textContent).filter((t) => DOW_DAYS.includes(t));
+    ok("resizing phone back to desktop restores full axis labels without reload",
+      resDeskMonth.join(",") === DESK_MONTHS.join(",") && resDeskDow.join(",") === DOW_DAYS.join(","),
+      JSON.stringify({ month: resDeskMonth, dow: resDeskDow }));
     window.matchMedia = realMatchMediaNow;
     Focus.UI.renderAnalytics();
     ok("avg-duration shows an empty state when no durations are recorded", !!document.querySelector("#acAvgDur .chart-empty") && document.querySelector("#acAvgDur").textContent.includes("No recorded durations in 2026."), document.querySelector("#acAvgDur").textContent);

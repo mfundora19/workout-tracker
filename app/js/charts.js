@@ -81,13 +81,18 @@
 
   const tooltipEl = () => document.getElementById("chartTooltip");
 
+  function phoneViewport() {
+    try { return !!(window.matchMedia && window.matchMedia("(max-width: 767px)").matches); }
+    catch (e) { return false; }
+  }
+
   /* Real container width on phones keeps labels at their declared px size;
    * desktop containers keep the original 640-unit viewBox untouched. */
   function chartWidth(container) {
     // Only phones use the real container width. Tablets and desktop keep the
     // original 640 viewBox, even when a desktop two-column card is narrower
     // than 560px.
-    if (!window.matchMedia || !window.matchMedia("(max-width: 767px)").matches) return 640;
+    if (!phoneViewport()) return 640;
     const cw = container && container.clientWidth ? Math.round(container.clientWidth) : 0;
     return cw > 0 ? Math.max(220, cw) : 640;
   }
@@ -95,6 +100,7 @@
   const chartRegistry = [];
   function rememberChart(container, draw, W) {
     container._chartW = W;
+    container._chartPhone = phoneViewport();
     container._chartDraw = draw;
     if (!chartRegistry.includes(container)) chartRegistry.push(container);
   }
@@ -102,12 +108,15 @@
   window.addEventListener("resize", () => {
     clearTimeout(chartResizeTimer);
     chartResizeTimer = setTimeout(() => {
+      const phone = phoneViewport();
       for (let i = chartRegistry.length - 1; i >= 0; i--) {
         const c = chartRegistry[i];
         if (!c || !c.isConnected) { chartRegistry.splice(i, 1); continue; }
         if (!c.clientWidth) continue;
         const want = chartWidth(c);
-        if (Math.abs(want - (c._chartW || 0)) >= 20 && typeof c._chartDraw === "function") {
+        // Redraw when the width changes OR when crossing the phone/desktop
+        // breakpoint (axis label formats depend on the viewport, not width).
+        if ((phone !== !!c._chartPhone || Math.abs(want - (c._chartW || 0)) >= 20) && typeof c._chartDraw === "function") {
           try { c._chartDraw(); } catch (e) { /* best-effort redraw */ }
         }
       }
@@ -285,7 +294,8 @@
     const nice = niceMax(max);
     const gridLines = 4;
     const n = labels.length;
-    const axisLabels = Array.isArray(opts.xLabels) && opts.xLabels.length === labels.length ? opts.xLabels : labels;
+    const rawXLabels = typeof opts.xLabels === "function" ? opts.xLabels() : opts.xLabels;
+    const axisLabels = Array.isArray(rawXLabels) && rawXLabels.length === labels.length ? rawXLabels : labels;
     const groupW = plotW / n;
     const barGap = dense ? (series.length > 1 ? 1.5 : 0) : 3;
     const barW = dense
@@ -476,7 +486,8 @@
    */
   function lineChart(container, labels, series, opts = {}) {
     if (!labels.length) { emptyChart(container); return; }
-    const xLabels = Array.isArray(opts.xLabels) && opts.xLabels.length === labels.length ? opts.xLabels : labels;
+    const rawXLabels = typeof opts.xLabels === "function" ? opts.xLabels() : opts.xLabels;
+    const xLabels = Array.isArray(rawXLabels) && rawXLabels.length === labels.length ? rawXLabels : labels;
     const projectionFrom = Number.isInteger(opts.projectionFrom) ? opts.projectionFrom : null;
     const dashedSeries = new Set(opts.dashedSeries || []);
     const rawX = Array.isArray(opts.xValues) && opts.xValues.length === labels.length ? opts.xValues.map(Number) : null;
@@ -720,7 +731,8 @@
     const finite = s.values.filter((v) => v != null && Number.isFinite(v));
     const nice = niceMax(Math.max(1, finite.length ? Math.max(...finite) : 1));
     const n = labels.length;
-    const axisLabels = Array.isArray(opts.xLabels) && opts.xLabels.length === labels.length ? opts.xLabels : labels;
+    const rawXLabels = typeof opts.xLabels === "function" ? opts.xLabels() : opts.xLabels;
+    const axisLabels = Array.isArray(rawXLabels) && rawXLabels.length === labels.length ? rawXLabels : labels;
     const slotW = plotW / n;
     const xOf = (i) => pad.l + (i + 0.5) * slotW;
     const base = pad.t + plotH;
