@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=148">
+<link rel="stylesheet" href="../css/app.css?v=149">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -4516,6 +4516,51 @@ async function initStore() {
     ok("Progress outlook card shows a 3-month estimate", /in 3 months|around .* by/i.test(document.querySelector("#progressStatsCard .progress-insights").textContent));
     ok("Progress chart shows actual, trend and projection series", document.querySelectorAll("#progChart svg path.ln").length >= 3 && document.querySelector("#progChart svg path.ln-projection[stroke-dasharray='7 5']"));
     ok("Progress chart hierarchy: readings dominant, trend and projection faded", (() => { const paths = [...document.querySelectorAll("#progChart svg path.ln")]; const dots = document.querySelectorAll("#progChart svg circle.pt").length; const op = (p) => parseFloat(p.getAttribute("opacity") || "1"); const reading = paths[0], trend = paths.find((p) => !p.classList.contains("ln-projection") && p !== reading), proj = paths.find((p) => p.classList.contains("ln-projection")); return dots > 0 && op(reading) === 1 && trend && op(trend) < 1 && proj && op(proj) < op(trend); })(), "paths=" + document.querySelectorAll("#progChart svg path.ln").length);
+
+    // --- Body Progress #82: chart hover slots are keyboard accessible ---
+    {
+      const slots82 = [...document.querySelectorAll("#progChart svg rect.hover-slot")];
+      const names82 = slots82.map((s) => s.getAttribute("aria-label") || "");
+      ok("#82 hover slots are focusable img elements named with date and value",
+        slots82.length > 0 && slots82.every((s) => s.getAttribute("tabindex") === "0" && s.getAttribute("role") === "img" && s.getAttribute("aria-label")) &&
+        names82.every((n) => /[A-Za-z]{3,} \d{1,2}, \d{4}/.test(n) && /\d/.test(n) && /\b(kg|lb|g)\b/.test(n)),
+        names82.slice(0, 3).join(" | "));
+      const tip82 = document.getElementById("chartTooltip");
+      const squash82 = (s) => String(s || "").replace(/\s+/g, "");
+      Focus.Charts.hideTip();
+      slots82[0].focus();
+      const focus82 = { active: document.activeElement === slots82[0], visible: !tip82.hidden, text: tip82.textContent };
+      ok("#82 focusing a hover slot shows its tooltip",
+        focus82.active && focus82.visible && squash82(focus82.text) === squash82(names82[0]),
+        JSON.stringify({ active: focus82.active, visible: focus82.visible, text: focus82.text.slice(0, 80) }));
+      slots82[0].blur();
+      ok("#82 blurring a hover slot hides the tooltip", tip82.hidden === true, "hidden=" + tip82.hidden);
+      const key82 = (el, k) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+      key82(slots82[0], "Enter");
+      const enter82 = { visible: !tip82.hidden, text: tip82.textContent };
+      Focus.Charts.hideTip();
+      key82(slots82[0], " ");
+      const space82 = { visible: !tip82.hidden, text: tip82.textContent };
+      key82(slots82[0], "Escape");
+      const esc82 = tip82.hidden;
+      ok("#82 Enter and Space open the tooltip and Escape dismisses it",
+        enter82.visible && squash82(enter82.text) === squash82(names82[0]) && space82.visible && squash82(space82.text) === squash82(names82[0]) && esc82 === true,
+        JSON.stringify({ enter: enter82.visible, space: space82.visible, esc: esc82 }));
+      const r82 = slots82[0].getBoundingClientRect();
+      slots82[0].dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX: r82.left + 10, clientY: r82.top + 30 }));
+      slots82[0].dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: r82.left + 10, clientY: r82.top + 30 }));
+      const mouse82 = !tip82.hidden;
+      slots82[0].dispatchEvent(new MouseEvent("mouseleave", { bubbles: true }));
+      const leave82 = tip82.hidden;
+      slots82[0].dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch", clientX: r82.left + 10, clientY: r82.top + 30 }));
+      const touch82 = !tip82.hidden;
+      slots82[0].dispatchEvent(new MouseEvent("mouseleave", { bubbles: true }));
+      const touchKeep82 = !tip82.hidden;
+      Focus.Charts.hideTip();
+      ok("#82 pointer hover and touch tooltip behaviour is preserved",
+        mouse82 && leave82 && touch82 && touchKeep82,
+        JSON.stringify({ mouse82, leave82, touch82, touchKeep82 }));
+    }
     ok("Legend sits above the chart and View shares the bottom row with period navigation", (() => {
       const card = document.getElementById("progressChartCard");
       const legend = card.querySelector(".progress-chart-legend");
