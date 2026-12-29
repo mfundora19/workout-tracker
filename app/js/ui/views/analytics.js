@@ -134,9 +134,12 @@
     const hitRow = (icon, label, hits, color, denominator) => {
       const total = denominator == null ? yearDays.size : denominator;
       const pct = total ? Math.round((hits / total) * 100) : null;
+      // 0% (or no denominator) is an empty track; positive rates keep a
+      // visible minimum segment.
+      const barPct = pct == null || pct <= 0 ? 0 : Math.max(pct, 2.5);
       return `<div class="type-bar-row">
         <div class="tbr-head"><span>${icon} ${esc(label)}</span><span class="tbr-meta"><b class="pct" style="color:${color}">${pct == null ? "—" : esc(pctText(pct / 100, 0))}</b><span class="cnt">· ${St().fmtNum(hits)} / ${St().fmtNum(total)} ${esc(tr(denominator == null ? "views1.analytics.workoutDays" : "views1.analytics.loggedDays"))}</span></span></div>
-        <div class="tbr-track"><span style="width:${pct == null ? 0 : Math.max(pct, 2.5)}%;background:${color}"></span></div>
+        <div class="tbr-track"><span${barPct === 0 ? ' class="is-zero"' : ""} style="width:${barPct}%;background:${color}"></span></div>
       </div>`;
     };
     const goalRows = [];
@@ -278,9 +281,10 @@
       ? tb.map((t) => {
         const st = typeStyle(t.type);
         const pctLabel = fmtTypePct(t.pct, t.count);
+        const barPct = t.pct > 0 ? Math.max(t.pct, 2.5) : 0;
         return `<div class="type-bar-row">
           <div class="tbr-head"><span>${esc(st.emoji)} ${esc(typeLabel(t.type))}</span><span class="tbr-meta"><span class="cnt">${St().fmtNum(t.count)} ·</span><b class="pct">${esc(pctLabel)}</b></span></div>
-          <div class="tbr-track"><span style="width:${Math.max(t.pct, 2.5)}%;background:${st.color}"></span></div>
+          <div class="tbr-track"><span${barPct === 0 ? ' class="is-zero"' : ""} style="width:${barPct}%;background:${st.color}"></span></div>
         </div>`;
       }).join("")
       : `<div class="chart-empty">${esc(tr("views1.analytics.empty.year", { year }))}</div>`;

@@ -4152,6 +4152,22 @@ async function initStore() {
     Focus.UI.renderAnalytics();
     const gaRows = document.querySelectorAll("#analyticsCharts .goal-hits .type-bar-row");
     ok("analytics shows both enabled calorie and time goals", gaRows.length === 2 && document.getElementById("analyticsCharts").textContent.includes("Calorie goal") && document.getElementById("analyticsCharts").textContent.includes("Duration goal"), "rows=" + gaRows.length);
+    // #106 0% goal rows render an empty track; nonzero rows keep a visible bar.
+    const prevGoals106 = Focus.Store.settings.goals;
+    Focus.Store.settings.goals = { calPerDay: 50000, durPerDay: 1000 };
+    Focus.UI.renderAnalytics();
+    const zeroRows106 = [...document.querySelectorAll("#analyticsCharts .goal-hits .type-bar-row .tbr-track span")];
+    ok("0% calorie and duration goal rows render no filled progress segment",
+      zeroRows106.length === 2 && zeroRows106.every((b) => b.style.width === "0%" && b.classList.contains("is-zero") && getComputedStyle(b).minWidth === "0px" && b.getBoundingClientRect().width < 1),
+      zeroRows106.map((b) => b.style.width + "/" + b.getBoundingClientRect().width + "/" + getComputedStyle(b).minWidth).join(" | "));
+    Focus.Store.settings.goals = { calPerDay: 1, durPerDay: 1 };
+    Focus.UI.renderAnalytics();
+    const posRows106 = [...document.querySelectorAll("#analyticsCharts .goal-hits .type-bar-row .tbr-track span")];
+    ok("nonzero calorie and duration goal rows keep a visible progress segment",
+      posRows106.length === 2 && posRows106.every((b) => !b.classList.contains("is-zero") && b.style.width !== "0%" && parseFloat(b.style.width) > 0 && getComputedStyle(b).minWidth === "3px"),
+      posRows106.map((b) => b.style.width + "/" + getComputedStyle(b).minWidth).join(" | "));
+    Focus.Store.settings.goals = prevGoals106 || {};
+    Focus.UI.renderAnalytics();
 
     await Focus.Store.deleteWorkout(Focus.Store.workouts.find((x) => x.date === "2026-09-10").id);
     await Focus.Store.deleteWorkout(Focus.Store.workouts.find((x) => x.date === "2026-09-11").id);

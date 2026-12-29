@@ -29,6 +29,7 @@
 .tbr-head .cnt { font-size: 11.5px; color: var(--text-faint); font-weight: 600; font-variant-numeric: tabular-nums; }
 .tbr-track { height: 9px; background: var(--surface-3); border-radius: 99px; overflow: hidden; }
 .tbr-track span { display: block; height: 100%; border-radius: 99px; min-width: 3px; transition: width .6s cubic-bezier(.22, 1, .36, 1); }
+.tbr-track span.is-zero { min-width: 0; }
 .bars-track { display: flex; gap: 6px; flex-direction: column; }
 .bars-track .bt { display: flex; align-items: center; gap: 8px; }
 .bars-track .bt .bw { flex: 1; background: var(--surface-2); border-radius: 5px; height: 12px; overflow: hidden; }
