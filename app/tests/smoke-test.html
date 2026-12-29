@@ -7199,6 +7199,13 @@ async function initStore() {
       ok("calendar Today button uses the subtle appearance animation when shown",
         todayAnim === "todayBtnIn",
         "animationName=" + todayAnim);
+      todayBtn.classList.add("is-leaving");
+      const todayOutAnim = getComputedStyle(todayBtn).animationName;
+      const todayOutPointer = getComputedStyle(todayBtn).pointerEvents;
+      todayBtn.classList.remove("is-leaving");
+      ok("calendar Today button uses the subtle exit animation when pressed",
+        todayOutAnim === "todayBtnOut" && todayOutPointer === "none",
+        "animationName=" + todayOutAnim + " pointerEvents=" + todayOutPointer);
       Focus.App = appPrevToday;
       Focus.UI.state.calMode = snapToday.mode; Focus.UI.state.calMonth = snapToday.month; Focus.UI.state.calDay = snapToday.day;
       Focus.UI.renderCalendar();

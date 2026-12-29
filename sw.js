@@ -22,7 +22,7 @@
 "use strict";
 
 const CACHE_PREFIX = "focus-app-";
-const CACHE_VERSION = "v107";
+const CACHE_VERSION = "v108";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 // Application shell precache list — keep in sync with index.html and lazy
@@ -49,7 +49,7 @@ const PRECACHE = [
   "./app/icons/avatars/avatar-09-shaker.svg",
   "./app/icons/avatars/avatar-10-weight-plate.svg",
 
-  "./app/css/app.css?v=156",
+  "./app/css/app.css?v=157",
   "./app/css/tokens.css?v=36",
   "./app/css/base.css?v=36",
   "./app/css/controls.css?v=38",
@@ -66,7 +66,7 @@ const PRECACHE = [
   "./app/css/dashboard.css?v=40",
   "./app/css/responsive.css?v=38",
   "./app/css/milestones.css?v=1",
-  "./app/css/motion.css?v=35",
+  "./app/css/motion.css?v=36",
   "./app/css/onboarding.css?v=2",
   "./app/css/pwa.css?v=2",
   "./app/css/mobile-nav.css?v=4",
@@ -129,7 +129,7 @@ const PRECACHE = [
   "./app/js/ui/views/myworkouts.js?v=57",
   "./app/js/ui.js?v=45",
   "./app/js/pwa.js?v=5",
-  "./app/js/app.js?v=84",
+  "./app/js/app.js?v=85",
 
   // Lazy-loaded local libraries and modules (optional features offline).
   "./app/lib/xlsx.full.min.js",
