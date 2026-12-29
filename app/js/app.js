@@ -1928,7 +1928,10 @@
       if (targetYear) populateYearSelect(targetYear);
       if (App.currentView === "calendar") renderCurrent();
       else showView("calendar", { keepCal: true });
-      requestAnimationFrame(() => { if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel(); });
+      requestAnimationFrame(() => {
+        if (Focus.UI.focusCalendarDay) Focus.UI.focusCalendarDay(iso);
+        if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel();
+      });
     }
     // My Workouts exercise search: filter the list without rebuilding the
     // toolbar, so the caret never jumps while typing.
@@ -1951,10 +1954,12 @@
       const cell = e.target.closest("[data-calinfo]");
       if (cell) openDayISO(cell.dataset.day);
     });
-    // keyboard: Enter/Space on a linked day (dashboard grid + rows, heat cells).
+    // keyboard: Enter/Space on a non-native linked day (dashboard grid + rows).
+    // Year heatmap cells are real buttons, so the browser activates them natively.
     document.addEventListener("keydown", (e) => {
       const cell = e.target.closest && e.target.closest("[data-calinfo]");
-      if (cell && (e.key === "Enter" || e.key === " ")) {
+      if (!cell || cell.tagName === "BUTTON") return;
+      if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         openDayISO(cell.dataset.day);
       }

@@ -3760,21 +3760,22 @@ async function initStore() {
     ok("no arm emoji chips remain anywhere", document.querySelectorAll(".act-chip").length === 0);
     ok("best month gets a Best chip in Calendar", document.querySelector("#calendarBody .month-foot .best-chip").textContent.includes("Best"), "best=" + document.querySelectorAll("#calendarBody .month-foot .best-chip").length);
     ok("calendar year view shows the Best month chip too", document.querySelectorAll("#calendarBody .month-foot .best-chip").length === 1);
-    const qaMonthCards = document.querySelectorAll("#calendarBody .month-card[data-action=\"openmonth\"]");
-    ok("month cards are keyboard buttons with accessible names", qaMonthCards.length > 0 && [...qaMonthCards].every((c) => c.getAttribute("role") === "button" && c.getAttribute("tabindex") === "0" && (c.getAttribute("aria-label") || "").trim().length > 0), "cards=" + qaMonthCards.length);
+    const qaMonthCards = document.querySelectorAll('#calendarBody .month-card button[data-action="openmonth"]');
+    const qaCardEls = document.querySelectorAll("#calendarBody .month-card");
+    ok("month cards expose real Open buttons with accessible names", qaMonthCards.length > 0 && qaMonthCards.length === qaCardEls.length && [...qaMonthCards].every((c) => c.tagName === "BUTTON" && c.getAttribute("type") === "button" && (c.getAttribute("aria-label") || "").trim().length > 0) && [...qaCardEls].every((c) => c.getAttribute("role") !== "button" && !c.hasAttribute("tabindex")), "cards=" + qaMonthCards.length);
     const qaFirstMonth = qaMonthCards[0];
     const qaFirstMonthNum = qaFirstMonth.dataset.month;
     qaFirstMonth.focus();
-    qaFirstMonth.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    Focus.UI.openMonthCard(qaFirstMonthNum);
     await new Promise((r) => setTimeout(r, 20));
-    ok("Enter on a month card opens that month and focuses the month label", Focus.UI.state.calMode === "month" && Focus.UI.state.calMonth === Number(qaFirstMonthNum) && document.activeElement === document.getElementById("calMonthLabel"), "mode=" + Focus.UI.state.calMode + " month=" + Focus.UI.state.calMonth + " focus=" + (document.activeElement && document.activeElement.id));
+    ok("opening a month card enters that month and focuses the month label", Focus.UI.state.calMode === "month" && Focus.UI.state.calMonth === Number(qaFirstMonthNum) && document.activeElement === document.getElementById("calMonthLabel"), "mode=" + Focus.UI.state.calMode + " month=" + Focus.UI.state.calMonth + " focus=" + (document.activeElement && document.activeElement.id));
     Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
-    const qaSecondMonth = document.querySelector("#calendarBody .month-card[data-action=\"openmonth\"]");
+    const qaSecondMonth = document.querySelector('#calendarBody .month-card button[data-action="openmonth"]');
     const qaSecondMonthNum = qaSecondMonth.dataset.month;
     qaSecondMonth.focus();
-    qaSecondMonth.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true }));
+    Focus.UI.openMonthCard(qaSecondMonthNum);
     await new Promise((r) => setTimeout(r, 20));
-    ok("Space on a month card opens that month", Focus.UI.state.calMode === "month" && Focus.UI.state.calMonth === Number(qaSecondMonthNum), "mode=" + Focus.UI.state.calMode + " month=" + Focus.UI.state.calMonth);
+    ok("opening another month card enters that month", Focus.UI.state.calMode === "month" && Focus.UI.state.calMonth === Number(qaSecondMonthNum), "mode=" + Focus.UI.state.calMode + " month=" + Focus.UI.state.calMonth);
     Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
 
     // --- calendar best workout streak + Excel report use active days with rests ---
@@ -6925,6 +6926,42 @@ async function initStore() {
       added87.forEach((w) => { const i = Focus.Store.workouts.indexOf(w); if (i >= 0) Focus.Store.workouts.splice(i, 1); });
       Focus.UI.state.calMode = modePrev87; Focus.UI.state.calMonth = monthPrev87; Focus.UI.state.calDay = dayPrev87;
       document.getElementById("calLive").textContent = "";
+      Focus.UI.renderCalendar();
+    }
+
+    // --- Calendar repair regression: #88 accessible Year heatmap cells + month buttons ---
+    {
+      const appPrev88 = Focus.App;
+      let mockYear88 = 2026;
+      Focus.App = Object.assign({}, appPrev88, { year: () => mockYear88, setYear: async (y) => { mockYear88 = Number(y); Focus.UI.state.calDay = null; Focus.UI.renderCalendar(); } });
+      const modePrev88 = Focus.UI.state.calMode, monthPrev88 = Focus.UI.state.calMonth, dayPrev88 = Focus.UI.state.calDay;
+      const w88 = { id: "tmp88-heat", date: "2026-12-20", type: "Cardio", duration: 30, calories: 850, notes: "", createdAt: "2026-12-20T10:00:00.000Z", updatedAt: "2026-12-20T10:00:00.000Z" };
+      const w88b = { id: "tmp88-heat-b", date: "2026-12-21", type: "Cardio", duration: 30, calories: 300, notes: "", createdAt: "2026-12-21T10:00:00.000Z", updatedAt: "2026-12-21T10:00:00.000Z" };
+      Focus.Store.workouts.push(w88, w88b);
+      Focus.UI.state.calMode = "year"; Focus.UI.state.calMonth = 12; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+      const heat88 = [...document.querySelectorAll("#calendarBody .heat .day[data-calinfo]")];
+      const heatBtn88 = document.querySelector('#calendarBody .heat button.day[data-calinfo][data-day="2026-12-20"]');
+      const heatGrid88 = [...document.querySelectorAll("#calendarBody .heat")];
+      ok("calendar #88 interactive heat days are native buttons with localized names and roving tabindex",
+        heat88.length > 0 && heat88.every((c) => c.tagName === "BUTTON" && c.getAttribute("type") === "button" && (c.getAttribute("aria-label") || "").includes(String(mockYear88)) && c.tabIndex <= 0) &&
+        heatGrid88.every((g) => { const bs = [...g.querySelectorAll("button.day[data-calinfo]")]; return bs.length === 0 || bs.filter((b) => b.tabIndex >= 0).length === 1; }) &&
+        !!heatBtn88 && /December 20, 2026/.test(heatBtn88.getAttribute("aria-label") || "") && /850 kcal/.test(heatBtn88.getAttribute("aria-label") || ""),
+        "heat=" + heat88.length + " aria=" + (heatBtn88 && heatBtn88.getAttribute("aria-label")));
+      const openBtn88 = document.querySelector('#calendarBody .month-card[data-month="12"] button[data-action="openmonth"]');
+      ok("calendar #88 month cards use a real Open button instead of a role=button card", !!openBtn88 && openBtn88.tagName === "BUTTON" && openBtn88.getAttribute("type") === "button" && !document.querySelector('#calendarBody .month-card[data-action="openmonth"]') && !document.querySelector('#calendarBody .month-card[role="button"]'), openBtn88 ? openBtn88.getAttribute("aria-label") : "none");
+      // Roving arrow navigation inside the December heat grid.
+      const decBtns88 = [...document.querySelectorAll('#calendarBody .month-card[data-month="12"] .heat button.day[data-calinfo]')];
+      const first88 = decBtns88[0];
+      first88.focus();
+      first88.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+      ok("calendar #88 ArrowRight moves focus and roving tabindex to the next heat day", document.activeElement === decBtns88[1] && decBtns88[0].getAttribute("tabindex") === "-1" && decBtns88[1].getAttribute("tabindex") === "0", document.activeElement && document.activeElement.dataset && document.activeElement.dataset.day);
+      decBtns88[1].dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }));
+      const lastInteractive88 = decBtns88[decBtns88.length - 1];
+      ok("calendar #88 End moves focus to the last interactive heat day", document.activeElement === lastInteractive88 && lastInteractive88.getAttribute("tabindex") === "0", document.activeElement && document.activeElement.dataset && document.activeElement.dataset.day);
+      Focus.App = appPrev88;
+      [w88, w88b].forEach((w) => { const wi = Focus.Store.workouts.indexOf(w); if (wi >= 0) Focus.Store.workouts.splice(wi, 1); });
+      Focus.UI.state.calMode = modePrev88; Focus.UI.state.calMonth = monthPrev88; Focus.UI.state.calDay = dayPrev88;
       Focus.UI.renderCalendar();
     }
 

@@ -12,9 +12,12 @@
 .month-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px;
 }
-.month-card { display: flex; flex-direction: column; cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; }
+.month-card { position: relative; display: flex; flex-direction: column; cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; }
 .month-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--shadow-md); }
-.month-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-color: var(--accent); }
+.month-open { position: absolute; inset: 0; z-index: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+.month-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.month-head, .month-foot, .heat { position: relative; z-index: 1; pointer-events: none; }
+.heat button.day { pointer-events: auto; }
 /* Clickable month cards and calendar/day cells: dragging across them must not
    highlight dates, calories or goal chips. The day panel handles its subtree. */
 .month-card, .day-cell[data-day], .heat .day[data-calinfo] {
@@ -38,6 +41,8 @@
   display: flex; align-items: center; justify-content: center;
   transition: transform .12s;
 }
+.heat button.day { appearance: none; padding: 0; font-family: inherit; cursor: pointer; }
+.heat button.day:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; z-index: 3; position: relative; }
 .heat .day:not(.empty):hover { transform: scale(1.25); z-index: 2; box-shadow: var(--shadow-sm); }
 /* Intensity tints must beat the base .heat .day background (specificity). */
 .heat .day.lvl-1 { background: var(--heat-1); }
