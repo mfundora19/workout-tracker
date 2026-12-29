@@ -4357,6 +4357,46 @@ async function initStore() {
       Focus.UI.closeModal();
     }
 
+    // --- Body Progress #79: Add measurement section tabs follow the ARIA tabs pattern ---
+    {
+      Focus.UI.openMeasurementForm();
+      const tabs = [...document.querySelectorAll('#modal [data-mtab]')];
+      const tablist = document.querySelector('#modal [role="tablist"]');
+      const panels = [...document.querySelectorAll("#modal .mtab")];
+      const linked = tabs.length === 3 && panels.length === 3 && tabs.every((t) => {
+        const p = document.getElementById(t.getAttribute("aria-controls"));
+        return !!p && p.getAttribute("role") === "tabpanel" && p.getAttribute("aria-labelledby") === t.id && p.dataset.mpanel === t.dataset.mtab;
+      });
+      ok("#79 Add measurement tabs wire ids, aria-controls and aria-labelledby panels",
+        !!tablist && tablist.getAttribute("aria-label") && linked && tabs.every((t) => t.id && t.getAttribute("aria-selected") === (t.classList.contains("is-active") ? "true" : "false")),
+        tabs.map((t) => t.id + ":" + t.getAttribute("aria-controls")).join(","));
+      const tabIdx = tabs.map((t) => t.tabIndex).join(",");
+      ok("#79 roving tabindex starts on the selected tab and hidden panels match selection",
+        tabIdx === "0,-1,-1" && !document.getElementById("mPanel_Weight").hidden && document.getElementById("mPanel_Waist").hidden && document.getElementById("mPanel_Other").hidden,
+        tabIdx);
+      const keyOn = (el, key) => el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      tabs[0].focus();
+      keyOn(tabs[0], "ArrowRight");
+      const afterRight = { active: document.activeElement && document.activeElement.id, sel: tabs.map((t) => t.getAttribute("aria-selected")).join(","), idx: tabs.map((t) => t.tabIndex).join(","), waistHidden: document.getElementById("mPanel_Waist").hidden, weightHidden: document.getElementById("mPanel_Weight").hidden };
+      keyOn(tabs[1], "End");
+      const afterEnd = { active: document.activeElement && document.activeElement.id, sel: tabs[2].getAttribute("aria-selected"), otherHidden: document.getElementById("mPanel_Other").hidden };
+      keyOn(tabs[2], "ArrowRight");
+      const afterWrap = document.activeElement && document.activeElement.id;
+      keyOn(tabs[0], "ArrowLeft");
+      const afterWrapLeft = document.activeElement && document.activeElement.id;
+      keyOn(tabs[2], "Home");
+      const afterHome = document.activeElement && document.activeElement.id;
+      ok("#79 arrow, Home and End keys move selection and focus between section tabs",
+        afterRight.active === "mTab_Waist" && afterRight.sel === "false,true,false" && afterRight.idx === "-1,0,-1" && afterRight.waistHidden === false && afterRight.weightHidden === true &&
+        afterEnd.active === "mTab_Other" && afterEnd.sel === "true" && afterEnd.otherHidden === false &&
+        afterWrap === "mTab_Weight" && afterWrapLeft === "mTab_Other" && afterHome === "mTab_Weight",
+        JSON.stringify({ afterRight, afterEnd, afterWrap, afterWrapLeft, afterHome }));
+      tabs[1].click();
+      ok("#79 clicking a tab switches the visible panel and preserves roving tabindex",
+        tabs[1].getAttribute("aria-selected") === "true" && tabs[1].tabIndex === 0 && tabs[0].tabIndex === -1 && document.getElementById("mPanel_Waist").hidden === false && document.getElementById("mPanel_Weight").hidden === true);
+      Focus.UI.closeModal();
+    }
+
     // --- progress view: 2-row table, narrative insights, fit and forecast ---
     Focus.UI.renderProgress();
     ok("progress table shows 4 most recent rows", document.querySelectorAll("#progressTable tbody tr").length === 4, "rows=" + document.querySelectorAll("#progressTable tbody tr").length);

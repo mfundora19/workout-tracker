@@ -459,7 +459,7 @@
       const lim = measurementLimits(type, unit);
       const digits = measurementDigitLimits(type);
       return `
-      <div class="mtab" data-mpanel="${id}" role="tabpanel" ${id === "Weight" ? "" : "hidden"}>
+      <div class="mtab" id="mPanel_${id}" data-mpanel="${id}" role="tabpanel" aria-labelledby="mTab_${id}" ${id === "Weight" ? "" : "hidden"}>
         <div class="form-grid">
           <div class="field">
             <label for="mValue_${id}">${esc(measLabel(type))} *</label>
@@ -487,13 +487,13 @@
           <input class="input" id="mfDate" name="date" type="date" required max="${St_todayISO()}" value="${esc(values.date || "")}">
         </div>
         <div class="seg seg-measure" role="tablist" aria-label="${esc(t("shell.forms.measurementSectionAria"))}">
-          <button type="button" class="seg-btn is-active" data-mtab="Weight" role="tab" aria-selected="true">${esc(measLabel("Weight"))}</button>
-          <button type="button" class="seg-btn" data-mtab="Waist" role="tab" aria-selected="false">${esc(measLabel("Waist"))}</button>
-          <button type="button" class="seg-btn" data-mtab="Other" role="tab" aria-selected="false">${esc(t("shell.forms.otherTab"))}</button>
+          <button type="button" class="seg-btn is-active" id="mTab_Weight" data-mtab="Weight" role="tab" aria-selected="true" aria-controls="mPanel_Weight" tabindex="0">${esc(measLabel("Weight"))}</button>
+          <button type="button" class="seg-btn" id="mTab_Waist" data-mtab="Waist" role="tab" aria-selected="false" aria-controls="mPanel_Waist" tabindex="-1">${esc(measLabel("Waist"))}</button>
+          <button type="button" class="seg-btn" id="mTab_Other" data-mtab="Other" role="tab" aria-selected="false" aria-controls="mPanel_Other" tabindex="-1">${esc(t("shell.forms.otherTab"))}</button>
         </div>
         ${section("Weight", "Weight", t("shell.forms.weightPlaceholder"), unitDefault("Weight"))}
         ${section("Waist", "Waist", t("shell.forms.waistPlaceholder"), unitDefault("Waist"))}
-        <div class="mtab" data-mpanel="Other" role="tabpanel" hidden>
+        <div class="mtab" id="mPanel_Other" data-mpanel="Other" role="tabpanel" aria-labelledby="mTab_Other" hidden>
           <div class="form-grid">
             <div class="field">
               <label for="mfType">${esc(t("shell.forms.measurement"))}</label>
@@ -592,13 +592,30 @@
         }).catch((e) => { err.textContent = (e && e.message) || t("shell.forms.saveMeasurementsFailed"); err.hidden = false; });
       },
       onOpen: (m) => {
-        // Section bar: switch the visible panel.
-        const tabs = m.querySelectorAll("[data-mtab]");
+        // Section bar: complete ARIA tabs (roving tabindex + arrow/Home/End keys).
+        const tabs = Array.from(m.querySelectorAll("[data-mtab]"));
         const panels = m.querySelectorAll(".mtab");
-        tabs.forEach((t) => t.addEventListener("click", () => {
-          tabs.forEach((x) => { x.classList.toggle("is-active", x === t); x.setAttribute("aria-selected", x === t ? "true" : "false"); });
-          panels.forEach((p) => { p.hidden = p.dataset.mpanel !== t.dataset.mtab; });
-        }));
+        const selectTab = (tab, focus) => {
+          tabs.forEach((x) => {
+            const on = x === tab;
+            x.classList.toggle("is-active", on);
+            x.setAttribute("aria-selected", on ? "true" : "false");
+            x.tabIndex = on ? 0 : -1;
+          });
+          panels.forEach((p) => { p.hidden = p.dataset.mpanel !== tab.dataset.mtab; });
+          if (focus) tab.focus();
+        };
+        tabs.forEach((t, idx) => {
+          t.addEventListener("click", () => selectTab(t, false));
+          t.addEventListener("keydown", (e) => {
+            let next = null;
+            if (e.key === "ArrowRight") next = tabs[(idx + 1) % tabs.length];
+            else if (e.key === "ArrowLeft") next = tabs[(idx - 1 + tabs.length) % tabs.length];
+            else if (e.key === "Home") next = tabs[0];
+            else if (e.key === "End") next = tabs[tabs.length - 1];
+            if (next) { e.preventDefault(); selectTab(next, true); }
+          });
+        });
         // Custom-type toggle (used by the edit form and the Other tab).
         const sel = m.querySelector("#mfType");
         const custom = m.querySelector("#mfCustomType");
