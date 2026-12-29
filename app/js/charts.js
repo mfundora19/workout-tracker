@@ -296,6 +296,9 @@
     const n = labels.length;
     const rawXLabels = typeof opts.xLabels === "function" ? opts.xLabels() : opts.xLabels;
     const axisLabels = Array.isArray(rawXLabels) && rawXLabels.length === labels.length ? rawXLabels : labels;
+    // An empty highlight array means "nothing is excluded": treat it as no
+    // dimming so December (no future months) renders every bar at full opacity.
+    const hl = Array.isArray(opts.highlight) && opts.highlight.length ? opts.highlight : null;
     const groupW = plotW / n;
     const barGap = dense ? (series.length > 1 ? 1.5 : 0) : 3;
     const barW = dense
@@ -345,7 +348,7 @@
           if (!(v > 0)) return;
           const bh = Math.max(2, (v / nice) * plotH);
           y -= bh;
-          const dim = opts.highlight && !opts.highlight.includes(i) ? 0.4 : 0.88;
+          const dim = hl && !hl.includes(i) ? 0.4 : 0.88;
           const delay = anim ? `--bd:${Math.min(i * 35, 420)}ms` : "";
           // Only the topmost segment gets rounded top corners (and only
           // when it is tall enough for the curve to fit inside it).
@@ -392,7 +395,7 @@
         const bar = el("path", {
           d: topRoundedBarPath(x, y, barW, bh, 5),
           fill: colors[si],
-          opacity: opts.highlight && !opts.highlight.includes(i) ? 0.4 : 0.88,
+          opacity: hl && !hl.includes(i) ? 0.4 : 0.88,
           style: anim ? `--bd:${Math.min((i + si) * 35, 420)}ms` : "",
           tabindex: "-1", "aria-hidden": "true", focusable: "false"
         });

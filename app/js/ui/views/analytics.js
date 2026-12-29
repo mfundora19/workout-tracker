@@ -80,6 +80,7 @@
     const colorA = "var(--chart-workouts)", colorB = "var(--success)";
     // Future months of the current year are dimmed so charts don't end in a
     // wall of empty space — the eye reads only the months that have elapsed.
+    // `hl` lists the active (elapsed) month indices; the chart dims the rest.
     // (null means "no dimming" — an empty array would dim everything.)
     const curYearNow = year === curYear;
     // Localized long name of today's weekday, matched against the chart labels
@@ -91,7 +92,8 @@
       if (i18n && typeof i18n.weekdayLong === "function") return i18n.weekdayLong(jsDow);
       return ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][jsDow];
     })();
-    const hl = curYearNow ? ms.map((m, i) => i).filter((i) => i >= new Date().getMonth() + 1) : null;
+    const elapsedMonths = curYearNow ? ms.map((m, i) => i).filter((i) => i <= new Date().getMonth()) : [];
+    const hl = elapsedMonths.length ? elapsedMonths : null;
     const tb = St().typeBreakdown(all, year);
     // Distinct workouts in the year — NOT the sum of breakdown counts, which
     // counts each type tag (a "Back, Biceps" workout counts twice).

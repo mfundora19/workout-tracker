@@ -2800,6 +2800,37 @@ async function initStore() {
     ok("comparison defaults to current vs previous data year", Focus.UI.state.anaA === 2026 && Focus.UI.state.anaB === 2025, Focus.UI.state.anaA + " vs " + Focus.UI.state.anaB);
     ok("future years are not offered for comparison", anaOpts.every((s) => !s.includes("2028")), JSON.stringify(anaOpts));
     ok("comparison charts render for two data years", !!document.querySelector("#acCompareWk svg") && !!document.querySelector("#acCompareCum svg"), "wk=" + !!document.querySelector("#acCompareWk svg"));
+    // --- #114 monthly bar dimming uses future months only, never empty arrays ---
+    (() => {
+      const d = document.createElement("div");
+      document.body.appendChild(d);
+      Focus.Charts.barChart(d, ["Jan", "Feb", "Mar"], [{ name: "w", values: [1, 2, 3] }], { height: 100, highlight: [] });
+      const ops = [...d.querySelectorAll("svg path")].map((p) => p.getAttribute("opacity"));
+      d.remove();
+      ok("empty highlight array leaves all bars at normal opacity", ops.length === 3 && ops.every((o) => o === "0.88"), ops.join(","));
+    })();
+    (() => {
+      const saved = Focus.Store.workouts.slice();
+      const temp = [
+        { id: "d14-past", date: "2026-01-06", type: "Run", duration: 20, calories: 100, notes: "" },
+        { id: "d14-now", date: "2026-08-06", type: "Run", duration: 20, calories: 100, notes: "" },
+        { id: "d14-future", date: "2026-12-06", type: "Run", duration: 20, calories: 100, notes: "" }
+      ];
+      temp.forEach((w) => Focus.Store.workouts.push(w));
+      Focus.UI.renderAnalytics();
+      const curOps = [...document.querySelectorAll("#acMonthly svg path")].map((p) => p.getAttribute("opacity"));
+      ok("current year keeps elapsed months normal and dims only future months",
+        curOps.length >= 3 && curOps[0] === "0.88" && curOps[curOps.length - 2] === "0.88" && curOps[curOps.length - 1] === "0.4",
+        curOps.join(","));
+      temp.forEach((w) => { const i = Focus.Store.workouts.indexOf(w); if (i >= 0) Focus.Store.workouts.splice(i, 1); });
+      saved.forEach((w) => { if (!Focus.Store.workouts.includes(w)) Focus.Store.workouts.push(w); });
+      Focus.App = Object.assign({}, Focus.App, { year: () => 2025 });
+      Focus.UI.renderAnalytics();
+      const pastOps = [...document.querySelectorAll("#acMonthly svg path")].map((p) => p.getAttribute("opacity"));
+      ok("non-current year never dims any monthly bars", pastOps.length > 0 && pastOps.every((o) => o === "0.88"), pastOps.join(","));
+      Focus.App = Object.assign({}, Focus.App, { year: () => 2026 });
+      Focus.UI.renderAnalytics();
+    })();
     // --- #110 accessible chart data: named keyboard slots + descriptive SVGs ---
     const chartIds110 = ["#acMonthly", "#acCalories", "#acDuration", "#acDayOfWeekChart", "#acCompareWk"];
     ok("bar and stacked charts expose named keyboard data slots", chartIds110.every((id) => {
