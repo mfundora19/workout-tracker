@@ -1702,8 +1702,25 @@
           break;
         case "cal-today": {
           const todayISO = S().todayISO();
-          openDayISO(todayISO);
-          if (Focus.UI.announceCalendar) Focus.UI.announceCalendar(t("views1.calendar.live.selected", { date: S().prettyDate(todayISO) }));
+          const launch = () => {
+            openDayISO(todayISO);
+            if (Focus.UI.announceCalendar) Focus.UI.announceCalendar(t("views1.calendar.live.selected", { date: S().prettyDate(todayISO) }));
+          };
+          const btn = target.closest ? target.closest("#calTodayBtn") : null;
+          const calm = document.documentElement.classList.contains("no-anim") ||
+            (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+          if (!btn || calm) { launch(); break; }
+          if (btn.classList.contains("is-leaving")) break;
+          btn.classList.add("is-leaving");
+          let launched = false;
+          const finish = () => {
+            if (launched) return;
+            launched = true;
+            btn.classList.remove("is-leaving");
+            launch();
+          };
+          btn.addEventListener("animationend", finish, { once: true });
+          setTimeout(finish, 260);
           break;
         }
         case "export-excel": {
