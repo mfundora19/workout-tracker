@@ -1848,12 +1848,23 @@
   function compareYearsEquivalent(workouts, yearA, yearB, throughISO, rests) {
     const ref = todayISO();
     const refYear = yearOf(ref);
-    const endA = validISODate(throughISO) ? throughISO
-      : (yearA === refYear ? ref : yearA + "-12-31");
-    const monthA = monthOf(endA);
-    const dayA = dayOf(endA);
-    const endB = String(yearB).padStart(4, "0") + "-" + String(monthA).padStart(2, "0") + "-" +
-      String(Math.min(dayA, daysInMonth(yearB, monthA))).padStart(2, "0");
+    // A current-year side (A or B) caps both ranges at the same month/day;
+    // explicit throughISO overrides it, and completed years use full years.
+    let monthA, dayA;
+    if (validISODate(throughISO)) {
+      monthA = monthOf(throughISO);
+      dayA = dayOf(throughISO);
+    } else if (yearA === refYear || yearB === refYear) {
+      monthA = monthOf(ref);
+      dayA = dayOf(ref);
+    } else {
+      monthA = 12;
+      dayA = 31;
+    }
+    const endFor = (y) => String(y).padStart(4, "0") + "-" + String(monthA).padStart(2, "0") + "-" +
+      String(Math.min(dayA, daysInMonth(y, monthA))).padStart(2, "0");
+    const endA = endFor(yearA);
+    const endB = endFor(yearB);
     const startA = yearA + "-01-01";
     const startB = yearB + "-01-01";
     const monthsToShow = monthA;

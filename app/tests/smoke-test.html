@@ -2385,6 +2385,33 @@ async function initStore() {
         cmpEq.rangeA.end === "2026-08-12" && cmpEq.rangeB.end === "2025-08-12" && cmpEq.months.length === 8 &&
         cmpEq.totals.workouts.a === 3 && cmpEq.totals.workouts.b === 1 && cmpEq.partialA === true && cmpEq.partialB === true,
         JSON.stringify({ ra: cmpEq.rangeA, rb: cmpEq.rangeB, wa: cmpEq.totals.workouts.a, wb: cmpEq.totals.workouts.b }));
+      const eqCutW = [
+        { id: "ec1", date: "2026-01-10", type: "Run", calories: 100 },
+        { id: "ec2", date: "2026-06-20", type: "Run", calories: 100 },
+        { id: "ec3", date: "2026-08-01", type: "Run", calories: 100 },
+        { id: "ec4", date: "2025-02-05", type: "Run", calories: 100 },
+        { id: "ec5", date: "2025-07-07", type: "Run", calories: 100 },
+        { id: "ec6", date: "2025-09-20", type: "Run", calories: 100 },
+        { id: "ec7", date: "2025-10-10", type: "Run", calories: 100 },
+        { id: "ec8", date: "2024-03-01", type: "Run", calories: 100 },
+        { id: "ec9", date: "2024-12-31", type: "Run", calories: 100 }
+      ];
+      const eqCut = S.compareYearsEquivalent(eqCutW, 2026, 2025, null, []);
+      ok("equivalent comparison caps current year A and excludes later previous-year records",
+        eqCut.rangeA.end === "2026-08-12" && eqCut.rangeB.end === "2025-08-12" && eqCut.months.length === 8 &&
+        eqCut.totals.workouts.a === 3 && eqCut.totals.workouts.b === 2 && eqCut.totals.workouts.diff === 1 &&
+        eqCut.months[7].b.workouts === 0,
+        JSON.stringify({ ra: eqCut.rangeA, rb: eqCut.rangeB, months: eqCut.months.length, totals: eqCut.totals.workouts }));
+      const eqCutB = S.compareYearsEquivalent(eqCutW, 2025, 2026, null, []);
+      ok("equivalent comparison also caps when the current year is side B",
+        eqCutB.rangeA.end === "2025-08-12" && eqCutB.rangeB.end === "2026-08-12" && eqCutB.months.length === 8 &&
+        eqCutB.totals.workouts.a === 2 && eqCutB.totals.workouts.b === 3 && eqCutB.totals.workouts.diff === -1,
+        JSON.stringify({ ra: eqCutB.rangeA, rb: eqCutB.rangeB, totals: eqCutB.totals.workouts }));
+      const eqCutFull = S.compareYearsEquivalent(eqCutW, 2025, 2024, null, []);
+      ok("completed years selected on both sides still compare full calendar years",
+        eqCutFull.rangeA.end === "2025-12-31" && eqCutFull.rangeB.end === "2024-12-31" && eqCutFull.months.length === 12 &&
+        eqCutFull.totals.workouts.a === 4 && eqCutFull.totals.workouts.b === 2,
+        JSON.stringify({ ra: eqCutFull.rangeA, rb: eqCutFull.rangeB, totals: eqCutFull.totals.workouts }));
       const synCmpModel = Focus.PdfReportData.build({
         workouts: synW, measurements: [], settings: {}, year: 2026, compareYear: 2025, todayISO: "2026-08-12"
       });
@@ -2757,6 +2784,22 @@ async function initStore() {
     const fwIdx = Focus.Store.workouts.indexOf(futureW);
     if (fwIdx >= 0) Focus.Store.workouts.splice(fwIdx, 1);
     ok("cleanup restores fixture count after comparison tests", Focus.Store.workouts.length === TD.totals.workouts, "len=" + Focus.Store.workouts.length);
+    const eqLateEarly = { id: "eq-early", date: "2025-01-15", type: "Other", duration: null, calories: 200, notes: "" };
+    const eqLateAfter = { id: "eq-late", date: "2025-09-20", type: "Other", duration: null, calories: 200, notes: "" };
+    Focus.Store.workouts.push(eqLateEarly, eqLateAfter);
+    Focus.UI.state.anaA = 2026; Focus.UI.state.anaB = 2025;
+    Focus.UI.renderAnalytics();
+    const eqAnaSummary = document.getElementById("analyticsCompare").textContent.replace(/\s+/g, " ");
+    const eqAnaSlots = document.querySelectorAll("#acCompareCum .hover-slot").length;
+    const eqAnaMonths = [...document.querySelectorAll("#acCompareWk svg text")].map((t) => t.textContent);
+    ok("analytics in-progress comparison excludes post-cutoff previous-year workouts",
+      eqAnaSummary.includes("2025: 1") && eqAnaSlots === 8 && !eqAnaMonths.includes("Sep"),
+      JSON.stringify({ summary: eqAnaSummary, slots: eqAnaSlots, months: eqAnaMonths }));
+    [eqLateEarly, eqLateAfter].forEach((rec) => {
+      const idx = Focus.Store.workouts.indexOf(rec);
+      if (idx >= 0) Focus.Store.workouts.splice(idx, 1);
+    });
+    Focus.UI.renderAnalytics();
     ok("month-by-month has no [object Object]", !document.getElementById("analyticsCharts").textContent.includes("[object Object]"));
     const gridA = document.querySelector("#analyticsCharts .ana-cols");
     ok("analytics columns hold the 7 chart cards", gridA && gridA.querySelectorAll(".card").length === 7, "cards=" + (gridA ? gridA.querySelectorAll(".card").length : 0));

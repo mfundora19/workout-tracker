@@ -51,7 +51,10 @@
     const year = Focus.App.year();
     const restSetNow = (Store().restDateSet) ? Store().restDateSet() : new Set();
     const ms = St().monthlyStats(all, year, restSetNow);
-    const cmp = hasCmp ? St().compareYears(all, a, b, restSetNow) : null;
+    // An in-progress current year compares equal elapsed ranges (Jan 1 through
+    // today) on both sides; two completed years compare full calendar years.
+    const cmpCurrent = a === curYear || b === curYear;
+    const cmp = hasCmp ? (cmpCurrent ? St().compareYearsEquivalent(all, a, b, null, restSetNow) : St().compareYears(all, a, b, restSetNow)) : null;
 
     document.getElementById("analyticsCompare").innerHTML = hasCmp ? `
       <div class="ana-cmp-controls">
