@@ -215,6 +215,7 @@
     "shell.forms.errorNameMeasurement": "Escribe un nombre para la medición.",
     "shell.forms.errorValuePositive": "El valor debe ser un número positivo.",
     "shell.forms.errorMeasurementRange": "{type} debe estar entre {min} y {max}{unit}.",
+    "shell.forms.errorMeasurementUnit": "{type} no admite {unit} como unidad.",
     "shell.forms.errorMeasurementDigits": "{type}: hasta {maxInt} cifras enteras y {maxDec} decimales.",
     "shell.forms.errorSectionPositive": "{type} debe ser un número positivo.",
     "shell.forms.errorAtLeastOneMeasurement": "Introduce al menos una medición.",

@@ -109,6 +109,7 @@ html[data-theme="dark"] .prog-horizon select { color-scheme: dark; }
 .composition-extras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 9px; }
 .composition-metric .comp-val { display: flex; flex-direction: column; }
 .progress-table-note { margin: 9px 2px 0; color: var(--text-faint); font-size: 11.5px; }
+.progress-table-note.progress-table-warning { color: var(--warn-ink); }
 
 .field-hint { color: var(--text-faint); font-size: 11.5px; }
 .sum-headline { display: flex; align-items: center; gap: 8px; margin: -2px 0 12px; padding: 9px 13px; border-radius: 10px; font-size: 13px; font-weight: 600; line-height: 1.4; }

@@ -469,6 +469,7 @@
     "views1.progress.series.trend": "Tendencia",
     "views1.progress.steady": "estable",
     "views1.progress.table.date": "Fecha",
+    "views1.progress.table.ignoredUnit": "{records} ignoradas: la unidad no es válida para {type}.",
     "views1.progress.table.notes": "Notas",
     "views1.progress.table.showing": "Mostrando {shown} de {total} lecturas. «Ver todo» abre el historial completo.",
     "views1.progress.table.title": "Registros de {type}",

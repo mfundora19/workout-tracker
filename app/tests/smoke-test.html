@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=147">
+<link rel="stylesheet" href="../css/app.css?v=148">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -5964,6 +5964,49 @@ async function initStore() {
       ok("editing a custom measurement keeps its custom unit selected", !!editUnit && editUnit.value === "__custom_unit__" && !!editUnitCustom && editUnitCustom.value === "boxes" && editUnitCustom.style.display !== "none", JSON.stringify({ unit: editUnit && editUnit.value, custom: editUnitCustom && editUnitCustom.value }));
       Focus.UI.closeModal();
       if (savedCustom) await Focus.Store.deleteMeasurement(savedCustom.id);
+    }
+
+    // --- Body Progress #75: measurement units must fit the measurement type ---
+    {
+      ok("unit compatibility: built-in types only accept matching units",
+        JSON.stringify(Focus.UI.measurementUnits("Waist")) === '["cm","in"]' &&
+        JSON.stringify(Focus.UI.measurementUnits("Weight")) === '["kg","lb","g"]' &&
+        JSON.stringify(Focus.UI.measurementUnits("Height")) === '["cm","in","mm","m"]' &&
+        Focus.UI.unitCompatible("Waist", "cm") && !Focus.UI.unitCompatible("Waist", "kg") &&
+        Focus.UI.unitCompatible("Weight", "lb") && !Focus.UI.unitCompatible("Weight", "cm") &&
+        Focus.UI.unitCompatible("My Custom", "boxes") &&
+        !!Focus.UI.measurementUnitError("Waist", "kg") && Focus.UI.measurementUnitError("Waist", "cm") === "",
+        JSON.stringify([Focus.UI.measurementUnits("Waist"), Focus.UI.measurementUnitError("Waist", "kg")]));
+      const waistOpts = Focus.UI.unitOptsHTML("cm", false, "Waist");
+      ok("unit picker for Waist excludes mass units", !/value="kg"/.test(waistOpts) && /value="cm"/.test(waistOpts) && /value="in"/.test(waistOpts), waistOpts);
+      const legacyA = await Focus.Store.addMeasurement({ date: "2026-08-03", type: "Waist", value: 88, unit: "cm" });
+      const legacyB = await Focus.Store.addMeasurement({ date: "2026-08-04", type: "Waist", value: 92, unit: "cm" });
+      const legacyBad = await Focus.Store.addMeasurement({ date: "2026-08-05", type: "Waist", value: 2, unit: "kg" });
+      const compLegacy = Focus.ProgressEngine.analyzeComposition(Focus.Store.measurements, { height: 180, neck: 38, sex: "male" });
+      const waistLegacy = Focus.ProgressEngine.analyzeMetric(Focus.Store.measurements, "Waist", { unit: "cm" });
+      ok("legacy incompatible Waist record is skipped by composition (latest valid 92 cm -> 0.51)",
+        compLegacy.waistHeightRatio === 0.51 && waistLegacy.count === 2 && waistLegacy.invalidRecords.length === 1,
+        JSON.stringify({ ratio: compLegacy.waistHeightRatio, count: waistLegacy.count, invalid: waistLegacy.invalidRecords.length }));
+      for (const rec of [legacyA, legacyB, legacyBad]) await Focus.Store.deleteMeasurement(rec.id);
+      const beforeWaist = Focus.Store.measurements.length;
+      Focus.UI.openMeasurementForm({ date: "2026-08-06" });
+      document.querySelector('#modal [data-mtab="Waist"]').click();
+      const waistUnitSel = document.getElementById("mUnit_Waist");
+      const waistAddOpts = Array.from(waistUnitSel.options).map((o) => o.value);
+      ok("Add measurement Waist unit picker only offers length units", !waistAddOpts.includes("kg") && waistAddOpts.includes("cm") && waistAddOpts.includes("in"), waistAddOpts.join(","));
+      document.getElementById("mValue_Waist").value = "2";
+      const forcedOpt = document.createElement("option");
+      forcedOpt.value = "kg"; forcedOpt.textContent = "kg";
+      waistUnitSel.appendChild(forcedOpt);
+      waistUnitSel.value = "kg";
+      document.getElementById("measForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await new Promise((r) => setTimeout(r, 40));
+      const stillOpen = !document.getElementById("modalBackdrop").hidden;
+      const unitErrText = (document.getElementById("mfError") || {}).textContent || "";
+      ok("Add measurement rejects an incompatible unit for Waist",
+        stillOpen && /cannot use kg/i.test(unitErrText) && Focus.Store.measurements.length === beforeWaist,
+        JSON.stringify({ stillOpen, unitErrText, saved: Focus.Store.measurements.length - beforeWaist }));
+      Focus.UI.closeModal();
     }
 
     // --- Stage 3 regression: S-004 custom-type emoji values stay data ---

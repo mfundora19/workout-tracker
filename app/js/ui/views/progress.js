@@ -108,7 +108,8 @@
     const statsCard = document.getElementById("progressStatsCard");
     renderProgressChart(analysis);
     if (!analysis.count) {
-      statsCard.innerHTML = `<div class="card"><div class="chart-empty">${esc(tr("views1.progress.noRecords", { type: measLower(state.progType) }))}</div></div>`;
+      const ignoredNone = ignoredRecordsNote(analysis);
+      statsCard.innerHTML = `<div class="card"><div class="chart-empty">${esc(tr("views1.progress.noRecords", { type: measLower(state.progType) }))}</div>${ignoredNone}</div>`;
       document.getElementById("progressTable").innerHTML = "";
       return;
     }
@@ -661,7 +662,17 @@
     const recent = allRecs.slice(0, 4);
     const rowHTML = (r) => measurementRowHTML(r, analysis.type);
     const typeLabel = measLabel(analysis.type);
-    document.getElementById("progressTable").innerHTML = `<div class="card"><div class="card-title"><h2>${esc(tr("views1.progress.table.title", { type: typeLabel }))}</h2><button class="btn btn-sm btn-ghost" data-action="view-all-measurements" data-type="${esc(analysis.type)}">${ICONS.eye} ${esc(tr("views1.progress.table.viewAll", { count: allRecs.length, n: St().fmtNum(allRecs.length) }))}</button></div><div class="table-wrap"><table class="data-table meas-table"><thead><tr><th>${esc(tr("views1.progress.table.date"))}</th><th>${esc(tr("views1.progress.table.value"))}</th><th>${esc(tr("views1.progress.table.notes"))}</th><th style="width:110px"></th></tr></thead><tbody>${recent.map(rowHTML).join("")}</tbody></table></div>${allRecs.length > 4 ? `<p class="progress-table-note">${esc(tr("views1.progress.table.showing", { count: allRecs.length, shown: St().fmtNum(4), total: St().fmtNum(allRecs.length) }))}</p>` : ""}</div>`;
+    const ignoredNote = ignoredRecordsNote(analysis);
+    document.getElementById("progressTable").innerHTML = `<div class="card"><div class="card-title"><h2>${esc(tr("views1.progress.table.title", { type: typeLabel }))}</h2><button class="btn btn-sm btn-ghost" data-action="view-all-measurements" data-type="${esc(analysis.type)}">${ICONS.eye} ${esc(tr("views1.progress.table.viewAll", { count: allRecs.length, n: St().fmtNum(allRecs.length) }))}</button></div><div class="table-wrap"><table class="data-table meas-table"><thead><tr><th>${esc(tr("views1.progress.table.date"))}</th><th>${esc(tr("views1.progress.table.value"))}</th><th>${esc(tr("views1.progress.table.notes"))}</th><th style="width:110px"></th></tr></thead><tbody>${recent.map(rowHTML).join("")}</tbody></table></div>${allRecs.length > 4 ? `<p class="progress-table-note">${esc(tr("views1.progress.table.showing", { count: allRecs.length, shown: St().fmtNum(4), total: St().fmtNum(allRecs.length) }))}</p>` : ""}${ignoredNote}</div>`;
+  }
+
+  /** Visible notice for records whose unit does not fit the measurement type. */
+  function ignoredRecordsNote(analysis) {
+    const ignored = (analysis && Array.isArray(analysis.invalidRecords)) ? analysis.invalidRecords.length : 0;
+    if (!ignored) return "";
+    const n = St().fmtNum(ignored);
+    const records = tr(ignored === 1 ? "views1.progress.readings.one" : "views1.progress.readings.other", { count: ignored, n });
+    return `<p class="progress-table-note progress-table-warning" role="note">${esc(tr("views1.progress.table.ignoredUnit", { records, type: measLabel(analysis.type) }))}</p>`;
   }
 
   function openMeasurementList(type) {

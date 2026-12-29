@@ -469,6 +469,7 @@
     "views1.progress.series.trend": "Trend",
     "views1.progress.steady": "steady",
     "views1.progress.table.date": "Date",
+    "views1.progress.table.ignoredUnit": "{records} ignored: the unit is not valid for {type}.",
     "views1.progress.table.notes": "Notes",
     "views1.progress.table.showing": "Showing {shown} of {total} readings. “View all” opens the full history.",
     "views1.progress.table.title": "{type} records",
