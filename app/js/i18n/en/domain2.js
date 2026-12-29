@@ -322,6 +322,8 @@
     "domain2.progress.comp.bodyFatPart": "estimated body fat {value}% ({label})",
     "domain2.progress.comp.and": " and ",
     "domain2.progress.comp.interpretation": "Your {parts}. These are estimates, not a diagnosis.",
-    "domain2.progress.comp.empty": "Add a weight and height for BMI; add neck and waist (plus hips for women) for body-fat estimates."
+    "domain2.progress.comp.empty": "Add a weight and height for BMI; add neck and waist (plus hips for women) for body-fat estimates.",
+    "domain2.progress.comp.needBmi": "For BMI, add {items}.",
+    "domain2.progress.comp.needBf": "For estimated body fat, add {items}."
   });
 })(window.Focus.I18n);

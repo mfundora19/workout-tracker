@@ -22,7 +22,7 @@
 "use strict";
 
 const CACHE_PREFIX = "focus-app-";
-const CACHE_VERSION = "v84";
+const CACHE_VERSION = "v85";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 // Application shell precache list — keep in sync with index.html and lazy
@@ -83,16 +83,16 @@ const PRECACHE = [
   "./app/js/i18n/es/shell.js?v=10",
   "./app/js/i18n/en/profiles.js?v=6",
   "./app/js/i18n/es/profiles.js?v=6",
-  "./app/js/i18n/en/views1.js?v=9",
-  "./app/js/i18n/es/views1.js?v=9",
+  "./app/js/i18n/en/views1.js?v=10",
+  "./app/js/i18n/es/views1.js?v=10",
   "./app/js/i18n/en/views2.js?v=9",
   "./app/js/i18n/es/views2.js?v=9",
   "./app/js/i18n/en/myworkouts.js?v=4",
   "./app/js/i18n/es/myworkouts.js?v=4",
   "./app/js/i18n/en/domain1.js?v=3",
   "./app/js/i18n/es/domain1.js?v=3",
-  "./app/js/i18n/en/domain2.js?v=2",
-  "./app/js/i18n/es/domain2.js?v=2",
+  "./app/js/i18n/en/domain2.js?v=3",
+  "./app/js/i18n/es/domain2.js?v=3",
   "./app/js/i18n/en/excel.js?v=2",
   "./app/js/i18n/es/excel.js?v=2",
   "./app/js/i18n/en/pdf.js?v=2",
@@ -111,7 +111,7 @@ const PRECACHE = [
   "./app/js/myWorkouts/index.js?v=1",
   "./app/js/stats.js?v=24",
   "./app/js/insightsEngine.js?v=6",
-  "./app/js/progressEngine.js?v=11",
+  "./app/js/progressEngine.js?v=12",
   "./app/js/tdeeEngine.js?v=2",
   "./app/js/charts.js?v=36",
   "./app/js/ui/core.js?v=11",
@@ -123,7 +123,7 @@ const PRECACHE = [
   "./app/js/ui/views/tools.js?v=9",
   "./app/js/ui/views/settings.js?v=14",
   "./app/js/ui/views/profiles.js?v=9",
-  "./app/js/ui/views/progress.js?v=12",
+  "./app/js/ui/views/progress.js?v=13",
   "./app/js/ui/views/data.js?v=17",
   "./app/js/ui/views/analytics.js?v=12",
   "./app/js/ui/views/myworkouts.js?v=57",

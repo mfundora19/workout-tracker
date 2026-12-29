@@ -633,10 +633,23 @@
       return;
     }
     const meter = (value, max, color) => `<div class="composition-meter" role="meter" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}"><span style="width:${Math.max(0, Math.min(100, value / max * 100))}%;background:${color}"></span></div>`;
-    const bmi = composition.bmi == null ? `<div class="comp-tile comp-missing"><b>BMI</b><p>${esc(tr("views1.progress.comp.bmiMissing"))}</p></div>` : `<div class="comp-tile composition-metric"><div class="comp-val"><b>${St().fmtNum(composition.bmi, 1)}</b><span>BMI <button type="button" class="info-btn" data-comp-info="bmi" aria-label="${esc(tr("views1.progress.comp.aboutBmi"))}">${ICONS.info}</button></span></div><div class="bmi-cat ${esc(composition.bmiCategory.cls)}">${esc(composition.bmiCategory.label)}</div>${meter(composition.bmi, 40, "var(--accent)")}</div>`;
-    const bfParts = [measLabel("Neck"), measLabel("Waist")];
-    if (profileSex() === "female") bfParts.push(measLabel("Hips"));
-    const bf = composition.bodyFat == null ? `<div class="comp-tile comp-missing"><b>${esc(tr("views1.progress.comp.bodyFat"))}</b><p>${esc(tr("views1.progress.comp.addBf", { measurements: bfParts.join(" + ") }))}</p></div>` : `<div class="comp-tile composition-metric"><div class="comp-val"><b>${St().fmtNum(composition.bodyFat, 1)}%</b><span>${esc(tr("views1.progress.comp.navy"))} <button type="button" class="info-btn" data-comp-info="bf" aria-label="${esc(tr("views1.progress.comp.aboutBf"))}">${ICONS.info}</button></span></div><div class="bmi-cat ${esc(composition.bodyFatCategory.cls)}">${esc(composition.bodyFatCategory.label)}</div>${meter(composition.bodyFat, 50, "var(--success)")}</div>`;
+    const missing = composition.missing || {};
+    const bmiParts = [];
+    if (missing.height) bmiParts.push(measLabel("Height"));
+    if (missing.weight) bmiParts.push(measLabel("Weight"));
+    const bmiPrompt = bmiParts.length === 2
+      ? tr("views1.progress.comp.bmiMissing")
+      : tr("views1.progress.comp.bmiAdd", { measurements: bmiParts.join(" + ") });
+    const bmi = composition.bmi == null ? `<div class="comp-tile comp-missing"><b>BMI</b><p>${esc(bmiPrompt)}</p></div>` : `<div class="comp-tile composition-metric"><div class="comp-val"><b>${St().fmtNum(composition.bmi, 1)}</b><span>BMI <button type="button" class="info-btn" data-comp-info="bmi" aria-label="${esc(tr("views1.progress.comp.aboutBmi"))}">${ICONS.info}</button></span></div><div class="bmi-cat ${esc(composition.bmiCategory.cls)}">${esc(composition.bmiCategory.label)}</div>${meter(composition.bmi, 40, "var(--accent)")}</div>`;
+    const bfParts = [];
+    if (missing.height) bfParts.push(measLabel("Height"));
+    if (missing.neck) bfParts.push(measLabel("Neck"));
+    if (missing.waist) bfParts.push(measLabel("Waist"));
+    if (missing.hips) bfParts.push(measLabel("Hips"));
+    const bfPrompt = bfParts.length
+      ? tr("views1.progress.comp.addBf", { measurements: bfParts.join(" + ") })
+      : tr("views1.progress.comp.bfUnavailable");
+    const bf = composition.bodyFat == null ? `<div class="comp-tile comp-missing"><b>${esc(tr("views1.progress.comp.bodyFat"))}</b><p>${esc(bfPrompt)}</p></div>` : `<div class="comp-tile composition-metric"><div class="comp-val"><b>${St().fmtNum(composition.bodyFat, 1)}%</b><span>${esc(tr("views1.progress.comp.navy"))} <button type="button" class="info-btn" data-comp-info="bf" aria-label="${esc(tr("views1.progress.comp.aboutBf"))}">${ICONS.info}</button></span></div><div class="bmi-cat ${esc(composition.bodyFatCategory.cls)}">${esc(composition.bodyFatCategory.label)}</div>${meter(composition.bodyFat, 50, "var(--success)")}</div>`;
     const massInfo = (key, label, value) => `<div class="stat-mini"><div class="l">${esc(label)} <button type="button" class="info-btn" data-comp-info="${key}" aria-label="${esc(tr("views1.progress.comp.aboutRanges", { label: label.toLocaleLowerCase((I() && I().getLocale()) || undefined) }))}">${ICONS.info}</button></div><div class="v">${St().fmtNum(value, 1)} <small>${esc(composition.massUnit)}</small></div></div>`;
     const mass = composition.leanMass == null ? "" : `${massInfo("lean", tr("views1.progress.comp.leanMass"), composition.leanMass)}${massInfo("fat", tr("views1.progress.comp.fatMass"), composition.fatMass)}`;
     const threshold = (I() && I().formatNumber) ? I().formatNumber(0.5, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "0.5";

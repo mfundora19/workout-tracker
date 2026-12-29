@@ -4248,7 +4248,7 @@ async function initStore() {
     ok("progress chips ordered Weight then Waist", chipLabels[0] === "Weight" && chipLabels[1] === "Waist", chipLabels.join(","));
     ok("progress defaults to Weight", Focus.UI.state.progType === "Weight", Focus.UI.state.progType);
     ok("progress summary is a narrative Journey card with trend and projections", document.querySelector("#progressStatsCard .progress-journey") && document.getElementById("progressStatsCard").textContent.includes("Your Weight Journey") && document.getElementById("progressStatsCard").textContent.includes("You started at") && document.getElementById("progressStatsCard").textContent.includes("in 3 months"), document.getElementById("progressStatsCard").textContent.slice(0, 140));
-    ok("body composition prompts for height and weight when BMI is unavailable", /weight and height for BMI/i.test(document.getElementById("progressCompCard").textContent), document.getElementById("progressCompCard").textContent.slice(0, 100));
+    ok("body composition prompts only for missing inputs when BMI is unavailable", /For BMI, add height\./i.test(document.getElementById("progressCompCard").textContent), document.getElementById("progressCompCard").textContent.slice(0, 140));
     // add Height + Neck records -> BMI + BF% computed from stored measurements
     await Focus.Store.addMeasurement({ date: "2026-08-01", type: "Height", value: 175, unit: "cm" });
     await Focus.Store.addMeasurement({ date: "2026-08-01", type: "Neck", value: 38, unit: "cm" });
@@ -4284,7 +4284,39 @@ async function initStore() {
     await Focus.Store.deleteMeasurement(hRec2.id);
     await Focus.Store.deleteMeasurement(nRec2.id);
     Focus.UI.renderProgress();
-    ok("comp card returns to BMI-missing state after cleanup", /weight and height for BMI/i.test(document.getElementById("progressCompCard").textContent));
+    ok("comp card returns to BMI-missing state after cleanup", /For BMI, add height\./i.test(document.getElementById("progressCompCard").textContent));
+
+    // --- Body Progress #76: body fat without weight + accurate missing-data guidance ---
+    {
+      const bfNoWeight = Focus.ProgressEngine.analyzeComposition(
+        [{ id: "bp76a", date: "2026-12-20", type: "Waist", value: 90, unit: "cm" }],
+        { sex: "male", height: 180, neck: 38 }
+      );
+      const expBfM = Focus.Stats.calcNavyBodyFat("male", 180, 38, 90, null);
+      ok("#76 body fat is estimated without any weight reading",
+        bfNoWeight.bmi === null && bfNoWeight.bodyFat === Number(expBfM.toFixed(1)) && bfNoWeight.bodyFat === 19.9 &&
+        bfNoWeight.bodyFatCategory && bfNoWeight.bodyFatCategory.label === "Normal / Healthy" &&
+        bfNoWeight.missing.weight === true && bfNoWeight.missing.neck === false && bfNoWeight.missing.waist === false && bfNoWeight.missing.height === false,
+        JSON.stringify({ bmi: bfNoWeight.bmi, bf: bfNoWeight.bodyFat, cat: bfNoWeight.bodyFatCategory && bfNoWeight.bodyFatCategory.label, missing: bfNoWeight.missing }));
+      const bfFemale = Focus.ProgressEngine.analyzeComposition(
+        [{ id: "bp76b", date: "2026-12-20", type: "Waist", value: 75, unit: "cm" }, { id: "bp76c", date: "2026-12-20", type: "Hips", value: 100, unit: "cm" }],
+        { sex: "female", height: 165, neck: 33 }
+      );
+      const expBfF = Focus.Stats.calcNavyBodyFat("female", 165, 33, 75, 100);
+      ok("#76 female body fat is estimated from height, neck, waist and hips without weight",
+        bfFemale.bmi === null && bfFemale.bodyFat === Number(expBfF.toFixed(1)) && !!bfFemale.bodyFatCategory && bfFemale.missing.weight === true && bfFemale.missing.hips === false,
+        JSON.stringify({ bf: bfFemale.bodyFat, exp: expBfF, cat: bfFemale.bodyFatCategory && bfFemale.bodyFatCategory.label }));
+      const guide = Focus.ProgressEngine.analyzeComposition(
+        [{ id: "bp76d", date: "2026-12-20", type: "Weight", value: 80, unit: "kg" }],
+        { sex: "male", height: null, neck: 38 }
+      );
+      ok("#76 missing-data guidance names only genuinely missing inputs",
+        guide.bmi === null && guide.bodyFat === null &&
+        /For BMI, add height\./i.test(guide.interpretation) &&
+        /For estimated body fat, add height \+ waist\./i.test(guide.interpretation) &&
+        !/add weight/i.test(guide.interpretation) && !/add neck/i.test(guide.interpretation),
+        guide.interpretation);
+    }
 
     // --- progress view: 2-row table, narrative insights, fit and forecast ---
     Focus.UI.renderProgress();
@@ -4983,7 +5015,7 @@ async function initStore() {
     ok("Data & Privacy shows storage protection controls when Storage Manager exists", !Focus.Pwa.storageSupported() || (!!document.getElementById("pwaStorageStatus") && !!document.getElementById("pwaPersistBtn")), document.getElementById("settingsBody").textContent.replace(/\s+/g, " ").slice(0, 180));
     ok("Data & Privacy still shows stored data summary", document.getElementById("settingsBody").textContent.includes("Stored data"));
 
-    ok("progress returns to BMI-missing state without height source", /weight and height for BMI/i.test(document.getElementById("progressCompCard").textContent));
+    ok("progress returns to BMI-missing state without height source", /For BMI, add height\./i.test(document.getElementById("progressCompCard").textContent));
 
     // --- Internationalization: engine, persistence, selector, views, catalog, exports ---
     {

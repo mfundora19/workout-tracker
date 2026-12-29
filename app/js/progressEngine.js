@@ -965,9 +965,18 @@
     const bmiCategory = bmi == null ? null : S.bmiCategory(bmi);
     const waistToHeightRatio = waistCm != null && heightCm != null && heightCm > 0 ? waistCm / heightCm : null;
     const sex = profile.sex === "female" ? "female" : "male";
-    const bodyFat = bmi != null && heightCm != null && neckCm != null && waistCm != null && (sex !== "female" || hipsCm != null)
-      ? S.calcNavyBodyFat(sex, heightCm, neckCm, waistCm, hipsCm) : null;
-    const bodyFatCategory = bodyFat == null || bmi == null ? null : S.bodyCompClass(sex, bmi, bodyFat);
+    // U.S. Navy body fat needs height + neck + waist (+ hips for women); it
+    // never uses weight, so it stays available without a Weight reading.
+    const bodyFat = heightCm != null && neckCm != null && waistCm != null && (sex !== "female" || hipsCm != null)
+      ? S.calcNavyBodyFat(sex, heightCm, neckCm, waistCm, sex === "female" ? hipsCm : null) : null;
+    const bodyFatCategory = bodyFat == null ? null : S.bodyCompClass(sex, bmi, bodyFat);
+    const missing = {
+      height: heightCm == null,
+      weight: weightKg == null,
+      neck: neckCm == null,
+      waist: waistCm == null,
+      hips: sex === "female" && hipsCm == null
+    };
     const leanMass = bodyFat != null && weightKg != null ? weightKg * (1 - bodyFat / 100) : null;
     const fatMass = bodyFat != null && weightKg != null ? weightKg * bodyFat / 100 : null;
     const waistHeightRatio = waistToHeightRatio;
@@ -976,9 +985,22 @@
     const parts = [];
     if (bmi != null) parts.push(tr("domain2.progress.comp.bmiPart", { value: fixedNumber(bmi, 1), label: bmiCategory.label }, `BMI ${bmi.toFixed(1)} (${bmiCategory.label})`));
     if (bodyFat != null && bodyFatCategory) parts.push(tr("domain2.progress.comp.bodyFatPart", { value: fixedNumber(bodyFat, 1), label: bodyFatCategory.label }, `estimated body fat ${bodyFat.toFixed(1)}% (${bodyFatCategory.label})`));
+    // Guidance lists only the inputs that are genuinely missing.
+    const missingItems = (types) => types.map((k) => measurementLabel(k).toLocaleLowerCase(activeLocale() || undefined)).join(" + ");
+    const bmiNeeds = [];
+    if (missing.height) bmiNeeds.push("Height");
+    if (missing.weight) bmiNeeds.push("Weight");
+    const bfNeeds = [];
+    if (missing.height) bfNeeds.push("Height");
+    if (missing.neck) bfNeeds.push("Neck");
+    if (missing.waist) bfNeeds.push("Waist");
+    if (missing.hips) bfNeeds.push("Hips");
+    const guidance = [];
+    if (bmiNeeds.length) guidance.push(tr("domain2.progress.comp.needBmi", { items: missingItems(bmiNeeds) }, `For BMI, add ${missingItems(bmiNeeds)}.`));
+    if (bfNeeds.length) guidance.push(tr("domain2.progress.comp.needBf", { items: missingItems(bfNeeds) }, `For estimated body fat, add ${missingItems(bfNeeds)}.`));
     const interpretation = parts.length
       ? tr("domain2.progress.comp.interpretation", { parts: parts.join(tr("domain2.progress.comp.and", null, " and ")) }, `Your ${parts.join(" and ")}. These are estimates, not a diagnosis.`)
-      : tr("domain2.progress.comp.empty", null, "Add a weight and height for BMI; add neck and waist (plus hips for women) for body-fat estimates.");
+      : guidance.join(" ") || tr("domain2.progress.comp.empty", null, "Add a weight and height for BMI; add neck and waist (plus hips for women) for body-fat estimates.");
     return {
       bmi: bmi == null ? null : round(bmi, 1), bmiCategory,
       bodyFat: bodyFat == null ? null : round(bodyFat, 1), bodyFatCategory,
@@ -986,6 +1008,7 @@
       fatMass: displayMass(fatMass) == null ? null : round(displayMass(fatMass), 1),
       massUnit: displayMassUnit,
       waistHeightRatio: waistHeightRatio == null ? null : round(waistHeightRatio, 2),
+      sex, missing,
       heightCm, weightKg, latestWeight: mass || null, latestWaist: waist || null, interpretation
     };
   }
