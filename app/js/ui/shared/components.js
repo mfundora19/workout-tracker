@@ -43,6 +43,9 @@
   function decorateStepper(input) {
     if (input.dataset.stepper) return;
     input.dataset.stepper = "1";
+    // Reparenting a focused input (e.g. a dynamically added measurement row)
+    // blurs it to <body>; restore focus after the wrapper is built.
+    const wasFocused = document.activeElement === input;
     const wrap = document.createElement("span");
     wrap.className = "stepper";
     // Inline sizing (e.g. the TDEE age field's max-width) belongs on the
@@ -68,6 +71,7 @@
       b.addEventListener("click", (e) => { e.preventDefault(); stepNumber(input, dir === "up" ? 1 : -1); });
       wrap.appendChild(b);
     });
+    if (wasFocused && document.activeElement !== input) input.focus();
   }
 
   function decorateSteppers() {
@@ -382,7 +386,8 @@
      where fractions make sense (step="any" or data-decimal="1"). Minus,
      plus, exponent markers, letters and commas are blocked on keydown and
      stripped from pasted or dropped text. Digit length comes from
-     data-max-digits, or from the input's max attribute when present. */
+     data-max-int/data-max-dec (applied separately to the integer and decimal
+     parts), data-max-digits, or from the input's max attribute when present. */
 
   function allowsDecimal(input) {
     return input.step === "any" || input.dataset.decimal === "1";
@@ -416,6 +421,30 @@
     }
     if (raw === "") return;
     const allowDecimal = allowsDecimal(input);
+    const maxInt = Number(input.dataset.maxInt);
+    if (maxInt > 0) {
+      const maxIntCap = Math.min(12, Math.floor(maxInt));
+      const maxDecRaw = Number(input.dataset.maxDec);
+      const maxDec = maxDecRaw > 0 ? Math.min(12, Math.floor(maxDecRaw)) : 2;
+      const source = allowDecimal ? raw : raw.split(".")[0];
+      let out = "";
+      let intDigits = 0;
+      let decDigits = 0;
+      let dot = false;
+      for (let i = 0; i < source.length; i++) {
+        const ch = source.charAt(i);
+        if (ch >= "0" && ch <= "9") {
+          if (!dot) { if (intDigits < maxIntCap) { out += ch; intDigits++; } }
+          else if (decDigits < maxDec) { out += ch; decDigits++; }
+        } else if (ch === "." && allowDecimal && !dot) {
+          out += ch;
+          dot = true;
+        }
+      }
+      if (allowDecimal && out.charAt(out.length - 1) === ".") out = out.slice(0, -1);
+      if (out !== raw) input.value = out;
+      return;
+    }
     const maxDigits = maxDigitsFor(input);
     const source = allowDecimal ? raw : raw.split(".")[0];
     let out = "";

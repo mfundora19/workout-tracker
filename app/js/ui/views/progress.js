@@ -83,12 +83,39 @@
     });
     if (!state.progType || !types.includes(state.progType)) state.progType = types.includes("Weight") ? "Weight" : types[0] || null;
 
-    document.getElementById("progressHead").innerHTML = `
+    const head = document.getElementById("progressHead");
+    const tabId = (t) => "progTab_" + types.indexOf(t);
+    const selectedTabId = state.progType ? tabId(state.progType) : "";
+    head.innerHTML = `
       <div class="chip-row" role="tablist" aria-label="${esc(tr("views1.progress.typeAria"))}">
-        ${types.map((t) => `<button class="chip ${state.progType === t ? "is-active" : ""}" role="tab" aria-selected="${state.progType === t}" data-action="prog-type" data-type="${esc(t)}">${esc(measLabel(t))}</button>`).join("")}
+        ${types.map((t) => `<button type="button" class="chip ${state.progType === t ? "is-active" : ""}" id="${tabId(t)}" role="tab" aria-selected="${state.progType === t}" aria-controls="progressPanel" tabindex="${state.progType === t ? 0 : -1}" data-action="prog-type" data-type="${esc(t)}">${esc(measLabel(t))}</button>`).join("")}
         ${types.length === 0 ? `<span style="color:var(--text-faint);font-size:13px">${esc(tr("views1.progress.noMeasurements"))}</span>` : ""}
       </div>
       <button class="btn btn-primary" data-action="add-measurement">${ICONS.plus} ${esc(tr("views1.progress.addMeasurement"))}</button>`;
+    const panel = document.getElementById("progressPanel");
+    if (panel) {
+      if (selectedTabId) { panel.setAttribute("aria-labelledby", selectedTabId); panel.removeAttribute("aria-label"); }
+      else { panel.removeAttribute("aria-labelledby"); panel.setAttribute("aria-label", tr("views1.progress.typeAria")); }
+    }
+    // Complete ARIA tabs: Arrow/Home/End switch the selected type, re-render
+    // the panel and keep focus on the newly selected chip.
+    const headTabs = Array.from(head.querySelectorAll('[role="tab"][data-action="prog-type"]'));
+    headTabs.forEach((tab, idx) => {
+      tab.addEventListener("keydown", (e) => {
+        let next = null;
+        if (e.key === "ArrowRight") next = headTabs[(idx + 1) % headTabs.length];
+        else if (e.key === "ArrowLeft") next = headTabs[(idx - 1 + headTabs.length) % headTabs.length];
+        else if (e.key === "Home") next = headTabs[0];
+        else if (e.key === "End") next = headTabs[headTabs.length - 1];
+        if (!next) return;
+        e.preventDefault();
+        const type = next.dataset.type;
+        state.progType = type;
+        renderProgress();
+        const fresh = Array.from(document.querySelectorAll('#progressHead [role="tab"][data-action="prog-type"]')).find((x) => x.dataset.type === type);
+        if (fresh) fresh.focus();
+      });
+    });
 
     renderProgressComposition(engine.composition);
     if (!state.progType) {
@@ -108,7 +135,8 @@
     const statsCard = document.getElementById("progressStatsCard");
     renderProgressChart(analysis);
     if (!analysis.count) {
-      statsCard.innerHTML = `<div class="card"><div class="chart-empty">${esc(tr("views1.progress.noRecords", { type: measLower(state.progType) }))}</div></div>`;
+      const ignoredNone = ignoredRecordsNote(analysis);
+      statsCard.innerHTML = `<div class="card"><div class="chart-empty">${esc(tr("views1.progress.noRecords", { type: measLower(state.progType) }))}</div>${ignoredNone}</div>`;
       document.getElementById("progressTable").innerHTML = "";
       return;
     }
@@ -261,7 +289,7 @@
         details: [{
           heading: tr("views1.progress.details.supporting"),
           rows: [
-            [tr("views1.progress.details.analysisWindow"), `${b(num(fitN, 0))} ${esc(tr("views1.progress.readings", { count: fitN, n: num(fitN, 0) }))}${a.recentWindowStart ? " " + esc(tr("views1.progress.details.since", { date: St().shortDate(a.recentWindowStart) })) : ""}`],
+            [tr("views1.progress.details.analysisWindow"), `${tr("views1.progress.readings", { count: fitN, n: b(num(fitN, 0)) })}${a.recentWindowStart ? " " + esc(tr("views1.progress.details.since", { date: St().shortDate(a.recentWindowStart) })) : ""}`],
             [tr("views1.progress.details.estimatedPace"), b(esc(pace))],
             [tr("views1.progress.details.recentAverage"), b(fmt(a.recentAverage))],
             [tr("views1.progress.details.allTimeAverage"), b(fmt(a.average))],
@@ -627,15 +655,33 @@
   function renderProgressComposition(composition) {
     const el = document.getElementById("progressCompCard");
     if (!el) return;
-    if (composition.bmi == null && composition.bodyFat == null) {
+    // Show the card whenever any composition data exists (BMI, body fat,
+    // waist-to-height ratio or mass); only fall back to the empty card when
+    // every value is unavailable.
+    const hasComposition = composition.bmi != null || composition.bodyFat != null ||
+      composition.waistHeightRatio != null || composition.leanMass != null || composition.fatMass != null;
+    if (!hasComposition) {
       el.innerHTML = `<div class="card data-card comp-card"><div class="card-title"><h2>${esc(tr("views1.progress.comp.title"))}</h2><span class="sub">${esc(tr("views1.progress.comp.subEmpty"))}</span></div><p class="chart-empty">${esc(composition.interpretation)}</p></div>`;
       return;
     }
     const meter = (value, max, color) => `<div class="composition-meter" role="meter" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}"><span style="width:${Math.max(0, Math.min(100, value / max * 100))}%;background:${color}"></span></div>`;
-    const bmi = composition.bmi == null ? `<div class="comp-tile comp-missing"><b>BMI</b><p>${esc(tr("views1.progress.comp.bmiMissing"))}</p></div>` : `<div class="comp-tile composition-metric"><div class="comp-val"><b>${St().fmtNum(composition.bmi, 1)}</b><span>BMI <button type="button" class="info-btn" data-comp-info="bmi" aria-label="${esc(tr("views1.progress.comp.aboutBmi"))}">${ICONS.info}</button></span></div><div class="bmi-cat ${esc(composition.bmiCategory.cls)}">${esc(composition.bmiCategory.label)}</div>${meter(composition.bmi, 40, "var(--accent)")}</div>`;
-    const bfParts = [measLabel("Neck"), measLabel("Waist")];
-    if (profileSex() === "female") bfParts.push(measLabel("Hips"));
-    const bf = composition.bodyFat == null ? `<div class="comp-tile comp-missing"><b>${esc(tr("views1.progress.comp.bodyFat"))}</b><p>${esc(tr("views1.progress.comp.addBf", { measurements: bfParts.join(" + ") }))}</p></div>` : `<div class="comp-tile composition-metric"><div class="comp-val"><b>${St().fmtNum(composition.bodyFat, 1)}%</b><span>${esc(tr("views1.progress.comp.navy"))} <button type="button" class="info-btn" data-comp-info="bf" aria-label="${esc(tr("views1.progress.comp.aboutBf"))}">${ICONS.info}</button></span></div><div class="bmi-cat ${esc(composition.bodyFatCategory.cls)}">${esc(composition.bodyFatCategory.label)}</div>${meter(composition.bodyFat, 50, "var(--success)")}</div>`;
+    const missing = composition.missing || {};
+    const bmiParts = [];
+    if (missing.height) bmiParts.push(measLabel("Height"));
+    if (missing.weight) bmiParts.push(measLabel("Weight"));
+    const bmiPrompt = bmiParts.length === 2
+      ? tr("views1.progress.comp.bmiMissing")
+      : tr("views1.progress.comp.bmiAdd", { measurements: bmiParts.join(" + ") });
+    const bmi = composition.bmi == null ? `<div class="comp-tile comp-missing"><b>BMI</b><p>${esc(bmiPrompt)}</p></div>` : `<div class="comp-tile composition-metric"><div class="comp-val"><b>${St().fmtNum(composition.bmi, 1)}</b><span>BMI <button type="button" class="info-btn" data-comp-info="bmi" aria-label="${esc(tr("views1.progress.comp.aboutBmi"))}">${ICONS.info}</button></span></div><div class="bmi-cat ${esc(composition.bmiCategory.cls)}">${esc(composition.bmiCategory.label)}</div>${meter(composition.bmi, 40, "var(--accent)")}</div>`;
+    const bfParts = [];
+    if (missing.height) bfParts.push(measLabel("Height"));
+    if (missing.neck) bfParts.push(measLabel("Neck"));
+    if (missing.waist) bfParts.push(measLabel("Waist"));
+    if (missing.hips) bfParts.push(measLabel("Hips"));
+    const bfPrompt = bfParts.length
+      ? tr("views1.progress.comp.addBf", { measurements: bfParts.join(" + ") })
+      : tr("views1.progress.comp.bfUnavailable");
+    const bf = composition.bodyFat == null ? `<div class="comp-tile comp-missing"><b>${esc(tr("views1.progress.comp.bodyFat"))}</b><p>${esc(bfPrompt)}</p></div>` : `<div class="comp-tile composition-metric"><div class="comp-val"><b>${St().fmtNum(composition.bodyFat, 1)}%</b><span>${esc(tr("views1.progress.comp.navy"))} <button type="button" class="info-btn" data-comp-info="bf" aria-label="${esc(tr("views1.progress.comp.aboutBf"))}">${ICONS.info}</button></span></div><div class="bmi-cat ${esc(composition.bodyFatCategory.cls)}">${esc(composition.bodyFatCategory.label)}</div>${meter(composition.bodyFat, 50, "var(--success)")}</div>`;
     const massInfo = (key, label, value) => `<div class="stat-mini"><div class="l">${esc(label)} <button type="button" class="info-btn" data-comp-info="${key}" aria-label="${esc(tr("views1.progress.comp.aboutRanges", { label: label.toLocaleLowerCase((I() && I().getLocale()) || undefined) }))}">${ICONS.info}</button></div><div class="v">${St().fmtNum(value, 1)} <small>${esc(composition.massUnit)}</small></div></div>`;
     const mass = composition.leanMass == null ? "" : `${massInfo("lean", tr("views1.progress.comp.leanMass"), composition.leanMass)}${massInfo("fat", tr("views1.progress.comp.fatMass"), composition.fatMass)}`;
     const threshold = (I() && I().formatNumber) ? I().formatNumber(0.5, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "0.5";
@@ -661,7 +707,17 @@
     const recent = allRecs.slice(0, 4);
     const rowHTML = (r) => measurementRowHTML(r, analysis.type);
     const typeLabel = measLabel(analysis.type);
-    document.getElementById("progressTable").innerHTML = `<div class="card"><div class="card-title"><h2>${esc(tr("views1.progress.table.title", { type: typeLabel }))}</h2><button class="btn btn-sm btn-ghost" data-action="view-all-measurements" data-type="${esc(analysis.type)}">${ICONS.eye} ${esc(tr("views1.progress.table.viewAll", { count: allRecs.length, n: St().fmtNum(allRecs.length) }))}</button></div><div class="table-wrap"><table class="data-table meas-table"><thead><tr><th>${esc(tr("views1.progress.table.date"))}</th><th>${esc(tr("views1.progress.table.value"))}</th><th>${esc(tr("views1.progress.table.notes"))}</th><th style="width:110px"></th></tr></thead><tbody>${recent.map(rowHTML).join("")}</tbody></table></div>${allRecs.length > 4 ? `<p class="progress-table-note">${esc(tr("views1.progress.table.showing", { count: allRecs.length, shown: St().fmtNum(4), total: St().fmtNum(allRecs.length) }))}</p>` : ""}</div>`;
+    const ignoredNote = ignoredRecordsNote(analysis);
+    document.getElementById("progressTable").innerHTML = `<div class="card"><div class="card-title"><h2>${esc(tr("views1.progress.table.title", { type: typeLabel }))}</h2><button class="btn btn-sm btn-ghost" data-action="view-all-measurements" data-type="${esc(analysis.type)}">${ICONS.eye} ${esc(tr("views1.progress.table.viewAll", { count: allRecs.length, n: St().fmtNum(allRecs.length) }))}</button></div><div class="table-wrap"><table class="data-table meas-table"><thead><tr><th>${esc(tr("views1.progress.table.date"))}</th><th>${esc(tr("views1.progress.table.value"))}</th><th>${esc(tr("views1.progress.table.notes"))}</th><th style="width:110px"></th></tr></thead><tbody>${recent.map(rowHTML).join("")}</tbody></table></div>${allRecs.length > 4 ? `<p class="progress-table-note">${esc(tr("views1.progress.table.showing", { count: allRecs.length, shown: St().fmtNum(4), total: St().fmtNum(allRecs.length) }))}</p>` : ""}${ignoredNote}</div>`;
+  }
+
+  /** Visible notice for records whose unit does not fit the measurement type. */
+  function ignoredRecordsNote(analysis) {
+    const ignored = (analysis && Array.isArray(analysis.invalidRecords)) ? analysis.invalidRecords.length : 0;
+    if (!ignored) return "";
+    const n = St().fmtNum(ignored);
+    const records = tr(ignored === 1 ? "views1.progress.readings.one" : "views1.progress.readings.other", { count: ignored, n });
+    return `<p class="progress-table-note progress-table-warning" role="note">${esc(tr("views1.progress.table.ignoredUnit", { records, type: measLabel(analysis.type) }))}</p>`;
   }
 
   function openMeasurementList(type) {
@@ -674,7 +730,7 @@
         <table class="data-table meas-table">
           <thead><tr><th>${esc(tr("views1.progress.table.date"))}</th><th>${esc(tr("views1.progress.table.value"))}</th><th>${esc(tr("views1.progress.table.notes"))}</th><th style="width:110px"></th></tr></thead>
           <tbody>
-            ${recs.map((r) => measurementRowHTML(r)).join("")}
+            ${recs.map((r) => measurementRowHTML(r, type)).join("")}
           </tbody>
         </table>
       </div>

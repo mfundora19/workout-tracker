@@ -322,6 +322,8 @@
     "domain2.progress.comp.bodyFatPart": "grasa corporal estimada {value} % ({label})",
     "domain2.progress.comp.and": " y ",
     "domain2.progress.comp.interpretation": "Tu {parts}. Son estimaciones, no un diagnóstico.",
-    "domain2.progress.comp.empty": "Añade peso y altura para calcular el IMC; añade cuello y cintura (y cadera en mujeres) para estimar la grasa corporal."
+    "domain2.progress.comp.empty": "Añade peso y altura para calcular el IMC; añade cuello y cintura (y cadera en mujeres) para estimar la grasa corporal.",
+    "domain2.progress.comp.needBmi": "Para el IMC, añade {items}.",
+    "domain2.progress.comp.needBf": "Para estimar la grasa corporal, añade {items}."
   });
 })(window.Focus.I18n);

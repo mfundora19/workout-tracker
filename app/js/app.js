@@ -114,6 +114,9 @@
         return;
       }
       Focus.Store.settings.selectedYear = y;
+      // A selected day belongs to the year it was picked in: clear it before
+      // rendering the new year so the day panel never shows another year.
+      if (Focus.UI && Focus.UI.state) Focus.UI.state.calDay = null;
       await Focus.Store.setSetting("selectedYear", y);
       populateYearSelect(y);
       renderCurrent();
@@ -676,6 +679,8 @@
       });
       const custom = row.querySelector('.qm-custom');
       if (custom) custom.id = id + 'CustomType';
+      const customUnit = row.querySelector('.qm-custom-unit');
+      if (customUnit) customUnit.id = id + 'CustomUnit';
     });
   }
 
@@ -686,13 +691,27 @@
       const f = e.target;
       if (!f.date.value) f.date.value = S().todayISO();
       const read = Focus.UI.readWorkoutForm(f);
-      if (read.error) { Focus.UI.toast(read.error, "warn"); return; }
+      if (read.error) {
+        Focus.UI.toast(read.error, "warn");
+        if (read.field) {
+          const target = read.field === "type" ? f.querySelector("#qaPickerToggle") : f.elements[read.field];
+          if (target && typeof target.focus === "function") target.focus();
+        }
+        return;
+      }
       Focus.Store.addWorkout(read.data).then(() => {
         Focus.UI.toast(t("shell.quickAdd.workoutAdded"));
-        f.duration.value = "";
-        f.calories.value = "";
-        if (f.notes) f.notes.value = "";
-        f.calories.focus();
+        // The successful save re-renders the Dashboard, replacing the form and
+        // its inputs; clear and focus the live controls, not the old nodes.
+        const liveForm = document.getElementById("quickAddForm");
+        if (!liveForm) return;
+        const duration = liveForm.querySelector("#qaDuration");
+        const calories = liveForm.querySelector("#qaCalories");
+        const notes = liveForm.querySelector("#qaNotes");
+        if (duration) duration.value = "";
+        if (calories) calories.value = "";
+        if (notes) notes.value = "";
+        if (calories) calories.focus();
       }).catch((e) => Focus.UI.toast((e && e.message) || t("shell.quickAdd.saveWorkoutFailed"), "warn"));
     });
 
@@ -719,17 +738,26 @@
         const custom = row && row.querySelector(".qm-custom");
         if (custom) custom.style.display = e.target.value === "__custom__" ? "" : "none";
         const unit = row && row.querySelector(".qm-unit");
-        if (unit) unit.value = Focus.UI.unitDefault(e.target.value);
+        const unitCustom = row && row.querySelector(".qm-custom-unit");
+        const pickedType = e.target.value === "__custom__" ? "" : e.target.value;
+        if (unit) {
+          const nextUnit = Focus.UI.unitDefault(pickedType);
+          unit.innerHTML = Focus.UI.unitOptsHTML(nextUnit, Focus.UI.isCustomMeasurementType(pickedType));
+          if (unitCustom) { unitCustom.value = ""; unitCustom.style.display = "none"; }
+        }
         const measInput = row && row.querySelector(".qm-value");
-        if (measInput && Focus.UI.syncMeasurementLimit) Focus.UI.syncMeasurementLimit(measInput, e.target.value === "__custom__" ? "" : e.target.value, unit ? unit.value : "");
+        if (measInput && Focus.UI.syncMeasurementLimit) Focus.UI.syncMeasurementLimit(measInput, pickedType, unit ? unit.value : "");
       }
       if (e.target.classList.contains("qm-unit")) {
         const row = e.target.closest(".qa-meas-row");
         const sel = row && row.querySelector(".qm-type");
         const custom = row && row.querySelector(".qm-custom");
+        const unitCustom = row && row.querySelector(".qm-custom-unit");
+        if (unitCustom) unitCustom.style.display = e.target.value === Focus.UI.CUSTOM_UNIT ? "" : "none";
         const type = sel ? (sel.value === "__custom__" ? (custom ? custom.value.trim() : "") : sel.value) : "";
         const measInput = row && row.querySelector(".qm-value");
-        if (measInput && Focus.UI.syncMeasurementLimit) Focus.UI.syncMeasurementLimit(measInput, type, e.target.value);
+        const unitVal = Focus.UI.readMeasurementUnit ? Focus.UI.readMeasurementUnit(e.target, unitCustom) : e.target.value;
+        if (measInput && Focus.UI.syncMeasurementLimit) Focus.UI.syncMeasurementLimit(measInput, type, unitVal);
       }
       if (e.target.id === "anaA") { Focus.UI.state.anaA = Number(e.target.value); renderCurrent(); }
       if (e.target.id === "anaB") { Focus.UI.state.anaB = Number(e.target.value); renderCurrent(); }
@@ -747,7 +775,11 @@
       const btn = e.target.closest("[data-qamode]");
       if (!btn) return;
       Focus.UI.state.qaMode = btn.dataset.qamode;
-      document.querySelectorAll("[data-qamode]").forEach((b) => b.classList.toggle("is-active", b.dataset.qamode === Focus.UI.state.qaMode));
+      document.querySelectorAll("[data-qamode]").forEach((b) => {
+        const active = b.dataset.qamode === Focus.UI.state.qaMode;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-pressed", active ? "true" : "false");
+      });
       const wf = document.getElementById("quickAddForm");
       const mf = document.getElementById("quickMeasForm");
       const rf = document.getElementById("quickRestForm");
@@ -809,7 +841,14 @@
       const readRow = (row, index) => {
         const sel = row.querySelector(".qm-type");
         const type = sel.value === "__custom__" ? (row.querySelector(".qm-custom").value || "").trim() : sel.value;
-        return { type, unit: row.querySelector(".qm-unit").value, raw: row.querySelector(".qm-value").value, row, index };
+        const unitSel = row.querySelector(".qm-unit");
+        return {
+          type,
+          unit: Focus.UI.readMeasurementUnit(unitSel, row.querySelector(".qm-custom-unit")),
+          unitRaw: unitSel.value,
+          raw: row.querySelector(".qm-value").value,
+          row, index
+        };
       };
 
       const entries = [];
@@ -818,6 +857,7 @@
         const r = readRow(row, rowIndex);
         if (r.raw === "" || r.raw == null) { skipped.push(r); continue; }
         if (!r.type) { Focus.UI.toast(t("shell.quickAdd.nameCustomMeasurement"), "warn"); return; }
+        if (r.unitRaw === Focus.UI.CUSTOM_UNIT && !r.unit) { Focus.UI.toast(t("shell.forms.customUnitRequired"), "warn"); return; }
         const rangeErr = Focus.UI.measurementRangeError(r.type, r.raw, r.unit);
         if (rangeErr) { Focus.UI.toast(rangeErr, "warn"); return; }
         const value = Number(r.raw);
@@ -1102,8 +1142,15 @@
             title: t("shell.delete.workoutTitle"),
             message,
             onConfirm: () => Focus.Store.deleteWorkout(id).then(() => {
+              const refocus = () => { if (Focus.UI.refocusCalendarAfterMutation) Focus.UI.refocusCalendarAfterMutation("workout-deleted"); };
+              refocus();
+              setTimeout(refocus, 0);
               if (!impact.ok && impact.affected.length) {
-                Promise.all(impact.affected.map((d) => Focus.Store.deleteRest(d))).then(() => Focus.UI.toast(t("shell.toast.workoutRestRemoved")));
+                Promise.all(impact.affected.map((d) => Focus.Store.deleteRest(d))).then(() => {
+                  Focus.UI.toast(t("shell.toast.workoutRestRemoved"));
+                  refocus();
+                  setTimeout(refocus, 0);
+                });
               } else {
                 Focus.UI.toast(t("shell.toast.workoutDeleted"));
               }
@@ -1129,18 +1176,40 @@
         case "delete-measurement": {
           const m = Focus.Store.measurements.find((x) => x.id === id);
           if (!m) break;
+          // The deleted row may take focus with it when the store re-renders:
+          // land on the selected type tab (or Add measurement) instead of body.
+          const refocusProgress = () => {
+            const view = document.getElementById("view-progress");
+            if (!view || view.hidden) return;
+            const active = document.activeElement;
+            if (active && active !== document.body && view.contains(active)) return;
+            const target = view.querySelector('#progressHead [role="tab"][aria-selected="true"]') ||
+              view.querySelector('#progressHead [data-action="add-measurement"]');
+            if (!target) return;
+            try { target.focus({ preventScroll: true }); } catch (e) { try { target.focus(); } catch (e2) { /* ignore */ } }
+          };
           Focus.UI.confirmDialog({
             title: t("shell.delete.measurementTitle"),
             message: t("shell.delete.measurementMessage", { type: displayMeasType(m.type), date: S().prettyDate(m.date) }),
-            onConfirm: () => Focus.Store.deleteMeasurement(id).then(() => Focus.UI.toast(t("shell.toast.measurementDeleted"))),
+            onConfirm: () => Focus.Store.deleteMeasurement(id).then(() => {
+              Focus.UI.toast(t("shell.toast.measurementDeleted"));
+              refocusProgress();
+              // Retry after any deferred store-driven re-render.
+              setTimeout(refocusProgress, 0);
+            }),
             confirmLabel: t("shell.common.delete")
           });
           break;
         }
-        case "prog-type":
-          Focus.UI.state.progType = target.dataset.type;
+        case "prog-type": {
+          const type = target.dataset.type;
+          Focus.UI.state.progType = type;
           renderCurrent();
+          // The progress head is rebuilt on render: keep focus on the tab.
+          const selectedTab = Array.from(document.querySelectorAll('#progressHead [role="tab"][data-action="prog-type"]')).find((x) => x.dataset.type === type);
+          if (selectedTab) selectedTab.focus({ preventScroll: true });
           break;
+        }
         case "prog-nav-prev":
           Focus.UI.state.progOffset = Math.max(0, Number(Focus.UI.state.progOffset) || 0) + 1;
           renderCurrent();
@@ -1602,7 +1671,12 @@
             title: t("shell.delete.restTitle"),
             message: r.notes ? t("shell.delete.restMessageWithNotes", { date: S().prettyDate(date), notes: r.notes }) : t("shell.delete.restMessage", { date: S().prettyDate(date) }),
             confirmLabel: t("shell.common.remove"),
-            onConfirm: () => Focus.Store.deleteRest(date).then(() => Focus.UI.toast(t("shell.toast.restRemoved")))
+            onConfirm: () => Focus.Store.deleteRest(date).then(() => {
+              Focus.UI.toast(t("shell.toast.restRemoved"));
+              const refocus = () => { if (Focus.UI.refocusCalendarAfterMutation) Focus.UI.refocusCalendarAfterMutation("rest-removed"); };
+              refocus();
+              setTimeout(refocus, 0);
+            })
           });
           break;
         }
@@ -1624,7 +1698,31 @@
           Focus.UI.state.calMode = "year";
           Focus.UI.state.calDay = null;
           renderCurrent();
+          if (Focus.UI.focusYearMonthCard) Focus.UI.focusYearMonthCard(Focus.UI.state.calMonth);
           break;
+        case "cal-today": {
+          const todayISO = S().todayISO();
+          const launch = () => {
+            openDayISO(todayISO);
+            if (Focus.UI.announceCalendar) Focus.UI.announceCalendar(t("views1.calendar.live.selected", { date: S().prettyDate(todayISO) }));
+          };
+          const btn = target.closest ? target.closest("#calTodayBtn") : null;
+          const calm = document.documentElement.classList.contains("no-anim") ||
+            (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+          if (!btn || calm) { launch(); break; }
+          if (btn.classList.contains("is-leaving")) break;
+          btn.classList.add("is-leaving");
+          let launched = false;
+          const finish = () => {
+            if (launched) return;
+            launched = true;
+            btn.classList.remove("is-leaving");
+            launch();
+          };
+          btn.addEventListener("animationend", finish, { once: true });
+          setTimeout(finish, 260);
+          break;
+        }
         case "export-excel": {
           if (App._exportBusy.excel) break;
           App._exportBusy.excel = true;
@@ -1825,6 +1923,15 @@
       }
     });
 
+    // Selecting a day re-renders the grid; keep focus on the rebuilt day cell
+    // and announce the selection in the polite Calendar live region.
+    function selectCalendarDay(iso) {
+      Focus.UI.state.calDay = iso;
+      Focus.UI.renderCalendar();
+      if (Focus.UI.focusCalendarDay) Focus.UI.focusCalendarDay(iso);
+      if (Focus.UI.announceCalendar) Focus.UI.announceCalendar(t("views1.calendar.live.selected", { date: S().prettyDate(iso) }));
+      if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel();
+    }
     // calendar day click / keyboard — clicking a day selects it; tapping
     // anywhere else (not another day, not a control, not the modal) while a
     // day is selected clears the selection so the right pane shows the
@@ -1832,9 +1939,7 @@
     document.addEventListener("click", (e) => {
       const day = e.target.closest("[data-calday]");
       if (day) {
-        Focus.UI.state.calDay = day.dataset.day;
-        Focus.UI.renderCalendar();
-        if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel();
+        selectCalendarDay(day.dataset.day);
       } else if (
         Focus.UI.state.calDay &&
         !e.target.closest("[data-action], [data-cal-mode], button, a, input, select, textarea, label, .day-note-row, #dayPanel, .day-panel, #modalBackdrop")
@@ -1847,21 +1952,21 @@
       const day = e.target.closest && e.target.closest("[data-calday]");
       if (day && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
-        Focus.UI.state.calDay = day.dataset.day;
-        Focus.UI.renderCalendar();
-        if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel();
+        selectCalendarDay(day.dataset.day);
       }
     });
     // day jump -> that day selected in the Calendar month view, with its day
     // panel (add / edit / delete every log of that day). Shared by heatmap
     // cells, the dashboard month grid and the dashboard recent-activity rows.
     function openDayISO(iso) {
-      Focus.UI.state.calMode = "month";
-      Focus.UI.state.calMonth = Number(iso.slice(5, 7));
-      Focus.UI.state.calDay = iso;
+      const targetYear = Focus.UI.prepareDayJump ? Focus.UI.prepareDayJump(iso) : null;
+      if (targetYear) populateYearSelect(targetYear);
       if (App.currentView === "calendar") renderCurrent();
       else showView("calendar", { keepCal: true });
-      requestAnimationFrame(() => { if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel(); });
+      requestAnimationFrame(() => {
+        if (Focus.UI.focusCalendarDay) Focus.UI.focusCalendarDay(iso);
+        if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel();
+      });
     }
     // My Workouts exercise search: filter the list without rebuilding the
     // toolbar, so the caret never jumps while typing.
@@ -1884,10 +1989,12 @@
       const cell = e.target.closest("[data-calinfo]");
       if (cell) openDayISO(cell.dataset.day);
     });
-    // keyboard: Enter/Space on a linked day (dashboard grid + rows, heat cells).
+    // keyboard: Enter/Space on a non-native linked day (dashboard grid + rows).
+    // Year heatmap cells are real buttons, so the browser activates them natively.
     document.addEventListener("keydown", (e) => {
       const cell = e.target.closest && e.target.closest("[data-calinfo]");
-      if (cell && (e.key === "Enter" || e.key === " ")) {
+      if (!cell || cell.tagName === "BUTTON") return;
+      if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         openDayISO(cell.dataset.day);
       }

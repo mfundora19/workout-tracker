@@ -143,7 +143,7 @@
           <label for="wfNotes">${esc(t("shell.forms.notes"))}</label>
           <input class="input" id="wfNotes" name="notes" type="text" placeholder="${esc(t("shell.forms.workoutNotesPlaceholder"))}" value="${esc(values.notes || "")}">
         </div>
-        <p class="form-error" id="wfError" hidden></p>
+        <p class="form-error" id="wfError" role="alert" aria-atomic="true" hidden></p>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" data-close>${esc(t("shell.forms.cancel"))}</button>
           ${values.id ? "" : `<button type="button" class="btn btn-ghost" id="saveAnother">${esc(t("shell.forms.saveAddAnother"))}</button>`}
@@ -160,30 +160,65 @@
     const type = f.type.value;
     const duration = f.duration.value === "" ? null : Number(f.duration.value);
     const calories = f.calories.value === "" ? null : Number(f.calories.value);
-    if (!date) return { error: t("shell.forms.errorPickDate") };
-    if (date > St_todayISO()) return { error: t("shell.forms.errorFutureDate") };
-    if (!type) return { error: t("shell.forms.errorPickType") };
-    if (duration != null && (!isFinite(duration) || Math.floor(duration) !== duration || duration < 1 || duration > WORKOUT_DURATION_MAX)) return { error: t("shell.forms.errorDuration") };
-    if (calories != null && (!isFinite(calories) || Math.floor(calories) !== calories || calories < 0 || calories > WORKOUT_CALORIES_MAX)) return { error: t("shell.forms.errorCalories") };
+    if (!date) return { error: t("shell.forms.errorPickDate"), field: "date" };
+    if (date > St_todayISO()) return { error: t("shell.forms.errorFutureDate"), field: "date" };
+    if (!type) return { error: t("shell.forms.errorPickType"), field: "type" };
+    if (duration != null && (!isFinite(duration) || Math.floor(duration) !== duration || duration < 1 || duration > WORKOUT_DURATION_MAX)) return { error: t("shell.forms.errorDuration"), field: "duration" };
+    if (calories != null && (!isFinite(calories) || Math.floor(calories) !== calories || calories < 0 || calories > WORKOUT_CALORIES_MAX)) return { error: t("shell.forms.errorCalories"), field: "calories" };
     return { data: { date, type, duration, calories, notes: f.notes ? f.notes.value.trim() : "" } };
   }
 
   function openWorkoutForm(values = {}) {
+    const wfErrEl = (f) => f.querySelector("#wfError");
+    const wfClearInvalid = (f) => {
+      f.querySelectorAll('[aria-invalid="true"], [aria-describedby="wfError"]').forEach((el) => {
+        el.removeAttribute("aria-invalid");
+        if (el.getAttribute("aria-describedby") === "wfError") el.removeAttribute("aria-describedby");
+      });
+    };
+    const wfClearErr = (f) => {
+      const err = wfErrEl(f);
+      if (err) { err.hidden = true; err.textContent = ""; }
+      wfClearInvalid(f);
+    };
+    const wfShowErr = (f, message, fieldName) => {
+      const err = wfErrEl(f);
+      if (!err) return;
+      err.textContent = message;
+      err.hidden = false;
+      wfClearInvalid(f);
+      const ids = { date: "wfDate", type: "wfPickerToggle", duration: "wfDuration", calories: "wfCalories" };
+      const target = f.querySelector("#" + (ids[fieldName] || ""));
+      if (fieldName === "type") {
+        const hiddenType = f.querySelector("#wfType");
+        if (hiddenType) hiddenType.setAttribute("aria-describedby", "wfError");
+      }
+      if (!target) return;
+      target.setAttribute("aria-invalid", "true");
+      target.setAttribute("aria-describedby", "wfError");
+      try { target.focus({ preventScroll: false }); } catch (e) { target.focus(); }
+    };
     UI().openModal(workoutFormHTML(values), {
       onSubmit: (f, { close }) => {
-        const err = f.querySelector("#wfError");
         const read = readWorkoutForm(f);
-        if (read.error) { err.textContent = read.error; err.hidden = false; return; }
-        err.hidden = true;
+        if (read.error) { wfShowErr(f, read.error, read.field); return; }
+        wfClearErr(f);
         const data = read.data;
         if (values.id) {
           const old = Store().workouts.find((x) => x.id === values.id);
+          const moved = !!(old && data.date && data.date !== old.date);
+          const refocusMoved = () => {
+            if (!moved) return;
+            const run = () => { if (window.Focus && window.Focus.UI && window.Focus.UI.refocusCalendarAfterMutation) window.Focus.UI.refocusCalendarAfterMutation("workout-moved", data.date); };
+            run();
+            setTimeout(run, 0);
+          };
           const finishEdit = () => Store().updateWorkout(values.id, data).then(() => {
             // Moving onto a rest date converts it: the workout wins the date.
             const rest = data.date && old && data.date !== old.date && Store().rests && Store().rests.find((r) => r.date === data.date);
-            const done = () => UI().toast(rest ? t("shell.forms.workoutMovedRestConverted") : t("shell.forms.workoutUpdated"));
-            if (rest) Store().deleteRest(data.date).then(done);
-            else done();
+            const done = () => { UI().toast(rest ? t("shell.forms.workoutMovedRestConverted") : t("shell.forms.workoutUpdated")); refocusMoved(); };
+            if (rest) return Store().deleteRest(data.date).then(done);
+            done();
           }).catch((e) => UI().toast((e && e.message) || t("shell.quickAdd.saveWorkoutFailed"), "warn"));
           // Moving a workout off its date can invalidate later Rest Days
           // under the missed-streak rule — surface the impact like deletes
@@ -202,7 +237,7 @@
               message: t(impact.affected.length === 1 ? "shell.forms.moveWorkoutMessage.one" : "shell.forms.moveWorkoutMessage.other", { oldDate: fmtDate(old.date), dates: impact.affected.map(fmtDate).join(", ") }),
               confirmLabel: t("shell.forms.moveWorkoutConfirm"),
               danger: false,
-              onConfirm: () => finishEdit().then(() => Promise.all(impact.affected.map((d) => Store().deleteRest(d))).then(() => UI().toast(t("shell.forms.workoutMovedRestRemoved"))))
+              onConfirm: () => finishEdit().then(() => Promise.all(impact.affected.map((d) => Store().deleteRest(d))).then(() => { UI().toast(t("shell.forms.workoutMovedRestRemoved")); refocusMoved(); }))
             });
           } else {
             finishEdit();
@@ -224,11 +259,20 @@
         }
       },
       onOpen: (m) => {
+        const wfForm = m.querySelector("#workoutForm");
+        if (wfForm) {
+          wfForm.addEventListener("input", () => wfClearErr(wfForm));
+          wfForm.addEventListener("change", () => wfClearErr(wfForm));
+          wfForm.addEventListener("click", (e) => {
+            const pick = e.target && e.target.closest ? e.target.closest('[data-action="toggle-type"], [data-action="add-type"]') : null;
+            if (pick) wfClearErr(wfForm);
+          });
+        }
         m.querySelector("#saveAnother")?.addEventListener("click", () => {
           const f = m.querySelector("#workoutForm");
-          f.querySelector("#wfError").hidden = true;
+          wfClearErr(f);
           const read = readWorkoutForm(f);
-          if (read.error) { UI().toast(read.error, "warn"); return; }
+          if (read.error) { wfShowErr(f, read.error, read.field); return; }
           Store().addWorkout(read.data).then(() => {
             UI().toast(t("shell.forms.workoutAddedKeepGoing"));
             f.duration.value = ""; f.calories.value = ""; f.notes.value = "";
@@ -242,6 +286,20 @@
   /* ---------------- measurement form ---------------- */
 
   const UNITS = ["", "kg", "lb", "g", "cm", "in", "%", "mm", "m"];
+  // Units each built-in measurement type accepts (see MEAS_LIMITS). Custom
+  // types accept any unit from UNITS plus a typed custom unit.
+  const TYPE_UNITS = {
+    Weight: ["kg", "lb", "g"],
+    "Body Fat %": ["%"],
+    Height: ["cm", "in", "mm", "m"],
+    Neck: ["cm", "in"],
+    Waist: ["cm", "in"],
+    Chest: ["cm", "in"],
+    Hips: ["cm", "in"],
+    Arm: ["cm", "in"],
+    Thigh: ["cm", "in"]
+  };
+  const CUSTOM_UNIT = "__custom_unit__";
   const UNIT_DEFAULTS = { Weight: "kg", "Body Fat %": "%", Height: "cm", Waist: "cm", Neck: "cm", Chest: "cm", Hips: "cm", Arm: "cm", Thigh: "cm" };
 
   /** Sensible default unit for a measurement type ('' when unknown). Weight honours the user's preferred unit in Settings. */
@@ -264,6 +322,40 @@
     Thigh: { cm: [20, 150], in: [8, 60] }
   };
   const MEAS_FALLBACK_LIMIT = { min: 0.1, max: 100000 };
+  const MEAS_DIGITS = { builtin: { maxInt: 3, maxDec: 2 }, custom: { maxInt: 4, maxDec: 2 } };
+
+  /** Custom measurements are any type without a built-in range entry. */
+  function isCustomMeasurementType(type) {
+    const key = type == null ? "" : String(type);
+    return !Object.prototype.hasOwnProperty.call(MEAS_LIMITS, key);
+  }
+
+  /** Units accepted for a measurement type. Custom types accept any unit. */
+  function measurementUnits(type) {
+    if (isCustomMeasurementType(type)) return UNITS.slice();
+    return (TYPE_UNITS[type] || UNITS).slice();
+  }
+
+  /** True when the unit is compatible with the measurement type. */
+  function unitCompatible(type, unit) {
+    if (isCustomMeasurementType(type)) return true;
+    return measurementUnits(type).includes(String(unit == null ? "" : unit).trim());
+  }
+
+  /** Localized error for an incompatible unit, or "" when the unit is valid. */
+  function measurementUnitError(type, unit) {
+    if (unitCompatible(type, unit)) return "";
+    const u = String(unit == null ? "" : unit).trim();
+    return t("shell.forms.errorMeasurementUnit", {
+      type: measLabel(type) || type,
+      unit: u || t("shell.forms.none")
+    });
+  }
+
+  /** Whole digits and decimals allowed for a measurement type. */
+  function measurementDigitLimits(type) {
+    return isCustomMeasurementType(type) ? MEAS_DIGITS.custom : MEAS_DIGITS.builtin;
+  }
 
   function measurementLimits(type, unit) {
     const entry = MEAS_LIMITS[type];
@@ -283,10 +375,21 @@
   function measurementRangeError(type, raw, unit) {
     const s = String(raw == null ? "" : raw).trim();
     if (s === "") return t("shell.forms.errorValuePositive");
+    const label = measLabel(type) || type || t("shell.forms.measurement");
+    const digits = measurementDigitLimits(type);
+    const m = /^(\d*)(?:\.(\d*))?$/.exec(s);
+    const intPart = m ? m[1] : "";
+    const decPart = m && m[2] != null ? m[2] : "";
+    const digitsOk = !!m && (intPart.length > 0 || decPart.length > 0) &&
+      intPart.length <= digits.maxInt && decPart.length <= digits.maxDec;
+    if (!digitsOk) {
+      return t("shell.forms.errorMeasurementDigits", {
+        type: label, maxInt: digits.maxInt, maxDec: digits.maxDec
+      });
+    }
     const lim = measurementLimits(type, unit);
     const v = Number(s);
     if (isFinite(v) && v >= lim.min && v <= lim.max) return "";
-    const label = measLabel(type) || type || t("shell.forms.measurement");
     return t("shell.forms.errorMeasurementRange", {
       type: label,
       min: fmtLimitNum(lim.min),
@@ -298,8 +401,11 @@
   function syncMeasurementLimit(input, type, unit) {
     if (!input) return;
     const lim = measurementLimits(type, unit);
+    const digits = measurementDigitLimits(type);
     input.min = String(lim.min);
     input.max = String(lim.max);
+    input.dataset.maxInt = String(digits.maxInt);
+    input.dataset.maxDec = String(digits.maxDec);
   }
 
   const MEAS_TYPE_OPTIONS = ["Weight", "Body Fat %", "Height", "Neck", "Waist", "Chest", "Hips", "Arm", "Thigh"];
@@ -308,8 +414,24 @@
     return Array.from(new Set([...MEAS_TYPE_OPTIONS, ...existingMeasTypes()])).filter((t) => t !== "Neck");
   }
 
-  function unitOptsHTML(selected) {
-    return UNITS.map((u) => `<option value="${esc(u)}" ${u === selected ? "selected" : ""}>${u === "" ? esc(t("shell.forms.none")) : esc(u)}</option>`).join("");
+  function unitOptsHTML(selected, allowCustom, type) {
+    const sel = selected == null ? "" : String(selected);
+    const baseUnits = type && !isCustomMeasurementType(type) ? (TYPE_UNITS[type] || UNITS) : UNITS;
+    const customSelected = !!allowCustom && sel !== "" && !baseUnits.includes(sel);
+    const base = baseUnits.map((u) => `<option value="${esc(u)}" ${u === sel ? "selected" : ""}>${u === "" ? esc(t("shell.forms.none")) : esc(u)}</option>`).join("");
+    if (!allowCustom) return base;
+    const customOpt = `<option value="${CUSTOM_UNIT}" ${customSelected || sel === CUSTOM_UNIT ? "selected" : ""}>${esc(t("shell.forms.customUnitOption"))}</option>`;
+    return base + customOpt;
+  }
+
+  function customUnitInputHTML(id, value, show) {
+    return `<input class="input" id="${id}" type="text" maxlength="20" placeholder="${esc(t("shell.forms.customUnitPlaceholder"))}" aria-label="${esc(t("shell.forms.customUnit"))}" style="margin-top:8px;display:${show ? "" : "none"}" value="${esc(value || "")}">`;
+  }
+
+  function readMeasurementUnit(unitSelect, customInput) {
+    const raw = unitSelect ? String(unitSelect.value || "") : "";
+    if (raw !== CUSTOM_UNIT) return raw;
+    return customInput ? String(customInput.value || "").trim() : "";
   }
 
   function measurementFormHTML(values = {}) {
@@ -323,13 +445,21 @@
   function singleMeasurementFormHTML(values = {}) {
     const types = measurementTypes();
     const typeOpts = types.map((type) => `<option value="${esc(type)}" ${type === values.type ? "selected" : ""}>${esc(measLabel(type))}</option>`).join("");
-    const unitOpts = unitOptsHTML(values.unit || "");
-    const initialUnit = values.unit != null && values.unit !== "" ? values.unit : unitDefault(values.type || "Weight");
-    const initialLim = measurementLimits(values.type || "Weight", initialUnit);
+    const initialType = values.type || "Weight";
+    const builtInType = !isCustomMeasurementType(initialType);
+    const storedUnit = values.unit != null && values.unit !== "" ? values.unit : "";
+    const initialUnit = builtInType
+      ? (storedUnit && measurementUnits(initialType).includes(storedUnit) ? storedUnit : unitDefault(initialType))
+      : (storedUnit || unitDefault(initialType));
+    const hasCustomUnit = !builtInType && initialUnit !== "" && !UNITS.includes(initialUnit);
+    const allowCustomUnit = !builtInType;
+    const unitOpts = unitOptsHTML(hasCustomUnit ? CUSTOM_UNIT : initialUnit, allowCustomUnit, initialType);
+    const initialLim = measurementLimits(initialType, initialUnit);
+    const initialDigits = measurementDigitLimits(initialType);
     return `
       <h2>${esc(t("shell.forms.editMeasurement"))}</h2>
       <p class="modal-sub">${esc(t("shell.forms.editMeasurementSub"))}</p>
-      <form id="measForm">
+      <form id="measForm" novalidate>
         <div class="form-grid">
           <div class="field">
             <label for="mfDate">${esc(t("shell.forms.date"))}</label>
@@ -344,18 +474,19 @@
           </div>
           <div class="field">
             <label for="mfValue">${esc(t("shell.forms.value"))}</label>
-            <input class="input" id="mfValue" name="value" type="number" step="any" min="${initialLim.min}" max="${initialLim.max}" required placeholder="${esc(t("shell.forms.valuePlaceholderGeneral"))}" value="${values.value ?? ""}">
+            <input class="input" id="mfValue" name="value" type="number" step="any" min="${initialLim.min}" max="${initialLim.max}" data-max-int="${initialDigits.maxInt}" data-max-dec="${initialDigits.maxDec}" required placeholder="${esc(t("shell.forms.valuePlaceholderGeneral"))}" value="${values.value ?? ""}">
           </div>
           <div class="field">
             <label for="mfUnit">${esc(t("shell.forms.unit"))}</label>
             <select class="select" id="mfUnit" name="unit">${unitOpts}</select>
+            ${customUnitInputHTML("mfUnitCustom", hasCustomUnit ? initialUnit : "", hasCustomUnit)}
           </div>
         </div>
         <div class="field">
           <label for="mfNotes">${esc(t("shell.forms.notes"))}</label>
           <input class="input" id="mfNotes" name="notes" type="text" placeholder="${esc(t("shell.forms.notesOptionalPlaceholder"))}" value="${esc(values.notes || "")}">
         </div>
-        <p class="form-error" id="mfError" hidden></p>
+        <p class="form-error" id="mfError" role="alert" hidden></p>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" data-close>${esc(t("shell.forms.cancel"))}</button>
           <button type="submit" class="btn btn-primary">${esc(t("shell.forms.saveChanges"))}</button>
@@ -370,16 +501,17 @@
     const typeOpts = types.map((type) => `<option value="${esc(type)}" ${type === "Weight" ? "selected" : ""}>${esc(measLabel(type))}</option>`).join("");
     const section = (type, id, placeholder, unit) => {
       const lim = measurementLimits(type, unit);
+      const digits = measurementDigitLimits(type);
       return `
-      <div class="mtab" data-mpanel="${id}" role="tabpanel" ${id === "Weight" ? "" : "hidden"}>
+      <div class="mtab" id="mPanel_${id}" data-mpanel="${id}" role="tabpanel" aria-labelledby="mTab_${id}" ${id === "Weight" ? "" : "hidden"}>
         <div class="form-grid">
           <div class="field">
             <label for="mValue_${id}">${esc(measLabel(type))} *</label>
-            <input class="input" id="mValue_${id}" type="number" step="any" min="${lim.min}" max="${lim.max}" placeholder="${esc(placeholder)}">
+            <input class="input" id="mValue_${id}" type="number" step="any" min="${lim.min}" max="${lim.max}" data-max-int="${digits.maxInt}" data-max-dec="${digits.maxDec}" placeholder="${esc(placeholder)}">
           </div>
           <div class="field">
             <label for="mUnit_${id}">${esc(t("shell.forms.unit"))}</label>
-            <select class="select" id="mUnit_${id}">${unitOptsHTML(unit)}</select>
+            <select class="select" id="mUnit_${id}">${unitOptsHTML(unit, false, type)}</select>
           </div>
         </div>
         <div class="field">
@@ -389,22 +521,23 @@
       </div>`;
     };
     const otherLim = measurementLimits("Weight", unitDefault("Weight"));
+    const otherDigits = measurementDigitLimits("Weight");
     return `
       <h2>${esc(t("shell.forms.addMeasurements"))}</h2>
       <p class="modal-sub">${esc(t("shell.forms.addMeasurementsSub"))}</p>
-      <form id="measForm">
+      <form id="measForm" novalidate>
         <div class="field">
           <label for="mfDate">${esc(t("shell.forms.date"))}</label>
           <input class="input" id="mfDate" name="date" type="date" required max="${St_todayISO()}" value="${esc(values.date || "")}">
         </div>
         <div class="seg seg-measure" role="tablist" aria-label="${esc(t("shell.forms.measurementSectionAria"))}">
-          <button type="button" class="seg-btn is-active" data-mtab="Weight" role="tab" aria-selected="true">${esc(measLabel("Weight"))}</button>
-          <button type="button" class="seg-btn" data-mtab="Waist" role="tab" aria-selected="false">${esc(measLabel("Waist"))}</button>
-          <button type="button" class="seg-btn" data-mtab="Other" role="tab" aria-selected="false">${esc(t("shell.forms.otherTab"))}</button>
+          <button type="button" class="seg-btn is-active" id="mTab_Weight" data-mtab="Weight" role="tab" aria-selected="true" aria-controls="mPanel_Weight" tabindex="0">${esc(measLabel("Weight"))}</button>
+          <button type="button" class="seg-btn" id="mTab_Waist" data-mtab="Waist" role="tab" aria-selected="false" aria-controls="mPanel_Waist" tabindex="-1">${esc(measLabel("Waist"))}</button>
+          <button type="button" class="seg-btn" id="mTab_Other" data-mtab="Other" role="tab" aria-selected="false" aria-controls="mPanel_Other" tabindex="-1">${esc(t("shell.forms.otherTab"))}</button>
         </div>
         ${section("Weight", "Weight", t("shell.forms.weightPlaceholder"), unitDefault("Weight"))}
         ${section("Waist", "Waist", t("shell.forms.waistPlaceholder"), unitDefault("Waist"))}
-        <div class="mtab" data-mpanel="Other" role="tabpanel" hidden>
+        <div class="mtab" id="mPanel_Other" data-mpanel="Other" role="tabpanel" aria-labelledby="mTab_Other" hidden>
           <div class="form-grid">
             <div class="field">
               <label for="mfType">${esc(t("shell.forms.measurement"))}</label>
@@ -415,11 +548,12 @@
             </div>
             <div class="field">
               <label for="mfValue">${esc(t("shell.forms.value"))}</label>
-              <input class="input" id="mfValue" type="number" step="any" min="${otherLim.min}" max="${otherLim.max}" placeholder="${esc(t("shell.forms.valuePlaceholderGeneral"))}">
+              <input class="input" id="mfValue" type="number" step="any" min="${otherLim.min}" max="${otherLim.max}" data-max-int="${otherDigits.maxInt}" data-max-dec="${otherDigits.maxDec}" placeholder="${esc(t("shell.forms.valuePlaceholderGeneral"))}">
             </div>
             <div class="field">
               <label for="mfUnit">${esc(t("shell.forms.unit"))}</label>
-              <select class="select" id="mfUnit">${unitOptsHTML(unitDefault("Weight"))}</select>
+              <select class="select" id="mfUnit">${unitOptsHTML(unitDefault("Weight"), false, "Weight")}</select>
+              ${customUnitInputHTML("mfUnitCustom", "", false)}
             </div>
             <div class="field">
               <label for="mfNotes">${esc(t("shell.forms.notes"))}</label>
@@ -427,7 +561,7 @@
             </div>
           </div>
         </div>
-        <p class="form-error" id="mfError" hidden></p>
+        <p class="form-error" id="mfError" role="alert" hidden></p>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" data-close>${esc(t("shell.forms.cancel"))}</button>
           <button type="submit" class="btn btn-primary">${esc(t("shell.forms.addMeasurements"))}</button>
@@ -439,20 +573,54 @@
     UI().openModal(measurementFormHTML(values), {
       onSubmit: (f, { close }) => {
         const err = f.querySelector("#mfError");
+        const clearInvalid = () => {
+          f.querySelectorAll('[aria-invalid="true"]').forEach((el) => {
+            el.removeAttribute("aria-invalid");
+            if (el.getAttribute("aria-describedby") === "mfError") el.removeAttribute("aria-describedby");
+          });
+        };
+        const clearErr = () => {
+          err.hidden = true;
+          err.textContent = "";
+          clearInvalid();
+        };
+        // Errors are announced through role="alert"; the offending field gets
+        // aria-invalid + aria-describedby and focus. If it lives in a hidden
+        // tab panel, switch to that tab first.
+        const showErr = (message, field) => {
+          err.textContent = message;
+          err.hidden = false;
+          clearInvalid();
+          if (!field) return;
+          const panel = field.closest ? field.closest(".mtab") : null;
+          if (panel && panel.hidden) {
+            const tabBtn = f.querySelector(`[data-mtab="${panel.dataset.mpanel}"]`);
+            if (tabBtn) tabBtn.click();
+          }
+          field.setAttribute("aria-invalid", "true");
+          field.setAttribute("aria-describedby", "mfError");
+          try { field.focus({ preventScroll: false }); } catch (e) { field.focus(); }
+        };
+        f.addEventListener("input", clearErr);
+        f.addEventListener("change", clearErr);
         const date = f.querySelector("#mfDate").value;
-        if (!date) { err.textContent = t("shell.forms.errorPickDate"); err.hidden = false; return; }
-        if (date > St_todayISO()) { err.textContent = t("shell.forms.errorMeasurementFuture"); err.hidden = false; return; }
+        if (!date) { showErr(t("shell.forms.errorPickDate"), f.querySelector("#mfDate")); return; }
+        if (date > St_todayISO()) { showErr(t("shell.forms.errorMeasurementFuture"), f.querySelector("#mfDate")); return; }
 
         // Editing a single record keeps the original one-field flow.
         if (values.id) {
           const type = f.querySelector("#mfType").value === "__custom__" ? (f.querySelector("#mfCustomType").value || "").trim() : f.querySelector("#mfType").value;
           const rawVal = f.querySelector("#mfValue").value;
-          const unitVal = f.querySelector("#mfUnit").value;
-          if (!type) { err.textContent = t("shell.forms.errorNameMeasurement"); err.hidden = false; return; }
+          if (!type) { showErr(t("shell.forms.errorNameMeasurement"), f.querySelector("#mfCustomType")); return; }
+          const unitSel = f.querySelector("#mfUnit");
+          const unitVal = readMeasurementUnit(unitSel, f.querySelector("#mfUnitCustom"));
+          if (unitSel.value === CUSTOM_UNIT && !unitVal) { showErr(t("shell.forms.customUnitRequired"), f.querySelector("#mfUnitCustom")); return; }
+          const unitErr = measurementUnitError(type, unitVal);
+          if (unitErr) { showErr(unitErr, unitSel); return; }
           const rangeErr = measurementRangeError(type, rawVal, unitVal);
-          if (rangeErr) { err.textContent = rangeErr; err.hidden = false; return; }
+          if (rangeErr) { showErr(rangeErr, f.querySelector("#mfValue")); return; }
           const value = Number(rawVal);
-          err.hidden = true;
+          clearErr();
           const data = { date, type, value, unit: unitVal, notes: f.querySelector("#mfNotes").value.trim() };
           Store().updateMeasurement(values.id, data).then(() => UI().toast(t("shell.forms.measurementUpdated"))).catch((e) => UI().toast((e && e.message) || t("shell.forms.saveMeasurementFailed"), "warn"));
           close();
@@ -466,52 +634,97 @@
         ];
         const toAdd = [];
         for (const s of sections) {
-          const raw = f.querySelector(`#mValue_${s.id}`).value;
+          const rawInput = f.querySelector(`#mValue_${s.id}`);
+          const raw = rawInput.value;
           if (raw === "" || raw == null) continue;
-          const unitVal = f.querySelector(`#mUnit_${s.id}`).value;
+          const unitSel = f.querySelector(`#mUnit_${s.id}`);
+          const unitVal = unitSel.value;
+          const unitErr = measurementUnitError(s.type, unitVal);
+          if (unitErr) { showErr(unitErr, unitSel); return; }
           const rangeErr = measurementRangeError(s.type, raw, unitVal);
-          if (rangeErr) { err.textContent = rangeErr; err.hidden = false; return; }
+          if (rangeErr) { showErr(rangeErr, rawInput); return; }
           toAdd.push({ date, type: s.type, value: Number(raw), unit: unitVal, notes: f.querySelector(`#mNotes_${s.id}`).value.trim() });
         }
         // The Other tab is a single arbitrary measurement (also optional).
-        const otherRaw = f.querySelector("#mfValue").value;
+        const otherInput = f.querySelector("#mfValue");
+        const otherRaw = otherInput.value;
         if (otherRaw !== "" && otherRaw != null) {
           const type = f.querySelector("#mfType").value === "__custom__" ? (f.querySelector("#mfCustomType").value || "").trim() : f.querySelector("#mfType").value;
-          if (!type) { err.textContent = t("shell.forms.errorNameMeasurement"); err.hidden = false; return; }
-          const otherUnit = f.querySelector("#mfUnit").value;
+          if (!type) { showErr(t("shell.forms.errorNameMeasurement"), f.querySelector("#mfCustomType")); return; }
+          const otherUnitSel = f.querySelector("#mfUnit");
+          const otherUnit = readMeasurementUnit(otherUnitSel, f.querySelector("#mfUnitCustom"));
+          if (otherUnitSel.value === CUSTOM_UNIT && !otherUnit) { showErr(t("shell.forms.customUnitRequired"), f.querySelector("#mfUnitCustom")); return; }
+          const otherUnitErr = measurementUnitError(type, otherUnit);
+          if (otherUnitErr) { showErr(otherUnitErr, otherUnitSel); return; }
           const otherRangeErr = measurementRangeError(type, otherRaw, otherUnit);
-          if (otherRangeErr) { err.textContent = otherRangeErr; err.hidden = false; return; }
+          if (otherRangeErr) { showErr(otherRangeErr, otherInput); return; }
           toAdd.push({ date, type, value: Number(otherRaw), unit: otherUnit, notes: f.querySelector("#mfNotes").value.trim() });
         }
 
-        if (toAdd.length === 0) { err.textContent = t("shell.forms.errorAtLeastOneMeasurement"); err.hidden = false; return; }
-        err.hidden = true;
+        if (toAdd.length === 0) {
+          const activePanel = f.querySelector(".mtab:not([hidden])");
+          const firstValue = (activePanel && activePanel.querySelector('input[type="number"]')) || f.querySelector("#mValue_Weight");
+          showErr(t("shell.forms.errorAtLeastOneMeasurement"), firstValue);
+          return;
+        }
+        clearErr();
         Promise.all(toAdd.map((d) => Store().addMeasurement(d))).then(() => {
           UI().toast(t("shell.forms.measurementAdded", { count: toAdd.length }));
           close();
-        }).catch((e) => { err.textContent = (e && e.message) || t("shell.forms.saveMeasurementsFailed"); err.hidden = false; });
+        }).catch((e) => { showErr((e && e.message) || t("shell.forms.saveMeasurementsFailed")); });
       },
       onOpen: (m) => {
-        // Section bar: switch the visible panel.
-        const tabs = m.querySelectorAll("[data-mtab]");
+        // Section bar: complete ARIA tabs (roving tabindex + arrow/Home/End keys).
+        const tabs = Array.from(m.querySelectorAll("[data-mtab]"));
         const panels = m.querySelectorAll(".mtab");
-        tabs.forEach((t) => t.addEventListener("click", () => {
-          tabs.forEach((x) => { x.classList.toggle("is-active", x === t); x.setAttribute("aria-selected", x === t ? "true" : "false"); });
-          panels.forEach((p) => { p.hidden = p.dataset.mpanel !== t.dataset.mtab; });
-        }));
+        const selectTab = (tab, focus) => {
+          tabs.forEach((x) => {
+            const on = x === tab;
+            x.classList.toggle("is-active", on);
+            x.setAttribute("aria-selected", on ? "true" : "false");
+            x.tabIndex = on ? 0 : -1;
+          });
+          panels.forEach((p) => { p.hidden = p.dataset.mpanel !== tab.dataset.mtab; });
+          if (focus) tab.focus();
+        };
+        tabs.forEach((t, idx) => {
+          t.addEventListener("click", () => selectTab(t, false));
+          t.addEventListener("keydown", (e) => {
+            let next = null;
+            if (e.key === "ArrowRight") next = tabs[(idx + 1) % tabs.length];
+            else if (e.key === "ArrowLeft") next = tabs[(idx - 1 + tabs.length) % tabs.length];
+            else if (e.key === "Home") next = tabs[0];
+            else if (e.key === "End") next = tabs[tabs.length - 1];
+            if (next) { e.preventDefault(); selectTab(next, true); }
+          });
+        });
         // Custom-type toggle (used by the edit form and the Other tab).
         const sel = m.querySelector("#mfType");
         const custom = m.querySelector("#mfCustomType");
         const unit = m.querySelector("#mfUnit");
+        const unitCustom = m.querySelector("#mfUnitCustom");
         const otherValue = m.querySelector("#mfValue");
         const currentOtherType = () => (sel && sel.value === "__custom__" ? (custom ? custom.value.trim() : "") : (sel ? sel.value : ""));
+        const syncUnitCustomVisibility = () => {
+          if (!unitCustom) return;
+          unitCustom.style.display = unit && unit.value === CUSTOM_UNIT ? "" : "none";
+        };
         if (sel) sel.addEventListener("change", () => {
           if (custom) custom.style.display = sel.value === "__custom__" ? "" : "none";
           if (sel.value === "__custom__" && custom) custom.focus();
-          if (unit) unit.value = unitDefault(sel.value);
-          syncMeasurementLimit(otherValue, currentOtherType(), unit ? unit.value : "");
+          const pickedType = sel.value === "__custom__" ? "" : sel.value;
+          if (unit) {
+            const nextUnit = unitDefault(pickedType);
+            unit.innerHTML = unitOptsHTML(nextUnit, isCustomMeasurementType(pickedType), pickedType);
+            if (unitCustom) unitCustom.value = "";
+          }
+          syncUnitCustomVisibility();
+          syncMeasurementLimit(otherValue, currentOtherType(), unit ? readMeasurementUnit(unit, unitCustom) : "");
         });
-        if (unit) unit.addEventListener("change", () => syncMeasurementLimit(otherValue, currentOtherType(), unit.value));
+        if (unit) unit.addEventListener("change", () => {
+          syncUnitCustomVisibility();
+          syncMeasurementLimit(otherValue, currentOtherType(), readMeasurementUnit(unit, unitCustom));
+        });
         ["Weight", "Waist"].forEach((id) => {
           const inp = m.querySelector(`#mValue_${id}`);
           const uSel = m.querySelector(`#mUnit_${id}`);
@@ -550,7 +763,7 @@
           <label for="rfNotes">${esc(t("shell.forms.notes"))}</label>
           <input class="input" id="rfNotes" name="notes" type="text" maxlength="500" placeholder="${esc(t("shell.forms.restNotesPlaceholder"))}" value="${esc(values.notes || "")}">
         </div>
-        <p class="form-error" id="rfError" hidden></p>
+        <p class="form-error" id="rfError" role="alert" aria-atomic="true" hidden></p>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" data-close>${esc(t("shell.forms.cancel"))}</button>
           <button type="submit" class="btn btn-primary">${esc(t("shell.forms.addRestDayButton"))}</button>
@@ -566,23 +779,54 @@
   }
 
   function openRestForm(values = {}) {
+    const rfErrEl = (f) => f.querySelector("#rfError");
+    const rfClearInvalid = (f) => {
+      f.querySelectorAll('[aria-invalid="true"], [aria-describedby="rfError"]').forEach((el) => {
+        el.removeAttribute("aria-invalid");
+        if (el.getAttribute("aria-describedby") === "rfError") el.removeAttribute("aria-describedby");
+      });
+    };
+    const rfClearErr = (f) => {
+      const err = rfErrEl(f);
+      if (err) { err.hidden = true; err.textContent = ""; }
+      rfClearInvalid(f);
+    };
+    const rfShowErr = (f, message) => {
+      const err = rfErrEl(f);
+      if (!err) return;
+      err.textContent = message;
+      err.hidden = false;
+      rfClearInvalid(f);
+      const dateEl = f.querySelector("#rfDate");
+      if (!dateEl) return;
+      dateEl.setAttribute("aria-invalid", "true");
+      dateEl.setAttribute("aria-describedby", "rfError");
+      try { dateEl.focus({ preventScroll: false }); } catch (e) { dateEl.focus(); }
+    };
     UI().openModal(restFormHTML(values), {
       onSubmit: (f, { close }) => {
-        const err = f.querySelector("#rfError");
         const date = f.querySelector("#rfDate").value;
         const notes = f.querySelector("#rfNotes").value.trim().slice(0, 500);
-        if (!date) { err.textContent = t("shell.forms.errorPickDate"); err.hidden = false; return; }
-        if (date > St_todayISO()) { err.textContent = t("shell.forms.errorRestFuture"); err.hidden = false; return; }
-        err.hidden = true;
+        if (!date) { rfShowErr(f, t("shell.forms.errorPickDate")); return; }
+        if (date > St_todayISO()) { rfShowErr(f, t("shell.forms.errorRestFuture")); return; }
+        rfClearErr(f);
         Store().addRest({ date, notes }).then((res) => {
           if (!res || !res.ok) {
-            err.textContent = (res && res.message) || t("shell.forms.restInvalid");
-            err.hidden = false;
+            rfShowErr(f, (res && res.message) || t("shell.forms.restInvalid"));
             return;
           }
           UI().toast(t("shell.forms.restAdded"));
           close();
+          const refocusRest = () => { if (window.Focus && window.Focus.UI && window.Focus.UI.refocusCalendarAfterMutation) window.Focus.UI.refocusCalendarAfterMutation("rest-added"); };
+          setTimeout(refocusRest, 0);
         });
+      },
+      onOpen: (m) => {
+        const rfForm = m.querySelector("#restForm");
+        if (rfForm) {
+          rfForm.addEventListener("input", () => rfClearErr(rfForm));
+          rfForm.addEventListener("change", () => rfClearErr(rfForm));
+        }
       }
     });
   }
@@ -615,7 +859,9 @@
     pickerTypes, typeSummaryHTML, typePickerHTML, typeBadgesHTML,
     openWorkoutForm, readWorkoutForm, openMeasurementForm,
     openRestForm, confirmWorkoutToRest,
-    unitDefault, measurementTypes, unitOptsHTML,
+    unitDefault, measurementTypes, unitOptsHTML, CUSTOM_UNIT,
+    isCustomMeasurementType, measurementUnits, unitCompatible, measurementUnitError,
+    measurementDigitLimits, readMeasurementUnit,
     measurementLimits, measurementRangeError, syncMeasurementLimit
   });
 })(window.Focus);
