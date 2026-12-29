@@ -2626,6 +2626,7 @@ async function initStore() {
       <div id="calModeSeg"><button class="seg-btn is-active" data-cal-mode="year">Year</button><button class="seg-btn" data-cal-mode="month">Month</button></div>
       <div id="calLegend"></div>
       <div id="calendarBody"></div>
+      <div id="calLive" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
       <div id="toolsBody"></div>
       <div id="progressHead"></div><div class="progress-panel" id="progressPanel" role="tabpanel"><div class="grid-2 progress-grid"><div class="progress-left"><div id="progressChartCard"></div><div id="progressCompCard"></div></div><div id="progressStatsCard"></div></div><div id="progressTable"></div></div>
       <div id="analyticsCompare"></div><div id="analyticsCharts"></div>
@@ -6891,6 +6892,39 @@ async function initStore() {
       await Focus.Store.setSetting("selectedYear", jumpYearPrev ?? 2026);
       Focus.Store.settings.selectedYear = jumpYearPrev ?? 2026;
       Focus.UI.state.calMode = jumpModePrev; Focus.UI.state.calMonth = jumpMonthPrev; Focus.UI.state.calDay = jumpDayPrev;
+      Focus.UI.renderCalendar();
+    }
+
+    // --- Calendar repair regression: #87 focus + live announcements ---
+    {
+      const appPrev87 = Focus.App;
+      let mockYear87 = 2026;
+      Focus.App = Object.assign({}, appPrev87, { year: () => mockYear87, setYear: async (y) => { mockYear87 = Number(y); Focus.UI.state.calDay = null; Focus.UI.renderCalendar(); } });
+      const modePrev87 = Focus.UI.state.calMode, monthPrev87 = Focus.UI.state.calMonth, dayPrev87 = Focus.UI.state.calDay;
+      const added87 = [];
+      if (!Focus.Store.workouts.some((w) => String(w.date).startsWith("2026-"))) {
+        const w87 = { id: "tmp87-card", date: "2026-08-07", type: "Cardio", duration: 30, calories: 300, notes: "", createdAt: "2026-08-07T10:00:00.000Z", updatedAt: "2026-08-07T10:00:00.000Z" };
+        Focus.Store.workouts.push(w87); added87.push(w87);
+      }
+      Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 8; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+      const nextBtn87 = document.getElementById("calMonthNext");
+      nextBtn87.focus(); nextBtn87.click();
+      await new Promise((r) => setTimeout(r, 80));
+      ok("calendar #87 next month keeps focus on the rebuilt arrow and announces the month", document.activeElement === document.getElementById("calMonthNext") && Focus.UI.state.calMonth === 9 && /Showing September 2026/.test(document.getElementById("calLive").textContent), "month=" + Focus.UI.state.calMonth + " focus=" + (document.activeElement && document.activeElement.id) + " live=" + document.getElementById("calLive").textContent);
+      Focus.UI.state.calMonth = 12; Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
+      const nextDec87 = document.getElementById("calMonthNext");
+      nextDec87.focus(); nextDec87.click();
+      await new Promise((r) => setTimeout(r, 100));
+      ok("calendar #87 year-boundary month navigation keeps focus and updates the live region", document.activeElement === document.getElementById("calMonthNext") && mockYear87 === 2027 && Focus.UI.state.calMonth === 1 && /Showing January 2027/.test(document.getElementById("calLive").textContent), "year=" + mockYear87 + " month=" + Focus.UI.state.calMonth + " focus=" + (document.activeElement && document.activeElement.id) + " live=" + document.getElementById("calLive").textContent);
+      mockYear87 = 2026; Focus.UI.state.calMode = "year"; Focus.UI.state.calMonth = 8; Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
+      ok("calendar #87 back-to-year can focus the matching month card", Focus.UI.focusYearMonthCard(8) && document.activeElement && document.activeElement.closest(".month-card") && document.activeElement.closest(".month-card").dataset.month === "8", "cards=" + document.querySelectorAll("#calendarBody .month-card").length + " active=" + (document.activeElement && document.activeElement.className));
+      Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 8; Focus.UI.state.calDay = null; Focus.UI.renderCalendar();
+      ok("calendar #87 focusCalendarDay targets the rebuilt selected day cell", Focus.UI.focusCalendarDay("2026-08-07") && document.activeElement && document.activeElement.dataset && document.activeElement.dataset.day === "2026-08-07", document.activeElement && document.activeElement.tagName);
+      Focus.App = appPrev87;
+      added87.forEach((w) => { const i = Focus.Store.workouts.indexOf(w); if (i >= 0) Focus.Store.workouts.splice(i, 1); });
+      Focus.UI.state.calMode = modePrev87; Focus.UI.state.calMonth = monthPrev87; Focus.UI.state.calDay = dayPrev87;
+      document.getElementById("calLive").textContent = "";
       Focus.UI.renderCalendar();
     }
 

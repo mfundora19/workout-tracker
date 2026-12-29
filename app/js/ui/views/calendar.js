@@ -324,8 +324,22 @@
         <div id="dayPanel">${dayPanel}</div>
       </div>`;
 
-    body.querySelector("#calMonthPrev").onclick = () => { if (!canPrevMonth) return; state.calMonth = prevM; if (month === 1) Focus.App.setYear(prevY); state.calDay = null; renderCalendar(); };
-    body.querySelector("#calMonthNext").onclick = () => { if (!canNextMonth) return; state.calMonth = nextM; if (month === 12) Focus.App.setYear(nextY); state.calDay = null; renderCalendar(); };
+    body.querySelector("#calMonthPrev").onclick = async () => {
+      if (!canPrevMonth) return;
+      state.calMonth = prevM;
+      state.calDay = null;
+      if (month === 1) await Focus.App.setYear(prevY); else renderCalendar();
+      focusMonthNav("prev");
+      announceCalendar(tr("views1.calendar.live.month", { month: monthName(state.calMonth) + " " + Focus.App.year() }));
+    };
+    body.querySelector("#calMonthNext").onclick = async () => {
+      if (!canNextMonth) return;
+      state.calMonth = nextM;
+      state.calDay = null;
+      if (month === 12) await Focus.App.setYear(nextY); else renderCalendar();
+      focusMonthNav("next");
+      announceCalendar(tr("views1.calendar.live.month", { month: monthName(state.calMonth) + " " + Focus.App.year() }));
+    };
     syncWorkoutCardLayout(body);
   }
 
@@ -519,6 +533,38 @@
     catch (e) { window.scrollTo(0, Math.max(0, y)); }
   }
 
+  function focusCalendarEl(el) {
+    if (!el || !el.focus) return false;
+    try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) { return false; } }
+    return document.activeElement === el;
+  }
+  function focusCalendarDay(iso) {
+    return focusCalendarEl(document.querySelector(`#calendarBody .day-cell[data-calday][data-day="${iso}"]`));
+  }
+  function focusMonthNav(which) {
+    const id = which === "prev" ? "calMonthPrev" : "calMonthNext";
+    const altId = which === "prev" ? "calMonthNext" : "calMonthPrev";
+    const primary = document.getElementById(id);
+    if (primary && !primary.disabled) return focusCalendarEl(primary);
+    const alt = document.getElementById(altId);
+    if (alt && !alt.disabled) return focusCalendarEl(alt);
+    return focusCalendarEl(document.getElementById("calMonthLabel"));
+  }
+  function focusYearMonthCard(month) {
+    const card = document.querySelector(`#calendarBody .month-card[data-month="${Number(month)}"]`);
+    const target = card ? (card.querySelector('[data-action="openmonth"]') || card) : null;
+    if (target && focusCalendarEl(target)) return true;
+    return focusCalendarEl(document.querySelector('#calModeSeg [data-cal-mode="year"]'));
+  }
+  let announceTimer = null;
+  function announceCalendar(message) {
+    const live = document.getElementById("calLive");
+    if (!live || !message) return;
+    if (announceTimer) clearTimeout(announceTimer);
+    live.textContent = "";
+    announceTimer = setTimeout(() => { live.textContent = message; announceTimer = null; }, 30);
+  }
+
   // Calendar year month cards activate from the keyboard like native buttons.
   function openMonthCard(month) {
     state.calMode = "month";
@@ -543,6 +589,7 @@
 
   Object.assign(Focus.UI, {
     renderCalendar, yearHeatGrid, monthCellsHTML,
-    renderMonthView, dayPanelHTML, openDayNote, openMonthCard, revealDayPanel, prepareDayJump
+    renderMonthView, dayPanelHTML, openDayNote, openMonthCard, revealDayPanel, prepareDayJump,
+    focusCalendarDay, focusMonthNav, focusYearMonthCard, announceCalendar
   });
 })(window.Focus);

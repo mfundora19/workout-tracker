@@ -209,6 +209,8 @@
     "views1.calendar.legend.noWorkout": "Sin entrenamiento",
     "views1.calendar.legend.plannedRecovery": "Recuperación planificada",
     "views1.calendar.legend.rest": "Descanso",
+    "views1.calendar.live.month": "Mostrando {month}",
+    "views1.calendar.live.selected": "Día seleccionado: {date}",
     "views1.calendar.month.best": "Mejor",
     "views1.calendar.month.bestTitle": "Mes más constante",
     "views1.calendar.month.calGoalTitle": "Días que alcanzaron tu objetivo de calorías",

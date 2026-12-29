@@ -1686,6 +1686,7 @@
           Focus.UI.state.calMode = "year";
           Focus.UI.state.calDay = null;
           renderCurrent();
+          if (Focus.UI.focusYearMonthCard) Focus.UI.focusYearMonthCard(Focus.UI.state.calMonth);
           break;
         case "export-excel": {
           if (App._exportBusy.excel) break;
@@ -1887,6 +1888,15 @@
       }
     });
 
+    // Selecting a day re-renders the grid; keep focus on the rebuilt day cell
+    // and announce the selection in the polite Calendar live region.
+    function selectCalendarDay(iso) {
+      Focus.UI.state.calDay = iso;
+      Focus.UI.renderCalendar();
+      if (Focus.UI.focusCalendarDay) Focus.UI.focusCalendarDay(iso);
+      if (Focus.UI.announceCalendar) Focus.UI.announceCalendar(t("views1.calendar.live.selected", { date: S().prettyDate(iso) }));
+      if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel();
+    }
     // calendar day click / keyboard — clicking a day selects it; tapping
     // anywhere else (not another day, not a control, not the modal) while a
     // day is selected clears the selection so the right pane shows the
@@ -1894,9 +1904,7 @@
     document.addEventListener("click", (e) => {
       const day = e.target.closest("[data-calday]");
       if (day) {
-        Focus.UI.state.calDay = day.dataset.day;
-        Focus.UI.renderCalendar();
-        if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel();
+        selectCalendarDay(day.dataset.day);
       } else if (
         Focus.UI.state.calDay &&
         !e.target.closest("[data-action], [data-cal-mode], button, a, input, select, textarea, label, .day-note-row, #dayPanel, .day-panel, #modalBackdrop")
@@ -1909,9 +1917,7 @@
       const day = e.target.closest && e.target.closest("[data-calday]");
       if (day && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
-        Focus.UI.state.calDay = day.dataset.day;
-        Focus.UI.renderCalendar();
-        if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel();
+        selectCalendarDay(day.dataset.day);
       }
     });
     // day jump -> that day selected in the Calendar month view, with its day

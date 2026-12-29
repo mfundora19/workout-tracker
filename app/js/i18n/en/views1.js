@@ -209,6 +209,8 @@
     "views1.calendar.legend.noWorkout": "No workout",
     "views1.calendar.legend.plannedRecovery": "Planned recovery",
     "views1.calendar.legend.rest": "Rest",
+    "views1.calendar.live.month": "Showing {month}",
+    "views1.calendar.live.selected": "Selected {date}",
     "views1.calendar.month.best": "Best",
     "views1.calendar.month.bestTitle": "Most consistent month",
     "views1.calendar.month.calGoalTitle": "Days that hit your calorie goal",
