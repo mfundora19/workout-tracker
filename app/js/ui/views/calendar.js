@@ -248,7 +248,12 @@
     const mStats = yearStats[month - 1];
     const weekStartsOn = Store().settings.weekStartsOn;
     const today = St().todayISO();
-    const sel = state.calDay;
+    // A selected day is valid only inside the displayed year and month.
+    let sel = state.calDay;
+    if (sel && (St().yearOf(sel) !== year || St().monthOf(sel) !== month)) {
+      state.calDay = null;
+      sel = null;
+    }
     const g = Store().settings.goals || {};
     // Independent per-day goal statuses (🔥 calories and ⏱️ time evaluated separately).
     const gs = St().dailyGoalStatus(all, g);

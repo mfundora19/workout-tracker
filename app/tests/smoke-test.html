@@ -6848,6 +6848,30 @@ async function initStore() {
       Focus.UI.renderCalendar();
     }
 
+    // --- Calendar repair regression: #85 stale selection after year/month change ---
+    {
+      const appPrev = Focus.App;
+      let mockYear = 2026;
+      Focus.App = Object.assign({}, appPrev, { year: () => mockYear, setYear: async (y) => { mockYear = Number(y); Focus.UI.state.calDay = null; Focus.UI.renderCalendar(); } });
+      Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 12; Focus.UI.state.calDay = "2026-12-20";
+      Focus.UI.renderCalendar();
+      ok("calendar #85 selected day renders inside its own year/month", Focus.UI.state.calDay === "2026-12-20" && !!document.querySelector("#dayPanel .day-panel") && !document.querySelector("#dayPanel .month-summary") && document.getElementById("dayPanel").textContent.includes("December 20, 2026"));
+      mockYear = 2025; Focus.UI.renderCalendar();
+      ok("calendar #85 year change cannot keep a day panel from another year",
+        Focus.UI.state.calDay === null && !!document.querySelector("#dayPanel .month-summary") &&
+        document.querySelectorAll("#calendarBody .day-cell.selected").length === 0 &&
+        document.querySelectorAll('#dayPanel [data-action="edit-workout"], #dayPanel [data-action="delete-workout"]').length === 0 &&
+        !document.getElementById("dayPanel").textContent.includes("December 20, 2026"),
+        Focus.UI.state.calDay);
+      mockYear = 2026; Focus.UI.state.calDay = "2026-11-20"; Focus.UI.renderCalendar();
+      ok("calendar #85 a selected day from another month is cleared too", Focus.UI.state.calDay === null && !!document.querySelector("#dayPanel .month-summary"), Focus.UI.state.calDay);
+      await Focus.App.setYear(2025);
+      ok("calendar #85 setYear clears the selected day", Focus.UI.state.calDay === null && mockYear === 2025 && !!document.querySelector("#dayPanel .month-summary"), "day=" + Focus.UI.state.calDay);
+      Focus.App = appPrev;
+      Focus.UI.state.calMode = "year"; Focus.UI.state.calMonth = 8; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+    }
+
     // --- Custom app-styled select dropdowns (replace native select popups) ---
     {
       const host = document.createElement("div");
