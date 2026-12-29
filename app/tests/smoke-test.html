@@ -2986,7 +2986,10 @@ async function initStore() {
     ok("recovery chart also highlights today's bar with a soft primary-color blur", !!recCurOutline && recCurOutline.getAttribute("fill").toLowerCase() === tvAccent && recCurOutline.getAttribute("stroke") === "none" && /blur\(/.test(recCurOutline.getAttribute("style") || "") && recSvg.querySelector(".bar-current-label"), recCurOutline ? recCurOutline.getAttribute("style") : "no glow");
     ok("recovery chart stacks orange workout, blue rest, gray missed", (() => {
       if (!recSvg) return false;
-      const roles = { "--chart-recovery-workout": "#f97316", "--chart-recovery-rest": "#0ea5e9", "--chart-recovery-missed": "#94a3b8" };
+      const darkNow = document.documentElement.getAttribute("data-theme") === "dark";
+      const roles = darkNow
+        ? { "--chart-recovery-workout": "#f97316", "--chart-recovery-rest": "#0ea5e9", "--chart-recovery-missed": "#94a3b8" }
+        : { "--chart-recovery-workout": "#c2410c", "--chart-recovery-rest": "#0369a1", "--chart-recovery-missed": "#64748b" };
       const cs = getComputedStyle(document.documentElement);
       return Object.keys(roles).every((v) => {
         return recSvg.querySelector(`[fill="var(${v})"]`) && cs.getPropertyValue(v).trim().toLowerCase() === roles[v];
@@ -3124,7 +3127,68 @@ async function initStore() {
       return okAll || false;
     })());
     ok("workouts role follows the primary accent (ember reference mapping)", (() => { const r = document.documentElement; const prev = r.getAttribute("data-ctheme"); r.setAttribute("data-ctheme", "ember"); const cs = getComputedStyle(r); const w = cs.getPropertyValue("--chart-workouts").trim().toLowerCase(); const c = cs.getPropertyValue("--chart-calories").trim().toLowerCase(); const d = cs.getPropertyValue("--chart-duration").trim().toLowerCase(); if (prev) r.setAttribute("data-ctheme", prev); return (w === "#e6a04b" || w === "#b06a1f" || w === "#94591a") && c !== w && d !== w; })());
-    ok("recovery roles stay orange/blue/gray in designed themes", (() => { const r = document.documentElement; const prev = r.getAttribute("data-ctheme"); let all = true; ["ember", "monokai", "pulse", "forest", "focus-classic", "cyan"].forEach((id) => { r.setAttribute("data-ctheme", id); const cs = getComputedStyle(r); if (cs.getPropertyValue("--chart-recovery-workout").trim().toLowerCase() !== "#f97316" || cs.getPropertyValue("--chart-recovery-rest").trim().toLowerCase() !== "#0ea5e9" || cs.getPropertyValue("--chart-recovery-missed").trim().toLowerCase() !== "#94a3b8") all = false; }); if (prev) r.setAttribute("data-ctheme", prev); return all; })());
+    ok("recovery roles stay orange/blue/gray in designed themes", (() => {
+      const r = document.documentElement;
+      const prevC = r.getAttribute("data-ctheme");
+      const prevT = r.getAttribute("data-theme");
+      const light = { workout: "#c2410c", rest: "#0369a1", missed: "#64748b" };
+      const dark = { workout: "#f97316", rest: "#0ea5e9", missed: "#94a3b8" };
+      let all = true;
+      ["ember", "monokai", "pulse", "forest", "focus-classic", "cyan"].forEach((id) => {
+        ["light", "dark"].forEach((mode) => {
+          r.setAttribute("data-ctheme", id);
+          r.setAttribute("data-theme", mode);
+          const cs = getComputedStyle(r);
+          const want = mode === "dark" ? dark : light;
+          if (cs.getPropertyValue("--chart-recovery-workout").trim().toLowerCase() !== want.workout ||
+              cs.getPropertyValue("--chart-recovery-rest").trim().toLowerCase() !== want.rest ||
+              cs.getPropertyValue("--chart-recovery-missed").trim().toLowerCase() !== want.missed) all = false;
+        });
+      });
+      if (prevC) r.setAttribute("data-ctheme", prevC); else r.removeAttribute("data-ctheme");
+      if (prevT) r.setAttribute("data-theme", prevT); else r.removeAttribute("data-theme");
+      return all;
+    })());
+    ok("recovery role colors keep 3:1 non-text contrast and stay distinct in all 12 themes/modes", (() => {
+      const r = document.documentElement;
+      const prevC = r.getAttribute("data-ctheme");
+      const prevT = r.getAttribute("data-theme");
+      const toRgb = (s) => {
+        s = String(s || "").trim();
+        if (s[0] === "#") {
+          let h = s.slice(1);
+          if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+          return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+        }
+        const m = s.match(/\d+(?:\.\d+)?/g) || [0, 0, 0];
+        return m.slice(0, 3).map(Number);
+      };
+      const lum = (rgb) => {
+        const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+        const [rr, gg, bb] = rgb.map(f);
+        return 0.2126 * rr + 0.7152 * gg + 0.0722 * bb;
+      };
+      const ratio = (a, b) => { const x = lum(toRgb(a)), y = lum(toRgb(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const detail = [];
+      let all = true;
+      ["ember", "monokai", "pulse", "forest", "focus-classic", "cyan"].forEach((id) => {
+        ["light", "dark"].forEach((mode) => {
+          r.setAttribute("data-ctheme", id);
+          r.setAttribute("data-theme", mode);
+          const cs = getComputedStyle(r);
+          const bg = cs.getPropertyValue("--color-surface").trim();
+          const vals = ["--chart-recovery-workout", "--chart-recovery-rest", "--chart-recovery-missed"].map((v) => cs.getPropertyValue(v).trim());
+          const ratios = vals.map((v) => ratio(v, bg));
+          if (new Set(vals.map((v) => v.toLowerCase())).size !== 3 || ratios.some((x) => x < 3)) {
+            all = false;
+            detail.push(id + "/" + mode + ":" + ratios.map((x) => x.toFixed(2)).join("/"));
+          }
+        });
+      });
+      if (prevC) r.setAttribute("data-ctheme", prevC); else r.removeAttribute("data-ctheme");
+      if (prevT) r.setAttribute("data-theme", prevT); else r.removeAttribute("data-theme");
+      return { ok: all, detail: detail.join(" ") };
+    })().ok);
     // --- text contrast guard (WCAG AA): body/dim/faint text, accents and
     // status colors stay readable on their surfaces in every theme and mode,
     // and heat-day numbers use the verified ink on each tint (not the accent).
