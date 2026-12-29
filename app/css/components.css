@@ -48,6 +48,20 @@
 /* Native date-picker popup follows the app theme instead of staying white. */
 .input[type="date"], .input[type="time"] { color-scheme: light; }
 html[data-theme="dark"] .input[type="date"], html[data-theme="dark"] .input[type="time"] { color-scheme: dark; }
+/* iOS WebKit treats date/time fields as native buttons when width is a
+   percentage: it forces content-box sizing plus its own padding, so a 100%
+   date field becomes wider than its card (visible in Quick Add). Opting out of
+   the native appearance keeps the app's border-box width and lets the field
+   shrink to its column. */
+@supports (-webkit-touch-callout: none) {
+  .input[type="date"], .input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
 /* Native dropdown popups follow the app theme (closed control keeps its own
    surface; the opened menu must never flash plain white in dark themes). */
 .select, .year-select, .prog-horizon select { color-scheme: light; }

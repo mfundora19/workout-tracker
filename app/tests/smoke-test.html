@@ -6593,6 +6593,22 @@ async function initStore() {
         phoneScoped(/\.stepper-btn/, "display", /^none$/i) &&
         phoneScoped(/\.chip-row\.settings-tabs/, "flex-wrap", /^nowrap$/i) &&
         phoneScoped(/\.modal-actions/, "flex-direction", /^column$/i), "scoped");
+      const scanSupports = (sheet) => {
+        let out = [];
+        let rules;
+        try { rules = sheet.cssRules; } catch (e) { return out; }
+        for (const r of rules) {
+          if (r.type === CSSRule.IMPORT_RULE && r.styleSheet) out = out.concat(scanSupports(r.styleSheet));
+          else if (r.type === CSSRule.SUPPORTS_RULE && /-webkit-touch-callout/.test(r.conditionText)) {
+            out = out.concat(Array.from(r.cssRules).filter((x) => x.selectorText && x.style));
+          }
+        }
+        return out;
+      };
+      let iosDateRules = [];
+      for (const sheet of document.styleSheets) iosDateRules = iosDateRules.concat(scanSupports(sheet));
+      const iosDate = iosDateRules.find((r) => /\.input\[type="date"\]/.test(r.selectorText) && r.style.getPropertyValue("appearance") === "none" && r.style.getPropertyValue("box-sizing") === "border-box" && r.style.getPropertyValue("min-width") === "0px" && r.style.getPropertyValue("max-width") === "100%");
+      ok("mobile: iOS date inputs keep border-box width inside Quick Add cards", !!iosDate, "iOS supports rules=" + iosDateRules.length);
       const baseBtn44 = ruleIndex.filter((r) => r.media.length === 0 && r.sel.split(",").some((s) => s.trim() === ".btn") && /44px/.test(r.style.getPropertyValue("min-height")));
       ok("mobile: base desktop .btn rule keeps its original sizing", baseBtn44.length === 0, "base44=" + baseBtn44.length);
       const dashCell42 = ruleIndex.filter((r) => /\.dash-month \.day-cell/.test(r.sel) && r.media.length > 0 && /42px/.test(r.style.getPropertyValue("min-height")));
