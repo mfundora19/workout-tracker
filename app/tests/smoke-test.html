@@ -4434,6 +4434,71 @@ async function initStore() {
       Focus.UI.renderProgress();
     }
 
+    // --- Body Progress #81: validation errors are announced and tied to fields ---
+    {
+      const fire81 = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+      Focus.UI.openMeasurementForm({ date: Focus.Stats.todayISO() });
+      const f81 = document.getElementById("measForm");
+      const err81 = () => document.getElementById("mfError");
+      ok("#81 measurement form error exposes role=alert", !!f81 && !!err81() && err81().getAttribute("role") === "alert");
+      fire81(f81, "submit");
+      ok("#81 empty submission announces the error and focuses/describes the offending field",
+        !err81().hidden && /Enter at least one measurement/i.test(err81().textContent) && document.activeElement === document.getElementById("mValue_Weight") &&
+        document.activeElement.getAttribute("aria-invalid") === "true" && document.activeElement.getAttribute("aria-describedby") === "mfError",
+        "err=" + err81().textContent + " active=" + (document.activeElement && document.activeElement.id));
+      fire81(document.getElementById("mValue_Weight"), "input");
+      ok("#81 editing the field clears the error and invalid state", err81().hidden === true && !document.activeElement.hasAttribute("aria-invalid") && !document.activeElement.hasAttribute("aria-describedby"), "hidden=" + err81().hidden);
+      const date81 = document.getElementById("mfDate");
+      date81.value = "";
+      fire81(f81, "submit");
+      ok("#81 missing date focuses the date field with aria-invalid and aria-describedby",
+        /pick a date/i.test(err81().textContent) && document.activeElement === date81 && date81.getAttribute("aria-invalid") === "true" && date81.getAttribute("aria-describedby") === "mfError",
+        "err=" + err81().textContent + " active=" + (document.activeElement && document.activeElement.id));
+      fire81(date81, "input");
+      date81.value = Focus.Stats.todayISO();
+      const waistVal81 = document.getElementById("mValue_Waist");
+      waistVal81.value = "999";
+      fire81(f81, "submit");
+      ok("#81 out-of-range Waist switches to its tab, focuses the field and marks it invalid",
+        /Waist/i.test(err81().textContent) && document.activeElement === waistVal81 && waistVal81.getAttribute("aria-invalid") === "true" && waistVal81.getAttribute("aria-describedby") === "mfError" &&
+        document.getElementById("mTab_Waist").classList.contains("is-active") && document.getElementById("mPanel_Waist").hidden === false,
+        "err=" + err81().textContent + " active=" + (document.activeElement && document.activeElement.id));
+      fire81(waistVal81, "input");
+      waistVal81.value = "";
+      document.getElementById("mTab_Other").click();
+      const typeSel81 = document.getElementById("mfType");
+      typeSel81.value = "__custom__";
+      fire81(typeSel81, "change");
+      document.getElementById("mfValue").value = "10";
+      fire81(f81, "submit");
+      const customType81 = document.getElementById("mfCustomType");
+      ok("#81 custom measurement without a name focuses the name input with aria-invalid",
+        /name the measurement/i.test(err81().textContent) && document.activeElement === customType81 && customType81.getAttribute("aria-invalid") === "true",
+        "err=" + err81().textContent + " active=" + (document.activeElement && document.activeElement.id));
+      customType81.value = "Grip";
+      fire81(customType81, "input");
+      const unitSel81 = document.getElementById("mfUnit");
+      unitSel81.value = Focus.UI.CUSTOM_UNIT;
+      fire81(unitSel81, "change");
+      fire81(f81, "submit");
+      const unitCustom81 = document.getElementById("mfUnitCustom");
+      ok("#81 missing custom unit focuses the custom unit input with aria-invalid",
+        /custom unit/i.test(err81().textContent) && document.activeElement === unitCustom81 && unitCustom81.getAttribute("aria-invalid") === "true" && unitCustom81.style.display === "",
+        "err=" + err81().textContent + " active=" + (document.activeElement && document.activeElement.id) + " display=" + unitCustom81.style.display);
+      Focus.UI.closeModal();
+      const rec81 = Focus.Store.measurements.find((m) => m.type === "Weight");
+      Focus.UI.openMeasurementForm(Object.assign({}, rec81));
+      const f81e = document.getElementById("measForm");
+      const ev81 = document.getElementById("mfValue");
+      ev81.value = "";
+      fire81(f81e, "submit");
+      ok("#81 edit form uses role=alert and focuses the invalid value field",
+        document.getElementById("mfError").getAttribute("role") === "alert" && /positive/i.test(document.getElementById("mfError").textContent) && document.activeElement === ev81 &&
+        ev81.getAttribute("aria-invalid") === "true" && ev81.getAttribute("aria-describedby") === "mfError",
+        "err=" + document.getElementById("mfError").textContent + " active=" + (document.activeElement && document.activeElement.id));
+      Focus.UI.closeModal();
+    }
+
     // --- progress view: 2-row table, narrative insights, fit and forecast ---
     Focus.UI.renderProgress();
     ok("progress table shows 4 most recent rows", document.querySelectorAll("#progressTable tbody tr").length === 4, "rows=" + document.querySelectorAll("#progressTable tbody tr").length);

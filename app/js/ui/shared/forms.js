@@ -415,7 +415,7 @@
     return `
       <h2>${esc(t("shell.forms.editMeasurement"))}</h2>
       <p class="modal-sub">${esc(t("shell.forms.editMeasurementSub"))}</p>
-      <form id="measForm">
+      <form id="measForm" novalidate>
         <div class="form-grid">
           <div class="field">
             <label for="mfDate">${esc(t("shell.forms.date"))}</label>
@@ -442,7 +442,7 @@
           <label for="mfNotes">${esc(t("shell.forms.notes"))}</label>
           <input class="input" id="mfNotes" name="notes" type="text" placeholder="${esc(t("shell.forms.notesOptionalPlaceholder"))}" value="${esc(values.notes || "")}">
         </div>
-        <p class="form-error" id="mfError" hidden></p>
+        <p class="form-error" id="mfError" role="alert" hidden></p>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" data-close>${esc(t("shell.forms.cancel"))}</button>
           <button type="submit" class="btn btn-primary">${esc(t("shell.forms.saveChanges"))}</button>
@@ -481,7 +481,7 @@
     return `
       <h2>${esc(t("shell.forms.addMeasurements"))}</h2>
       <p class="modal-sub">${esc(t("shell.forms.addMeasurementsSub"))}</p>
-      <form id="measForm">
+      <form id="measForm" novalidate>
         <div class="field">
           <label for="mfDate">${esc(t("shell.forms.date"))}</label>
           <input class="input" id="mfDate" name="date" type="date" required max="${St_todayISO()}" value="${esc(values.date || "")}">
@@ -517,7 +517,7 @@
             </div>
           </div>
         </div>
-        <p class="form-error" id="mfError" hidden></p>
+        <p class="form-error" id="mfError" role="alert" hidden></p>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" data-close>${esc(t("shell.forms.cancel"))}</button>
           <button type="submit" class="btn btn-primary">${esc(t("shell.forms.addMeasurements"))}</button>
@@ -529,24 +529,54 @@
     UI().openModal(measurementFormHTML(values), {
       onSubmit: (f, { close }) => {
         const err = f.querySelector("#mfError");
+        const clearInvalid = () => {
+          f.querySelectorAll('[aria-invalid="true"]').forEach((el) => {
+            el.removeAttribute("aria-invalid");
+            if (el.getAttribute("aria-describedby") === "mfError") el.removeAttribute("aria-describedby");
+          });
+        };
+        const clearErr = () => {
+          err.hidden = true;
+          err.textContent = "";
+          clearInvalid();
+        };
+        // Errors are announced through role="alert"; the offending field gets
+        // aria-invalid + aria-describedby and focus. If it lives in a hidden
+        // tab panel, switch to that tab first.
+        const showErr = (message, field) => {
+          err.textContent = message;
+          err.hidden = false;
+          clearInvalid();
+          if (!field) return;
+          const panel = field.closest ? field.closest(".mtab") : null;
+          if (panel && panel.hidden) {
+            const tabBtn = f.querySelector(`[data-mtab="${panel.dataset.mpanel}"]`);
+            if (tabBtn) tabBtn.click();
+          }
+          field.setAttribute("aria-invalid", "true");
+          field.setAttribute("aria-describedby", "mfError");
+          try { field.focus({ preventScroll: false }); } catch (e) { field.focus(); }
+        };
+        f.addEventListener("input", clearErr);
+        f.addEventListener("change", clearErr);
         const date = f.querySelector("#mfDate").value;
-        if (!date) { err.textContent = t("shell.forms.errorPickDate"); err.hidden = false; return; }
-        if (date > St_todayISO()) { err.textContent = t("shell.forms.errorMeasurementFuture"); err.hidden = false; return; }
+        if (!date) { showErr(t("shell.forms.errorPickDate"), f.querySelector("#mfDate")); return; }
+        if (date > St_todayISO()) { showErr(t("shell.forms.errorMeasurementFuture"), f.querySelector("#mfDate")); return; }
 
         // Editing a single record keeps the original one-field flow.
         if (values.id) {
           const type = f.querySelector("#mfType").value === "__custom__" ? (f.querySelector("#mfCustomType").value || "").trim() : f.querySelector("#mfType").value;
           const rawVal = f.querySelector("#mfValue").value;
-          if (!type) { err.textContent = t("shell.forms.errorNameMeasurement"); err.hidden = false; return; }
+          if (!type) { showErr(t("shell.forms.errorNameMeasurement"), f.querySelector("#mfCustomType")); return; }
           const unitSel = f.querySelector("#mfUnit");
           const unitVal = readMeasurementUnit(unitSel, f.querySelector("#mfUnitCustom"));
-          if (unitSel.value === CUSTOM_UNIT && !unitVal) { err.textContent = t("shell.forms.customUnitRequired"); err.hidden = false; return; }
+          if (unitSel.value === CUSTOM_UNIT && !unitVal) { showErr(t("shell.forms.customUnitRequired"), f.querySelector("#mfUnitCustom")); return; }
           const unitErr = measurementUnitError(type, unitVal);
-          if (unitErr) { err.textContent = unitErr; err.hidden = false; return; }
+          if (unitErr) { showErr(unitErr, unitSel); return; }
           const rangeErr = measurementRangeError(type, rawVal, unitVal);
-          if (rangeErr) { err.textContent = rangeErr; err.hidden = false; return; }
+          if (rangeErr) { showErr(rangeErr, f.querySelector("#mfValue")); return; }
           const value = Number(rawVal);
-          err.hidden = true;
+          clearErr();
           const data = { date, type, value, unit: unitVal, notes: f.querySelector("#mfNotes").value.trim() };
           Store().updateMeasurement(values.id, data).then(() => UI().toast(t("shell.forms.measurementUpdated"))).catch((e) => UI().toast((e && e.message) || t("shell.forms.saveMeasurementFailed"), "warn"));
           close();
@@ -560,36 +590,44 @@
         ];
         const toAdd = [];
         for (const s of sections) {
-          const raw = f.querySelector(`#mValue_${s.id}`).value;
+          const rawInput = f.querySelector(`#mValue_${s.id}`);
+          const raw = rawInput.value;
           if (raw === "" || raw == null) continue;
-          const unitVal = f.querySelector(`#mUnit_${s.id}`).value;
+          const unitSel = f.querySelector(`#mUnit_${s.id}`);
+          const unitVal = unitSel.value;
           const unitErr = measurementUnitError(s.type, unitVal);
-          if (unitErr) { err.textContent = unitErr; err.hidden = false; return; }
+          if (unitErr) { showErr(unitErr, unitSel); return; }
           const rangeErr = measurementRangeError(s.type, raw, unitVal);
-          if (rangeErr) { err.textContent = rangeErr; err.hidden = false; return; }
+          if (rangeErr) { showErr(rangeErr, rawInput); return; }
           toAdd.push({ date, type: s.type, value: Number(raw), unit: unitVal, notes: f.querySelector(`#mNotes_${s.id}`).value.trim() });
         }
         // The Other tab is a single arbitrary measurement (also optional).
-        const otherRaw = f.querySelector("#mfValue").value;
+        const otherInput = f.querySelector("#mfValue");
+        const otherRaw = otherInput.value;
         if (otherRaw !== "" && otherRaw != null) {
           const type = f.querySelector("#mfType").value === "__custom__" ? (f.querySelector("#mfCustomType").value || "").trim() : f.querySelector("#mfType").value;
-          if (!type) { err.textContent = t("shell.forms.errorNameMeasurement"); err.hidden = false; return; }
+          if (!type) { showErr(t("shell.forms.errorNameMeasurement"), f.querySelector("#mfCustomType")); return; }
           const otherUnitSel = f.querySelector("#mfUnit");
           const otherUnit = readMeasurementUnit(otherUnitSel, f.querySelector("#mfUnitCustom"));
-          if (otherUnitSel.value === CUSTOM_UNIT && !otherUnit) { err.textContent = t("shell.forms.customUnitRequired"); err.hidden = false; return; }
+          if (otherUnitSel.value === CUSTOM_UNIT && !otherUnit) { showErr(t("shell.forms.customUnitRequired"), f.querySelector("#mfUnitCustom")); return; }
           const otherUnitErr = measurementUnitError(type, otherUnit);
-          if (otherUnitErr) { err.textContent = otherUnitErr; err.hidden = false; return; }
+          if (otherUnitErr) { showErr(otherUnitErr, otherUnitSel); return; }
           const otherRangeErr = measurementRangeError(type, otherRaw, otherUnit);
-          if (otherRangeErr) { err.textContent = otherRangeErr; err.hidden = false; return; }
+          if (otherRangeErr) { showErr(otherRangeErr, otherInput); return; }
           toAdd.push({ date, type, value: Number(otherRaw), unit: otherUnit, notes: f.querySelector("#mfNotes").value.trim() });
         }
 
-        if (toAdd.length === 0) { err.textContent = t("shell.forms.errorAtLeastOneMeasurement"); err.hidden = false; return; }
-        err.hidden = true;
+        if (toAdd.length === 0) {
+          const activePanel = f.querySelector(".mtab:not([hidden])");
+          const firstValue = (activePanel && activePanel.querySelector('input[type="number"]')) || f.querySelector("#mValue_Weight");
+          showErr(t("shell.forms.errorAtLeastOneMeasurement"), firstValue);
+          return;
+        }
+        clearErr();
         Promise.all(toAdd.map((d) => Store().addMeasurement(d))).then(() => {
           UI().toast(t("shell.forms.measurementAdded", { count: toAdd.length }));
           close();
-        }).catch((e) => { err.textContent = (e && e.message) || t("shell.forms.saveMeasurementsFailed"); err.hidden = false; });
+        }).catch((e) => { showErr((e && e.message) || t("shell.forms.saveMeasurementsFailed")); });
       },
       onOpen: (m) => {
         // Section bar: complete ARIA tabs (roving tabindex + arrow/Home/End keys).
