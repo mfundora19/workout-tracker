@@ -1918,9 +1918,8 @@
     // panel (add / edit / delete every log of that day). Shared by heatmap
     // cells, the dashboard month grid and the dashboard recent-activity rows.
     function openDayISO(iso) {
-      Focus.UI.state.calMode = "month";
-      Focus.UI.state.calMonth = Number(iso.slice(5, 7));
-      Focus.UI.state.calDay = iso;
+      const targetYear = Focus.UI.prepareDayJump ? Focus.UI.prepareDayJump(iso) : null;
+      if (targetYear) populateYearSelect(targetYear);
       if (App.currentView === "calendar") renderCurrent();
       else showView("calendar", { keepCal: true });
       requestAnimationFrame(() => { if (Focus.UI.revealDayPanel) Focus.UI.revealDayPanel(); });

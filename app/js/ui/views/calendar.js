@@ -487,6 +487,22 @@
     });
   }
 
+  /** Prepare Calendar state for a dated jump (Dashboard row/embed, heat click):
+   *  switch the selected year to the target date's year as well as month/day
+   *  and Month mode. Returns the target year when it is selectable. */
+  function prepareDayJump(iso) {
+    const value = String(iso || "");
+    const year = Number(value.slice(0, 4));
+    const years = St().yearPickerYears(Store().workouts, Store().measurements);
+    if (!year || !years.includes(year)) return null;
+    Store().settings.selectedYear = year;
+    if (Store().setSetting) Promise.resolve(Store().setSetting("selectedYear", year)).catch(() => {});
+    state.calMode = "month";
+    state.calMonth = Number(value.slice(5, 7));
+    state.calDay = value;
+    return year;
+  }
+
   /** On phones, bring the selected day panel beneath the app bar so a day tap
    *  shows its details immediately. Desktop/tablet keep the current scroll. */
   function revealDayPanel() {
@@ -527,6 +543,6 @@
 
   Object.assign(Focus.UI, {
     renderCalendar, yearHeatGrid, monthCellsHTML,
-    renderMonthView, dayPanelHTML, openDayNote, openMonthCard, revealDayPanel
+    renderMonthView, dayPanelHTML, openDayNote, openMonthCard, revealDayPanel, prepareDayJump
   });
 })(window.Focus);

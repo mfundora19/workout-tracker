@@ -6872,6 +6872,28 @@ async function initStore() {
       Focus.UI.renderCalendar();
     }
 
+    // --- Calendar repair regression: #86 Dashboard jump switches Calendar year ---
+    {
+      const jumpYearPrev = Focus.Store.settings.selectedYear;
+      const jumpModePrev = Focus.UI.state.calMode, jumpMonthPrev = Focus.UI.state.calMonth, jumpDayPrev = Focus.UI.state.calDay;
+      await Focus.Store.setSetting("selectedYear", 2025);
+      Focus.Store.settings.selectedYear = 2025;
+      Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = "2026-12-01";
+      const jumpYear = Focus.UI.prepareDayJump("2026-12-20");
+      await new Promise((r) => setTimeout(r, 20));
+      ok("calendar #86 day jump selects the target date's year, month and day",
+        jumpYear === 2026 && Number(Focus.Store.settings.selectedYear) === 2026 &&
+        Focus.UI.state.calMode === "month" && Focus.UI.state.calMonth === 12 && Focus.UI.state.calDay === "2026-12-20",
+        JSON.stringify({ jumpYear, selectedYear: Focus.Store.settings.selectedYear, mode: Focus.UI.state.calMode, month: Focus.UI.state.calMonth, day: Focus.UI.state.calDay }));
+      ok("calendar #86 unknown target year does not change the selected year",
+        Focus.UI.prepareDayJump("2099-01-02") === null && Number(Focus.Store.settings.selectedYear) === 2026,
+        String(Focus.Store.settings.selectedYear));
+      await Focus.Store.setSetting("selectedYear", jumpYearPrev ?? 2026);
+      Focus.Store.settings.selectedYear = jumpYearPrev ?? 2026;
+      Focus.UI.state.calMode = jumpModePrev; Focus.UI.state.calMonth = jumpMonthPrev; Focus.UI.state.calDay = jumpDayPrev;
+      Focus.UI.renderCalendar();
+    }
+
     // --- Custom app-styled select dropdowns (replace native select popups) ---
     {
       const host = document.createElement("div");
