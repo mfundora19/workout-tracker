@@ -28,7 +28,11 @@
     const year = Focus.App.year();
     const all = Store().workouts;
     const seg = document.querySelectorAll("#calModeSeg .seg-btn");
-    seg.forEach((b) => b.classList.toggle("is-active", b.dataset.calMode === state.calMode));
+    seg.forEach((b) => {
+      const active = b.dataset.calMode === state.calMode;
+      b.classList.toggle("is-active", active);
+      b.setAttribute("aria-pressed", active ? "true" : "false");
+    });
     document.getElementById("calLegend").innerHTML = `
       <span>${esc(tr("views1.calendar.legend.noWorkout"))}</span>
       ${[1, 2, 3, 4].map((l) => `<span class="lvl lvl-${l}"></span>`).join("")}

@@ -140,8 +140,8 @@
     <section class="view" id="view-calendar" hidden>
       <div class="cal-toolbar">
         <div class="seg" id="calModeSeg" role="group" aria-label="Calendar mode" data-i18n-aria-label="shell.calendar.mode">
-          <button class="seg-btn is-active" data-cal-mode="year" data-i18n="shell.calendar.year">Year</button>
-          <button class="seg-btn" data-cal-mode="month" data-i18n="shell.calendar.month">Month</button>
+          <button type="button" class="seg-btn is-active" data-cal-mode="year" aria-pressed="true" data-i18n="shell.calendar.year">Year</button>
+          <button type="button" class="seg-btn" data-cal-mode="month" aria-pressed="false" data-i18n="shell.calendar.month">Month</button>
         </div>
         <div class="legend" id="calLegend"></div>
       </div>
@@ -275,7 +275,7 @@
   <script src="app/js/ui/shared/dialogs.js?v=4"></script>
   <script src="app/js/ui/shared/forms.js?v=16"></script>
   <script src="app/js/ui/views/dashboard.js?v=25"></script>
-  <script src="app/js/ui/views/calendar.js?v=29"></script>
+  <script src="app/js/ui/views/calendar.js?v=30"></script>
   <script src="app/js/ui/views/tools.js?v=9"></script>
   <script src="app/js/ui/views/settings.js?v=14"></script>
   <script src="app/js/ui/views/profiles.js?v=9"></script>

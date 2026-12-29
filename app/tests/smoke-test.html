@@ -2623,7 +2623,7 @@ async function initStore() {
       <div class="modal-backdrop" id="modalBackdrop" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
       <div id="toastRegion"></div>
       <div id="chartTooltip" hidden></div>
-      <div id="calModeSeg"><button class="seg-btn is-active" data-cal-mode="year">Year</button><button class="seg-btn" data-cal-mode="month">Month</button></div>
+      <div id="calModeSeg" role="group" aria-label="Calendar mode"><button type="button" class="seg-btn is-active" data-cal-mode="year" aria-pressed="true">Year</button><button type="button" class="seg-btn" data-cal-mode="month" aria-pressed="false">Month</button></div>
       <div id="calLegend"></div>
       <div id="calendarBody"></div>
       <div id="calLive" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -6962,6 +6962,31 @@ async function initStore() {
       Focus.App = appPrev88;
       [w88, w88b].forEach((w) => { const wi = Focus.Store.workouts.indexOf(w); if (wi >= 0) Focus.Store.workouts.splice(wi, 1); });
       Focus.UI.state.calMode = modePrev88; Focus.UI.state.calMonth = monthPrev88; Focus.UI.state.calDay = dayPrev88;
+      Focus.UI.renderCalendar();
+    }
+
+    // --- Calendar repair regression: #89 mode toggle exposes aria-pressed ---
+    {
+      const prevMode89 = Focus.UI.state.calMode, prevMonth89 = Focus.UI.state.calMonth, prevDay89 = Focus.UI.state.calDay;
+      const modeBtns89 = () => [...document.querySelectorAll("#calModeSeg .seg-btn")];
+      const pressed89 = () => Object.fromEntries(modeBtns89().map((b) => [b.dataset.calMode, b.getAttribute("aria-pressed")]));
+      Focus.UI.state.calMode = "month"; Focus.UI.renderCalendar();
+      ok("calendar #89 Month mode exposes aria-pressed on Year/Month toggle",
+        pressed89().year === "false" && pressed89().month === "true" &&
+        modeBtns89().every((b) => b.tagName === "BUTTON" && b.getAttribute("type") === "button") &&
+        modeBtns89().filter((b) => b.getAttribute("aria-pressed") === "true").length === 1 &&
+        modeBtns89().find((b) => b.dataset.calMode === "month").classList.contains("is-active"),
+        JSON.stringify(pressed89()));
+      Focus.UI.state.calMode = "year"; Focus.UI.renderCalendar();
+      ok("calendar #89 Year mode exposes aria-pressed on Year/Month toggle",
+        pressed89().year === "true" && pressed89().month === "false" &&
+        modeBtns89().filter((b) => b.getAttribute("aria-pressed") === "true").length === 1 &&
+        modeBtns89().find((b) => b.dataset.calMode === "year").classList.contains("is-active"),
+        JSON.stringify(pressed89()));
+      for (let i = 0; i < 5; i++) { Focus.UI.state.calMode = "month"; Focus.UI.renderCalendar(); Focus.UI.state.calMode = "year"; Focus.UI.renderCalendar(); }
+      Focus.UI.state.calMode = "month"; Focus.UI.renderCalendar();
+      ok("calendar #89 repeated re-renders keep exactly one aria-pressed mode", pressed89().year === "false" && pressed89().month === "true" && JSON.stringify(pressed89()) === JSON.stringify({ year: "false", month: "true" }), JSON.stringify(pressed89()));
+      Focus.UI.state.calMode = prevMode89; Focus.UI.state.calMonth = prevMonth89; Focus.UI.state.calDay = prevDay89;
       Focus.UI.renderCalendar();
     }
 
