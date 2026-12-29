@@ -2956,6 +2956,24 @@ async function initStore() {
     await Focus.Store.deleteRest("2026-08-08");
     Focus.Store.settings.recovery.activationDate = anaActPrev;
     Focus.UI.renderAnalytics();
+    // --- #103 recorded 0 kcal average is a point, not a gap ---
+    const savedW103 = Focus.Store.workouts.slice();
+    Focus.Store.workouts.length = 0;
+    Focus.Store.workouts.push(
+      { id: "h103-1", date: "2026-02-05", type: "Run", duration: 20, calories: 0, notes: "" },
+      { id: "h103-2", date: "2026-03-05", type: "Run", duration: 20, notes: "" }
+    );
+    Focus.UI.renderAnalytics();
+    const zeroSlots103 = [...document.querySelectorAll("#acAvgCal .hover-slot")];
+    const zeroAria103 = zeroSlots103.map((s) => s.getAttribute("aria-label") || "");
+    const zeroSvgAria103 = (document.querySelector("#acAvgCal svg") || { getAttribute: () => "" }).getAttribute("aria-label") || "";
+    ok("average calories plots a recorded 0 kcal month and keeps missing months as gaps",
+      zeroSlots103.length === 1 && zeroAria103[0].includes("Feb") && zeroAria103[0].includes("0 kcal") &&
+      !zeroAria103[0].includes("Mar") && zeroSvgAria103.includes("Feb 0 kcal") && !zeroSvgAria103.includes("Mar"),
+      JSON.stringify({ count: zeroSlots103.length, slots: zeroAria103, svg: zeroSvgAria103 }));
+    Focus.Store.workouts.length = 0;
+    savedW103.forEach((w) => Focus.Store.workouts.push(w));
+    Focus.UI.renderAnalytics();
     // --- color theme system ---
     ok("six curated color themes, ember default", Focus.UI.COLOR_THEMES.length === 6 && Focus.UI.currentCtheme() === "ember" && Focus.Store.settings.ctheme === "ember", Focus.UI.COLOR_THEMES.map((t) => t.id).join(","));
     ok("theme order is ember, focus-classic, monokai, pulse, forest, cyan", JSON.stringify(Focus.UI.COLOR_THEMES.map((t) => t.id)) === JSON.stringify(["ember", "focus-classic", "monokai", "pulse", "forest", "cyan"]), Focus.UI.COLOR_THEMES.map((t) => t.id).join(","));

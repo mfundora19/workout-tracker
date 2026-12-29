@@ -237,7 +237,8 @@
       return i && i.formatNumber ? i.formatNumber(value, { maximumFractionDigits: 1 }) : String(value);
     };
     C().barChart(document.getElementById("acDuration"), labels, [{ name: tr("views1.analytics.series.hours"), values: ms.map((m) => m.duration / 60), color: "var(--chart-duration)" }], { height: 180, title: tr("views1.analytics.duration.title", { year }), valueFmt: (v) => trimH(v) + " " + tr("views1.unit.h"), yFmt: (v) => trimH(v), highlight: hl, ...axisOpts });
-    C().lineChart(document.getElementById("acAvgCal"), labels, [{ name: tr("views1.analytics.series.kcalPerWorkout"), values: ms.map((m) => (m.avgCal ? Math.round(m.avgCal) : null)), color: "var(--chart-calories)" }], { height: 180, title: tr("views1.analytics.avgCal.title", { year }), valueFmt: (v) => St().fmtNum(v) + " kcal", hoverSlot: true, ...(phoneAxis ? { xLabels: monthAxis, allXLabels: true } : {}) });
+    // Only a null average is a gap; a recorded 0 kcal average is a real point.
+    C().lineChart(document.getElementById("acAvgCal"), labels, [{ name: tr("views1.analytics.series.kcalPerWorkout"), values: ms.map((m) => (m.avgCal == null ? null : Math.round(m.avgCal))), color: "var(--chart-calories)" }], { height: 180, title: tr("views1.analytics.avgCal.title", { year }), valueFmt: (v) => St().fmtNum(v) + " kcal", hoverSlot: true, ...(phoneAxis ? { xLabels: monthAxis, allXLabels: true } : {}) });
 
     // workout types — clean horizontal bars instead of the donut
     document.getElementById("acTypeBars").innerHTML = tb.length
