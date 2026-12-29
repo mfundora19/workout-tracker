@@ -1174,10 +1174,15 @@
           });
           break;
         }
-        case "prog-type":
-          Focus.UI.state.progType = target.dataset.type;
+        case "prog-type": {
+          const type = target.dataset.type;
+          Focus.UI.state.progType = type;
           renderCurrent();
+          // The progress head is rebuilt on render: keep focus on the tab.
+          const selectedTab = Array.from(document.querySelectorAll('#progressHead [role="tab"][data-action="prog-type"]')).find((x) => x.dataset.type === type);
+          if (selectedTab) selectedTab.focus({ preventScroll: true });
           break;
+        }
         case "prog-nav-prev":
           Focus.UI.state.progOffset = Math.max(0, Number(Focus.UI.state.progOffset) || 0) + 1;
           renderCurrent();

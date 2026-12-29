@@ -2627,7 +2627,7 @@ async function initStore() {
       <div id="calLegend"></div>
       <div id="calendarBody"></div>
       <div id="toolsBody"></div>
-      <div id="progressHead"></div><div class="grid-2 progress-grid"><div class="progress-left"><div id="progressChartCard"></div><div id="progressCompCard"></div></div><div id="progressStatsCard"></div></div><div id="progressTable"></div>
+      <div id="progressHead"></div><div class="progress-panel" id="progressPanel" role="tabpanel"><div class="grid-2 progress-grid"><div class="progress-left"><div id="progressChartCard"></div><div id="progressCompCard"></div></div><div id="progressStatsCard"></div></div><div id="progressTable"></div></div>
       <div id="analyticsCompare"></div><div id="analyticsCharts"></div>
       <div id="dataBody"></div>
       <div id="myWorkoutsBody"></div>
@@ -4395,6 +4395,43 @@ async function initStore() {
       ok("#79 clicking a tab switches the visible panel and preserves roving tabindex",
         tabs[1].getAttribute("aria-selected") === "true" && tabs[1].tabIndex === 0 && tabs[0].tabIndex === -1 && document.getElementById("mPanel_Waist").hidden === false && document.getElementById("mPanel_Weight").hidden === true);
       Focus.UI.closeModal();
+    }
+
+    // --- Body Progress #80: progress type chips are complete ARIA tabs ---
+    {
+      Focus.UI.state.progType = "Weight";
+      Focus.UI.renderProgress();
+      const tabs80 = [...document.querySelectorAll('#progressHead [role="tab"]')];
+      const panel80 = document.getElementById("progressPanel");
+      ok("#80 type chips wire ids, aria-controls and selected tab state",
+        tabs80.length >= 2 && tabs80.every((t) => t.id && t.getAttribute("aria-controls") === "progressPanel" && t.getAttribute("aria-selected") === (t.classList.contains("is-active") ? "true" : "false")) &&
+        !!panel80 && panel80.getAttribute("role") === "tabpanel" && panel80.getAttribute("aria-labelledby") === tabs80[0].id &&
+        tabs80[0].tabIndex === 0 && tabs80.slice(1).every((t) => t.tabIndex === -1),
+        tabs80.map((t) => t.id + ":" + t.tabIndex).join(","));
+      ok("#80 tabpanel wraps chart, composition, stats and table content",
+        !!panel80.querySelector("#progressChartCard") && !!panel80.querySelector("#progressCompCard") && !!panel80.querySelector("#progressStatsCard") && !!panel80.querySelector("#progressTable"));
+      const keyOn80 = (el, k) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+      tabs80[0].focus();
+      keyOn80(tabs80[0], "ArrowRight");
+      const tabs80b = [...document.querySelectorAll('#progressHead [role="tab"]')];
+      const panel80b = document.getElementById("progressPanel");
+      ok("#80 ArrowRight selects the next type, rerenders the panel and keeps focus on the chip",
+        Focus.UI.state.progType === "Waist" && document.activeElement === tabs80b[1] && tabs80b[1].getAttribute("aria-selected") === "true" && tabs80b[1].tabIndex === 0 && tabs80b[0].tabIndex === -1 &&
+        panel80b.getAttribute("aria-labelledby") === tabs80b[1].id && document.querySelector("#progressTable h2").textContent.includes("Waist"),
+        JSON.stringify({ type: Focus.UI.state.progType, active: document.activeElement && document.activeElement.id, labelled: panel80b.getAttribute("aria-labelledby"), tabs: tabs80b.map((t) => t.id + ":" + t.tabIndex) }));
+      keyOn80(tabs80b[1], "End");
+      const last80 = [...document.querySelectorAll('#progressHead [role="tab"]')].slice(-1)[0];
+      const endOk = document.activeElement === last80 && last80.getAttribute("aria-selected") === "true" && Focus.UI.state.progType === last80.dataset.type;
+      keyOn80(last80, "Home");
+      const home80 = [...document.querySelectorAll('#progressHead [role="tab"]')][0];
+      const homeOk = document.activeElement === home80 && home80.getAttribute("aria-selected") === "true" && Focus.UI.state.progType === home80.dataset.type;
+      keyOn80(home80, "ArrowLeft");
+      const wrap80 = [...document.querySelectorAll('#progressHead [role="tab"]')].slice(-1)[0];
+      ok("#80 Home, End and ArrowLeft wrapping work on type chips",
+        endOk && homeOk && document.activeElement === wrap80 && wrap80.dataset.type === last80.dataset.type && Focus.UI.state.progType === last80.dataset.type,
+        JSON.stringify({ endOk, homeOk, active: document.activeElement && document.activeElement.dataset.type, type: Focus.UI.state.progType }));
+      Focus.UI.state.progType = "Weight";
+      Focus.UI.renderProgress();
     }
 
     // --- progress view: 2-row table, narrative insights, fit and forecast ---

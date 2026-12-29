@@ -83,12 +83,39 @@
     });
     if (!state.progType || !types.includes(state.progType)) state.progType = types.includes("Weight") ? "Weight" : types[0] || null;
 
-    document.getElementById("progressHead").innerHTML = `
+    const head = document.getElementById("progressHead");
+    const tabId = (t) => "progTab_" + types.indexOf(t);
+    const selectedTabId = state.progType ? tabId(state.progType) : "";
+    head.innerHTML = `
       <div class="chip-row" role="tablist" aria-label="${esc(tr("views1.progress.typeAria"))}">
-        ${types.map((t) => `<button class="chip ${state.progType === t ? "is-active" : ""}" role="tab" aria-selected="${state.progType === t}" data-action="prog-type" data-type="${esc(t)}">${esc(measLabel(t))}</button>`).join("")}
+        ${types.map((t) => `<button type="button" class="chip ${state.progType === t ? "is-active" : ""}" id="${tabId(t)}" role="tab" aria-selected="${state.progType === t}" aria-controls="progressPanel" tabindex="${state.progType === t ? 0 : -1}" data-action="prog-type" data-type="${esc(t)}">${esc(measLabel(t))}</button>`).join("")}
         ${types.length === 0 ? `<span style="color:var(--text-faint);font-size:13px">${esc(tr("views1.progress.noMeasurements"))}</span>` : ""}
       </div>
       <button class="btn btn-primary" data-action="add-measurement">${ICONS.plus} ${esc(tr("views1.progress.addMeasurement"))}</button>`;
+    const panel = document.getElementById("progressPanel");
+    if (panel) {
+      if (selectedTabId) { panel.setAttribute("aria-labelledby", selectedTabId); panel.removeAttribute("aria-label"); }
+      else { panel.removeAttribute("aria-labelledby"); panel.setAttribute("aria-label", tr("views1.progress.typeAria")); }
+    }
+    // Complete ARIA tabs: Arrow/Home/End switch the selected type, re-render
+    // the panel and keep focus on the newly selected chip.
+    const headTabs = Array.from(head.querySelectorAll('[role="tab"][data-action="prog-type"]'));
+    headTabs.forEach((tab, idx) => {
+      tab.addEventListener("keydown", (e) => {
+        let next = null;
+        if (e.key === "ArrowRight") next = headTabs[(idx + 1) % headTabs.length];
+        else if (e.key === "ArrowLeft") next = headTabs[(idx - 1 + headTabs.length) % headTabs.length];
+        else if (e.key === "Home") next = headTabs[0];
+        else if (e.key === "End") next = headTabs[headTabs.length - 1];
+        if (!next) return;
+        e.preventDefault();
+        const type = next.dataset.type;
+        state.progType = type;
+        renderProgress();
+        const fresh = Array.from(document.querySelectorAll('#progressHead [role="tab"][data-action="prog-type"]')).find((x) => x.dataset.type === type);
+        if (fresh) fresh.focus();
+      });
+    });
 
     renderProgressComposition(engine.composition);
     if (!state.progType) {
