@@ -206,12 +206,19 @@
         const data = read.data;
         if (values.id) {
           const old = Store().workouts.find((x) => x.id === values.id);
+          const moved = !!(old && data.date && data.date !== old.date);
+          const refocusMoved = () => {
+            if (!moved) return;
+            const run = () => { if (window.Focus && window.Focus.UI && window.Focus.UI.refocusCalendarAfterMutation) window.Focus.UI.refocusCalendarAfterMutation("workout-moved", data.date); };
+            run();
+            setTimeout(run, 0);
+          };
           const finishEdit = () => Store().updateWorkout(values.id, data).then(() => {
             // Moving onto a rest date converts it: the workout wins the date.
             const rest = data.date && old && data.date !== old.date && Store().rests && Store().rests.find((r) => r.date === data.date);
-            const done = () => UI().toast(rest ? t("shell.forms.workoutMovedRestConverted") : t("shell.forms.workoutUpdated"));
-            if (rest) Store().deleteRest(data.date).then(done);
-            else done();
+            const done = () => { UI().toast(rest ? t("shell.forms.workoutMovedRestConverted") : t("shell.forms.workoutUpdated")); refocusMoved(); };
+            if (rest) return Store().deleteRest(data.date).then(done);
+            done();
           }).catch((e) => UI().toast((e && e.message) || t("shell.quickAdd.saveWorkoutFailed"), "warn"));
           // Moving a workout off its date can invalidate later Rest Days
           // under the missed-streak rule — surface the impact like deletes
@@ -230,7 +237,7 @@
               message: t(impact.affected.length === 1 ? "shell.forms.moveWorkoutMessage.one" : "shell.forms.moveWorkoutMessage.other", { oldDate: fmtDate(old.date), dates: impact.affected.map(fmtDate).join(", ") }),
               confirmLabel: t("shell.forms.moveWorkoutConfirm"),
               danger: false,
-              onConfirm: () => finishEdit().then(() => Promise.all(impact.affected.map((d) => Store().deleteRest(d))).then(() => UI().toast(t("shell.forms.workoutMovedRestRemoved"))))
+              onConfirm: () => finishEdit().then(() => Promise.all(impact.affected.map((d) => Store().deleteRest(d))).then(() => { UI().toast(t("shell.forms.workoutMovedRestRemoved")); refocusMoved(); }))
             });
           } else {
             finishEdit();
@@ -810,6 +817,8 @@
           }
           UI().toast(t("shell.forms.restAdded"));
           close();
+          const refocusRest = () => { if (window.Focus && window.Focus.UI && window.Focus.UI.refocusCalendarAfterMutation) window.Focus.UI.refocusCalendarAfterMutation("rest-added"); };
+          setTimeout(refocusRest, 0);
         });
       },
       onOpen: (m) => {

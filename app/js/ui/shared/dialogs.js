@@ -105,6 +105,12 @@
           });
           target = matches.find((el) => el.getClientRects().length > 0) || null;
         }
+        if (!target && window.Focus && window.Focus.App && window.Focus.App.currentView === "calendar" &&
+            window.Focus.UI && typeof window.Focus.UI.refocusCalendarAfterMutation === "function") {
+          const act = opener && opener.dataset ? opener.dataset.action : "";
+          const mode = act === "quick-rest" ? "rest-added" : act === "delete-rest" ? "rest-removed" : act === "delete-workout" ? "workout-deleted" : act === "edit-workout" ? "workout-moved" : "";
+          if (window.Focus.UI.refocusCalendarAfterMutation(mode)) return;
+        }
         if (!target) {
           const head = document.getElementById("progressHead");
           if (head && head.getClientRects().length) {

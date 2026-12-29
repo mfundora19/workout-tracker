@@ -599,6 +599,43 @@
     announceTimer = setTimeout(() => { live.textContent = message; announceTimer = null; }, 30);
   }
 
+  /** After a Calendar mutation re-renders the day panel, keep keyboard focus
+   *  inside the Calendar instead of dropping it to <body>. Only moves focus
+   *  when focus is not already on a live control in the Calendar view. */
+  function refocusCalendarAfterMutation(mode, targetDate) {
+    const App = window.Focus && window.Focus.App;
+    if (!App || App.currentView !== "calendar") return false;
+    const view = document.getElementById("view-calendar") || document.getElementById("calendarBody");
+    if (!view || view.hidden) return false;
+    const activeNow = document.activeElement;
+    if (activeNow && activeNow !== document.body && activeNow.isConnected && view.contains(activeNow)) return true;
+    const visible = (el) => !!(el && el.isConnected && typeof el.getClientRects === "function" && el.getClientRects().length > 0);
+    const pick = (sel) => {
+      const list = Array.from(view.querySelectorAll(sel));
+      return list.find(visible) || null;
+    };
+    let target = null;
+    if (mode === "workout-moved" && targetDate) {
+      const dest = view.querySelector(`#calendarBody .day-cell[data-calday][data-day="${targetDate}"]`);
+      if (visible(dest)) target = dest;
+    }
+    if (!target && mode === "rest-added") target = pick('#dayPanel [data-action="delete-rest"]');
+    if (!target && mode === "rest-removed") target = pick('#dayPanel [data-action="quick-rest"]') || pick('#dayPanel [data-action="quick-add"]');
+    if (!target && mode === "workout-deleted") {
+      target = pick('#dayPanel .day-wk-list [data-action="edit-workout"]') ||
+        pick('#dayPanel .day-wk-list [data-action="delete-workout"]') ||
+        pick('#dayPanel [data-action="quick-add"]');
+    }
+    if (!target && mode === "workout-moved") target = pick('#dayPanel .day-wk-list [data-action="edit-workout"]') || pick('#dayPanel [data-action="quick-add"]');
+    if (!target && state.calDay) {
+      const cell = view.querySelector(`#calendarBody .day-cell[data-calday][data-day="${state.calDay}"]`);
+      if (visible(cell)) target = cell;
+    }
+    if (!target) target = pick("#calMonthLabel") || pick('#calModeSeg [data-cal-mode="month"]') || pick('#calModeSeg [data-cal-mode="year"]');
+    if (!visible(target)) return false;
+    return focusCalendarEl(target);
+  }
+
   function openMonthCard(month) {
     state.calMode = "month";
     state.calMonth = Number(month);
@@ -644,6 +681,6 @@
   Object.assign(Focus.UI, {
     renderCalendar, yearHeatGrid, monthCellsHTML,
     renderMonthView, dayPanelHTML, openDayNote, openMonthCard, revealDayPanel, prepareDayJump,
-    focusCalendarDay, focusMonthNav, focusYearMonthCard, announceCalendar
+    focusCalendarDay, focusMonthNav, focusYearMonthCard, announceCalendar, refocusCalendarAfterMutation
   });
 })(window.Focus);

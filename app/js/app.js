@@ -1142,8 +1142,15 @@
             title: t("shell.delete.workoutTitle"),
             message,
             onConfirm: () => Focus.Store.deleteWorkout(id).then(() => {
+              const refocus = () => { if (Focus.UI.refocusCalendarAfterMutation) Focus.UI.refocusCalendarAfterMutation("workout-deleted"); };
+              refocus();
+              setTimeout(refocus, 0);
               if (!impact.ok && impact.affected.length) {
-                Promise.all(impact.affected.map((d) => Focus.Store.deleteRest(d))).then(() => Focus.UI.toast(t("shell.toast.workoutRestRemoved")));
+                Promise.all(impact.affected.map((d) => Focus.Store.deleteRest(d))).then(() => {
+                  Focus.UI.toast(t("shell.toast.workoutRestRemoved"));
+                  refocus();
+                  setTimeout(refocus, 0);
+                });
               } else {
                 Focus.UI.toast(t("shell.toast.workoutDeleted"));
               }
@@ -1664,7 +1671,12 @@
             title: t("shell.delete.restTitle"),
             message: r.notes ? t("shell.delete.restMessageWithNotes", { date: S().prettyDate(date), notes: r.notes }) : t("shell.delete.restMessage", { date: S().prettyDate(date) }),
             confirmLabel: t("shell.common.remove"),
-            onConfirm: () => Focus.Store.deleteRest(date).then(() => Focus.UI.toast(t("shell.toast.restRemoved")))
+            onConfirm: () => Focus.Store.deleteRest(date).then(() => {
+              Focus.UI.toast(t("shell.toast.restRemoved"));
+              const refocus = () => { if (Focus.UI.refocusCalendarAfterMutation) Focus.UI.refocusCalendarAfterMutation("rest-removed"); };
+              refocus();
+              setTimeout(refocus, 0);
+            })
           });
           break;
         }
