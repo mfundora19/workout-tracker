@@ -10,7 +10,7 @@
 .lvl-0 { background: var(--surface-3); border: 1px dashed var(--border); }
 
 .month-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 14px;
 }
 .month-card { position: relative; display: flex; flex-direction: column; cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; }
 .month-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--shadow-md); }
@@ -302,13 +302,17 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
 /* Phone / tablet calendar adaptation. Desktop keeps its 74 px cells, kcal
    text and 2-column year card grid above 1024 px. */
 @media (max-width: 1023px) {
-  .month-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+  .month-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 346px), 1fr)); }
+  /* Touch year heatmap: 7 columns each at least 44px wide and 44px tall. */
+  .month-card { padding-left: 12px; padding-right: 12px; }
+  .heat { gap: 2px; }
+  .heat .day { aspect-ratio: auto; min-height: 44px; }
 }
 @media (max-width: 767px) {
   .month-head { flex-direction: column; align-items: flex-start; gap: 2px; margin-bottom: 8px; }
   .month-head strong { font-size: 14px; white-space: normal; }
   .month-head span { font-size: 12px; white-space: normal; overflow: visible; text-overflow: clip; }
-  .heat { gap: 3px; }
+  .heat { gap: 2px; }
   .heat .day { font-size: 11px; border-radius: 5px; }
   .month-foot { padding-top: 6px; }
   .weekdays, .days-grid { gap: 4px; }
@@ -335,11 +339,13 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
 /* Narrow phones (<=360px): the month grid spans the full viewport width with
    compact gaps so all seven columns stay inside the viewport at >=44px wide.
    The day panel keeps its normal side padding. */
-@media (max-width: 360px) {
+@media (max-width: 370px) {
   #calendarBody { margin-left: -12px; margin-right: -12px; }
   #calendarBody > .cal-toolbar { margin-left: 12px; margin-right: 12px; }
   .month-detail > #dayPanel { margin-left: 12px; margin-right: 12px; }
   .weekdays, .days-grid { gap: 2px; }
+  .month-card { padding-left: 2px; padding-right: 2px; }
+  .heat { gap: 0; }
 }
 /* Narrowest phones (320–344px): reclaim the shell's 12px side padding only
    for the Dashboard month card so its 7 columns can still be 44px wide. */

@@ -6600,9 +6600,9 @@ async function initStore() {
         phoneScoped(/\.dash-month \.day-cell/, "min-height", /^44px$/i) &&
         phoneScoped(/\.dash-month \.day-cell/, "aspect-ratio", /^1 \/ 1$/i), "42px rules=" + dashCell42.length);
       const calCellPhone = ruleIndex.filter((r) => r.media.length > 0 && r.sel.split(",").some((s) => s.trim() === ".day-cell") && /^100%$/i.test(r.style.width) && /^44px$/i.test(r.style.minHeight) && /^1 \/ 0\.94$/i.test(r.style.aspectRatio));
-      const calNarrowGrid = ruleIndex.filter((r) => r.media.some((m) => /max-width:\s*360px/.test(m)) && r.sel.trim() === "#calendarBody" && /-12px/.test(r.style.marginLeft) && /-12px/.test(r.style.marginRight));
-      const calNarrowPanel = ruleIndex.filter((r) => r.media.some((m) => /max-width:\s*360px/.test(m)) && r.sel.includes(".month-detail > #dayPanel") && /^12px$/i.test(r.style.marginLeft) && /^12px$/i.test(r.style.marginRight));
-      const calNarrowGap = ruleIndex.filter((r) => r.media.some((m) => /max-width:\s*360px/.test(m)) && r.sel.includes(".days-grid") && /^2px$/i.test(r.style.gap));
+      const calNarrowGrid = ruleIndex.filter((r) => r.media.some((m) => /max-width:\s*370px/.test(m)) && r.sel.trim() === "#calendarBody" && /-12px/.test(r.style.marginLeft) && /-12px/.test(r.style.marginRight));
+      const calNarrowPanel = ruleIndex.filter((r) => r.media.some((m) => /max-width:\s*370px/.test(m)) && r.sel.includes(".month-detail > #dayPanel") && /^12px$/i.test(r.style.marginLeft) && /^12px$/i.test(r.style.marginRight));
+      const calNarrowGap = ruleIndex.filter((r) => r.media.some((m) => /max-width:\s*370px/.test(m)) && r.sel.includes(".days-grid") && /^2px$/i.test(r.style.gap));
       ok("mobile: Calendar month cells fit seven 44px columns at 320-360px without forced width overflow (#93)",
         calCellPhone.length > 0 && calNarrowGrid.length > 0 && calNarrowPanel.length > 0 && calNarrowGap.length > 0,
         "cell=" + calCellPhone.length + " grid=" + calNarrowGrid.length + " panel=" + calNarrowPanel.length + " gap=" + calNarrowGap.length);
@@ -7105,6 +7105,28 @@ async function initStore() {
         rfErr92.hidden === true && rfDate92.getAttribute("aria-invalid") === null && rfDate92.getAttribute("aria-describedby") === null,
         "hidden=" + rfErr92.hidden);
       Focus.UI.closeModal();
+    }
+
+    // --- Calendar repair regression: #94 year heatmap target sizes ---
+    {
+      const snap94 = { mode: Focus.UI.state.calMode, month: Focus.UI.state.calMonth, day: Focus.UI.state.calDay };
+      const year94 = Focus.App.year();
+      const tempW94 = await Focus.Store.addWorkout({ date: "2026-01-15", type: "Walk", duration: 20, calories: 100 });
+      Focus.App.setYear(2026);
+      Focus.UI.state.calMode = "year"; Focus.UI.state.calDay = null;
+      Focus.UI.renderCalendar();
+      const heatBtns94 = [...document.querySelectorAll("#calendarBody .heat button.day[data-calinfo]")];
+      const req94 = window.innerWidth < 1024 ? 44 : 24;
+      const heatSmall94 = heatBtns94.filter((b) => { const r = b.getBoundingClientRect(); return r.width < req94 - 0.05 || r.height < req94 - 0.05; });
+      const heatCards94 = [...document.querySelectorAll("#calendarBody .month-card")].map((c) => c.getBoundingClientRect());
+      const heatClipped94 = heatCards94.filter((r) => r.left < -0.5 || r.right > window.innerWidth + 0.5).length;
+      ok("calendar #94 year heatmap day targets meet 44/24px and cards fit the viewport",
+        heatBtns94.length > 0 && heatSmall94.length === 0 && heatCards94.length === 12 && heatClipped94 === 0 && document.documentElement.scrollWidth <= window.innerWidth,
+        "cells=" + heatBtns94.length + " req=" + req94 + " small=" + heatSmall94.length + " cards=" + heatCards94.length + " clipped=" + heatClipped94 + " sample=" + (heatSmall94[0] ? JSON.stringify(heatSmall94[0].getBoundingClientRect()) : "none"));
+      Focus.App.setYear(year94);
+      Focus.UI.state.calMode = snap94.mode; Focus.UI.state.calMonth = snap94.month; Focus.UI.state.calDay = snap94.day;
+      Focus.UI.renderCalendar();
+      if (tempW94 && tempW94.id) await Focus.Store.deleteWorkout(tempW94.id);
     }
 
     // --- Custom app-styled select dropdowns (replace native select popups) ---
