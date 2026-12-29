@@ -4318,6 +4318,31 @@ async function initStore() {
         guide.interpretation);
     }
 
+    // --- Body Progress #77: composition card stays visible for waist-to-height ratio ---
+    {
+      const snapM77 = Focus.Store.measurements.slice();
+      const snapS77 = Object.assign({}, Focus.Store.settings);
+      const snapP77 = Focus.UI.state.progType;
+      try {
+        Focus.Store.measurements.length = 0;
+        Focus.Store.settings.sex = "male";
+        Focus.Store.settings.height = 180;
+        Focus.Store.settings.neck = null;
+        Focus.Store.measurements.push({ id: "bp77a", date: "2026-12-20", type: "Waist", value: 90, unit: "cm" });
+        Focus.UI.renderProgress();
+        const card77 = document.getElementById("progressCompCard").textContent;
+        ok("#77 waist-to-height ratio renders when BMI and body fat are unavailable",
+          /Waist \/ Height/i.test(card77) && card77.includes("0.5") && /Add Weight to calculate BMI/i.test(card77) && /Add Neck/i.test(card77) && !/Estimates from your profile/i.test(card77),
+          card77.replace(/\s+/g, " ").slice(0, 240));
+      } finally {
+        Focus.Store.measurements.length = 0;
+        snapM77.forEach((m) => Focus.Store.measurements.push(m));
+        Object.assign(Focus.Store.settings, snapS77);
+        Focus.UI.state.progType = snapP77;
+        Focus.UI.renderProgress();
+      }
+    }
+
     // --- progress view: 2-row table, narrative insights, fit and forecast ---
     Focus.UI.renderProgress();
     ok("progress table shows 4 most recent rows", document.querySelectorAll("#progressTable tbody tr").length === 4, "rows=" + document.querySelectorAll("#progressTable tbody tr").length);

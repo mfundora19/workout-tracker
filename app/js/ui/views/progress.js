@@ -628,7 +628,12 @@
   function renderProgressComposition(composition) {
     const el = document.getElementById("progressCompCard");
     if (!el) return;
-    if (composition.bmi == null && composition.bodyFat == null) {
+    // Show the card whenever any composition data exists (BMI, body fat,
+    // waist-to-height ratio or mass); only fall back to the empty card when
+    // every value is unavailable.
+    const hasComposition = composition.bmi != null || composition.bodyFat != null ||
+      composition.waistHeightRatio != null || composition.leanMass != null || composition.fatMass != null;
+    if (!hasComposition) {
       el.innerHTML = `<div class="card data-card comp-card"><div class="card-title"><h2>${esc(tr("views1.progress.comp.title"))}</h2><span class="sub">${esc(tr("views1.progress.comp.subEmpty"))}</span></div><p class="chart-empty">${esc(composition.interpretation)}</p></div>`;
       return;
     }
