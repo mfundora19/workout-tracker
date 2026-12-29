@@ -222,14 +222,39 @@
 
   function chooseSelectOption(native, idx) {
     const trigger = selectTriggers.get(native);
+    const triggerId = (trigger && trigger.id) || (native.id ? native.id + "__trigger" : "");
+    const nativeId = native.id || "";
+    const nativeName = native.name || "";
     closeSelectMenu(false);
     if (native.selectedIndex !== idx) {
       native.selectedIndex = idx;
       native.dispatchEvent(new Event("change", { bubbles: true }));
     }
-    if (trigger && trigger.isConnected && !trigger.disabled && !trigger.hidden) {
-      try { trigger.focus({ preventScroll: true }); } catch (e) { trigger.focus(); }
-    }
+    const focusTrigger = (t) => {
+      if (!t || !t.isConnected || t.disabled || t.hidden) return false;
+      try { t.focus({ preventScroll: true }); } catch (e) { t.focus(); }
+      return true;
+    };
+    if (focusTrigger(trigger) && trigger.isConnected) return;
+    // A view may re-render synchronously on change (Analytics comparison),
+    // replacing the trigger. The MutationObserver decorates the new select
+    // after this task, so restore focus to its replacement on the next tick.
+    const restore = () => {
+      if (focusTrigger(trigger)) return;
+      let next = null;
+      if (triggerId) next = document.getElementById(triggerId);
+      if (!next && nativeId) {
+        const freshNative = document.getElementById(nativeId);
+        if (freshNative && selectTriggers.has(freshNative)) next = selectTriggers.get(freshNative);
+      }
+      if (!next && nativeName) {
+        const freshNative = Array.from(document.querySelectorAll('select[name="' + nativeName.replace(/"/g, '\\"') + '"]'))
+          .find((s) => selectTriggers.has(s) && selectTriggers.get(s).isConnected);
+        if (freshNative) next = selectTriggers.get(freshNative);
+      }
+      focusTrigger(next);
+    };
+    setTimeout(restore, 0);
   }
 
   function onSelectMenuKeydown(e) {

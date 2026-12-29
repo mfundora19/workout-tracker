@@ -2814,6 +2814,38 @@ async function initStore() {
       (monSlot110.getAttribute("aria-label") || "").includes("Workouts per month · 2026") &&
       /Jan/.test(monSlot110.getAttribute("aria-label") || "") && /workout/i.test(monSlot110.getAttribute("aria-label") || ""),
       monAria110.slice(0, 180));
+    // #111 comparison selects restore focus to the newly rendered trigger.
+    await new Promise((r) => setTimeout(r, 30));
+    const focusTrigger111 = (id) => document.getElementById(id);
+    const pickYear111 = async (id, val) => {
+      const trig = focusTrigger111(id + "__trigger");
+      if (!trig) return { ok: false, why: "no trigger " + id };
+      trig.click();
+      const opt = [...document.querySelectorAll(".app-select-menu .app-select-option")].find((b) => b.dataset.value === String(val));
+      if (!opt) return { ok: false, why: "no option " + val };
+      opt.click();
+      await new Promise((r) => setTimeout(r, 30));
+      const now = document.activeElement;
+      const fresh = focusTrigger111(id + "__trigger");
+      const stateVal = id === "anaA" ? Focus.UI.state.anaA : Focus.UI.state.anaB;
+      const label = fresh ? fresh.textContent.trim() : "";
+      return { ok: !!fresh && now === fresh && label === String(stateVal) && (id !== "anaA" || stateVal === val) && fresh.getAttribute("aria-expanded") === "false", active: now && (now.id || now.tagName), label, stateVal, requested: val, expanded: fresh && fresh.getAttribute("aria-expanded") };
+    };
+    const onAnaChange111 = (e) => {
+      if (!e.target || e.target.tagName !== "SELECT") return;
+      if (e.target.id === "anaA") { Focus.UI.state.anaA = Number(e.target.value); Focus.UI.renderAnalytics(); }
+      else if (e.target.id === "anaB") { Focus.UI.state.anaB = Number(e.target.value); Focus.UI.renderAnalytics(); }
+    };
+    document.addEventListener("change", onAnaChange111);
+    const fA111a = await pickYear111("anaA", 2025);
+    const fA111b = await pickYear111("anaA", 2026);
+    const fB111 = await pickYear111("anaB", 2026);
+    document.removeEventListener("change", onAnaChange111);
+    ok("changing Year A or Year B keeps focus on the replacement trigger with aria-expanded=false",
+      fA111a.ok && fA111b.ok && fB111.ok, JSON.stringify({ a2025: fA111a, a2026: fA111b, b: fB111 }));
+    Focus.UI.state.anaA = 2026; Focus.UI.state.anaB = 2025;
+    Focus.UI.renderAnalytics();
+    await new Promise((r) => setTimeout(r, 20));
     const cmpSlot110 = document.querySelector("#acCompareWk svg rect.bar-slot[aria-label*='2026'][aria-label*='2025']");
     const avgSlot110 = document.querySelector("#acAvgCal .hover-slot");
     ok("comparison and average calories data slots carry chart context, category and value",
@@ -2824,13 +2856,14 @@ async function initStore() {
       !document.querySelector("#analyticsCharts svg path[tabindex='0']") &&
       [...document.querySelectorAll("#acMonthly svg path")].every((p) => p.getAttribute("tabindex") === "-1"),
       "monthly paths=" + document.querySelectorAll("#acMonthly svg path").length);
-    if (monSlot110) {
-      monSlot110.focus({ preventScroll: true });
-      const active110 = document.activeElement === monSlot110;
+    const slotFocus110 = document.querySelector("#acMonthly svg rect.bar-slot");
+    if (slotFocus110) {
+      slotFocus110.focus({ preventScroll: true });
+      const active110 = document.activeElement === slotFocus110;
       const tipOpen110 = !document.getElementById("chartTooltip").hidden;
-      monSlot110.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      slotFocus110.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       const tipEsc110 = document.getElementById("chartTooltip").hidden;
-      monSlot110.blur();
+      slotFocus110.blur();
       ok("focusing a named chart data slot shows its tooltip and Escape dismisses it",
         active110 && tipOpen110 && tipEsc110, "active=" + active110 + " open=" + tipOpen110 + " esc=" + tipEsc110);
     }
