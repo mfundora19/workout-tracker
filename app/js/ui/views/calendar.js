@@ -447,6 +447,10 @@
     const convertAction = all.length ? `<button class="btn btn-ghost" data-action="convert-workout-rest" data-date="${iso}">🛌 ${esc(tr("views1.calendar.convertToRest"))}</button>` : "";
     const dayNote = Store().getDayNote ? Store().getDayNote(iso) : "";
     const future = iso > St().todayISO();
+    const dateLabel = St().prettyDate(iso);
+    const typeCounts = {};
+    all.forEach((w) => { const key = String(w.type || ""); typeCounts[key] = (typeCounts[key] || 0) + 1; });
+    const typeSeen = {};
     return `
       <div class="card day-panel">
         <div>
@@ -463,6 +467,17 @@
         <div class="day-wk-list">
           ${all.map((w) => {
             const note = w.notes ? String(w.notes).trim() : "";
+            const typeKey = String(w.type || "");
+            const typeLabel = (I() && I().workoutTypesLabel) ? I().workoutTypesLabel(typeKey) : ((I() && I().workoutTypeLabel) ? I().workoutTypeLabel(typeKey) : typeKey);
+            const typeName = typeLabel || tr("views1.calendar.workoutFallback");
+            const sameTotal = typeCounts[typeKey] || 1;
+            const ord = (typeSeen[typeKey] = (typeSeen[typeKey] || 0) + 1);
+            const editAria = sameTotal > 1
+              ? tr("views1.calendar.editWorkoutNamedOrdinal", { type: typeName, index: ord, total: sameTotal, date: dateLabel })
+              : tr("views1.calendar.editWorkoutNamed", { type: typeName, date: dateLabel });
+            const deleteAria = sameTotal > 1
+              ? tr("views1.calendar.deleteWorkoutNamedOrdinal", { type: typeName, index: ord, total: sameTotal, date: dateLabel })
+              : tr("views1.calendar.deleteWorkoutNamed", { type: typeName, date: dateLabel });
             return `
             <div class="wk-item">
               <div class="wk-main">
@@ -470,8 +485,8 @@
                 ${note ? `<span class="wk-note-preview" title="${esc(richPlain(note))}">${richText(notePreview(note))}</span>` : ""}
               </div>
               <div class="wk-actions">
-                <button class="mini-btn" data-action="edit-workout" data-id="${w.id}" title="${esc(tr("views1.calendar.edit"))}" aria-label="${esc(tr("views1.calendar.editWorkoutAria"))}">${ICONS.pencil}</button>
-                <button class="mini-btn danger" data-action="delete-workout" data-id="${w.id}" title="${esc(tr("views1.calendar.delete"))}" aria-label="${esc(tr("views1.calendar.deleteWorkoutAria"))}">${ICONS.trash}</button>
+                <button class="mini-btn" data-action="edit-workout" data-id="${w.id}" title="${esc(editAria)}" aria-label="${esc(editAria)}">${ICONS.pencil}</button>
+                <button class="mini-btn danger" data-action="delete-workout" data-id="${w.id}" title="${esc(deleteAria)}" aria-label="${esc(deleteAria)}">${ICONS.trash}</button>
               </div>
             </div>`;
           }).join("") || (rest ? "" : `<div class="chart-empty">${esc(tr("views1.calendar.dayPanel.empty"))}</div>`)}

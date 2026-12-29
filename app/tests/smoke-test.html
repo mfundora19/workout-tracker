@@ -7029,6 +7029,34 @@ async function initStore() {
       Focus.UI.renderCalendar();
     }
 
+    // --- Calendar repair regression: #91 unique workout action names ---
+    {
+      const appPrev91 = Focus.App;
+      Focus.App = Object.assign({}, appPrev91, { year: () => 2026, setYear: async () => {} });
+      const modePrev91 = Focus.UI.state.calMode, monthPrev91 = Focus.UI.state.calMonth, dayPrev91 = Focus.UI.state.calDay;
+      const w91a = { id: "tmp91-a", date: "2026-12-20", type: "Cardio", duration: 25, calories: 200, notes: "", createdAt: "2026-12-20T10:00:00.000Z", updatedAt: "2026-12-20T10:00:00.000Z" };
+      const w91b = { id: "tmp91-b", date: "2026-12-20", type: "Cardio", duration: 40, calories: 350, notes: "", createdAt: "2026-12-20T11:00:00.000Z", updatedAt: "2026-12-20T11:00:00.000Z" };
+      const w91c = { id: "tmp91-c", date: "2026-12-20", type: "Strength", duration: 60, calories: 600, notes: "", createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" };
+      Focus.Store.workouts.push(w91a, w91b, w91c);
+      Focus.UI.state.calMode = "month"; Focus.UI.state.calMonth = 12; Focus.UI.state.calDay = "2026-12-20";
+      Focus.UI.renderCalendar();
+      const btns91 = [...document.querySelectorAll('#dayPanel [data-action="edit-workout"], #dayPanel [data-action="delete-workout"]')];
+      const labels91 = btns91.map((b) => b.getAttribute("aria-label"));
+      ok("calendar #91 Edit/Delete buttons on a multi-workout day have unique descriptive names",
+        btns91.length === 6 && new Set(labels91).size === 6 &&
+        labels91.includes("Edit Cardio workout 1 of 2 on December 20, 2026") && labels91.includes("Edit Cardio workout 2 of 2 on December 20, 2026") &&
+        labels91.includes("Delete Cardio workout 1 of 2 on December 20, 2026") && labels91.includes("Delete Cardio workout 2 of 2 on December 20, 2026") &&
+        labels91.includes("Edit Strength workout on December 20, 2026") && labels91.includes("Delete Strength workout on December 20, 2026") &&
+        btns91.every((b) => b.getAttribute("title") === b.getAttribute("aria-label")),
+        JSON.stringify(labels91));
+      await Focus.Store.deleteWorkout(w91b.id);
+      await Focus.Store.deleteWorkout(w91a.id);
+      await Focus.Store.deleteWorkout(w91c.id);
+      Focus.App = appPrev91;
+      Focus.UI.state.calMode = modePrev91; Focus.UI.state.calMonth = monthPrev91; Focus.UI.state.calDay = dayPrev91;
+      Focus.UI.renderCalendar();
+    }
+
     // --- Custom app-styled select dropdowns (replace native select popups) ---
     {
       const host = document.createElement("div");
