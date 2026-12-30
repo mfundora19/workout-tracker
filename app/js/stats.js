@@ -959,6 +959,9 @@
       return out("fitFitness", "ok", "Fit / Fitness", "Body fat in the fitness range — a solid, athletic level.");
     }
     if (bf <= healthy) {
+      if (bmi != null && bmi >= 25) {
+        return out("highBmiHealthyBodyFat", "warn", "High BMI / Healthy Body Fat", "Body fat is in the healthy range, but BMI is above the healthy range — BMI can't tell muscle from fat.");
+      }
       return out("normalHealthy", "ok", "Normal / Healthy", "BMI and body fat are both in the healthy range.");
     }
     if (bf <= sHigh) {

@@ -95,6 +95,8 @@
     "domain2.bodyComp.fitFitness.note": "Grasa corporal en el rango de fitness: un nivel sólido y atlético.",
     "domain2.bodyComp.normalHealthy.label": "Normal / saludable",
     "domain2.bodyComp.normalHealthy.note": "El IMC y la grasa corporal están dentro del rango saludable.",
+    "domain2.bodyComp.highBmiHealthyBodyFat.label": "IMC alto / grasa corporal saludable",
+    "domain2.bodyComp.highBmiHealthyBodyFat.note": "Tu grasa corporal está en el rango saludable, pero tu IMC está por encima del rango saludable: el IMC no distingue músculo de grasa.",
     "domain2.bodyComp.slightlyHigh.label": "Ligeramente alta",
     "domain2.bodyComp.slightlyHigh.note": "La grasa corporal está por encima del rango recomendado: es un buen momento para centrarte en la recomposición.",
     "domain2.bodyComp.high.label": "Alta",

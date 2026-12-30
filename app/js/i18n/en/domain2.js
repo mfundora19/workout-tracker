@@ -95,6 +95,8 @@
     "domain2.bodyComp.fitFitness.note": "Body fat in the fitness range — a solid, athletic level.",
     "domain2.bodyComp.normalHealthy.label": "Normal / Healthy",
     "domain2.bodyComp.normalHealthy.note": "BMI and body fat are both in the healthy range.",
+    "domain2.bodyComp.highBmiHealthyBodyFat.label": "High BMI / Healthy Body Fat",
+    "domain2.bodyComp.highBmiHealthyBodyFat.note": "Body fat is in the healthy range, but BMI is above the healthy range — BMI can't tell muscle from fat.",
     "domain2.bodyComp.slightlyHigh.label": "Slightly High",
     "domain2.bodyComp.slightlyHigh.note": "Body fat is above the recommended range — a good moment to focus on recomposition.",
     "domain2.bodyComp.high.label": "High",
