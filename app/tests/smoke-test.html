@@ -2638,6 +2638,21 @@ async function initStore() {
       const h3 = document.createElement("div"); document.body.appendChild(h3);
       Focus.Charts.lineChart(h3, ["Jan", "Feb", "Mar"], [{ name: "c", values: [10, null, 30] }], { height: 100, hoverSlot: true });
       ok("lineChart hoverSlot renders one full-column hit area per month with data", h3.querySelectorAll("rect.hover-slot").length === 2);
+      const fitHosts = ["bar", "line", "lollipop"].map((kind) => {
+        const d = document.createElement("div"); d.style.width = "320px"; document.body.appendChild(d);
+        const series = [{ name: "v", values: [100] }];
+        if (kind === "bar") Focus.Charts.barChart(d, ["A"], series, { height: 80, padLeft: "fit" });
+        else if (kind === "line") Focus.Charts.lineChart(d, ["A"], series, { height: 80, padLeft: "fit" });
+        else Focus.Charts.lollipopChart(d, ["A"], series, { height: 80, padLeft: "fit" });
+        return { kind, d };
+      });
+      ok("phone charts with fitted left pad align y-axis labels at the card text margin", fitHosts.every(({ d }) => {
+        const major = d.querySelector("line.grid-major");
+        const yTexts = [...d.querySelectorAll("svg text")].filter((t) => t.getAttribute("text-anchor") === "end");
+        const left = Math.min(...yTexts.map((t) => t.getBBox().x));
+        return major && Number(major.getAttribute("x1")) >= 16 && Number(major.getAttribute("x1")) < 44 && left >= -1 && left <= 5;
+      }), fitHosts.map(({ kind, d }) => { const m = d.querySelector("line.grid-major"); const ys = [...d.querySelectorAll("svg text")].filter((t) => t.getAttribute("text-anchor") === "end"); return kind + " x1=" + (m && m.getAttribute("x1")) + " left=" + (ys.length ? Math.min(...ys.map((t) => t.getBBox().x)).toFixed(1) : "?"); }).join(", "));
+      fitHosts.forEach(({ d }) => d.remove());
       const h4 = document.createElement("div"); document.body.appendChild(h4);
       Focus.Charts.compareBars(h4, cmp.months.map((m) => ({ label: m.label, a: m.a.workouts, b: m.b.workouts })), { a: "2026", b: "2025", colorA: "#6366f1", colorB: "#10b981", valueFmt: (v) => v + " workouts" });
       ok("compareBars renders rows", h4.querySelectorAll(".bars-compare .bars-row").length === 12);
@@ -3043,6 +3058,13 @@ async function initStore() {
     const monthInitials = Focus.Stats.monthlyStats(Focus.Store.workouts, 2026).map((m) => String(m.label).charAt(0)).join("");
     const phoneMonthTicks = [...document.querySelectorAll("#acMonthly svg text")].map((t) => t.textContent).filter((t) => /^[A-Z]$/.test(t)).join("");
     ok("phone monthly charts use single-letter month initials", phoneMonthTicks === monthInitials && phoneMonthTicks.length === 12, phoneMonthTicks + " vs " + monthInitials);
+    const anaAxes = [...document.querySelectorAll("#analyticsCharts .chart-wrap")].filter((w) => w.querySelector("svg line.grid-major"));
+    const anaAxisOffsets = anaAxes.map((w) => {
+      const major = w.querySelector("line.grid-major");
+      const yTexts = [...w.querySelectorAll("svg text")].filter((t) => t.getAttribute("text-anchor") === "end");
+      return { id: w.id, x1: Number(major.getAttribute("x1")), left: yTexts.length ? Math.min(...yTexts.map((t) => t.getBBox().x)) : null };
+    });
+    ok("analytics vertical axes align with the card text margin on phones", anaAxes.length >= 5 && anaAxisOffsets.every((a) => a.x1 > 0 && a.x1 < 44 && a.left != null && a.left >= -1 && a.left <= 5), JSON.stringify(anaAxisOffsets));
     const tvDowJs = new Date().getDay();
     const tvDowName = (Focus.I18n && Focus.I18n.weekdayLong) ? Focus.I18n.weekdayLong(tvDowJs) : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][tvDowJs];
     const tvDowIdx = DOW_SHORT.indexOf(tvDowName.slice(0, 3));

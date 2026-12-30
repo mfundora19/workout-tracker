@@ -79,6 +79,24 @@
     return num ? num(Math.round(n), 0) : String(Math.round(n));
   }
 
+  /* Phone charts can pass padLeft: "fit" so the y-axis tick labels start at
+   * the chart's left edge, matching the card text margin. */
+  function fitPadLeft(labels, fontAxis) {
+    let maxW = 0;
+    for (const label of labels) {
+      let w = 0;
+      for (const ch of String(label)) {
+        w += /[.,:;'’]/.test(ch) ? 0.3 : ch === " " ? 0.28 : /[0-9]/.test(ch) ? 0.58 : 0.56;
+      }
+      maxW = Math.max(maxW, w * fontAxis);
+    }
+    return Math.ceil(maxW) + 9;
+  }
+  function resolvePadLeft(option, labels, fontAxis) {
+    if (option === "fit") return phoneViewport() ? fitPadLeft(labels, fontAxis) : 44;
+    return Number.isFinite(Number(option)) ? Number(option) : 44;
+  }
+
   const tooltipEl = () => document.getElementById("chartTooltip");
 
   function phoneViewport() {
@@ -284,15 +302,19 @@
     const W = chartWidth(container);
     const dense = W < 560;
     const fontAxis = dense ? 11 : 10.5;
-    const pad = { t: 14, r: 8, b: 26, l: 44 };
-    const plotW = W - pad.l - pad.r;
-    const plotH = H - pad.t - pad.b;
     const stackSum = (i) => series.reduce((a, s) => a + (Number(s.values[i]) || 0), 0);
     const max = opts.stacked
       ? Math.max(1, ...labels.map((_, i) => stackSum(i)))
       : Math.max(1, ...series.flatMap((s) => s.values), 1);
     const nice = niceMax(max);
     const gridLines = 4;
+    const yFmt = opts.yFmt || compact;
+    const yTickLabels = [];
+    for (let i = 0; i <= gridLines; i++) yTickLabels.push(String(yFmt((nice * i) / gridLines)));
+    const padLeft = resolvePadLeft(opts.padLeft, yTickLabels, fontAxis);
+    const pad = { t: 14, r: 8, b: 26, l: padLeft };
+    const plotW = W - pad.l - pad.r;
+    const plotH = H - pad.t - pad.b;
     const n = labels.length;
     const rawXLabels = typeof opts.xLabels === "function" ? opts.xLabels() : opts.xLabels;
     const axisLabels = Array.isArray(rawXLabels) && rawXLabels.length === labels.length ? rawXLabels : labels;
@@ -321,11 +343,10 @@
 
     // grid + y labels (a caller-supplied yFmt renders converted units —
     // e.g. hours — while the bars keep their own scale)
-    const yFmt = opts.yFmt || compact;
     for (let i = 0; i <= gridLines; i++) {
       const y = pad.t + plotH - (plotH * i) / gridLines;
       svg.appendChild(el("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: grid, "stroke-width": 1, class: "grid-major" }));
-      const label = yFmt((nice * i) / gridLines);
+      const label = yTickLabels[i];
       const t = el("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", "font-size": fontAxis, fill: textFaint });
       t.textContent = label;
       svg.appendChild(t);
@@ -511,10 +532,6 @@
     const W = chartWidth(container);
     const dense = W < 560;
     const fontAxis = dense ? 11 : 10.5;
-    const padLeft = Number.isFinite(Number(opts.padLeft)) ? Number(opts.padLeft) : 44;
-    const pad = { t: 14, r: 10, b: 26, l: padLeft };
-    const plotW = W - pad.l - pad.r;
-    const plotH = H - pad.t - pad.b;
     const finiteValues = series.flatMap((s) => s.values).filter((v) => v != null && Number.isFinite(v));
     const dataMax = finiteValues.length ? Math.max(...finiteValues) : 1;
     const dataMin = finiteValues.length ? Math.min(...finiteValues) : 0;
@@ -522,6 +539,12 @@
     const rawMax = Number.isFinite(Number(opts.yMax)) ? Math.max(Number(opts.yMax), dataMax) : dataMax;
     const domainMax = Math.max(domainMin + 1, rawMax);
     const nice = niceMax(domainMax - domainMin);
+    const yTickLabels = [];
+    for (let i = 0; i <= 4; i++) yTickLabels.push(String(compact(domainMin + (nice * i) / 4)));
+    const padLeft = resolvePadLeft(opts.padLeft, yTickLabels, fontAxis);
+    const pad = { t: 14, r: 10, b: 26, l: padLeft };
+    const plotW = W - pad.l - pad.r;
+    const plotH = H - pad.t - pad.b;
     const n = labels.length;
     const step = plotW / Math.max(1, n - 1);
     const t = themeVars();
@@ -538,7 +561,7 @@
       const y = pad.t + plotH - (plotH * i) / 4;
       svg.appendChild(el("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: grid, "stroke-width": 1, class: "grid-major" }));
       const t = el("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", "font-size": fontAxis, fill: textFaint });
-      t.textContent = compact(domainMin + (nice * i) / 4);
+      t.textContent = yTickLabels[i];
       svg.appendChild(t);
     }
     minorGrid(svg, pad, W, plotH, 4, grid);
@@ -739,11 +762,14 @@
     const W = chartWidth(container);
     const dense = W < 560;
     const fontAxis = dense ? 11 : 10.5;
-    const pad = { t: 14, r: 8, b: 26, l: 44 };
-    const plotW = W - pad.l - pad.r;
-    const plotH = H - pad.t - pad.b;
     const finite = s.values.filter((v) => v != null && Number.isFinite(v));
     const nice = niceMax(Math.max(1, finite.length ? Math.max(...finite) : 1));
+    const yTickLabels = [];
+    for (let i = 0; i <= 4; i++) yTickLabels.push(String(compact((nice * i) / 4)));
+    const padLeft = resolvePadLeft(opts.padLeft, yTickLabels, fontAxis);
+    const pad = { t: 14, r: 8, b: 26, l: padLeft };
+    const plotW = W - pad.l - pad.r;
+    const plotH = H - pad.t - pad.b;
     const n = labels.length;
     const rawXLabels = typeof opts.xLabels === "function" ? opts.xLabels() : opts.xLabels;
     const axisLabels = Array.isArray(rawXLabels) && rawXLabels.length === labels.length ? rawXLabels : labels;
@@ -762,7 +788,7 @@
       const y = pad.t + plotH - (plotH * i) / 4;
       svg.appendChild(el("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: grid, "stroke-width": 1, class: "grid-major" }));
       const t = el("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", "font-size": fontAxis, fill: textFaint });
-      t.textContent = compact((nice * i) / 4);
+      t.textContent = yTickLabels[i];
       svg.appendChild(t);
     }
     minorGrid(svg, pad, W, plotH, 4, grid);
