@@ -1018,7 +1018,7 @@
     if (rows[1][1] <= 0) {
       html += `<div class="sum-headline warn" style="margin-top:10px">⚠️ ${esc(tr("views2.tools.tdee.deficitTooBig", { pace: paceLower }))}</div>`;
       rows[1] = [rows[1][0], null, false];
-    } else if ((res.pace === "custom" || res.pace === "aggressive") && rows[1][1] < res.bmr) {
+    } else if (rows[1][1] < res.bmr) {
       html += `<div class="sum-headline warn" style="margin-top:10px">⚠️ ${esc(tr("views2.tools.tdee.belowResting", { pace: paceLower, bmr: g(res.bmr) }))}</div>`;
     }
     html += `<div class="conv-results" style="margin-top:10px">${rows.map(([name, v, isSel]) =>

@@ -4701,6 +4701,26 @@ async function initStore() {
     document.querySelector('[data-tdee-pace="gradual"]').click();
     document.querySelector("[data-tdee-reset]").click();
     ok("tdee reset restores profile values", document.getElementById("tdeeWeight").value === "155" && document.getElementById("tdeeAge").value === "" && document.getElementById("tdeeActivity").value === "moderately-active");
+    // #141: gradual and moderate loose targets below BMR also warn
+    document.querySelector('[data-tdee-sex="female"]').click();
+    const tdeeWUnit = document.getElementById("tdeeWeightUnit");
+    tdeeWUnit.value = "kg"; tdeeWUnit.dispatchEvent(new Event("change", { bubbles: true }));
+    document.getElementById("tdeeWeight").value = "40"; fire("tdeeWeight");
+    document.getElementById("tdeeHeight").value = "140"; fire("tdeeHeight");
+    document.getElementById("tdeeAge").value = "80"; fire("tdeeAge");
+    document.getElementById("tdeeActivity").value = "sedentary"; fire("tdeeActivity");
+    document.querySelector('[data-tdee-pace="gradual"]').click();
+    const gradualWarn = document.getElementById("tdeeResults").textContent.includes("resting needs") && document.getElementById("tdeeResults").textContent.includes("607");
+    document.querySelector('[data-tdee-pace="moderate"]').click();
+    const moderateWarn = document.getElementById("tdeeResults").textContent.includes("resting needs") && document.getElementById("tdeeResults").textContent.includes("357");
+    ok("tdee gradual and moderate lose targets below BMR show the resting-needs warning (#141)", gradualWarn && moderateWarn, JSON.stringify({ gradualWarn, moderateWarn }));
+    document.querySelector('[data-tdee-sex="male"]').click();
+    tdeeWUnit.value = "lb"; tdeeWUnit.dispatchEvent(new Event("change", { bubbles: true }));
+    document.getElementById("tdeeWeight").value = "155"; fire("tdeeWeight");
+    document.getElementById("tdeeHeight").value = "175"; fire("tdeeHeight");
+    document.getElementById("tdeeAge").value = "30"; fire("tdeeAge");
+    document.getElementById("tdeeActivity").value = "moderately-active"; fire("tdeeActivity");
+    document.querySelector('[data-tdee-pace="gradual"]').click();
     document.querySelector('[data-tools-tab="bmi"]').click();
     ok("back on bmi tab: panel visible again", !document.getElementById("toolsPanel-bmi").hidden && document.getElementById("bmiWeight").value === "70");
 
