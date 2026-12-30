@@ -4770,9 +4770,62 @@ async function initStore() {
     const tdeeSexAfterBmi = document.querySelector("[data-tdee-sex].is-active").dataset.tdeeSex;
     const tdeeFemaleRes = document.getElementById("tdeeResults").textContent.includes("2,298");
     ok("BMI sex toggle refreshes TDEE sex and results (#142)", tdeeMaleRes && tdeeSexAfterBmi === "female" && tdeeFemaleRes, JSON.stringify({ tdeeMaleRes, tdeeSexAfterBmi, tdeeFemaleRes }));
+    // #148: selected state exposed through aria-pressed and kept in sync
+    const pressedFemale = {
+      bmiMale: document.querySelector('[data-bmi-sex="male"]').getAttribute("aria-pressed"),
+      bmiFemale: document.querySelector('[data-bmi-sex="female"]').getAttribute("aria-pressed"),
+      tdeeMale: document.querySelector('[data-tdee-sex="male"]').getAttribute("aria-pressed"),
+      tdeeFemale: document.querySelector('[data-tdee-sex="female"]').getAttribute("aria-pressed")
+    };
     document.querySelector('[data-bmi-sex="male"]').click();
+    const pressedMale = {
+      bmiMale: document.querySelector('[data-bmi-sex="male"]').getAttribute("aria-pressed"),
+      bmiFemale: document.querySelector('[data-bmi-sex="female"]').getAttribute("aria-pressed"),
+      tdeeMale: document.querySelector('[data-tdee-sex="male"]').getAttribute("aria-pressed"),
+      tdeeFemale: document.querySelector('[data-tdee-sex="female"]').getAttribute("aria-pressed")
+    };
+    ok("BMI/TDEE sex controls expose aria-pressed state and stay in sync (#148)",
+      pressedFemale.bmiMale === "false" && pressedFemale.bmiFemale === "true" && pressedFemale.tdeeMale === "false" && pressedFemale.tdeeFemale === "true" &&
+      pressedMale.bmiMale === "true" && pressedMale.bmiFemale === "false" && pressedMale.tdeeMale === "true" && pressedMale.tdeeFemale === "false",
+      JSON.stringify({ pressedFemale, pressedMale }));
+    const paceSelected = () => Object.fromEntries([...document.querySelectorAll("[data-tdee-pace]")].map((p) => [p.dataset.tdeePace, p.getAttribute("aria-pressed")]));
+    const paceInitial = paceSelected();
+    document.querySelector('[data-tdee-pace="moderate"]').click();
+    const paceModeratePressed = paceSelected();
+    document.querySelector('[data-tdee-pace="gradual"]').click();
+    ok("TDEE pace controls expose aria-pressed state (#148)",
+      paceInitial.gradual === "true" && paceInitial.moderate === "false" && paceInitial.aggressive === "false" && paceInitial.custom === "false" &&
+      paceModeratePressed.gradual === "false" && paceModeratePressed.moderate === "true",
+      JSON.stringify({ paceInitial, paceModeratePressed }));
     document.querySelector('[data-tools-tab="bmi"]').click();
     ok("back on bmi tab: panel visible again", !document.getElementById("toolsPanel-bmi").hidden && document.getElementById("bmiWeight").value === "70");
+    // #147: roving tabindex, focusable active panel and Home/End navigation
+    const tabIndexState = () => ({
+      bmi: document.querySelector('[data-tools-tab="bmi"]').tabIndex,
+      tdee: document.querySelector('[data-tools-tab="tdee"]').tabIndex,
+      conv: document.querySelector('[data-tools-tab="conv"]').tabIndex,
+      panelBmi: document.getElementById("toolsPanel-bmi").tabIndex,
+      panelTdee: document.getElementById("toolsPanel-tdee").tabIndex,
+      panelConv: document.getElementById("toolsPanel-conv").tabIndex
+    });
+    const tabsBmi = tabIndexState();
+    document.querySelector('[data-tools-tab="tdee"]').click();
+    const tabsTdee = tabIndexState();
+    ok("tools tabs use roving tabindex and the active panel is focusable (#147)",
+      tabsBmi.bmi === 0 && tabsBmi.tdee === -1 && tabsBmi.conv === -1 && tabsBmi.panelBmi === 0 &&
+      tabsTdee.bmi === -1 && tabsTdee.tdee === 0 && tabsTdee.conv === -1 && tabsTdee.panelTdee === 0 && tabsTdee.panelBmi === -1,
+      JSON.stringify({ tabsBmi, tabsTdee }));
+    const tablist = document.querySelector('[role="tablist"]');
+    tablist.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    const endTab = document.querySelector('[data-tools-tab="conv"]');
+    const tabEnd = { selected: endTab.getAttribute("aria-selected"), tabIndex: endTab.tabIndex, panel: document.getElementById("toolsPanel-conv").tabIndex, hiddenBmi: document.getElementById("toolsPanel-bmi").hidden };
+    tablist.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+    const homeTab = document.querySelector('[data-tools-tab="bmi"]');
+    const tabHome = { selected: homeTab.getAttribute("aria-selected"), tabIndex: homeTab.tabIndex, panel: document.getElementById("toolsPanel-bmi").tabIndex, hiddenConv: document.getElementById("toolsPanel-conv").hidden };
+    ok("Home/End move Tools tab focus to the first/last tab and sync its panel (#147)",
+      tabEnd.selected === "true" && tabEnd.tabIndex === 0 && tabEnd.panel === 0 && tabEnd.hiddenBmi &&
+      tabHome.selected === "true" && tabHome.tabIndex === 0 && tabHome.panel === 0 && tabHome.hiddenConv,
+      JSON.stringify({ tabEnd, tabHome }));
 
     // --- number steppers: app-styled − / + buttons replace native spinners ---
     await new Promise((r) => setTimeout(r, 0)); // let the stepper MutationObserver decorate the freshly rendered inputs

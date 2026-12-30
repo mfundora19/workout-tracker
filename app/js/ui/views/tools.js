@@ -333,8 +333,8 @@
         <p class="desc">${esc(tr(sex === "female" ? "views2.tools.bmi.descFemale" : "views2.tools.bmi.descMale"))}</p>
         <div class="bmi-sex" role="group" aria-label="${esc(tr("views2.tools.bmi.bodyProfile"))}">
           <span class="bmi-sex-lbl">${esc(tr("views2.tools.bmi.bodyProfile"))}</span>
-          <button type="button" class="chip ${sex === "male" ? "is-active" : ""}" data-bmi-sex="male">${esc(tr("views2.tools.common.male"))}</button>
-          <button type="button" class="chip ${sex === "female" ? "is-active" : ""}" data-bmi-sex="female">${esc(tr("views2.tools.common.female"))}</button>
+          <button type="button" class="chip ${sex === "male" ? "is-active" : ""}" data-bmi-sex="male" aria-pressed="${sex === "male"}">${esc(tr("views2.tools.common.male"))}</button>
+          <button type="button" class="chip ${sex === "female" ? "is-active" : ""}" data-bmi-sex="female" aria-pressed="${sex === "female"}">${esc(tr("views2.tools.common.female"))}</button>
         </div>
         <div class="form-grid" data-tour-target="tools-bmi">
           <div class="field">
@@ -452,8 +452,14 @@
         // calculator inputs the user already entered.
         if (!drafts.tdee) drafts.tdee = makeTdeeDraft();
         drafts.tdee.sex = next;
-        document.querySelectorAll("[data-bmi-sex]").forEach((x) => x.classList.toggle("is-active", x === b));
-        document.querySelectorAll("[data-tdee-sex]").forEach((x) => x.classList.toggle("is-active", x.dataset.tdeeSex === next));
+        document.querySelectorAll("[data-bmi-sex]").forEach((x) => {
+          x.classList.toggle("is-active", x === b);
+          x.setAttribute("aria-pressed", x === b ? "true" : "false");
+        });
+        document.querySelectorAll("[data-tdee-sex]").forEach((x) => {
+          x.classList.toggle("is-active", x.dataset.tdeeSex === next);
+          x.setAttribute("aria-pressed", x.dataset.tdeeSex === next ? "true" : "false");
+        });
         draftSrc = draftSources();
         const hips = document.getElementById("bmiHipsField");
         if (hips) hips.style.display = next === "female" ? "" : "none";
@@ -871,8 +877,8 @@
           <div class="field">
             <span class="bmi-sex-lbl" id="tdeeSexLbl">${esc(tr("views2.tools.tdee.sexLabel"))}</span>
             <div class="seg tdee-sex-seg" role="group" aria-labelledby="tdeeSexLbl">
-              <button type="button" class="seg-btn ${d.sex === "male" ? "is-active" : ""}" data-tdee-sex="male">${esc(tr("views2.tools.common.male"))}</button>
-              <button type="button" class="seg-btn ${d.sex === "female" ? "is-active" : ""}" data-tdee-sex="female">${esc(tr("views2.tools.common.female"))}</button>
+              <button type="button" class="seg-btn ${d.sex === "male" ? "is-active" : ""}" data-tdee-sex="male" aria-pressed="${d.sex === "male"}">${esc(tr("views2.tools.common.male"))}</button>
+              <button type="button" class="seg-btn ${d.sex === "female" ? "is-active" : ""}" data-tdee-sex="female" aria-pressed="${d.sex === "female"}">${esc(tr("views2.tools.common.female"))}</button>
             </div>
             <div class="form-error" id="tdeeSexErr" hidden></div>
           </div>
@@ -889,10 +895,10 @@
         <div class="field">
           <span class="bmi-sex-lbl">${esc(tr("views2.tools.tdee.pace"))}</span>
           <div class="seg" role="group" aria-label="${esc(tr("views2.tools.tdee.pace"))}">
-            <button type="button" class="seg-btn ${d.pace === "gradual" ? "is-active" : ""}" data-tdee-pace="gradual">${esc(tr("views2.tools.tdee.paceBtn.gradual"))}</button>
-            <button type="button" class="seg-btn ${d.pace === "moderate" ? "is-active" : ""}" data-tdee-pace="moderate">${esc(tr("views2.tools.tdee.paceBtn.moderate"))}</button>
-            <button type="button" class="seg-btn ${d.pace === "aggressive" ? "is-active" : ""}" data-tdee-pace="aggressive">${esc(tr("views2.tools.tdee.paceBtn.aggressive"))}</button>
-            <button type="button" class="seg-btn ${d.pace === "custom" ? "is-active" : ""}" data-tdee-pace="custom">${esc(tr("views2.tools.tdee.paceBtn.custom"))}</button>
+            <button type="button" class="seg-btn ${d.pace === "gradual" ? "is-active" : ""}" data-tdee-pace="gradual" aria-pressed="${d.pace === "gradual"}">${esc(tr("views2.tools.tdee.paceBtn.gradual"))}</button>
+            <button type="button" class="seg-btn ${d.pace === "moderate" ? "is-active" : ""}" data-tdee-pace="moderate" aria-pressed="${d.pace === "moderate"}">${esc(tr("views2.tools.tdee.paceBtn.moderate"))}</button>
+            <button type="button" class="seg-btn ${d.pace === "aggressive" ? "is-active" : ""}" data-tdee-pace="aggressive" aria-pressed="${d.pace === "aggressive"}">${esc(tr("views2.tools.tdee.paceBtn.aggressive"))}</button>
+            <button type="button" class="seg-btn ${d.pace === "custom" ? "is-active" : ""}" data-tdee-pace="custom" aria-pressed="${d.pace === "custom"}">${esc(tr("views2.tools.tdee.paceBtn.custom"))}</button>
           </div>
         </div>
         <div class="field" id="tdeeCustomField" ${d.pace === "custom" ? "" : "hidden"}>
@@ -947,14 +953,20 @@
     document.querySelectorAll("[data-tdee-sex]").forEach((b) => {
       b.addEventListener("click", () => {
         tdeeDraft().sex = b.dataset.tdeeSex;
-        document.querySelectorAll("[data-tdee-sex]").forEach((x) => x.classList.toggle("is-active", x === b));
+        document.querySelectorAll("[data-tdee-sex]").forEach((x) => {
+          x.classList.toggle("is-active", x === b);
+          x.setAttribute("aria-pressed", x === b ? "true" : "false");
+        });
         updateTdee();
       });
     });
     document.querySelectorAll("[data-tdee-pace]").forEach((b) => {
       b.addEventListener("click", () => {
         tdeeDraft().pace = b.dataset.tdeePace;
-        document.querySelectorAll("[data-tdee-pace]").forEach((x) => x.classList.toggle("is-active", x === b));
+        document.querySelectorAll("[data-tdee-pace]").forEach((x) => {
+          x.classList.toggle("is-active", x === b);
+          x.setAttribute("aria-pressed", x === b ? "true" : "false");
+        });
         updateTdee();
       });
     });
@@ -1125,11 +1137,11 @@
     const tab = state.toolsTab;
     document.getElementById("toolsBody").innerHTML = `
       <div class="chip-row tools-tabs" role="tablist" aria-label="${esc(tr("views2.tools.tabsAria"))}">
-        ${TOOLS_TABS.map(([id, labelKey]) => `<button type="button" class="chip ${tab === id ? "is-active" : ""}" role="tab" id="toolsTab-${id}" aria-selected="${tab === id}" aria-controls="toolsPanel-${id}" data-tools-tab="${id}">${esc(tr(labelKey))}</button>`).join("")}
+        ${TOOLS_TABS.map(([id, labelKey]) => `<button type="button" class="chip ${tab === id ? "is-active" : ""}" role="tab" id="toolsTab-${id}" aria-selected="${tab === id}" tabindex="${tab === id ? "0" : "-1"}" aria-controls="toolsPanel-${id}" data-tools-tab="${id}">${esc(tr(labelKey))}</button>`).join("")}
       </div>
-      <section id="toolsPanel-bmi" role="tabpanel" aria-labelledby="toolsTab-bmi" ${tab === "bmi" ? "" : "hidden"}>${bmiPanelHTML()}</section>
-      <section id="toolsPanel-tdee" role="tabpanel" aria-labelledby="toolsTab-tdee" ${tab === "tdee" ? "" : "hidden"}>${tdeePanelHTML()}</section>
-      <section id="toolsPanel-conv" role="tabpanel" aria-labelledby="toolsTab-conv" ${tab === "conv" ? "" : "hidden"}>${convPanelHTML()}</section>`;
+      <section id="toolsPanel-bmi" role="tabpanel" aria-labelledby="toolsTab-bmi" tabindex="${tab === "bmi" ? "0" : "-1"}" ${tab === "bmi" ? "" : "hidden"}>${bmiPanelHTML()}</section>
+      <section id="toolsPanel-tdee" role="tabpanel" aria-labelledby="toolsTab-tdee" tabindex="${tab === "tdee" ? "0" : "-1"}" ${tab === "tdee" ? "" : "hidden"}>${tdeePanelHTML()}</section>
+      <section id="toolsPanel-conv" role="tabpanel" aria-labelledby="toolsTab-conv" tabindex="${tab === "conv" ? "0" : "-1"}" ${tab === "conv" ? "" : "hidden"}>${convPanelHTML()}</section>`;
     revealToolsTab();
     document.querySelectorAll("[data-tools-tab]").forEach((b) => {
       b.addEventListener("click", () => {
@@ -1139,20 +1151,27 @@
           const on = x === b;
           x.classList.toggle("is-active", on);
           x.setAttribute("aria-selected", on ? "true" : "false");
+          x.tabIndex = on ? 0 : -1;
         });
         TOOLS_TABS.forEach(([id]) => {
-          document.getElementById("toolsPanel-" + id).hidden = id !== state.toolsTab;
+          const panel = document.getElementById("toolsPanel-" + id);
+          const on = id === state.toolsTab;
+          panel.hidden = !on;
+          panel.tabIndex = on ? 0 : -1;
         });
         revealToolsTab();
       });
     });
-    // Arrow keys move between tabs like a native tablist.
+    // Arrow keys move between tabs like a native tablist; Home/End jump to ends.
     const list = document.querySelector('[role="tablist"]');
     if (list) list.addEventListener("keydown", (e) => {
-      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
       const ids = TOOLS_TABS.map(([id]) => id);
-      let i = ids.indexOf(state.toolsTab) + (e.key === "ArrowRight" ? 1 : -1);
-      i = (i + ids.length) % ids.length;
+      let i = ids.indexOf(state.toolsTab);
+      if (e.key === "ArrowRight") i = (i + 1) % ids.length;
+      else if (e.key === "ArrowLeft") i = (i - 1 + ids.length) % ids.length;
+      else if (e.key === "Home") i = 0;
+      else if (e.key === "End") i = ids.length - 1;
+      else return;
       const next = document.querySelector(`[data-tools-tab="${ids[i]}"]`);
       if (next) { next.focus(); next.click(); }
       e.preventDefault();
