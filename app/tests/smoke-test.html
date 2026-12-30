@@ -4826,6 +4826,48 @@ async function initStore() {
       tabEnd.selected === "true" && tabEnd.tabIndex === 0 && tabEnd.panel === 0 && tabEnd.hiddenBmi &&
       tabHome.selected === "true" && tabHome.tabIndex === 0 && tabHome.panel === 0 && tabHome.hiddenConv,
       JSON.stringify({ tabEnd, tabHome }));
+    // #149/#150: validation errors are alerts associated with their inputs; converter output is live
+    document.getElementById("bmiHeight").value = "50"; fire("bmiHeight");
+    const bmiErrState = {
+      invalid: document.getElementById("bmiHeight").getAttribute("aria-invalid"),
+      describedby: document.getElementById("bmiHeight").getAttribute("aria-describedby"),
+      role: document.getElementById("bmiHeightErr").getAttribute("role"),
+      text: document.getElementById("bmiHeightErr").textContent.trim(),
+      descText: (document.getElementById(document.getElementById("bmiHeight").getAttribute("aria-describedby") || "") || {}).textContent || ""
+    };
+    document.getElementById("bmiHeight").value = "175"; fire("bmiHeight");
+    const bmiErrCleared = document.getElementById("bmiHeight").getAttribute("aria-invalid") === null && document.getElementById("bmiHeight").getAttribute("aria-describedby") === null;
+    ok("BMI errors are alert regions linked to the invalid input (#149)",
+      bmiErrState.invalid === "true" && bmiErrState.describedby === "bmiHeightErr" && bmiErrState.role === "alert" && bmiErrState.text.length > 0 && bmiErrState.descText.trim() === bmiErrState.text && bmiErrCleared,
+      JSON.stringify({ bmiErrState, bmiErrCleared }));
+    document.querySelector('[data-tools-tab="tdee"]').click();
+    document.getElementById("tdeeWeight").value = "10"; fire("tdeeWeight");
+    const tdeeErrState = {
+      invalid: document.getElementById("tdeeWeight").getAttribute("aria-invalid"),
+      describedby: document.getElementById("tdeeWeight").getAttribute("aria-describedby"),
+      role: document.getElementById("tdeeWeightErr").getAttribute("role"),
+      text: document.getElementById("tdeeWeightErr").textContent.trim(),
+      descText: ((document.getElementById(document.getElementById("tdeeWeight").getAttribute("aria-describedby") || "") || {}).textContent || "").trim()
+    };
+    document.getElementById("tdeeWeight").value = "70"; fire("tdeeWeight");
+    const tdeeErrCleared = document.getElementById("tdeeWeight").getAttribute("aria-invalid") === null && document.getElementById("tdeeWeight").getAttribute("aria-describedby") === null;
+    ok("TDEE errors are alert regions and mark/associate the invalid input (#149)",
+      tdeeErrState.invalid === "true" && tdeeErrState.describedby === "tdeeWeightErr" && tdeeErrState.role === "alert" && tdeeErrState.text.length > 0 && tdeeErrState.descText === tdeeErrState.text && tdeeErrCleared,
+      JSON.stringify({ tdeeErrState, tdeeErrCleared }));
+    document.querySelector('[data-tools-tab="conv"]').click();
+    const convLive = document.getElementById("convResults").getAttribute("aria-live");
+    document.getElementById("convValue").value = "5000"; fire("convValue");
+    const convErrState = {
+      invalid: document.getElementById("convValue").getAttribute("aria-invalid"),
+      describedby: document.getElementById("convValue").getAttribute("aria-describedby"),
+      descText: document.getElementById("convResults").textContent.trim()
+    };
+    document.getElementById("convValue").value = "80"; fire("convValue");
+    const convErrCleared = document.getElementById("convValue").getAttribute("aria-invalid") === null && document.getElementById("convValue").getAttribute("aria-describedby") === null;
+    ok("Converter output is a polite live region and errors link to it (#150)",
+      convLive === "polite" && convErrState.invalid === "true" && convErrState.describedby === "convResults" && /1,000|1000/.test(convErrState.descText) && convErrCleared,
+      JSON.stringify({ convLive, convErrState, convErrCleared }));
+    document.querySelector('[data-tools-tab="bmi"]').click();
 
     // --- number steppers: app-styled − / + buttons replace native spinners ---
     await new Promise((r) => setTimeout(r, 0)); // let the stepper MutationObserver decorate the freshly rendered inputs

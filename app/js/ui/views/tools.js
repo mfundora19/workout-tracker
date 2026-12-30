@@ -345,7 +345,7 @@
                 ${lenOpts(d.heightUnit)}
               </select>
             </div>
-            <div class="form-error" id="bmiHeightErr" hidden></div>
+            <div class="form-error" id="bmiHeightErr" role="alert" hidden></div>
           </div>
           <div class="field">
             <label for="bmiWeight">${esc(tr("views2.tools.field.weight"))}</label>
@@ -356,7 +356,7 @@
                 <option value="lb" ${d.weightUnit === "lb" ? "selected" : ""}>lb</option>
               </select>
             </div>
-            <div class="form-error" id="bmiWeightErr" hidden></div>
+            <div class="form-error" id="bmiWeightErr" role="alert" hidden></div>
           </div>
           <div class="field">
             <label for="bmiNeck">${esc(tr("views2.tools.field.neck"))}</label>
@@ -364,7 +364,7 @@
               <input class="input" id="bmiNeck" type="number" step="any" min="${nLim.min}" max="${nLim.max}" placeholder="38" value="${d.neck}">
               <select class="select" id="bmiNeckUnit" aria-label="${esc(tr("views2.tools.unit.neck"))}">${lenOpts(d.neckUnit)}</select>
             </div>
-            <div class="form-error" id="bmiNeckErr" hidden></div>
+            <div class="form-error" id="bmiNeckErr" role="alert" hidden></div>
           </div>
           <div class="field">
             <label for="bmiWaist">${esc(tr("views2.tools.field.waist"))}</label>
@@ -372,7 +372,7 @@
               <input class="input" id="bmiWaist" type="number" step="any" min="${waLim.min}" max="${waLim.max}" placeholder="81" value="${d.waist}">
               <select class="select" id="bmiWaistUnit" aria-label="${esc(tr("views2.tools.unit.waist"))}">${lenOpts(d.waistUnit)}</select>
             </div>
-            <div class="form-error" id="bmiWaistErr" hidden></div>
+            <div class="form-error" id="bmiWaistErr" role="alert" hidden></div>
           </div>
           <div class="field" id="bmiHipsField" ${sex === "female" ? "" : 'style="display:none"'}>
             <label for="bmiHips">${esc(tr("views2.tools.field.hips"))} <span class="req-tag">${esc(tr("views2.tools.bmi.womenOnly"))}</span></label>
@@ -380,7 +380,7 @@
               <input class="input" id="bmiHips" type="number" step="any" min="${hiLim.min}" max="${hiLim.max}" placeholder="96" value="${d.hips}">
               <select class="select" id="bmiHipsUnit" aria-label="${esc(tr("views2.tools.unit.hips"))}">${lenOpts(d.hipsUnit)}</select>
             </div>
-            <div class="form-error" id="bmiHipsErr" hidden></div>
+            <div class="form-error" id="bmiHipsErr" role="alert" hidden></div>
           </div>
         </div>
         <div class="bmi-result" aria-live="polite">
@@ -502,7 +502,11 @@
       const e = document.getElementById(errId);
       const inp = document.getElementById(inputId);
       if (e) { if (msg) { e.textContent = msg; e.hidden = false; } else { e.textContent = ""; e.hidden = true; } }
-      if (inp) { inp.classList.toggle("is-invalid", !!msg); if (msg) inp.setAttribute("aria-invalid", "true"); else inp.removeAttribute("aria-invalid"); }
+      if (inp) {
+        inp.classList.toggle("is-invalid", !!msg);
+        if (msg) { inp.setAttribute("aria-invalid", "true"); inp.setAttribute("aria-describedby", errId); }
+        else { inp.removeAttribute("aria-invalid"); inp.removeAttribute("aria-describedby"); }
+      }
     };
     const checkField = (inputId, unitId, measType, errId) => {
       const el = document.getElementById(inputId);
@@ -639,7 +643,7 @@
             </select>
           </div>
         </div>
-        <div class="conv-results" id="convResults"></div>
+        <div class="conv-results" id="convResults" aria-live="polite" aria-atomic="true"></div>
       </div>`;
   }
 
@@ -671,17 +675,17 @@
     const unit = document.getElementById("convUnit").value;
     const lim = CONV_LIMITS[unit] || CONV_LIMITS.kg;
     if (raw === "") {
-      inp.classList.remove("is-invalid"); inp.removeAttribute("aria-invalid");
+      inp.classList.remove("is-invalid"); inp.removeAttribute("aria-invalid"); inp.removeAttribute("aria-describedby");
       out.innerHTML = `<div class="chart-empty">${esc(tr("views2.tools.conv.empty"))}</div>`;
       return;
     }
     const val = Number(raw);
     if (!isFinite(val) || val < lim.min || val > lim.max) {
-      inp.classList.add("is-invalid"); inp.setAttribute("aria-invalid", "true");
+      inp.classList.add("is-invalid"); inp.setAttribute("aria-invalid", "true"); inp.setAttribute("aria-describedby", "convResults");
       out.innerHTML = `<div class="chart-empty">${esc(tr("views2.tools.conv.range", { min: fmtNumber(lim.min), max: fmtNumber(lim.max), unit }))}</div>`;
       return;
     }
-    inp.classList.remove("is-invalid"); inp.removeAttribute("aria-invalid");
+    inp.classList.remove("is-invalid"); inp.removeAttribute("aria-invalid"); inp.removeAttribute("aria-describedby");
     const kg = unit === "kg" ? val : unit === "lb" ? val * KG_PER_LB : unit === "g" ? val / 1000 : val * G_PER_OZ / 1000;
     const rows = [
       ["views2.tools.conv.kilograms", kg, "kg"],
@@ -854,7 +858,7 @@
               </select>
             </div>
             <div class="field-hint" id="tdeeWeightHint">${esc(weightSrc)}</div>
-            <div class="form-error" id="tdeeWeightErr" hidden></div>
+            <div class="form-error" id="tdeeWeightErr" role="alert" hidden></div>
           </div>
           <div class="field">
             <label for="tdeeHeight">${esc(tr("views2.tools.field.height"))}</label>
@@ -866,21 +870,21 @@
               </select>
             </div>
             <div class="field-hint" id="tdeeHeightHint">${esc(heightSrc)}</div>
-            <div class="form-error" id="tdeeHeightErr" hidden></div>
+            <div class="form-error" id="tdeeHeightErr" role="alert" hidden></div>
           </div>
           <div class="field">
             <label for="tdeeAge">${esc(tr("views2.tools.field.age"))}</label>
             <input class="input" id="tdeeAge" type="number" step="1" min="10" max="120" placeholder="${esc(tr("views2.tools.tdee.placeholderAge"))}" value="${esc(d.age)}" style="max-width:140px">
             <div class="field-hint" id="tdeeAgeHint">${esc(ageSrc)}</div>
-            <div class="form-error" id="tdeeAgeErr" hidden></div>
+            <div class="form-error" id="tdeeAgeErr" role="alert" hidden></div>
           </div>
           <div class="field">
             <span class="bmi-sex-lbl" id="tdeeSexLbl">${esc(tr("views2.tools.tdee.sexLabel"))}</span>
-            <div class="seg tdee-sex-seg" role="group" aria-labelledby="tdeeSexLbl">
+            <div class="seg tdee-sex-seg" id="tdeeSexGroup" role="group" aria-labelledby="tdeeSexLbl">
               <button type="button" class="seg-btn ${d.sex === "male" ? "is-active" : ""}" data-tdee-sex="male" aria-pressed="${d.sex === "male"}">${esc(tr("views2.tools.common.male"))}</button>
               <button type="button" class="seg-btn ${d.sex === "female" ? "is-active" : ""}" data-tdee-sex="female" aria-pressed="${d.sex === "female"}">${esc(tr("views2.tools.common.female"))}</button>
             </div>
-            <div class="form-error" id="tdeeSexErr" hidden></div>
+            <div class="form-error" id="tdeeSexErr" role="alert" hidden></div>
           </div>
         </div>
         <div class="field">
@@ -890,7 +894,7 @@
             ${activityOptions(d.activity)}
           </select>
           <div class="field-hint" id="tdeeActivityDesc">${act ? esc(act.desc) : esc(tr("views2.tools.tdee.chooseActivityHint"))}</div>
-          <div class="form-error" id="tdeeActivityErr" hidden></div>
+          <div class="form-error" id="tdeeActivityErr" role="alert" hidden></div>
         </div>
         <div class="field">
           <span class="bmi-sex-lbl">${esc(tr("views2.tools.tdee.pace"))}</span>
@@ -904,7 +908,7 @@
         <div class="field" id="tdeeCustomField" ${d.pace === "custom" ? "" : "hidden"}>
           <label for="tdeeCustom">${esc(tr("views2.tools.tdee.customLabel"))}</label>
           <input class="input" id="tdeeCustom" type="number" step="1" min="0" max="2000" placeholder="${esc(tr("views2.tools.tdee.placeholderCustom"))}" value="${esc(d.custom)}" style="max-width:160px">
-          <div class="form-error" id="tdeeCustomErr" hidden></div>
+          <div class="form-error" id="tdeeCustomErr" role="alert" hidden></div>
         </div>
         <div id="tdeeResults" aria-live="polite"></div>
         <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -1009,18 +1013,25 @@
     setHint("tdeeWeightHint", tdeeWeightHint(d));
     setHint("tdeeHeightHint", tdeeHeightHint(d));
     setHint("tdeeAgeHint", tdeeAgeHint(d));
-    const setErr = (id, msg) => {
+    const setErr = (id, msg, controlId) => {
       const n = document.getElementById(id);
-      if (!n) return;
-      if (msg) { n.textContent = msg; n.hidden = false; }
-      else { n.textContent = ""; n.hidden = true; }
+      if (n) {
+        if (msg) { n.textContent = msg; n.hidden = false; }
+        else { n.textContent = ""; n.hidden = true; }
+      }
+      const c = controlId ? document.getElementById(controlId) : null;
+      if (c) {
+        c.classList.toggle("is-invalid", !!msg);
+        if (msg) { c.setAttribute("aria-invalid", "true"); c.setAttribute("aria-describedby", id); }
+        else { c.removeAttribute("aria-invalid"); c.removeAttribute("aria-describedby"); }
+      }
     };
-    setErr("tdeeWeightErr", res.fieldErrors.weightKg);
-    setErr("tdeeHeightErr", res.fieldErrors.heightCm);
-    setErr("tdeeAgeErr", res.fieldErrors.age);
-    setErr("tdeeSexErr", res.fieldErrors.sex);
-    setErr("tdeeActivityErr", res.fieldErrors.activityLevel);
-    setErr("tdeeCustomErr", res.fieldErrors.customAdjustment);
+    setErr("tdeeWeightErr", res.fieldErrors.weightKg, "tdeeWeight");
+    setErr("tdeeHeightErr", res.fieldErrors.heightCm, "tdeeHeight");
+    setErr("tdeeAgeErr", res.fieldErrors.age, "tdeeAge");
+    setErr("tdeeSexErr", res.fieldErrors.sex, "tdeeSexGroup");
+    setErr("tdeeActivityErr", res.fieldErrors.activityLevel, "tdeeActivity");
+    setErr("tdeeCustomErr", res.fieldErrors.customAdjustment, "tdeeCustom");
     document.getElementById("tdeeResults").innerHTML = tdeeResultsHTML(res, d);
   }
 
