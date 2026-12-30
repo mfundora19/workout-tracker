@@ -318,7 +318,7 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
   .month-foot { padding-top: 6px; }
   .weekdays, .days-grid { gap: 4px; }
   .weekdays { margin-bottom: 5px; }
-  .day-cell { min-width: 0; width: 100%; min-height: 44px; aspect-ratio: 1 / 0.94; padding: 5px; gap: 0; border-radius: 10px; }
+  .day-cell { min-width: 0; width: 100%; min-height: 0; aspect-ratio: 1 / 1; padding: 5px; gap: 0; border-radius: 10px; }
   .day-cell .dnum { font-size: 12px; line-height: 1.2; }
   .day-cell .kcal, .day-cell .mini-bar { display: none; }
   .day-cell .goal-badges { top: auto; bottom: 3px; right: 3px; gap: 1px; }
@@ -337,13 +337,9 @@ html[data-ctheme="ember"] #quickRestForm .btn-primary:focus-visible { outline: 2
 @media (max-width: 400px) {
   .dash-month { padding-left: 6px; padding-right: 6px; }
 }
-/* Narrow phones (<=360px): the month grid spans the full viewport width with
-   compact gaps so all seven columns stay inside the viewport at >=44px wide.
-   The day panel keeps its normal side padding. */
+/* Narrow phones (<=370px): keep the month grid inside the same side margins
+   as the rest of the page and tighten gaps so every day cell stays square. */
 @media (max-width: 370px) {
-  #calendarBody { margin-left: -12px; margin-right: -12px; }
-  #calendarBody > .cal-toolbar { margin-left: 12px; margin-right: 12px; }
-  .month-detail > #dayPanel { margin-left: 12px; margin-right: 12px; }
   .weekdays, .days-grid { gap: 2px; }
   .month-card { padding-left: 2px; padding-right: 2px; }
   .heat { gap: 0; }

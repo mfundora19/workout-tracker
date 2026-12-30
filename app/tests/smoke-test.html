@@ -7402,13 +7402,13 @@ async function initStore() {
         dashCell42.length === 0 &&
         phoneScoped(/\.dash-month \.day-cell/, "min-height", /^44px$/i) &&
         phoneScoped(/\.dash-month \.day-cell/, "aspect-ratio", /^1 \/ 1$/i), "42px rules=" + dashCell42.length);
-      const calCellPhone = ruleIndex.filter((r) => r.media.length > 0 && r.sel.split(",").some((s) => s.trim() === ".day-cell") && /^100%$/i.test(r.style.width) && /^44px$/i.test(r.style.minHeight) && /^1 \/ 0\.94$/i.test(r.style.aspectRatio));
-      const calNarrowGrid = ruleIndex.filter((r) => r.media.some((m) => /max-width:\s*370px/.test(m)) && r.sel.trim() === "#calendarBody" && /-12px/.test(r.style.marginLeft) && /-12px/.test(r.style.marginRight));
+      const calCellPhone = ruleIndex.filter((r) => r.media.length > 0 && r.sel.split(",").some((s) => s.trim() === ".day-cell") && /^100%$/i.test(r.style.width) && /^0(px)?$/i.test(r.style.minHeight) && /^1 \/ 1$/i.test(r.style.aspectRatio));
+      const calNarrowNegative = ruleIndex.filter((r) => r.media.some((m) => /max-width:\s*370px/.test(m)) && r.sel.includes("#calendarBody") && /-12px/.test(r.style.marginLeft));
       const calNarrowPanel = ruleIndex.filter((r) => r.media.some((m) => /max-width:\s*370px/.test(m)) && r.sel.includes(".month-detail > #dayPanel") && /^12px$/i.test(r.style.marginLeft) && /^12px$/i.test(r.style.marginRight));
       const calNarrowGap = ruleIndex.filter((r) => r.media.some((m) => /max-width:\s*370px/.test(m)) && r.sel.includes(".days-grid") && /^2px$/i.test(r.style.gap));
-      ok("mobile: Calendar month cells fit seven 44px columns at 320-360px without forced width overflow (#93)",
-        calCellPhone.length > 0 && calNarrowGrid.length > 0 && calNarrowPanel.length > 0 && calNarrowGap.length > 0,
-        "cell=" + calCellPhone.length + " grid=" + calNarrowGrid.length + " panel=" + calNarrowPanel.length + " gap=" + calNarrowGap.length);
+      ok("mobile: Calendar day cells stay square inside shell side margins on narrow phones (#93)",
+        calCellPhone.length > 0 && calNarrowNegative.length === 0 && calNarrowPanel.length === 0 && calNarrowGap.length > 0,
+        "cell=" + calCellPhone.length + " negative=" + calNarrowNegative.length + " panel=" + calNarrowPanel.length + " gap=" + calNarrowGap.length);
       ok("mobile: backup banner action row wraps inside the narrow phone media query (#71)",
         phoneScoped(/\.backup-banner-actions/, "flex-wrap", /^wrap$/i), "banner actions wrap");
       ok("mobile: backup banner close target is 44×44 inside the touch media query (#72)",
@@ -7430,8 +7430,8 @@ async function initStore() {
         monthCells.every((c) => { const k = c.querySelector(".kcal"); return !k || getComputedStyle(k).display === "none"; }) &&
         monthCells.every((c) => !/kcal/i.test(c.innerText)),
         "cells=" + monthCells.length);
-      ok("mobile calendar: day cells are near-square, at least 44px and evenly sized",
-        cellBoxes.every((r) => r.width >= 44 && r.height >= 44 && r.width / r.height >= 0.8 && r.width / r.height <= 1.4) &&
+      ok("mobile calendar: day cells are square, at least 44px and evenly sized",
+        cellBoxes.every((r) => r.width >= 44 && Math.abs(r.width - r.height) <= 1) &&
         Math.max(...cellBoxes.map((r) => r.height)) - Math.min(...cellBoxes.map((r) => r.height)) <= 2,
         cellBoxes.slice(0, 3).map((r) => Math.round(r.width) + "x" + Math.round(r.height)).join(" ") + " count=" + cellBoxes.length);
       Focus.UI.state.calDay = "2026-08-07";
