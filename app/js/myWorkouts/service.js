@@ -58,6 +58,15 @@
     return rec;
   }
 
+  /* Serialize planning writes so uniqueness checks and saves are atomic even
+   * when two calls start before the first one finishes. */
+  var mwWriteChain = Promise.resolve();
+  function runLocked(fn) {
+    var run = mwWriteChain.then(fn, fn);
+    mwWriteChain = run.then(function () {}, function () {});
+    return run;
+  }
+
   /* ---------------- lookups (synchronous, off the Store cache) ---------------- */
 
   function exercises(includeArchived) {
@@ -120,28 +129,32 @@
 
   /* ---------------- exercises ---------------- */
 
-  async function createExercise(input) {
-    var r = V().validateExercise(input, { isDuplicate: exerciseNameTaken });
-    if (!r.ok) return r;
-    var rec = M().newExercise(r.value);
-    await S().mwSaveExercise(rec);
-    return pass({ exercise: rec });
+  async   function createExercise(input) {
+    return runLocked(async function () {
+      var r = V().validateExercise(input, { isDuplicate: exerciseNameTaken });
+      if (!r.ok) return r;
+      var rec = M().newExercise(r.value);
+      await S().mwSaveExercise(rec);
+      return pass({ exercise: rec });
+    });
   }
 
-  async function updateExercise(id, patch) {
-    var cur = getExercise(id);
-    if (!cur) return fail("EXERCISE_NOT_FOUND", tr("domain1.service.exerciseNotFound", null, "This exercise no longer exists."));
-    var merged = Object.assign({}, cur, patch, { id: cur.id });
-    var r = V().validateExercise(merged, { isDuplicate: exerciseNameTaken });
-    if (!r.ok) return r;
-    var rec = stamp(Object.assign({}, cur, r.value, {
-      norm: r.value.norm, archived: cur.archived,
-      createdAt: cur.createdAt
-    }));
-    await S().mwSaveExercise(rec);
-    // References resolve the updated metadata live; per-group and per-plan
-    // configs are stored on the relationship, so they are untouched.
-    return pass({ exercise: rec });
+  function updateExercise(id, patch) {
+    return runLocked(async function () {
+      var cur = getExercise(id);
+      if (!cur) return fail("EXERCISE_NOT_FOUND", tr("domain1.service.exerciseNotFound", null, "This exercise no longer exists."));
+      var merged = Object.assign({}, cur, patch, { id: cur.id });
+      var r = V().validateExercise(merged, { isDuplicate: exerciseNameTaken });
+      if (!r.ok) return r;
+      var rec = stamp(Object.assign({}, cur, r.value, {
+        norm: r.value.norm, archived: cur.archived,
+        createdAt: cur.createdAt
+      }));
+      await S().mwSaveExercise(rec);
+      // References resolve the updated metadata live; per-group and per-plan
+      // configs are stored on the relationship, so they are untouched.
+      return pass({ exercise: rec });
+    });
   }
 
   /** Where an exercise is used: groups + plans (with day + item context). */
@@ -193,36 +206,51 @@
 
   /* ---------------- groups ---------------- */
 
-  async function createGroup(input) {
-    var r = V().validateGroup(input, { exerciseExists: function (eid) { return !!getExercise(eid); } });
-    if (!r.ok) return r;
-    var rec = M().newGroup(r.value);
-    await S().mwSaveGroup(rec);
-    return pass({ group: rec });
+  function groupNameTaken(norm, excludeId) {
+    return (S().mwGroups || []).some(function (g) {
+      return g.id !== excludeId && V().normalizeExerciseName(g.name) === norm;
+    });
+  }
+  function planNameTaken(norm, excludeId) {
+    return (S().mwPlans || []).some(function (p) {
+      return p.id !== excludeId && V().normalizeExerciseName(p.name) === norm;
+    });
   }
 
-  async function updateGroup(id, patch) {
-    var cur = getGroup(id);
-    if (!cur) return fail("GROUP_NOT_FOUND", tr("domain1.service.groupNotFound", null, "This group no longer exists."));
-    var merged = Object.assign({}, cur, patch, { id: cur.id });
-    if (!patch || patch.items === undefined) merged.items = entryInputs(cur.items);
-    var r = V().validateGroup(merged, { exerciseExists: function (eid) { return !!getExercise(eid); } });
-    if (!r.ok) return r;
-          var items = r.value.items.map(function (cfg, i) {
-      var prev = (cur.items || []).find(function (it) { return it.exerciseId === cfg.exerciseId; });
-      return {
-        refId: prev ? prev.refId : M().uid(), exerciseId: cfg.exerciseId, order: i,
-        sets: cfg.sets, mode: cfg.mode, reps: cfg.reps,
-        durationSec: cfg.durationSec, weight: cfg.weight,
-        weightUnit: cfg.weightUnit, notes: cfg.notes || ""
-      };
+  function createGroup(input) {
+    return runLocked(async function () {
+      var r = V().validateGroup(input, { exerciseExists: function (eid) { return !!getExercise(eid); }, isDuplicate: groupNameTaken });
+      if (!r.ok) return r;
+      var rec = M().newGroup(r.value);
+      await S().mwSaveGroup(rec);
+      return pass({ group: rec });
     });
-    var rec = stamp(Object.assign({}, cur, r.value, {
-      items: items, archived: cur.archived, createdAt: cur.createdAt
-    }));
-    await S().mwSaveGroup(rec);
-    // Plan instances hold their own copies — they intentionally do NOT follow.
-    return pass({ group: rec });
+  }
+
+  function updateGroup(id, patch) {
+    return runLocked(async function () {
+      var cur = getGroup(id);
+      if (!cur) return fail("GROUP_NOT_FOUND", tr("domain1.service.groupNotFound", null, "This group no longer exists."));
+      var merged = Object.assign({}, cur, patch, { id: cur.id });
+      if (!patch || patch.items === undefined) merged.items = entryInputs(cur.items);
+      var r = V().validateGroup(merged, { exerciseExists: function (eid) { return !!getExercise(eid); }, isDuplicate: groupNameTaken });
+      if (!r.ok) return r;
+            var items = r.value.items.map(function (cfg, i) {
+        var prev = (cur.items || []).find(function (it) { return it.exerciseId === cfg.exerciseId; });
+        return {
+          refId: prev ? prev.refId : M().uid(), exerciseId: cfg.exerciseId, order: i,
+          sets: cfg.sets, mode: cfg.mode, reps: cfg.reps,
+          durationSec: cfg.durationSec, weight: cfg.weight,
+          weightUnit: cfg.weightUnit, notes: cfg.notes || ""
+        };
+      });
+      var rec = stamp(Object.assign({}, cur, r.value, {
+        items: items, archived: cur.archived, createdAt: cur.createdAt
+      }));
+      await S().mwSaveGroup(rec);
+      // Plan instances hold their own copies — they intentionally do NOT follow.
+      return pass({ group: rec });
+    });
   }
 
   function entryInputs(items) {
@@ -306,56 +334,78 @@
 
   /* ---------------- weekly plans ---------------- */
 
-  async function createPlan(input) {
-    var r = V().validatePlan(input);
-    if (!r.ok) return r;
-    var rec = M().newPlan(r.value);
-    var first = (S().mwPlans || []).length === 0;
-    await S().mwSavePlan(rec);
-    // First plan becomes the default automatically.
-    if (first) await S().setMwDefaultPlanId(rec.id);
-    return pass({ plan: rec, isDefault: getDefaultPlanId() === rec.id });
-  }
-
-  async function updatePlan(id, patch) {
-    var cur = getPlan(id);
-    if (!cur) return fail("PLAN_NOT_FOUND", tr("domain1.service.planNotFound", null, "This weekly plan no longer exists."));
-    var merged = Object.assign({}, cur, patch, { id: cur.id });
-    var r = V().validatePlan(merged);
-    if (!r.ok) return r;
-    var rec = stamp(Object.assign({}, cur, r.value, { days: cur.days, createdAt: cur.createdAt }));
-    await S().mwSavePlan(rec);
-    return pass({ plan: rec });
-  }
-
-  async function duplicatePlan(id) {
-    var cur = getPlan(id);
-    if (!cur) return fail("PLAN_NOT_FOUND", tr("domain1.service.planNotFound", null, "This weekly plan no longer exists."));
-    var copy = JSON.parse(JSON.stringify(cur));
-    copy.id = M().uid();
-    copy.name = uniquePlanName(cur.name + tr("domain1.service.copySuffix", null, " (copy)"));
-    var t = new Date().toISOString();
-    copy.createdAt = t; copy.updatedAt = t;
-    // Fresh ids for every nested item so the copy never shares mutable state.
-    var reid = function (prefix) { return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7); };
-    (copy.days || []).forEach(function (d) {
-      (d.items || []).forEach(function (it) {
-        it.itemId = reid("pi");
-        if (it.instance && Array.isArray(it.instance.items)) {
-          it.instance.items.forEach(function (e) { e.refId = reid("ge"); });
-        }
-      });
+  function createPlan(input) {
+    return runLocked(async function () {
+      var r = V().validatePlan(input, { isDuplicate: planNameTaken });
+      if (!r.ok) return r;
+      var rec = M().newPlan(r.value);
+      var first = (S().mwPlans || []).length === 0;
+      await S().mwSavePlan(rec);
+      // First plan becomes the default automatically.
+      if (first) await S().setMwDefaultPlanId(rec.id);
+      return pass({ plan: rec, isDefault: getDefaultPlanId() === rec.id });
     });
-    copy.name = copy.name.slice(0, 120);
-    await S().mwSavePlan(copy);
-    return pass({ plan: copy });
   }
 
-  function uniquePlanName(base) {
+  function updatePlan(id, patch) {
+    return runLocked(async function () {
+      var cur = getPlan(id);
+      if (!cur) return fail("PLAN_NOT_FOUND", tr("domain1.service.planNotFound", null, "This weekly plan no longer exists."));
+      var merged = Object.assign({}, cur, patch, { id: cur.id });
+      var r = V().validatePlan(merged, { isDuplicate: planNameTaken });
+      if (!r.ok) return r;
+      var rec = stamp(Object.assign({}, cur, r.value, { days: cur.days, createdAt: cur.createdAt }));
+      await S().mwSavePlan(rec);
+      return pass({ plan: rec });
+    });
+  }
+
+  function duplicatePlan(id) {
+    return runLocked(async function () {
+      var cur = getPlan(id);
+      if (!cur) return fail("PLAN_NOT_FOUND", tr("domain1.service.planNotFound", null, "This weekly plan no longer exists."));
+      var copy = JSON.parse(JSON.stringify(cur));
+      copy.id = M().uid();
+      var builtIn = (typeof window !== "undefined" && window.FocusExerciseLibrary && window.FocusExerciseLibrary.defaultPlan) || null;
+      var isBuiltIn = !!(builtIn && cur.id === builtIn.id && cur.name === builtIn.name);
+      var suffix = isBuiltIn ? " (copy)" : tr("domain1.service.copySuffix", null, " (copy)");
+      copy.name = uniquePlanName(cur.name, suffix);
+      var t = new Date().toISOString();
+      copy.createdAt = t; copy.updatedAt = t;
+      // Fresh ids for every nested item so the copy never shares mutable state.
+      var reid = function (prefix) { return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7); };
+      (copy.days || []).forEach(function (d) {
+        (d.items || []).forEach(function (it) {
+          it.itemId = reid("pi");
+          if (it.instance && Array.isArray(it.instance.items)) {
+            it.instance.items.forEach(function (e) { e.refId = reid("ge"); });
+          }
+        });
+      });
+      await S().mwSavePlan(copy);
+      return pass({ plan: copy });
+    });
+  }
+
+  function uniquePlanName(base, suffix) {
     var names = new Set((S().mwPlans || []).map(function (p) { return p.name; }));
-    if (!names.has(base)) return base;
-    var n = 2, cand = base + " " + n;
-    while (names.has(cand)) { n++; cand = base + " " + n; }
+    suffix = suffix == null ? "" : String(suffix);
+    var rawBase = String(base == null ? "" : base);
+    // When the name is near the 120-char limit, trim the base once while
+    // reserving room for the numeric suffix so repeated copies keep a
+    // stable prefix and still fit.
+    var maxBase = rawBase.length + suffix.length > 120
+      ? Math.max(1, 120 - (suffix + " 99").length)
+      : rawBase.length;
+    var compose = function (tail) {
+      var limit = Math.min(maxBase, Math.max(1, 120 - tail.length));
+      return rawBase.slice(0, limit) + tail;
+    };
+    var cand = compose(suffix);
+    if (!names.has(cand)) return cand;
+    var n = 2;
+    cand = compose(suffix + " " + n);
+    while (names.has(cand)) { n++; cand = compose(suffix + " " + n); }
     return cand;
   }
 
@@ -501,6 +551,7 @@
       }
       case "add-item": {
         if (p.item && p.item.itemId && !findItem(day, p.item.itemId)) {
+          day.rest = false;
           day.items.push(JSON.parse(JSON.stringify(p.item)));
         }
         break;
@@ -610,15 +661,17 @@
     if (dayIndex < 0 || dayIndex > 6) return fail("WEEKLY_OVERRIDE_INVALID", tr("domain1.service.weekdaysInvalid", null, "Pick one of the seven weekdays."));
     // Store canonical numbers, not form strings, for plan exercise configs.
     if (mut && mut.op === "update-item" && mut.payload && mut.payload.patch && mut.payload.patch.config) {
+      var itemUnit = existingConfigUnit(plan, dayIndex, mut.payload.itemId, null);
       mut = Object.assign({}, mut, {
         payload: Object.assign({}, mut.payload, {
-          patch: Object.assign({}, mut.payload.patch, { config: canonPlanConfig(mut.payload.patch.config) })
+          patch: Object.assign({}, mut.payload.patch, { config: canonPlanConfig(mut.payload.patch.config, itemUnit) })
         })
       });
     }
     if (mut && mut.op === "update-instance-item" && mut.payload && mut.payload.patch) {
+      var entryUnit = existingConfigUnit(plan, dayIndex, mut.payload.itemId, mut.payload.refId);
       mut = Object.assign({}, mut, {
-        payload: Object.assign({}, mut.payload, { patch: canonPatchNumbers(mut.payload.patch) })
+        payload: Object.assign({}, mut.payload, { patch: canonPatchNumbers(mut.payload.patch, entryUnit) })
       });
     }
     if (mut && mut.op === "add-instance-item" && mut.payload && mut.payload.entry) {
@@ -627,6 +680,19 @@
           entry: Object.assign({}, mut.payload.entry, canonPlanConfig(mut.payload.entry))
         })
       });
+    }
+    if (mut && mut.op === "add-item" && mut.payload && mut.payload.item) {
+      var addItem = mut.payload.item;
+      if (addItem.kind === "exercise" && addItem.config) {
+        addItem = Object.assign({}, addItem, { config: canonPlanConfig(addItem.config) });
+      } else if (addItem.kind === "group" && addItem.instance && Array.isArray(addItem.instance.items)) {
+        addItem = Object.assign({}, addItem, {
+          instance: Object.assign({}, addItem.instance, {
+            items: addItem.instance.items.map(function (en) { return Object.assign({}, en, canonPlanConfig(en)); })
+          })
+        });
+      }
+      mut = Object.assign({}, mut, { payload: Object.assign({}, mut.payload, { item: addItem }) });
     }
     if (mut && mut.op === "copy-day" && mut.payload && mut.payload.day) {
       mut = Object.assign({}, mut, {
@@ -654,7 +720,7 @@
       // The template now says what the override used to say: drop the
       // current-week overrides this change supersedes (same target scope),
       // keep every unrelated override intact.
-      await dropSuperseded(planId, weekIdNow(), dayIndex, mut.target || "day");
+      await dropSuperseded(planId, weekIdNow(), dayIndex, mut.target || "day", mut.op, mut.payload || {});
       return pass({ permanent: true, plan: rec });
     }
 
@@ -748,18 +814,40 @@
         if (p.item.kind === "exercise" && !getExercise(p.item.refId)) {
           return fail("PLAN_ITEM_REFERENCE_INVALID", tr("domain1.service.exerciseNotFound", null, "This exercise no longer exists."));
         }
+        if (p.item.kind === "exercise") {
+          var cfgAdd = V().validateGroupEntry(Object.assign({ exerciseId: p.item.refId }, p.item.config || {}));
+          if (!cfgAdd.ok) return cfgAdd;
+        }
+        if (p.item.kind === "group" && p.item.instance && Array.isArray(p.item.instance.items)) {
+          for (var gi = 0; gi < p.item.instance.items.length; gi++) {
+            var entryChk = V().validateGroupEntry(p.item.instance.items[gi]);
+            if (!entryChk.ok) return entryChk;
+          }
+        }
         return pass({});
       }
       case "update-item":
       case "update-instance-item": {
         var cfg = (p.patch && (p.patch.config || p.patch)) || {};
+        var baseUnit = null;
+        if (mut.op === "update-instance-item") {
+          var hostCfg = findItem(eff, p.itemId);
+          var entCfg = hostCfg && hostCfg.instance && hostCfg.instance.items
+            ? hostCfg.instance.items.find(function (e) { return e.refId === p.refId; }) : null;
+          baseUnit = entCfg ? entCfg.weightUnit : null;
+        } else {
+          var itemCfg = findItem(eff, p.itemId);
+          baseUnit = itemCfg && itemCfg.config ? itemCfg.config.weightUnit : null;
+        }
+        var unitForCheck = cfg.weightUnit !== undefined ? cfg.weightUnit : baseUnit;
         for (var k of ["sets", "reps", "durationSec", "weight", "weightUnit"]) {
           if (cfg[k] === undefined) continue;
-          var chk = {
-            sets: V().checkSets, reps: V().checkReps,
-            durationSec: V().checkDurationSec, weight: V().checkWeight,
-            weightUnit: V().checkWeightUnit
-          }[k](cfg[k]);
+          var chk;
+          if (k === "sets") chk = V().checkSets(cfg[k]);
+          else if (k === "reps") chk = V().checkReps(cfg[k]);
+          else if (k === "durationSec") chk = V().checkDurationSec(cfg[k]);
+          else if (k === "weight") chk = V().checkWeight(cfg[k], unitForCheck);
+          else chk = V().checkWeightUnit(cfg[k]);
           if (!chk.ok) return chk;
         }
         if (cfg.mode === "reps" && cfg.durationSec != null) {
@@ -774,12 +862,27 @@
         if (!getExercise(p.newExerciseId)) {
           return fail("PLAN_ITEM_REFERENCE_INVALID", tr("domain1.service.replacementExerciseMissing", null, "The replacement exercise no longer exists."));
         }
+        var hostRep = findItem(eff, p.itemId);
+        if (hostRep && hostRep.instance && Array.isArray(hostRep.instance.items)) {
+          var currentEnt = hostRep.instance.items.find(function (e) { return e.refId === p.refId; });
+          if (currentEnt && currentEnt.exerciseId !== p.newExerciseId &&
+              hostRep.instance.items.some(function (e) { return e.refId !== p.refId && e.exerciseId === p.newExerciseId; })) {
+            return fail("GROUP_EXERCISE_DUPLICATE", tr("domain1.validation.groupExerciseDuplicate", null, "An exercise can appear only once in a group."), "exerciseId");
+          }
+        }
         return pass({});
       }
       case "add-instance-item": {
         if (!p.entry || !getExercise(p.entry.exerciseId)) {
           return fail("PLAN_ITEM_REFERENCE_INVALID", tr("domain1.service.pickExistingExercise", null, "Pick an existing exercise from the library."));
         }
+        var hostAdd = findItem(eff, p.itemId);
+        if (hostAdd && hostAdd.instance && Array.isArray(hostAdd.instance.items) &&
+            hostAdd.instance.items.some(function (e) { return e.exerciseId === p.entry.exerciseId; })) {
+          return fail("GROUP_EXERCISE_DUPLICATE", tr("domain1.validation.groupExerciseDuplicate", null, "An exercise can appear only once in a group."), "exerciseId");
+        }
+        var entryCheck = V().validateGroupEntry(p.entry);
+        if (!entryCheck.ok) return entryCheck;
         return pass({});
       }
       default: return pass({});
@@ -787,19 +890,65 @@
   }
 
   /**
-   * After a permanent write, remove current-week overrides that the template
-   * change supersedes. Scope rule: target "day" clears the whole day;
-   * "item:<id>" clears that item's ops (incl. its instance ops);
-   * "instance:<itemId>:<ref>" clears that entry's ops.
+   * After a permanent write, remove only the current-week overrides that the
+   * template change actually supersedes. Unrelated temporary tweaks on the
+   * same day stay intact.
    */
-  async function dropSuperseded(planId, weekId, dayIndex, target) {
+  async function dropSuperseded(planId, weekId, dayIndex, target, op, payload) {
     var all = planDayOverrides(planId, weekId, dayIndex);
-    var drop = all.filter(function (o) {
-      if (target === "day" || o.target === "day") return target === "day" ? true : o.target === target;
-      if (target.indexOf("item:") === 0) {
-        var id = target.slice(5);
-        return o.target === target || o.target === "instance:" + id + ":";
+    payload = payload || {};
+    var itemIdOf = function (o) {
+      var ids = [];
+      var p = (o && o.payload) || {};
+      if (p.itemId) ids.push(p.itemId);
+      if (p.item && p.item.itemId) ids.push(p.item.itemId);
+      var t = String((o && o.target) || "");
+      if (t.indexOf("item:") === 0) ids.push(t.slice(5).split(":")[0]);
+      if (t.indexOf("instance:") === 0) {
+        var rest = t.slice(9);
+        var idx = rest.indexOf(":");
+        if (idx > 0) ids.push(rest.slice(0, idx));
       }
+      return ids;
+    };
+    var refIdOf = function (o) {
+      var refs = [];
+      var p = (o && o.payload) || {};
+      if (p.refId) refs.push(p.refId);
+      if (p.entry && p.entry.refId) refs.push(p.entry.refId);
+      var t = String((o && o.target) || "");
+      if (t.indexOf("instance:") === 0) {
+        var rest = t.slice(9);
+        var idx = rest.indexOf(":");
+        if (idx > 0) refs.push(rest.slice(idx + 1));
+      }
+      return refs;
+    };
+    var trainOps = ["add-item", "remove-item", "update-item", "move-item",
+      "add-instance-item", "remove-instance-item", "update-instance-item",
+      "move-instance-item", "replace-instance-item"];
+    var pItemId = payload.itemId || (payload.item && payload.item.itemId) || null;
+    var pRefId = payload.refId || (payload.entry && payload.entry.refId) || null;
+    var drop = all.filter(function (o) {
+      if (op === "set-notes") return o.op === "set-notes" || o.op === "clear-day" || o.op === "copy-day";
+      if (op === "set-nickname") return o.op === "set-nickname" || o.op === "clear-day" || o.op === "copy-day";
+      if (op === "set-rest") {
+        if (o.op === "set-rest" || o.op === "clear-day" || o.op === "copy-day") return true;
+        return payload.rest === true && trainOps.indexOf(o.op) !== -1;
+      }
+      if (op === "clear-day" || op === "copy-day") return true;
+      if (op === "move-item") return o.op === "move-item";
+      if (op === "move-instance-item") return o.op === "move-instance-item" && itemIdOf(o).indexOf(pItemId) !== -1;
+      if (op === "remove-item" || op === "update-item" || op === "add-item") {
+        return !!pItemId && itemIdOf(o).indexOf(pItemId) !== -1;
+      }
+      if (op === "replace-instance-item" || op === "remove-instance-item" || op === "update-instance-item") {
+        return !!pRefId && refIdOf(o).indexOf(pRefId) !== -1;
+      }
+      if (op === "add-instance-item") {
+        return !!pRefId && refIdOf(o).indexOf(pRefId) !== -1;
+      }
+      if (target === "day") return o.target === "day";
       return o.target === target;
     });
     for (var i = 0; i < drop.length; i++) {
@@ -816,29 +965,54 @@
     return M().newPlanGroupItem(g);
   }
 
-  function canonPlanConfig(c) {
+  function existingConfigUnit(plan, dayIndex, itemId, refId) {
+    if (!plan || !itemId) return null;
+    try {
+      var eff = effectiveDay(plan.id, dayIndex).day;
+      var it = findItem(eff, itemId);
+      if (!it) return null;
+      var cfg = refId
+        ? (it.instance && (it.instance.items || []).find(function (e) { return e.refId === refId; }))
+        : it.config;
+      var u = cfg && cfg.weightUnit;
+      return u === "lb" || u === "kg" ? u : null;
+    } catch (e) { return null; }
+  }
+
+  function canonPlanConfig(c, fallbackUnit) {
     c = c || {};
+    var unit = c.weightUnit === "lb" || c.weightUnit === "kg"
+      ? c.weightUnit
+      : (fallbackUnit === "lb" || fallbackUnit === "kg" ? fallbackUnit : "kg");
     var canon = function (v, check) {
       if (v == null || v === "") return null;
       var r = check(v);
       return r.ok ? r.value : v;
     };
     var mode = c.mode === "reps" || c.mode === "duration" ? c.mode : null;
-    var wRaw = canon(c.weight, V().checkWeight);
+    var wRaw = canon(c.weight, function (v) { return V().checkWeight(v, unit); });
     return {
       sets: canon(c.sets, V().checkSets),
       mode: mode,
       reps: mode === "reps" ? canon(c.reps, V().checkReps) : null,
       durationSec: mode === "duration" ? canon(c.durationSec, V().checkDurationSec) : null,
       weight: wRaw,
-      weightUnit: wRaw == null ? null : (c.weightUnit === "lb" || c.weightUnit === "kg" ? c.weightUnit : "kg"),
+      weightUnit: wRaw == null ? null : (c.weightUnit === "lb" || c.weightUnit === "kg" ? c.weightUnit : unit),
       notes: c.notes != null ? String(c.notes).slice(0, 1000) : ""
     };
   }
 
-  function canonPatchNumbers(patch) {
+  function canonPatchNumbers(patch, fallbackUnit) {
     var out = Object.assign({}, patch);
-    var checks = { sets: V().checkSets, reps: V().checkReps, durationSec: V().checkDurationSec, weight: V().checkWeight, weightUnit: V().checkWeightUnit };
+    var unit = out.weightUnit === "lb" || out.weightUnit === "kg"
+      ? out.weightUnit
+      : (fallbackUnit === "lb" || fallbackUnit === "kg" ? fallbackUnit : undefined);
+    var checks = {
+      sets: V().checkSets, reps: V().checkReps,
+      durationSec: V().checkDurationSec,
+      weight: function (v) { return V().checkWeight(v, unit); },
+      weightUnit: V().checkWeightUnit
+    };
     Object.keys(checks).forEach(function (k) {
       if (out[k] === undefined) return;
       if (out[k] == null || out[k] === "") out[k] = null;

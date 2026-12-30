@@ -1287,7 +1287,21 @@
           } else { list.push(rec); out.added++; changed[code].push(rec); }
         }
       };
-      merge(exercises, mw.exercises, sanitizeMwExercise, "ex");
+      if (Array.isArray(mw.exercises)) {
+        const seenImportNorms = new Set();
+        for (const raw of mw.exercises) {
+          const rec = sanitizeMwExercise(raw);
+          if (!rec) continue;
+          // Drop compatibility-equivalent duplicates inside the incoming
+          // batch; distinct existing records keep their own identity.
+          if (seenImportNorms.has(rec.norm)) continue;
+          seenImportNorms.add(rec.norm);
+          const i = exercises.findIndex((x) => x.id === rec.id);
+          if (i >= 0) {
+            if (JSON.stringify(exercises[i]) !== JSON.stringify(rec)) { exercises[i] = rec; out.updated++; changed.ex.push(rec); }
+          } else { exercises.push(rec); out.added++; changed.ex.push(rec); }
+        }
+      }
       merge(groups, mw.groups, sanitizeMwGroup, "gr");
       merge(plans, mw.plans, sanitizeMwPlan, "pl");
       merge(overrides, mw.overrides, sanitizeMwOverride, "ov");
@@ -2094,17 +2108,38 @@
     return String(name == null ? "" : name).trim().replace(/\s+/g, " ").toLowerCase();
   }
 
+  function sanitizeMwDifficulty(raw) {
+    if (raw == null || raw === "") return null;
+    const n = Number(raw);
+    if (!isFinite(n)) return null;
+    return Math.max(1, Math.min(5, Math.floor(n)));
+  }
+
+  function sanitizeMwInt(raw, min, max) {
+    if (raw == null || raw === "") return null;
+    const n = Number(raw);
+    if (!isFinite(n)) return null;
+    return Math.max(min, Math.min(max, Math.trunc(n)));
+  }
+
+  function sanitizeMwWeight(raw, unit) {
+    if (raw == null || raw === "") return null;
+    const n = Number(raw);
+    if (!isFinite(n)) return null;
+    const max = String(unit || "").toLowerCase() === "lb" ? 2205 : 1000;
+    return Math.round(Math.max(0.1, Math.min(max, n)) * 100) / 100;
+  }
+
   function sanitizeMwExercise(raw) {
     if (!raw || typeof raw !== "object") return null;
     if (typeof raw.id !== "string" || !raw.id) return null;
     const name = String(raw.name == null ? "" : raw.name).trim().replace(/\s+/g, " ").slice(0, 120);
     if (!name) return null;
-    const diff = Number(raw.difficulty);
     return {
-      id: raw.id, name, norm: typeof raw.norm === "string" && raw.norm ? raw.norm : mwNormName(name),
+      id: raw.id, name, norm: mwNormName(name),
       description: String(raw.description || "").slice(0, 2000),
-      muscles: Array.isArray(raw.muscles) ? raw.muscles.map((m) => String(m).trim()).filter(Boolean).slice(0, 20) : [],
-      difficulty: (raw.difficulty == null || raw.difficulty === "") ? null : (Number.isFinite(diff) && diff >= 1 && diff <= 10 ? Math.floor(diff) : null),
+      muscles: Array.isArray(raw.muscles) ? raw.muscles.map((m) => String(m).trim()).filter(Boolean).slice(0, 100) : [],
+      difficulty: sanitizeMwDifficulty(raw.difficulty),
       equipment: String(raw.equipment || "").slice(0, 200),
       instructions: String(raw.instructions || "").slice(0, 5000),
       notes: String(raw.notes != null ? raw.notes : raw.personalNotes || "").slice(0, 5000),
@@ -2118,18 +2153,14 @@
     if (!raw || typeof raw !== "object") return null;
     if (typeof raw.exerciseId !== "string" || !raw.exerciseId) return null;
     const mode = raw.mode === "reps" || raw.mode === "duration" ? raw.mode : null;
-    const numOrNull = (v) => (v == null || v === "" || !isFinite(Number(v)) ? null : Number(v));
-    let reps = numOrNull(raw.reps), durationSec = numOrNull(raw.durationSec);
-    if (mode === "reps") durationSec = null;
-    if (mode === "duration") reps = null;
-    if (mode == null) { reps = null; durationSec = null; }
-    const wNum = numOrNull(raw.weight);
+    const reps = mode === "reps" ? sanitizeMwInt(raw.reps, 1, 1000) : null;
+    const durationSec = mode === "duration" ? sanitizeMwInt(raw.durationSec, 1, 43200) : null;
+    const wNum = sanitizeMwWeight(raw.weight, raw.weightUnit);
     return {
       refId: typeof raw.refId === "string" && raw.refId ? raw.refId : uid(),
       exerciseId: raw.exerciseId, order: isFinite(Number(raw.order)) ? Number(raw.order) : fallbackOrder,
-      sets: numOrNull(raw.sets), mode, reps: reps == null ? null : Math.floor(reps),
-      durationSec: durationSec == null ? null : Math.round(durationSec),
-      weight: wNum, weightUnit: wNum == null ? null : (raw.weightUnit === "lb" ? "lb" : "kg"),
+      sets: sanitizeMwInt(raw.sets, 1, 100), mode, reps, durationSec,
+      weight: wNum, weightUnit: wNum == null ? null : (String(raw.weightUnit || "").toLowerCase() === "lb" ? "lb" : "kg"),
       notes: String(raw.notes || "").slice(0, 1000)
     };
   }
@@ -2139,15 +2170,14 @@
     if (typeof raw.id !== "string" || !raw.id) return null;
     const name = String(raw.name == null ? "" : raw.name).trim().replace(/\s+/g, " ").slice(0, 120);
     if (!name) return null;
-    const diff = Number(raw.difficulty);
     const items = (Array.isArray(raw.items) ? raw.items : [])
       .map((e, i) => sanitizeMwEntry(e, i)).filter(Boolean)
       .map((e, i) => Object.assign(e, { order: i }));
     return {
       id: raw.id, name,
       description: String(raw.description || "").slice(0, 2000),
-      muscles: Array.isArray(raw.muscles) ? raw.muscles.map((m) => String(m).trim()).filter(Boolean).slice(0, 20) : [],
-      difficulty: (raw.difficulty == null || raw.difficulty === "") ? null : (Number.isFinite(diff) && diff >= 1 && diff <= 10 ? Math.floor(diff) : null),
+      muscles: Array.isArray(raw.muscles) ? raw.muscles.map((m) => String(m).trim()).filter(Boolean).slice(0, 100) : [],
+      difficulty: sanitizeMwDifficulty(raw.difficulty),
       items, favorite: raw.favorite === true, archived: raw.archived === true,
       createdAt: raw.createdAt || nowIso(), updatedAt: raw.updatedAt || nowIso()
     };
@@ -2160,16 +2190,15 @@
     if (typeof raw.refId !== "string" || !raw.refId) return null;
     let config = null;
     if (raw.kind === "exercise" && raw.config && typeof raw.config === "object") {
-      const cNum = (v) => (v == null || v === "" || !isFinite(Number(v)) ? null : Number(v));
       const cMode = raw.config.mode === "reps" || raw.config.mode === "duration" ? raw.config.mode : null;
-      const cWeight = cNum(raw.config.weight);
+      const cWeight = sanitizeMwWeight(raw.config.weight, raw.config.weightUnit);
       config = {
-        sets: cNum(raw.config.sets),
+        sets: sanitizeMwInt(raw.config.sets, 1, 100),
         mode: cMode,
-        reps: cMode === "reps" ? cNum(raw.config.reps) : null,
-        durationSec: cMode === "duration" ? cNum(raw.config.durationSec) : null,
+        reps: cMode === "reps" ? sanitizeMwInt(raw.config.reps, 1, 1000) : null,
+        durationSec: cMode === "duration" ? sanitizeMwInt(raw.config.durationSec, 1, 43200) : null,
         weight: cWeight,
-        weightUnit: cWeight == null ? null : (raw.config.weightUnit === "lb" ? "lb" : "kg"),
+        weightUnit: cWeight == null ? null : (String(raw.config.weightUnit || "").toLowerCase() === "lb" ? "lb" : "kg"),
         notes: String(raw.config.notes || "").slice(0, 1000)
       };
     }
@@ -2206,13 +2235,12 @@
     if (typeof raw.id !== "string" || !raw.id) return null;
     const name = String(raw.name == null ? "" : raw.name).trim().replace(/\s+/g, " ").slice(0, 120);
     if (!name) return null;
-    const diff = Number(raw.difficulty);
     const days = [];
     for (let i = 0; i < 7; i++) days.push(sanitizeMwDay(Array.isArray(raw.days) ? raw.days[i] : null));
     return {
       id: raw.id, name,
       description: String(raw.description || "").slice(0, 2000),
-      difficulty: (raw.difficulty == null || raw.difficulty === "") ? null : (Number.isFinite(diff) && diff >= 1 && diff <= 10 ? Math.floor(diff) : null),
+      difficulty: sanitizeMwDifficulty(raw.difficulty),
       days, createdAt: raw.createdAt || nowIso(), updatedAt: raw.updatedAt || nowIso()
     };
   }

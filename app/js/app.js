@@ -1904,6 +1904,29 @@
       });
     });
 
+    // My Workouts tabs: roving focus with Left/Right/Home/End.
+    document.addEventListener("keydown", (e) => {
+      const tab = e.target && e.target.closest && e.target.closest('.mw-tabs [role="tab"][data-action="mw-tab"]');
+      if (!tab || tab !== e.target) return;
+      const list = tab.closest('[role="tablist"]');
+      if (!list) return;
+      const all = Array.from(list.querySelectorAll('[role="tab"]'));
+      const idx = all.indexOf(tab);
+      let next = -1;
+      if (e.key === "ArrowRight") next = (idx + 1) % all.length;
+      else if (e.key === "ArrowLeft") next = (idx - 1 + all.length) % all.length;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = all.length - 1;
+      if (next < 0 || !all[next]) return;
+      e.preventDefault();
+      const nt = all[next];
+      Focus.UI.state.mwTab = nt.dataset.tab;
+      if (nt.dataset.tab === "daily") Focus.UI.state.mwPlanId = null;
+      renderCurrent();
+      const rebuilt = document.getElementById("mwTab-" + nt.dataset.tab);
+      if (rebuilt) rebuilt.focus();
+    });
+
     // Workout group, exercise and plan-day cards expand/collapse from the keyboard too.
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;

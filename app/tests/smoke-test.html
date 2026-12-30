@@ -244,7 +244,12 @@ async function initStore() {
     libCindyGroup.muscles = ["Cardio", "Back", "Chest", "Legs", "Shoulders", "Core"];
     const libGrMigrate = await Focus.Store.seedWorkoutGroups();
     ok("old Cindy muscles migrate to Mixed", libGrMigrate.migrated === 1 && libCindyGroup.muscles.length === 1 && libCindyGroup.muscles[0] === "Mixed", JSON.stringify({ migrated: libGrMigrate.migrated, muscles: libCindyGroup.muscles }));
-    // Group metadata fill: description and difficulty only where missing
+    // Group metadata fill: description and difficulty only where missing.
+    // Free the two starter names first because group names are unique.
+    const libStarterAbs = Focus.Store.mwGroups.find(function (g) { return g.name === "Abs - A"; });
+    const libStarterChest = Focus.Store.mwGroups.find(function (g) { return g.name === "Chest - A"; });
+    await Focus.MyWorkouts.updateGroup(libStarterAbs.id, { name: "Abs - A Starter Seed" });
+    await Focus.MyWorkouts.updateGroup(libStarterChest.id, { name: "Chest - A Starter Seed" });
     const libGrA = await Focus.MyWorkouts.createGroup({ name: "Abs - A", items: [
       { exerciseId: libBench.id, sets: 3, mode: "reps", reps: 12 }
     ] });
@@ -271,6 +276,8 @@ async function initStore() {
     await Focus.MyWorkouts.deleteGroup(libGrA.group.id);
     await Focus.MyWorkouts.deleteGroup(libGrOwn.group.id);
     await Focus.MyWorkouts.deleteGroup(libGrOther.group.id);
+    await Focus.MyWorkouts.updateGroup(libStarterAbs.id, { name: "Abs - A" });
+    await Focus.MyWorkouts.updateGroup(libStarterChest.id, { name: "Chest - A" });
     const libBenchOrigNotes = libBench.notes;
     await Focus.MyWorkouts.updateExercise(libBench.id, { notes: "user note keeps" });
     const libReseed2 = await Focus.Store.seedExerciseLibrary();
@@ -1071,7 +1078,8 @@ async function initStore() {
     const tmpNote = await MW.saveDayMutation(planA.plan.id, 1, { op: "set-notes", payload: { notes: "deload" }, target: "day" }, false);
     ok("second override same day stacks", tmpNote.ok && MW.effectiveDay(planA.plan.id, 1, curWeek).overridesApplied === 2);
     const permNote = await MW.saveDayMutation(planA.plan.id, 1, { op: "set-notes", payload: { notes: "heavy" }, target: "day" }, true);
-    ok("permanent write drops only superseded overrides", permNote.ok && MW.templateDay(planA.plan.id, 1).notes === "heavy" && MW.planDayOverrides(planA.plan.id, curWeek, 1).length === 0);
+    const noteOverrides = MW.planDayOverrides(planA.plan.id, curWeek, 1);
+    ok("permanent write drops only superseded overrides", permNote.ok && MW.templateDay(planA.plan.id, 1).notes === "heavy" && noteOverrides.length === 1 && noteOverrides[0].op === "add-item", JSON.stringify(noteOverrides));
     const nickBackup = await MW.saveDayMutation(planA.plan.id, 0, { op: "set-nickname", payload: { nickname: "  Back   day  " }, target: "day" }, true);
     ok("permanent day nickname is normalized in the plan template", nickBackup.ok && MW.templateDay(planA.plan.id, 0).nickname === "Back day");
     const bkMW = Focus.Store.exportBackup();
@@ -1773,6 +1781,8 @@ async function initStore() {
     await mwWait();
     ok("unchecked edit overrides config for this week only",
       MW.getPlan(mwP5.plan.id).days[1].items[0].config.reps === 10 && MW.effectiveDay(mwP5.plan.id, 1).day.items[0].config.reps === 12);
+    // Clear the temporary edit so the next move runs on a plain day.
+    for (const ov of MW.planDayOverrides(mwP5.plan.id, MW.weekIdNow(), 1)) await Focus.Store.mwDeleteOverride(ov.id);
     // permanent move of a second item
     const mwAdd2 = await MW.saveDayMutation(mwP5.plan.id, 1, { op: "add-item", payload: { item: MW.buildExerciseDayItem(mwE5b.exercise.id, {}) }, target: "day" }, true);
     ok("another permanent item added", mwAdd2.ok && MW.templateDay(mwP5.plan.id, 1).items.length === 3);
