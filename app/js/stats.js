@@ -988,7 +988,10 @@
       ["higher", "Higher than recommended", male ? "25 – 30%" : "32 – 37%"],
       ["high", "High", male ? "31%+" : "38%+"]
     ];
-    return rows.map(([key, label, range]) => ({ label: tr("domain2.bfRange." + key, null, label), range }));
+    return rows.map(([key, label, range]) => ({
+      label: tr("domain2.bfRange." + key, null, label),
+      range: tr("domain2.bfRange." + key + (male ? ".male" : ".female"), null, range)
+    }));
   }
 
   /* ---------------- report insights engine ---------------- */
