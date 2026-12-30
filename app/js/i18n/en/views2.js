@@ -103,7 +103,7 @@
     "views2.tools.tdee.fromWeight": "From your latest Weight measurement · {date}",
     "views2.tools.tdee.fromHeight": "From your latest Height measurement · {date}",
     "views2.tools.tdee.fromProfile": "From Settings › Profile",
-    "views2.tools.tdee.sexLabel": "Sex for the formula",
+    "views2.tools.tdee.sexLabel": "Sex",
     "views2.tools.tdee.activityLevel": "Activity level",
     "views2.tools.tdee.chooseActivity": "Choose your activity level…",
     "views2.tools.tdee.chooseActivityHint": "Choose the level that best represents your typical overall activity, not just your best training week.",

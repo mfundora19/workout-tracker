@@ -103,7 +103,7 @@
     "views2.tools.tdee.fromWeight": "Desde tu última medición de Peso · {date}",
     "views2.tools.tdee.fromHeight": "Desde tu última medición de Altura · {date}",
     "views2.tools.tdee.fromProfile": "Desde Ajustes › Perfil",
-    "views2.tools.tdee.sexLabel": "Sexo para la fórmula",
+    "views2.tools.tdee.sexLabel": "Sexo",
     "views2.tools.tdee.activityLevel": "Nivel de actividad",
     "views2.tools.tdee.chooseActivity": "Elige tu nivel de actividad…",
     "views2.tools.tdee.chooseActivityHint": "Elige el nivel que mejor represente tu actividad habitual general, no solo tu mejor semana de entrenamiento.",

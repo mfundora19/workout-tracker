@@ -825,7 +825,7 @@
           </div>
           <div class="field">
             <span class="bmi-sex-lbl" id="tdeeSexLbl">${esc(tr("views2.tools.tdee.sexLabel"))}</span>
-            <div class="seg" role="group" aria-labelledby="tdeeSexLbl">
+            <div class="seg tdee-sex-seg" role="group" aria-labelledby="tdeeSexLbl">
               <button type="button" class="seg-btn ${d.sex === "male" ? "is-active" : ""}" data-tdee-sex="male">${esc(tr("views2.tools.common.male"))}</button>
               <button type="button" class="seg-btn ${d.sex === "female" ? "is-active" : ""}" data-tdee-sex="female">${esc(tr("views2.tools.common.female"))}</button>
             </div>

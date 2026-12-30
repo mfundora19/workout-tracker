@@ -4666,6 +4666,9 @@ async function initStore() {
     ok("tdee tab shows only its panel", !document.getElementById("toolsPanel-tdee").hidden && document.getElementById("toolsPanel-bmi").hidden && document.getElementById("toolsPanel-conv").hidden && document.querySelector('[data-tools-tab="tdee"]').getAttribute("aria-selected") === "true");
     ok("tdee prefills latest Weight 155 lb", document.getElementById("tdeeWeight").value === "155" && document.getElementById("tdeeWeightUnit").value === "lb" && document.getElementById("toolsPanel-tdee").textContent.includes("latest Weight"), document.getElementById("tdeeWeight").value + " " + document.getElementById("tdeeWeightUnit").value);
     ok("tdee defaults to Moderately Active, shown as days not multiplier", document.getElementById("tdeeActivity").value === "moderately-active" && document.querySelector('#tdeeActivity option:checked').textContent.includes("3–5 days") && !document.querySelector('#tdeeActivity option:checked').textContent.includes("1.55"));
+    const tdeeSexSeg = document.querySelector("#tdeeSexLbl + .seg");
+    ok("tdee sex label is just Sex", document.getElementById("tdeeSexLbl")?.textContent === "Sex", document.getElementById("tdeeSexLbl")?.textContent);
+    ok("tdee sex control fits Male/Female instead of stretching", !!tdeeSexSeg && getComputedStyle(tdeeSexSeg).alignSelf !== "stretch" && tdeeSexSeg.offsetWidth < tdeeSexSeg.closest(".field").clientWidth - 10, tdeeSexSeg ? tdeeSexSeg.offsetWidth + " vs " + tdeeSexSeg.closest(".field").clientWidth + " align=" + getComputedStyle(tdeeSexSeg).alignSelf : "no sex control");
     document.getElementById("tdeeActivity").value = "";
     fire("tdeeActivity");
     ok("tdee waits for activity choice", !document.getElementById("tdeeActivityErr").hidden && document.getElementById("tdeeActivityErr").textContent.includes("Choose your activity level"));
