@@ -424,7 +424,9 @@
       return { startISO: hist.startISO, histEndISO: hist.histEndISO, projEndISO: hist.histEndISO, endISO: hist.histEndISO, horizon: key, offset: m };
     }
     const hist = historyWindow(now, key, 0);
-    const projEndISO = projectionEndForView(latestISO, now, key);
+    let projEndISO = projectionEndForView(latestISO, now, key);
+    // Month view stays inside its selected calendar month.
+    if (key === "1M" && projEndISO > hist.histEndISO) projEndISO = hist.histEndISO;
     const endISO = projEndISO > hist.histEndISO ? projEndISO : hist.histEndISO;
     const startISO = hist.startISO > endISO ? endISO : hist.startISO;
     return { startISO, histEndISO: hist.histEndISO, projEndISO, endISO, horizon: key, offset: 0 };

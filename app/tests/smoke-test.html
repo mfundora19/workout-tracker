@@ -37,7 +37,7 @@
 <script src="../js/i18n/es/content.js?v=1"></script>
 <script src="../js/i18n/catalog.js?v=1"></script>
 <script src="../js/onboarding.js?v=7"></script>
-<script src="../js/version.js?v=19"></script>
+<script src="../js/version.js?v=20"></script>
 <script src="../js/recoveryEngine.js?v=6"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=2"></script>
   <script src="../js/myWorkouts/validation.js?v=7"></script>
@@ -49,7 +49,7 @@
 <script src="../js/myWorkouts/index.js?v=1"></script>
 <script src="../js/stats.js?v=26"></script>
 <script src="../js/insightsEngine.js?v=6"></script>
-<script src="../js/progressEngine.js?v=10"></script>
+<script src="../js/progressEngine.js?v=13"></script>
 <script src="../js/tdeeEngine.js?v=2"></script>
   <script src="../js/charts.js?v=39"></script>
 <script src="../js/excel.js?v=3"></script>
@@ -70,7 +70,7 @@
 <script src="../js/ui/views/tools.js?v=12"></script>
   <script src="../js/ui/views/settings.js?v=13"></script>
   <script src="../js/ui/views/profiles.js?v=9"></script>
-<script src="../js/ui/views/progress.js?v=17"></script>
+<script src="../js/ui/views/progress.js?v=18"></script>
   <script src="../js/ui/views/data.js?v=17"></script>
   <script src="../js/ui/views/analytics.js?v=13"></script>
   <script src="../js/ui/views/myworkouts.js?v=56"></script>
@@ -525,6 +525,7 @@ async function initStore() {
     ok("1Y view projects one extra calendar month", PE.projectionEndForView("2026-12-11", "2026-12-11", "1Y") === "2027-01-31", PE.projectionEndForView("2026-12-11", "2026-12-11", "1Y"));
     ok("Feb leap year projects to Mar 31", PE.projectionEndForView("2024-02-10", "2024-02-10", "3M") === "2024-03-31", PE.projectionEndForView("2024-02-10", "2024-02-10", "3M"));
     ok("14-day projection uses real calendar days", PE.chartWindow("2026-12-11", "2026-12-11", "1M").endISO === "2026-12-31", JSON.stringify(PE.chartWindow("2026-12-11", "2026-12-11", "1M")));
+    ok("Month view stays inside its month when 14-day projection crosses month end", (() => { const w = PE.chartWindow("2026-12-30", "2026-12-27", "1M"); return w.startISO === "2026-12-01" && w.histEndISO === "2026-12-31" && w.projEndISO === "2026-12-31" && w.endISO === "2026-12-31"; })(), JSON.stringify(PE.chartWindow("2026-12-30", "2026-12-27", "1M")));
     ok("chartWindow centralizes history plus future per view", PE.chartWindow("2026-12-11","2026-12-11","3M").startISO === "2026-10-01" && PE.chartWindow("2026-12-11","2026-12-11","3M").projEndISO === "2027-01-31", JSON.stringify(PE.chartWindow("2026-12-11","2026-12-11","3M")));
     const winY = PE.monthWindow("2026-03-15", "1Y");
     ok("chart window 1Y rolls twelve months", winY.startISO === "2025-04-01" && winY.endISO === "2026-04-30", JSON.stringify(winY));
@@ -5464,6 +5465,41 @@ async function initStore() {
     })(), JSON.stringify({ horizon: Focus.UI.state.progHorizon, offset: Focus.UI.state.progOffset }));
     ok("Month view note names the 14-day projection", (()=>{const prev=Focus.UI.state.progHorizon; Focus.UI.state.progHorizon="1M"; Focus.UI.renderProgress(); const note=(document.getElementById("progWindowNote")||{}).textContent||""; const sel=document.getElementById("progHorizon"); const okSel=sel&&sel.value==="1M"; Focus.UI.state.progHorizon=prev||"3M"; Focus.UI.renderProgress(); return /14 days/.test(note)&&okSel;})(), (document.getElementById("progWindowNote")||{}).textContent);
     ok("Progress chart horizon selector defaults to 3 Months with extra projection month", (() => { const sel = document.getElementById("progHorizon"); if (!sel || sel.value !== "3M" || sel.options.length !== 4) return false; const labels = [...document.querySelectorAll("#progChart svg text")].map((t) => t.textContent); const note = (document.getElementById("progWindowNote") || {}).textContent || ""; return labels.includes("Projection") && /Aug/.test(labels.join(" ")) && /Sep|Oct/.test(labels.join(" ")) && /estimate/.test(note); })(), document.getElementById("progHorizon") ? document.getElementById("progHorizon").outerHTML.slice(0, 120) : "no selector");
+    // --- Progress chart year-aware view windows ---
+    {
+      const yearAppPrev = Focus.App;
+      const yearStatePrev = { horizon: Focus.UI.state.progHorizon, offset: Focus.UI.state.progOffset, type: Focus.UI.state.progType };
+      const yearAdded = [];
+      try {
+        for (const [date, value] of [["2025-05-15", 170], ["2025-06-15", 168], ["2025-07-15", 166], ["2025-08-05", 165]]) {
+          const rec = await Focus.Store.addMeasurement({ date, type: "Weight", value, unit: "lb", notes: "" });
+          if (rec && rec.id) yearAdded.push(rec.id);
+        }
+        Focus.App = Object.assign({}, yearAppPrev, { year: () => 2025 });
+        Focus.UI.state.progType = "Weight";
+        const yearChart = (h) => {
+          Focus.UI.state.progHorizon = h; Focus.UI.state.progOffset = 0;
+          Focus.UI.renderProgress();
+          const labels = [...document.querySelectorAll("#progChart svg text")].map((t) => t.textContent);
+          return { labels, text: labels.join(" "), note: (document.getElementById("progWindowNote") || {}).textContent || "" };
+        };
+        const y3 = yearChart("3M");
+        ok("3M Progress window shifts to the selected year", y3.labels.includes("Jun ’25") && /Jun 1/.test(y3.note) && /Aug 31/.test(y3.note) && !/’26|’27|2026|2027/.test(y3.text + " " + y3.note), y3.text + " | " + y3.note);
+        const y6 = yearChart("6M");
+        ok("6M Progress window shifts to the selected year", y6.labels.includes("Mar ’25") && !/’26|’27|2026|2027/.test(y6.text + " " + y6.note), y6.text + " | " + y6.note);
+        const y1 = yearChart("1Y");
+        ok("1Y Progress window shifts to the selected year", y1.labels.includes("Sep ’24") && y1.labels.includes("Jan ’25") && !/’26|’27|2026|2027/.test(y1.text + " " + y1.note), y1.text + " | " + y1.note);
+        const ym = yearChart("1M");
+        ok("1M Progress window uses the selected year and stays in its month", ym.labels.includes("Aug 1") && /Aug 29/.test(ym.labels.join(" ")) && !/Sep|’26|’27|2026|2027/.test(ym.text + " " + ym.note), ym.text + " | " + ym.note);
+      } finally {
+        Focus.App = yearAppPrev;
+        Focus.UI.state.progHorizon = yearStatePrev.horizon || "3M";
+        Focus.UI.state.progOffset = yearStatePrev.offset || 0;
+        Focus.UI.state.progType = yearStatePrev.type || "Weight";
+        for (const id of yearAdded) { try { await Focus.Store.deleteMeasurement(id); } catch (e) { /* cleanup */ } }
+        Focus.UI.renderProgress();
+      }
+    }
     ok("Progress projection runs weekly through Jan 31 next year", (() => { const w = Focus.ProgressEngine.analyze(Focus.Store.measurements, Focus.Store.settings).weight; return w.projectionEnd === "2027-01-31" && w.projectionLine.length > 7 && w.projectionLine[w.projectionLine.length - 1].date === "2027-01-31" && w.weeklyProjection.length === w.projectionLine.length - 1; })(), JSON.stringify(Focus.ProgressEngine.analyze(Focus.Store.measurements, Focus.Store.settings).weight.projectionEnd));
     const journeyTxt = document.querySelector("#progressStatsCard .progress-journey").textContent;
     ok("Journey card shows current, range and total change with details tucked away", document.querySelector("#progressStatsCard .jh-current span").textContent === "Current" && journeyTxt.includes("Lowest") && journeyTxt.includes("Highest") && journeyTxt.includes("Total change") && !!document.querySelector("#progressStatsCard .progress-more") && document.querySelector("#progressStatsCard .progress-more").textContent.includes("Average") && !document.querySelector("#progressStatsCard .journey-trend"), journeyTxt.slice(0, 120));
