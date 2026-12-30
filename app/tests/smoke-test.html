@@ -6721,7 +6721,11 @@ async function initStore() {
       const decSan = decInp.value;
       intInp.value = "12.5"; Focus.UI.sanitizeNumberInput(intInp);
       const intSan = intInp.value;
-      ok("numeric guard: digit budget and integer fields drop extra characters", decSan === "123" && intSan === "12", JSON.stringify([decSan, intSan]));
+      ok("numeric guard: decimal fields keep 2 decimals and integer fields drop extra characters", decSan === "123.45" && intSan === "12", JSON.stringify([decSan, intSan]));
+      decInp.value = "1000.01"; decInp.max = "1000"; Focus.UI.sanitizeNumberInput(decInp);
+      ok("numeric guard: above-max decimal values stay intact for range validation", decInp.value === "1000.01", decInp.value);
+      decInp.value = "-1"; Focus.UI.sanitizeNumberInput(decInp);
+      ok("numeric guard: pasted negative values are not rewritten as positive", decInp.value === "-1", decInp.value);
       guardHost.remove();
       const wf = { date: { value: "2026-08-07" }, type: { value: "Strength" }, duration: { value: "721" }, calories: { value: "200" }, notes: { value: "" } };
       const overDur = Focus.UI.readWorkoutForm(wf);
