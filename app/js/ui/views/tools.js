@@ -563,7 +563,13 @@
     const hipsCm = readCm("bmiHips", "bmiHipsUnit", "Hips");
     const missing = St().navyNeeds(sex).filter((t) =>
       t === "Neck" ? neckCm == null : t === "Waist" ? waistCm == null : hipsCm == null);
-    if (ctx && ctx.bmi != null && missing.length === 0) {
+    if (ctx && ctx.bmi != null) {
+      if (missing.length > 0) {
+        bfEl.hidden = true;
+        hint.textContent = tr("views2.tools.bmi.addMissing", { missing: missing.map(typeLabel).join(" + ") });
+        hint.hidden = false;
+        return;
+      }
       const bf = St().calcNavyBodyFat(sex, hCm, neckCm, waistCm, hipsCm);
       if (bf != null) {
         const cls = St().bodyCompClass(sex, ctx.bmi, bf);
@@ -577,14 +583,19 @@
         hint.hidden = true;
         return;
       }
+      let msgKey = "views2.tools.bmi.bfInvalidMeasurement";
+      if (sex === "female" && waistCm != null && hipsCm != null && neckCm != null && waistCm + hipsCm <= neckCm) {
+        msgKey = "views2.tools.bmi.bfInvalidNeckWaistHips";
+      } else if (sex !== "female" && waistCm != null && neckCm != null && waistCm <= neckCm) {
+        msgKey = "views2.tools.bmi.bfInvalidNeckWaist";
+      }
+      bfEl.hidden = true;
+      hint.textContent = tr(msgKey);
+      hint.hidden = false;
+      return;
     }
     bfEl.hidden = true;
-    if (ctx && ctx.bmi != null && missing.length > 0) {
-      hint.textContent = tr("views2.tools.bmi.addMissing", { missing: missing.map(typeLabel).join(" + ") });
-      hint.hidden = false;
-    } else {
-      hint.hidden = true;
-    }
+    hint.hidden = true;
   }
 
   /* ---------------- converter panel (unchanged math) ---------------- */

@@ -4620,6 +4620,13 @@ async function initStore() {
     document.getElementById("bmiWaist").value = "80";
     fire("bmiWaist");
     ok("BF male 175/70/38/80 = 12.8% Athletic/Lean", !document.getElementById("bfResult").hidden && document.getElementById("bfValue").textContent === "12.8" && document.getElementById("bfCat").textContent === "Athletic / Lean", document.getElementById("bfValue").textContent + " / " + document.getElementById("bfCat").textContent);
+    // #145: impossible waist/neck geometry explains why the estimate is hidden
+    document.getElementById("bmiNeck").value = "40"; fire("bmiNeck");
+    document.getElementById("bmiWaist").value = "40"; fire("bmiWaist");
+    const invalidBfHint = document.getElementById("bfHint");
+    ok("BF impossible geometry hides result and shows an explanation (#145)", document.getElementById("bfResult").hidden && !invalidBfHint.hidden && invalidBfHint.textContent.includes("larger than neck"), JSON.stringify({ hidden: document.getElementById("bfResult").hidden, hint: invalidBfHint.textContent }));
+    document.getElementById("bmiNeck").value = "38"; fire("bmiNeck");
+    document.getElementById("bmiWaist").value = "80"; fire("bmiWaist");
     document.getElementById("bmiWeight").value = "80";
     fire("bmiWeight");
     ok("muscular: BMI 26.1 + BF 12.8 = Very Athletic / Muscular", document.getElementById("bmiValue").textContent === "26.1" && document.getElementById("bfCat").textContent === "Very Athletic / Muscular", document.getElementById("bmiValue").textContent + " / " + document.getElementById("bfCat").textContent);

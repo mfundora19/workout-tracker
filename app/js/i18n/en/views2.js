@@ -79,6 +79,9 @@
     "views2.tools.bmi.bfInfoAria": "About body-fat ranges",
     "views2.tools.bmi.note": "💪 Body fat is estimated with the U.S. Navy circumference method (±3–4%). BMI doesn't measure muscle — a very muscular build can read “overweight” at low body fat.",
     "views2.tools.bmi.addMissing": "➕ Add {missing} to estimate body fat %",
+    "views2.tools.bmi.bfInvalidNeckWaist": "Waist must be larger than neck to estimate body fat.",
+    "views2.tools.bmi.bfInvalidNeckWaistHips": "Waist + hips must be larger than neck to estimate body fat.",
+    "views2.tools.bmi.bfInvalidMeasurement": "These measurements can't produce a body-fat estimate — check the values.",
 
     "views2.tools.conv.title": "Weight converter",
     "views2.tools.conv.desc": "Convert between kilograms, pounds, grams and ounces instantly.",

@@ -79,6 +79,9 @@
     "views2.tools.bmi.bfInfoAria": "Acerca de los rangos de grasa corporal",
     "views2.tools.bmi.note": "💪 La grasa corporal se estima con el método de circunferencias de la Armada de EE. UU. (±3–4 %). El IMC no mide el músculo: una complexión muy musculada puede marcar «sobrepeso» con un porcentaje de grasa bajo.",
     "views2.tools.bmi.addMissing": "➕ Añade {missing} para estimar el % de grasa corporal",
+    "views2.tools.bmi.bfInvalidNeckWaist": "La cintura debe ser mayor que el cuello para estimar la grasa corporal.",
+    "views2.tools.bmi.bfInvalidNeckWaistHips": "Cintura + cadera deben ser mayores que el cuello para estimar la grasa corporal.",
+    "views2.tools.bmi.bfInvalidMeasurement": "Estas mediciones no permiten estimar la grasa corporal: revisa los valores.",
 
     "views2.tools.conv.title": "Conversor de peso",
     "views2.tools.conv.desc": "Convierte entre kilogramos, libras, gramos y onzas al instante.",
