@@ -4540,7 +4540,9 @@ async function initStore() {
     Focus.UI.openMeasurementForm({ date: "2026-08-11" });
     ok("modal new record has section tabs", !!document.querySelector('[data-mtab="Weight"]') && !!document.querySelector('[data-mtab="Waist"]') && !document.querySelector('[data-mtab="Neck"]') && !!document.querySelector('[data-mtab="Other"]'), "tabs");
     ok("modal Weight section defaults to kg", document.getElementById("mUnit_Weight") && document.getElementById("mUnit_Weight").value === "kg", "unit=" + (document.getElementById("mUnit_Weight") || {}).value);
-    ok("modal Other section defaults Weight/kg", document.getElementById("mfUnit") && document.getElementById("mfUnit").value === "kg", "unit=" + (document.getElementById("mfUnit") || {}).value);
+    const otherTypeVals = [...document.querySelectorAll("#mfType option")].map((o) => o.value);
+    ok("modal Other type dropdown excludes Weight and Waist", !otherTypeVals.includes("Weight") && !otherTypeVals.includes("Waist") && otherTypeVals.includes("Body Fat %") && otherTypeVals.includes("__custom__"), otherTypeVals.join(","));
+    ok("modal Other section defaults Body Fat %/%", document.getElementById("mfType") && document.getElementById("mfType").value === "Body Fat %" && document.getElementById("mfUnit") && document.getElementById("mfUnit").value === "%", "type=" + ((document.getElementById("mfType") || {}).value) + " unit=" + ((document.getElementById("mfUnit") || {}).value));
     Focus.UI.closeModal();
 
     // --- add weight + waist in one submit (neck lives in Settings › Profile) ---
@@ -7033,7 +7035,7 @@ async function initStore() {
       Focus.UI.openMeasurementForm({ date: "2026-08-11" });
       const ct = document.getElementById("mfType");
       const cu = document.getElementById("mfUnit");
-      ct.value = "Weight"; ct.dispatchEvent(new Event("change", { bubbles: true }));
+      ct.value = "Body Fat %"; ct.dispatchEvent(new Event("change", { bubbles: true }));
       const builtInHasCustomUnit = !!cu.querySelector('option[value="__custom_unit__"]');
       ct.value = "__custom__"; ct.dispatchEvent(new Event("change", { bubbles: true }));
       const unitVals = Array.from(cu.options).map((o) => o.value);

@@ -498,7 +498,9 @@
    *  Other tab for any remaining measurement type. */
   function multiMeasurementFormHTML(values = {}) {
     const types = measurementTypes();
-    const typeOpts = types.map((type) => `<option value="${esc(type)}" ${type === "Weight" ? "selected" : ""}>${esc(measLabel(type))}</option>`).join("");
+    const otherTypes = types.filter((type) => type !== "Weight" && type !== "Waist");
+    const otherDefaultType = otherTypes[0] || "Weight";
+    const typeOpts = otherTypes.map((type) => `<option value="${esc(type)}" ${type === otherDefaultType ? "selected" : ""}>${esc(measLabel(type))}</option>`).join("");
     const section = (type, id, placeholder, unit) => {
       const lim = measurementLimits(type, unit);
       const digits = measurementDigitLimits(type);
@@ -520,8 +522,9 @@
         </div>
       </div>`;
     };
-    const otherLim = measurementLimits("Weight", unitDefault("Weight"));
-    const otherDigits = measurementDigitLimits("Weight");
+    const otherUnit = unitDefault(otherDefaultType);
+    const otherLim = measurementLimits(otherDefaultType, otherUnit);
+    const otherDigits = measurementDigitLimits(otherDefaultType);
     return `
       <h2>${esc(t("shell.forms.addMeasurements"))}</h2>
       <p class="modal-sub">${esc(t("shell.forms.addMeasurementsSub"))}</p>
@@ -552,7 +555,7 @@
             </div>
             <div class="field">
               <label for="mfUnit">${esc(t("shell.forms.unit"))}</label>
-              <select class="select" id="mfUnit">${unitOptsHTML(unitDefault("Weight"), false, "Weight")}</select>
+              <select class="select" id="mfUnit">${unitOptsHTML(otherUnit, false, otherDefaultType)}</select>
               ${customUnitInputHTML("mfUnitCustom", "", false)}
             </div>
             <div class="field">
