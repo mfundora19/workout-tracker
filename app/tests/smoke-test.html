@@ -4137,6 +4137,14 @@ async function initStore() {
     delete window.FOCUS_VERSION;
     Focus.UI.renderSettings();
     ok("About falls back to 1.0.0 without version.js", document.getElementById("settingsBody").textContent.includes("1.0.0"), "missing 1.0.0");
+    const aboutDev = document.querySelector("#settingsBody .about-dev");
+    const aboutDevLink = aboutDev ? aboutDev.querySelector(".about-dev-link") : null;
+    ok("About includes a discreet Developer link to the GitHub profile",
+      !!aboutDev && aboutDev.querySelector("h3")?.textContent === "Developer" &&
+      !!aboutDevLink && aboutDevLink.getAttribute("href") === "https://github.com/mfundora19" &&
+      aboutDevLink.getAttribute("target") === "_blank" && aboutDevLink.getAttribute("rel") === "noopener noreferrer" &&
+      aboutDevLink.textContent.includes("GitHub: @mfundora19") && aboutDevLink.getAttribute("aria-label").includes("@mfundora19"),
+      aboutDev ? aboutDev.outerHTML : "no developer block");
     // remind-every unit select: days/weeks/years, converting the value on switch
     Focus.UI.state.settingsTab = "notifications";
     Focus.UI.renderSettings();

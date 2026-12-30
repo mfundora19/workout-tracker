@@ -451,6 +451,9 @@
     "views2.settings.about.storageValue": "IndexedDB de tu navegador",
     "views2.settings.about.offlineLabel": "Sin conexión",
     "views2.settings.about.offlineFallback": "abre index.html y funciona directamente",
+    "views2.settings.about.developerTitle": "Desarrollador",
+    "views2.settings.about.developerLink": "GitHub: @mfundora19",
+    "views2.settings.about.developerLinkAria": "Perfil de GitHub del desarrollador @mfundora19 (se abre en una pestaña nueva)",
 
     "views2.settings.reminder.unit.days.one": "día",
     "views2.settings.reminder.unit.days.other": "días",
