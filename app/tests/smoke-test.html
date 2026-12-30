@@ -606,6 +606,10 @@ async function initStore() {
     ok("bodyComp: 26/40% female = High", S.bodyCompClass("female", 26, 40).label === "High");
     const bfRangesFemale = S.bfInfoRanges("female");
     ok("bfInfoRanges use localized range strings", bfRangesFemale[0].range === "10 – 13%" && bfRangesFemale[6].range === "38%+", JSON.stringify(bfRangesFemale.map((r) => r.range)));
+    Focus.I18n.init("es");
+    const bfRangesEs = S.bfInfoRanges("female").map((r) => r.range);
+    Focus.I18n.init("en");
+    ok("bfInfoRanges use Spanish range formatting (#152)", bfRangesEs[0] === "10–13 %" && bfRangesEs[6] === "38 %+", JSON.stringify(bfRangesEs));
     const obeseHealthyBf = S.bodyCompClass("male", 34.6, 23.8);
     ok("bodyComp: obese BMI with healthy body fat does not claim BMI is healthy (#143)", obeseHealthyBf.label === "High BMI / Healthy Body Fat" && obeseHealthyBf.cls === "warn" && !obeseHealthyBf.note.includes("both in the healthy range"), JSON.stringify(obeseHealthyBf));
     ok("bfInfoRanges male starts with Essential fat 2-5%", S.bfInfoRanges("male")[0].label === "Essential fat" && S.bfInfoRanges("male")[0].range === "2 – 5%");
