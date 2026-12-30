@@ -393,7 +393,7 @@
           </div>
         </div>
         <div class="bf-result" id="bfResult" hidden aria-live="polite">
-          <div class="bmi-value"><b id="bfValue">—</b><span>${esc(tr("views2.tools.bmi.estBodyFat"))} <button type="button" class="info-btn" id="bfInfoBtn" aria-label="${esc(tr("views2.tools.bmi.bfInfoAria"))}">${ICONS.info}</button></span></div>
+          <div class="bmi-value"><div class="bmi-value-row"><b id="bfValue">—</b><button type="button" class="info-btn" id="bfInfoBtn" aria-label="${esc(tr("views2.tools.bmi.bfInfoAria"))}">${ICONS.info}</button></div><span>${esc(tr("views2.tools.bmi.estBodyFat"))}</span></div>
           <div class="bmi-cat-wrap">
             <div class="bmi-cat neutral" id="bfCat">—</div>
             <div class="bmi-desc" id="bfNote"></div>
