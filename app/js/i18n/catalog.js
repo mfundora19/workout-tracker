@@ -138,8 +138,19 @@
     if (!plan || !plan.name) return plan ? plan.name : "";
     if (isEnglish()) return plan.name;
     var def = build().plans[plan.id];
-    if (!def || plan.name !== def.name) return plan.name;
-    return tr("content.plan." + plan.id + ".name", plan.name);
+    if (def && plan.name === def.name) return tr("content.plan." + plan.id + ".name", plan.name);
+    var plans = build().plans;
+    var ids = Object.keys(plans);
+    for (var i = 0; i < ids.length; i++) {
+      var pd = plans[ids[i]];
+      var canonicalCopy = String(pd.name || "") + " (copy)";
+      if (plan.name.indexOf(canonicalCopy) !== 0) continue;
+      var rest = plan.name.slice(canonicalCopy.length);
+      if (rest !== "" && !/^ \d+$/.test(rest)) continue;
+      return tr("content.plan." + ids[i] + ".name", pd.name) +
+        tr("myworkouts.plan.copySuffix", " (copy)") + rest;
+    }
+    return plan.name;
   }
   function planDescription(plan) {
     if (!plan) return "";
