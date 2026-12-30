@@ -6,8 +6,8 @@
 .bmi-result { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-top: 6px; background: var(--surface-2); border-radius: 12px; padding: 14px 18px; }
 .bmi-value b { font-size: 34px; font-weight: 800; letter-spacing: -.5px; font-variant-numeric: tabular-nums; line-height: 1; }
 .bmi-value span { display: block; font-size: 10.5px; color: var(--muted-ink); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; margin-top: 3px; }
-.bmi-cat-wrap { text-align: right; }
-.bmi-cat { font-size: 14px; font-weight: 700; padding: 7px 16px; border-radius: 99px; }
+.bmi-cat-wrap { text-align: right; margin-left: auto; max-width: 100%; }
+.bmi-cat { display: inline-block; font-size: 14px; font-weight: 700; padding: 7px 16px; border-radius: 99px; }
 .bmi-cat.ok { background: var(--success-soft); color: var(--success-ink); }
 .bmi-cat.warn { background: var(--warn-soft); color: var(--warn-ink); }
 .bmi-cat.bad { background: var(--danger-soft); color: var(--danger-ink); }

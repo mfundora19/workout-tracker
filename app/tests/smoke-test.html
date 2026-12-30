@@ -4661,6 +4661,30 @@ async function initStore() {
     document.getElementById("bmiWeight").value = "70";
     document.getElementById("bmiWeightUnit").value = "kg";
     fire("bmiWeight");
+    // Result pills fit their own label; wrapped category text aligns to the right edge
+    document.getElementById("bmiWeight").value = "73.5";
+    document.getElementById("bmiWaist").value = "93";
+    fire("bmiWaist");
+    const bmiResultEl = document.querySelector(".bmi-result");
+    const bfResultEl = document.querySelector(".bf-result");
+    const bmiCatEl = bmiResultEl.querySelector(".bmi-cat");
+    const bfCatEl = bfResultEl.querySelector(".bmi-cat");
+    const bfWrapEl = bfResultEl.querySelector(".bmi-cat-wrap");
+    const bfWrapRect = bfWrapEl.getBoundingClientRect();
+    const bfCatRect = bfCatEl.getBoundingClientRect();
+    const hugOk = getComputedStyle(bmiCatEl).display === "inline-block" && getComputedStyle(bfCatEl).display === "inline-block" && bfCatRect.width < bfWrapRect.width - 1 && Math.abs(bfCatRect.right - bfWrapRect.right) <= 1;
+    bfResultEl.style.width = "300px";
+    const narrowResultRect = bfResultEl.getBoundingClientRect();
+    const narrowStyle = getComputedStyle(bfResultEl);
+    const narrowContentRight = narrowResultRect.right - parseFloat(narrowStyle.borderRightWidth) - parseFloat(narrowStyle.paddingRight);
+    const narrowWrapRect = bfWrapEl.getBoundingClientRect();
+    const narrowCatRect = bfCatEl.getBoundingClientRect();
+    bfResultEl.style.width = "";
+    const alignOk = Math.abs(narrowWrapRect.right - narrowContentRight) <= 1 && Math.abs(narrowCatRect.right - narrowWrapRect.right) <= 1;
+    ok("Tools result pills hug their label and wrapped category aligns right", hugOk && alignOk, JSON.stringify({ hugOk, alignOk, bfCatWidth: Math.round(bfCatRect.width), bfWrapWidth: Math.round(bfWrapRect.width), narrowWrapRight: Math.round(narrowWrapRect.right), narrowContentRight: Math.round(narrowContentRight) }));
+    document.getElementById("bmiWeight").value = "70";
+    document.getElementById("bmiWaist").value = "80";
+    fire("bmiWaist");
     // weight converter
     document.getElementById("convValue").value = "1";
     document.getElementById("convUnit").value = "lb";
