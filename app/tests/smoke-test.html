@@ -4665,6 +4665,14 @@ async function initStore() {
     document.querySelector('[data-tools-tab="tdee"]').click();
     ok("tdee tab shows only its panel", !document.getElementById("toolsPanel-tdee").hidden && document.getElementById("toolsPanel-bmi").hidden && document.getElementById("toolsPanel-conv").hidden && document.querySelector('[data-tools-tab="tdee"]').getAttribute("aria-selected") === "true");
     ok("tdee prefills latest Weight 155 lb", document.getElementById("tdeeWeight").value === "155" && document.getElementById("tdeeWeightUnit").value === "lb" && document.getElementById("toolsPanel-tdee").textContent.includes("latest Weight"), document.getElementById("tdeeWeight").value + " " + document.getElementById("tdeeWeightUnit").value);
+    // #146: manual edits relabel provenance and drop the stale-weight warning
+    document.getElementById("tdeeWeight").value = "150"; fire("tdeeWeight");
+    const manualWeightHint = document.getElementById("tdeeWeightHint").textContent;
+    const staleAfterManual = document.getElementById("tdeeResults").textContent.includes("over 60 days old");
+    ok("tdee manual weight edit clears the saved-weight hint and stale warning (#146)", manualWeightHint === "Manual entry" && !staleAfterManual, JSON.stringify({ manualWeightHint, staleAfterManual }));
+    document.getElementById("tdeeWeight").value = "155"; fire("tdeeWeight");
+    const restoredWeightHint = document.getElementById("tdeeWeightHint").textContent;
+    ok("tdee restoring the prefilled weight restores its source hint (#146)", restoredWeightHint.includes("From your latest Weight measurement"), restoredWeightHint);
     ok("tdee defaults to Moderately Active, shown as days not multiplier", document.getElementById("tdeeActivity").value === "moderately-active" && document.querySelector('#tdeeActivity option:checked').textContent.includes("3–5 days") && !document.querySelector('#tdeeActivity option:checked').textContent.includes("1.55"));
     const tdeeSexSeg = document.querySelector("#tdeeSexLbl + .seg");
     ok("tdee sex label is just Sex", document.getElementById("tdeeSexLbl")?.textContent === "Sex", document.getElementById("tdeeSexLbl")?.textContent);

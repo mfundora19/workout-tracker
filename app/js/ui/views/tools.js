@@ -743,13 +743,16 @@
         heightDate = hRec.date;
       }
     }
+    const weight = shown != null ? String(Math.round(shown * 10) / 10) : "";
+    const weightDate = wRec ? wRec.date : null;
+    const age = s.age != null && s.age !== "" ? String(s.age) : "";
+    const ageSource = age !== "" ? "settings" : "";
     return {
-      weight: shown != null ? String(Math.round(shown * 10) / 10) : "",
-      weightUnit: wt,
-      weightDate: wRec ? wRec.date : null,
+      weight, weightUnit: wt, weightDate,
+      weightAuto: weight, weightDateAuto: weightDate, weightSource: weightDate ? "measurement" : "",
       height, heightUnit, heightSource, heightDate,
-      age: s.age != null && s.age !== "" ? String(s.age) : "",
-      ageSource: s.age != null && s.age !== "" ? "settings" : "",
+      heightAuto: height, heightSourceAuto: heightSource, heightDateAuto: heightDate,
+      age, ageSource, ageAuto: age, ageSourceAuto: ageSource,
             sex: s.sex === "female" || s.sex === "male" ? s.sex : "",
       // Moderately Active is the default: the middle of the range, and the
       // user can still pick any other level. The multiplier only appears
@@ -771,11 +774,38 @@
     const d = drafts.tdee;
     d.weight = val("tdeeWeight");
     d.weightUnit = val("tdeeWeightUnit") || d.weightUnit;
+    d.weightDate = d.weight === d.weightAuto ? d.weightDateAuto : null;
+    d.weightSource = d.weight === d.weightAuto ? (d.weightDateAuto ? "measurement" : "") : "manual";
     d.height = val("tdeeHeight");
     d.heightUnit = val("tdeeHeightUnit") || d.heightUnit;
+    if (d.height === d.heightAuto) {
+      d.heightSource = d.heightSourceAuto || "";
+      d.heightDate = d.heightDateAuto || null;
+    } else {
+      d.heightSource = "manual";
+      d.heightDate = null;
+    }
     d.age = val("tdeeAge");
+    d.ageSource = d.age === d.ageAuto ? (d.ageSourceAuto || "") : "manual";
     d.custom = val("tdeeCustom");
     d.activity = val("tdeeActivity") || "";
+  }
+
+  function tdeeWeightHint(d) {
+    if (d.weightDate) return tr("views2.tools.tdee.fromWeight", { date: St().prettyDate(d.weightDate) });
+    if (d.weightSource === "manual" && String(d.weight == null ? "" : d.weight).trim() !== "") return tr("views2.tools.tdee.manualEntry");
+    return tr("views2.tools.tdee.noWeight");
+  }
+  function tdeeHeightHint(d) {
+    if (d.heightSource === "settings") return tr("views2.tools.tdee.fromProfile");
+    if (d.heightSource === "measurement" && d.heightDate) return tr("views2.tools.tdee.fromHeight", { date: St().prettyDate(d.heightDate) });
+    if (d.heightSource === "manual" && String(d.height == null ? "" : d.height).trim() !== "") return tr("views2.tools.tdee.manualEntry");
+    return tr("views2.tools.tdee.noHeight");
+  }
+  function tdeeAgeHint(d) {
+    if (d.ageSource === "settings") return tr("views2.tools.tdee.fromProfile");
+    if (d.ageSource === "manual" && String(d.age == null ? "" : d.age).trim() !== "") return tr("views2.tools.tdee.manualEntry");
+    return tr("views2.tools.tdee.noAge");
   }
 
   function activityOptions(selected) {
@@ -789,11 +819,9 @@
     const hLim = d.heightUnit === "in" ? { min: 39.4, max: 98.4 } : { min: 100, max: 250 };
     const acts = TDEE().ACTIVITY_LEVELS;
     const act = acts.find((a) => a.id === d.activity);
-    const weightSrc = d.weightDate ? tr("views2.tools.tdee.fromWeight", { date: St().prettyDate(d.weightDate) }) : "";
-    const heightSrc = d.heightSource === "settings"
-      ? tr("views2.tools.tdee.fromProfile")
-      : (d.heightSource === "measurement" && d.heightDate ? tr("views2.tools.tdee.fromHeight", { date: St().prettyDate(d.heightDate) }) : "");
-    const ageSrc = d.ageSource === "settings" ? tr("views2.tools.tdee.fromProfile") : "";
+    const weightSrc = tdeeWeightHint(d);
+    const heightSrc = tdeeHeightHint(d);
+    const ageSrc = tdeeAgeHint(d);
     return `
       <div class="card data-card">
         <h2>${esc(tr("views2.tools.tdee.title"))}</h2>
@@ -808,7 +836,7 @@
                 <option value="lb" ${d.weightUnit === "lb" ? "selected" : ""}>lb</option>
               </select>
             </div>
-            ${weightSrc ? `<div class="field-hint">${esc(weightSrc)}</div>` : `<div class="field-hint">${esc(tr("views2.tools.tdee.noWeight"))}</div>`}
+            <div class="field-hint" id="tdeeWeightHint">${esc(weightSrc)}</div>
             <div class="form-error" id="tdeeWeightErr" hidden></div>
           </div>
           <div class="field">
@@ -820,13 +848,13 @@
                 <option value="in" ${d.heightUnit === "in" ? "selected" : ""}>in</option>
               </select>
             </div>
-            ${heightSrc ? `<div class="field-hint">${esc(heightSrc)}</div>` : `<div class="field-hint">${esc(tr("views2.tools.tdee.noHeight"))}</div>`}
+            <div class="field-hint" id="tdeeHeightHint">${esc(heightSrc)}</div>
             <div class="form-error" id="tdeeHeightErr" hidden></div>
           </div>
           <div class="field">
             <label for="tdeeAge">${esc(tr("views2.tools.field.age"))}</label>
             <input class="input" id="tdeeAge" type="number" step="1" min="10" max="120" placeholder="${esc(tr("views2.tools.tdee.placeholderAge"))}" value="${esc(d.age)}" style="max-width:140px">
-            ${ageSrc ? `<div class="field-hint">${esc(ageSrc)}</div>` : `<div class="field-hint">${esc(tr("views2.tools.tdee.noAge"))}</div>`}
+            <div class="field-hint" id="tdeeAgeHint">${esc(ageSrc)}</div>
             <div class="form-error" id="tdeeAgeErr" hidden></div>
           </div>
           <div class="field">
@@ -954,6 +982,10 @@
       const act = TDEE().activityById(d.activity);
       actDesc.textContent = act ? act.desc : tr("views2.tools.tdee.chooseActivityHint");
     }
+    const setHint = (id, text) => { const h = document.getElementById(id); if (h) h.textContent = text; };
+    setHint("tdeeWeightHint", tdeeWeightHint(d));
+    setHint("tdeeHeightHint", tdeeHeightHint(d));
+    setHint("tdeeAgeHint", tdeeAgeHint(d));
     const setErr = (id, msg) => {
       const n = document.getElementById(id);
       if (!n) return;

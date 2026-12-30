@@ -100,6 +100,7 @@
     "views2.tools.tdee.noWeight": "No hay ningún peso guardado; introdúcelo manualmente.",
     "views2.tools.tdee.noHeight": "No hay altura guardada; introdúcela manualmente.",
     "views2.tools.tdee.noAge": "Añade tu edad en Ajustes o introdúcela aquí.",
+    "views2.tools.tdee.manualEntry": "Introducción manual",
     "views2.tools.tdee.fromWeight": "Desde tu última medición de Peso · {date}",
     "views2.tools.tdee.fromHeight": "Desde tu última medición de Altura · {date}",
     "views2.tools.tdee.fromProfile": "Desde Ajustes › Perfil",

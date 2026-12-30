@@ -100,6 +100,7 @@
     "views2.tools.tdee.noWeight": "No saved Weight measurement — enter it manually.",
     "views2.tools.tdee.noHeight": "No saved height — enter it manually.",
     "views2.tools.tdee.noAge": "Add your age in Settings or enter it here.",
+    "views2.tools.tdee.manualEntry": "Manual entry",
     "views2.tools.tdee.fromWeight": "From your latest Weight measurement · {date}",
     "views2.tools.tdee.fromHeight": "From your latest Height measurement · {date}",
     "views2.tools.tdee.fromProfile": "From Settings › Profile",
