@@ -69,6 +69,7 @@
       return r ? [r.date, r.value, r.unit, r.id].join("|") : "-";
     };
     return JSON.stringify({
+      pid: Store().activeProfileId || "",
       wt: s.weightUnit || "lb", sex: s.sex || "male",
       h: s.height ?? null, hu: s.heightUnit || "cm",
       n: s.neck ?? null, nu: s.neckUnit || "cm",
@@ -79,6 +80,7 @@
   }
 
   let draftSrc = null;
+  let draftProfile = null;
 
   /** Read-only helper: value of an input/select, or null when missing. */
   function val(id) {
@@ -1136,13 +1138,22 @@
 
   function renderTools() {
     stashTools();
+    const profileId = Store().activeProfileId || "";
+    // A different active profile never inherits another profile's unsent
+    // calculator drafts; clear every panel including the converter.
+    const profileChanged = draftProfile !== null && draftProfile !== profileId;
     // External sources changed (Settings edit, new records) -> the drafts
     // derived from the old sources are stale; rebuild from fresh defaults.
     const src = draftSources();
-    if (draftSrc !== null && draftSrc !== src) {
+    if (profileChanged) {
+      drafts.bmi = null;
+      drafts.conv = null;
+      drafts.tdee = null;
+    } else if (draftSrc !== null && draftSrc !== src) {
       drafts.bmi = null;
       drafts.tdee = null;
     }
+    draftProfile = profileId;
     draftSrc = src;
     state.toolsTab = curTab();
     const tab = state.toolsTab;

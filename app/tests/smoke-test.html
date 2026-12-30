@@ -4914,6 +4914,64 @@ async function initStore() {
       if (probeWrap) probeWrap.remove(); else probe.remove();
     }
 
+    // --- profile-scoped Tools drafts: switching profiles resets every panel ---
+    {
+      const DP = Focus.Profiles;
+      const origActive = Focus.Store.activeProfileId;
+      const paRes = await DP.createProfile({ name: "Draft Probe A", avatar: DP.availableAvatars()[0] });
+      const pbRes = paRes.ok ? await DP.createProfile({ name: "Draft Probe B", avatar: DP.availableAvatars()[0] }) : { ok: false };
+      const pa = paRes.ok ? paRes.profile : null;
+      const pb = pbRes.ok ? pbRes.profile : null;
+      const baseSrc = { onboardingSeen: true, weightUnit: "kg", heightUnit: "cm", sex: "male", age: 32, height: 178, language: "en" };
+      const fillDrafts = (vals) => {
+        Focus.UI.state.toolsTab = "bmi"; Focus.UI.renderTools();
+        document.getElementById("bmiHeight").value = vals.bh; fire("bmiHeight");
+        document.getElementById("bmiWeight").value = vals.bw; fire("bmiWeight");
+        Focus.UI.state.toolsTab = "tdee"; Focus.UI.renderTools();
+        document.getElementById("tdeeWeight").value = vals.tw; fire("tdeeWeight");
+        document.getElementById("tdeeHeight").value = vals.th; fire("tdeeHeight");
+        document.getElementById("tdeeAge").value = vals.ta; fire("tdeeAge");
+        Focus.UI.state.toolsTab = "conv"; Focus.UI.renderTools();
+        document.getElementById("convValue").value = vals.cv; fire("convValue");
+        const cu = document.getElementById("convUnit"); cu.value = vals.cu; cu.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      const readTools = () => {
+        Focus.UI.state.toolsTab = "bmi"; Focus.UI.renderTools();
+        const bmi = { h: document.getElementById("bmiHeight").value, w: document.getElementById("bmiWeight").value };
+        Focus.UI.state.toolsTab = "tdee"; Focus.UI.renderTools();
+        const tdee = { w: document.getElementById("tdeeWeight").value, h: document.getElementById("tdeeHeight").value, a: document.getElementById("tdeeAge").value };
+        Focus.UI.state.toolsTab = "conv"; Focus.UI.renderTools();
+        const conv = { v: document.getElementById("convValue").value, u: document.getElementById("convUnit").value };
+        return { bmi, tdee, conv };
+      };
+      try {
+        if (paRes.ok && pbRes.ok) {
+          await DP.switchProfile(pb.id);
+          await Focus.Store.setSettings(Object.assign({}, baseSrc, { weightUnit: "lb", sex: "female", height: 165, age: 40 }));
+          await DP.switchProfile(pa.id);
+          await Focus.Store.setSettings(Object.assign({}, baseSrc));
+          fillDrafts({ bh: "199", bw: "99", tw: "111", th: "199", ta: "44", cv: "777", cu: "lb" });
+          await DP.switchProfile(pb.id);
+          const diff = readTools();
+          const diffOk = diff.bmi.h === "165" && diff.bmi.w === "154" && diff.tdee.w === "" && diff.tdee.h === "165" && diff.tdee.a === "40" && diff.conv.v === "80" && diff.conv.u === "kg";
+          await Focus.Store.setSettings(Object.assign({}, baseSrc));
+          await DP.switchProfile(pa.id);
+          fillDrafts({ bh: "199", bw: "99", tw: "111", th: "199", ta: "44", cv: "777", cu: "lb" });
+          await DP.switchProfile(pb.id);
+          const same = readTools();
+          const sameOk = same.bmi.h === "178" && same.bmi.w === "70" && same.tdee.w === "" && same.tdee.h === "178" && same.tdee.a === "32" && same.conv.v === "80" && same.conv.u === "kg";
+          ok("profile switch clears Tools drafts across all panels (different and identical sources)", diffOk && sameOk, JSON.stringify({ diffOk, sameOk, diff, same }));
+        } else {
+          ok("profile switch clears Tools drafts across all panels (different and identical sources)", false, JSON.stringify({ paRes, pbRes }));
+        }
+      } finally {
+        await DP.switchProfile(origActive);
+        if (pb) await DP.deleteProfile(pb.id, "eliminar");
+        if (pa) await DP.deleteProfile(pa.id, "eliminar");
+        Focus.UI.state.toolsTab = "bmi"; Focus.UI.renderTools();
+      }
+    }
+
     // --- progress view: chips, headline, body-composition card ---
     Focus.UI.renderProgress();
     const chipLabels = Array.from(document.querySelectorAll("#progressHead .chip")).map((c) => c.textContent);
