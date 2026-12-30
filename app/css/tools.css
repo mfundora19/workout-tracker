@@ -23,7 +23,7 @@
 .info-btn {
   display: inline-flex; align-items: center; justify-content: center;
   width: 24px; height: 24px; padding: 0;
-  border: 1px solid var(--border); border-radius: 50%;
+  border: 1px solid var(--text-dim); border-radius: 50%;
   background: var(--surface-2); color: var(--text-dim);
   cursor: pointer; vertical-align: 1px; margin-left: 4px;
   transition: background .15s, color .15s, border-color .15s, box-shadow .15s;
