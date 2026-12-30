@@ -257,7 +257,7 @@
     };
     const monthAxis = () => (phoneAxis() ? labels.map((lb) => String(lb).charAt(0)) : labels);
     const weekdayAxis = (days) => () => (phoneAxis() ? days.map((d) => String(d).slice(0, 3)) : days);
-    const axisOpts = { xLabels: monthAxis, allXLabels: true };
+    const axisOpts = { xLabels: monthAxis, allXLabels: true, padLeft: "fit" };
     // Monthly metric charts reference the centralized chart roles, so one
     // metric keeps one color everywhere (averages included).
     const monthlyEl = document.getElementById("acMonthly");
@@ -311,7 +311,7 @@
       })), {
         height: 280, stacked: true, stackTotals: true, title: tr("views1.analytics.dow.title", { year }), valueFmt: (v) => workoutCountText(v),
         currentColumn: curYearNow ? dws.days.indexOf(todayDowName) : -1,
-        xLabels: weekdayAxis(dws.days), allXLabels: true
+        xLabels: weekdayAxis(dws.days), allXLabels: true, padLeft: "fit"
       });
     }
 
@@ -351,7 +351,7 @@
         stacked: true,
         stackTotals: true,
         currentColumn: curYearNow ? recBd.days.indexOf(todayDowName) : -1,
-        xLabels: weekdayAxis(recBd.days), allXLabels: true,
+        xLabels: weekdayAxis(recBd.days), allXLabels: true, padLeft: "fit",
         stackTip: (i, label, series, colors) => {
           const p = recPer[i];
           const pct1 = (v) => {
@@ -392,11 +392,11 @@
       C().barChart(document.getElementById("acCompareWk"), cmpLabels, [
         { name: String(a), values: cmp.months.map((m) => m.a.workouts), color: "var(--chart-workouts)" },
         { name: String(b), values: cmp.months.map((m) => m.b.workouts), color: colorB }
-      ], { height: 200, title: tr("views1.analytics.compareMonthly", { a: String(a), b: String(b) }), valueFmt: (v) => workoutCountText(v), xLabels: cmpAxis, allXLabels: true });
+      ], { height: 200, title: tr("views1.analytics.compareMonthly", { a: String(a), b: String(b) }), valueFmt: (v) => workoutCountText(v), xLabels: cmpAxis, allXLabels: true, padLeft: "fit" });
       C().lineChart(document.getElementById("acCompareCum"), cmpLabels, [
         { name: tr("views1.analytics.yearWorkouts", { year: String(a) }), values: cmp.months.map((m) => m.cumA.workouts), color: "var(--chart-workouts)" },
         { name: tr("views1.analytics.yearWorkouts", { year: String(b) }), values: cmp.months.map((m) => m.cumB.workouts), color: colorB }
-      ], { height: 200, area: false, title: tr("views1.analytics.compareCumulative", { a: String(a), b: String(b) }), valueFmt: (v) => workoutCountText(v), hoverSlot: true, xLabels: cmpAxis, allXLabels: true });
+      ], { height: 200, area: false, title: tr("views1.analytics.compareCumulative", { a: String(a), b: String(b) }), valueFmt: (v) => workoutCountText(v), hoverSlot: true, xLabels: cmpAxis, allXLabels: true, padLeft: "fit" });
     }
   }
 

@@ -424,13 +424,7 @@
     if (input.max !== "" && isFinite(Number(input.max))) {
       const maxAbs = Math.abs(Number(input.max));
       const n = Math.floor(maxAbs);
-      if (n > 0) {
-        let cap = String(n).length;
-        // Fractional fields keep room for decimals (e.g. 98.4 in -> 3 digits,
-        // 15.5% body fat -> 3 digits) without growing integer-only caps.
-        if (allowsDecimal(input)) cap = Math.max(3, cap + (maxAbs % 1 !== 0 ? 1 : 0));
-        return Math.min(12, cap);
-      }
+      if (n > 0) return Math.min(12, String(n).length);
     }
     return 7;
   }
@@ -445,6 +439,9 @@
       return;
     }
     if (raw === "") return;
+    // A pasted negative value must stay negative so field validation can
+    // reject it instead of silently converting a different positive number.
+    if (raw.charAt(0) === "-" && isFinite(Number(raw))) return;
     const allowDecimal = allowsDecimal(input);
     const maxInt = Number(input.dataset.maxInt);
     if (maxInt > 0) {
@@ -470,21 +467,46 @@
       if (out !== raw) input.value = out;
       return;
     }
-    const maxDigits = maxDigitsFor(input);
+    const explicitDigits = Number(input.dataset.maxDigits);
+    if (explicitDigits > 0) {
+      const maxDigits = Math.min(12, Math.floor(explicitDigits));
+      const source = allowDecimal ? raw : raw.split(".")[0];
+      let out = "";
+      let digits = 0;
+      let dot = false;
+      for (let i = 0; i < source.length; i++) {
+        const ch = source.charAt(i);
+        if (ch >= "0" && ch <= "9") {
+          if (digits < maxDigits) { out += ch; digits++; }
+        } else if (ch === "." && allowDecimal && !dot) {
+          out += ch; dot = true;
+        }
+      }
+      if (allowDecimal && out.charAt(out.length - 1) === ".") out = out.slice(0, -1);
+      if (out !== raw) input.value = out;
+      return;
+    }
+    // Fields without an explicit digit budget derive separate integer and
+    // decimal caps from max: step="any" keeps up to 2 decimals, and values
+    // above max are left intact so range validation reports them instead of
+    // silently truncating them into a valid value.
+    const intCap = maxDigitsFor(input);
+    const maxDecRaw = Number(input.dataset.maxDec);
+    const maxDec = allowDecimal ? (maxDecRaw > 0 ? Math.min(12, Math.floor(maxDecRaw)) : 2) : 0;
     const source = allowDecimal ? raw : raw.split(".")[0];
     let out = "";
-    let digits = 0;
+    let intDigits = 0;
+    let decDigits = 0;
     let dot = false;
     for (let i = 0; i < source.length; i++) {
       const ch = source.charAt(i);
       if (ch >= "0" && ch <= "9") {
-        if (digits < maxDigits) { out += ch; digits++; }
+        if (!dot) { if (intDigits < intCap) { out += ch; intDigits++; } }
+        else if (decDigits < maxDec) { out += ch; decDigits++; }
       } else if (ch === "." && allowDecimal && !dot) {
         out += ch; dot = true;
       }
     }
-    // A bare trailing dot is not a valid number-input value: writing it would
-    // clear the field, so drop it when the digit budget cuts the decimals.
     if (allowDecimal && out.charAt(out.length - 1) === ".") out = out.slice(0, -1);
     if (out !== raw) input.value = out;
   }

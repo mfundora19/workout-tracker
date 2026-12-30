@@ -116,7 +116,10 @@
       Focus.Store.settings.selectedYear = y;
       // A selected day belongs to the year it was picked in: clear it before
       // rendering the new year so the day panel never shows another year.
-      if (Focus.UI && Focus.UI.state) Focus.UI.state.calDay = null;
+      if (Focus.UI && Focus.UI.state) {
+        Focus.UI.state.calDay = null;
+        Focus.UI.state.progOffset = 0;
+      }
       await Focus.Store.setSetting("selectedYear", y);
       populateYearSelect(y);
       renderCurrent();
