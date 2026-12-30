@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=169">
+<link rel="stylesheet" href="../css/app.css?v=170">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -37,7 +37,7 @@
 <script src="../js/i18n/es/content.js?v=1"></script>
 <script src="../js/i18n/catalog.js?v=1"></script>
 <script src="../js/onboarding.js?v=7"></script>
-<script src="../js/version.js?v=23"></script>
+<script src="../js/version.js?v=24"></script>
 <script src="../js/recoveryEngine.js?v=6"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=2"></script>
   <script src="../js/myWorkouts/validation.js?v=7"></script>
@@ -5405,9 +5405,9 @@ async function initStore() {
         focus82.active && focus82.visible && squash82(focus82.text) === squash82(names82[0]),
         JSON.stringify({ active: focus82.active, visible: focus82.visible, text: focus82.text.slice(0, 80) }));
       const style82 = getComputedStyle(slots82[0]);
-      ok("#82 focused hover slot outline stays thin and at half opacity",
-        parseFloat(style82.strokeWidth) <= 1 && parseFloat(style82.outlineWidth) <= 1 && parseFloat(style82.opacity) <= 0.5,
-        JSON.stringify({ stroke: style82.strokeWidth, outline: style82.outlineWidth, opacity: style82.opacity }));
+      ok("#82 focused hover slot has no rectangular border",
+        style82.outlineStyle === "none" && parseFloat(style82.strokeWidth) === 0,
+        JSON.stringify({ stroke: style82.strokeWidth, outline: style82.outlineStyle }));
       slots82[0].blur();
       ok("#82 blurring a hover slot hides the tooltip", tip82.hidden === true, "hidden=" + tip82.hidden);
       const key82 = (el, k) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
