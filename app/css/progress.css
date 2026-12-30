@@ -113,7 +113,7 @@ html[data-theme="dark"] .prog-horizon select { color-scheme: dark; }
 .hover-slot:focus, .hover-slot:focus-visible,
 .bar-slot:focus, .bar-slot:focus-visible,
 .pop-slot:focus, .pop-slot:focus-visible,
-.point-slot:focus, .point-slot:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; stroke: var(--accent); stroke-width: 2; }
+.point-slot:focus, .point-slot:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; stroke: var(--accent); stroke-width: 1; opacity: 0.5; }
 
 .field-hint { color: var(--text-faint); font-size: 11.5px; }
 .sum-headline { display: flex; align-items: center; gap: 8px; margin: -2px 0 12px; padding: 9px 13px; border-radius: 10px; font-size: 13px; font-weight: 600; line-height: 1.4; }
