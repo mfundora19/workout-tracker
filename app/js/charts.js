@@ -511,7 +511,8 @@
     const W = chartWidth(container);
     const dense = W < 560;
     const fontAxis = dense ? 11 : 10.5;
-    const pad = { t: 14, r: 10, b: 26, l: 44 };
+    const padLeft = Number.isFinite(Number(opts.padLeft)) ? Number(opts.padLeft) : 44;
+    const pad = { t: 14, r: 10, b: 26, l: padLeft };
     const plotW = W - pad.l - pad.r;
     const plotH = H - pad.t - pad.b;
     const finiteValues = series.flatMap((s) => s.values).filter((v) => v != null && Number.isFinite(v));

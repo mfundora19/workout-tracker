@@ -601,8 +601,9 @@
       yMax = hi + span * 0.3;
     }
     const currentX = offset === 0 ? monthIdx(nowISO) : -1;
+    const chartPadLeft = 26;
     C().lineChart(plot, chartLabels, series, {
-      height: 235, area: false, fillId: "progress-" + analysis.type.replace(/\W/g, ""),
+      height: 235, area: false, padLeft: chartPadLeft, fillId: "progress-" + analysis.type.replace(/\W/g, ""),
       xValues: points.map((point) => monthIdx(point.date)), xDomain: [0, xMax], xTicks, xMinorTicks: xMinor, xTickGrid: horizon !== "1M",
       valueFmt: (v) => v == null ? "—" : St().fmtNum(v, 1) + (analysis.unit ? " " + esc(analysis.unit) : ""),
       tipFmt: (i, label, sers, cols, fmt) => sers.map((ss, ssI) => {
@@ -621,7 +622,7 @@
       if (svg && projAvailable) {
         const NS = "http://www.w3.org/2000/svg";
         const vb = svg.viewBox && svg.viewBox.baseVal;
-        const W = (vb && vb.width) || 640, pl = 44, pr = 10;
+        const W = (vb && vb.width) || 640, pl = chartPadLeft, pr = 10;
         const xAt = (xv) => pl + ((xv - 0) / Math.max(1e-9, xMax - 0)) * (W - pl - pr);
         const lx = xAt(Math.min(Math.max(monthIdx(analysis.latest.date), 0), xMax));
         const rx = xAt(xMax);

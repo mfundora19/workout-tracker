@@ -5347,6 +5347,16 @@ async function initStore() {
     })(), (() => { const row = [...document.querySelectorAll("#progressStatsCard .ins-row")].find((r) => /analysis window/i.test(r.querySelector("dt").textContent)); return row ? row.querySelector("dd").innerHTML : "missing"; })());
     ok("Progress outlook card shows a 3-month estimate", /in 3 months|around .* by/i.test(document.querySelector("#progressStatsCard .progress-insights").textContent));
     ok("Progress chart shows actual, trend and projection series", document.querySelectorAll("#progChart svg path.ln").length >= 3 && document.querySelector("#progChart svg path.ln-projection[stroke-dasharray='7 5']"));
+    ok("Progress chart uses compact left padding for a wider plot area", (() => {
+      const svg = document.querySelector("#progChart svg");
+      const grid = svg && svg.querySelector("line.grid-major");
+      const shade = svg && svg.querySelector(".prog-future-shade");
+      const divider = svg && svg.querySelector(".prog-divider");
+      if (!svg || !grid) return false;
+      const gridX = parseFloat(grid.getAttribute("x1"));
+      const shadeOk = !shade || !divider || Math.abs(parseFloat(shade.getAttribute("x")) - parseFloat(divider.getAttribute("x1"))) <= 0.01;
+      return gridX === 26 && shadeOk;
+    })(), (() => { const svg = document.querySelector("#progChart svg"); const g = svg && svg.querySelector("line.grid-major"); const sh = svg && svg.querySelector(".prog-future-shade"); const dv = svg && svg.querySelector(".prog-divider"); return JSON.stringify({ gridX: g && g.getAttribute("x1"), shadeX: sh && sh.getAttribute("x"), dividerX: dv && dv.getAttribute("x1") }); })());
     ok("Progress chart hierarchy: readings dominant, trend and projection faded", (() => { const paths = [...document.querySelectorAll("#progChart svg path.ln")]; const dots = document.querySelectorAll("#progChart svg circle.pt").length; const op = (p) => parseFloat(p.getAttribute("opacity") || "1"); const reading = paths[0], trend = paths.find((p) => !p.classList.contains("ln-projection") && p !== reading), proj = paths.find((p) => p.classList.contains("ln-projection")); return dots > 0 && op(reading) === 1 && trend && op(trend) < 1 && proj && op(proj) < op(trend); })(), "paths=" + document.querySelectorAll("#progChart svg path.ln").length);
 
     // --- Body Progress #82: chart hover slots are keyboard accessible ---
