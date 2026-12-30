@@ -448,11 +448,17 @@
         const next = b.dataset.bmiSex;
         if (next !== "male" && next !== "female") return;
         Store().setSetting("sex", next);
-        draftSrc = draftSources();
+        // The TDEE draft follows the shared profile sex and keeps the other
+        // calculator inputs the user already entered.
+        if (!drafts.tdee) drafts.tdee = makeTdeeDraft();
+        drafts.tdee.sex = next;
         document.querySelectorAll("[data-bmi-sex]").forEach((x) => x.classList.toggle("is-active", x === b));
+        document.querySelectorAll("[data-tdee-sex]").forEach((x) => x.classList.toggle("is-active", x.dataset.tdeeSex === next));
+        draftSrc = draftSources();
         const hips = document.getElementById("bmiHipsField");
         if (hips) hips.style.display = next === "female" ? "" : "none";
         updateBMI();
+        if (document.getElementById("tdeeResults")) updateTdee();
       });
     });
     const reset = document.querySelector("[data-bmi-reset]");

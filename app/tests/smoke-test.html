@@ -4721,6 +4721,20 @@ async function initStore() {
     document.getElementById("tdeeAge").value = "30"; fire("tdeeAge");
     document.getElementById("tdeeActivity").value = "moderately-active"; fire("tdeeActivity");
     document.querySelector('[data-tdee-pace="gradual"]').click();
+    // #142: BMI body-profile toggle updates the TDEE sex and recalculates with the other inputs kept
+    const tdeeWUnit2 = document.getElementById("tdeeWeightUnit");
+    tdeeWUnit2.value = "kg"; tdeeWUnit2.dispatchEvent(new Event("change", { bubbles: true }));
+    document.getElementById("tdeeWeight").value = "70"; fire("tdeeWeight");
+    document.getElementById("tdeeHeight").value = "175"; fire("tdeeHeight");
+    document.getElementById("tdeeAge").value = "30"; fire("tdeeAge");
+    document.getElementById("tdeeActivity").value = "moderately-active"; fire("tdeeActivity");
+    document.querySelector('[data-tdee-sex="male"]').click();
+    const tdeeMaleRes = document.getElementById("tdeeResults").textContent.includes("2,556");
+    document.querySelector('[data-bmi-sex="female"]').click();
+    const tdeeSexAfterBmi = document.querySelector("[data-tdee-sex].is-active").dataset.tdeeSex;
+    const tdeeFemaleRes = document.getElementById("tdeeResults").textContent.includes("2,298");
+    ok("BMI sex toggle refreshes TDEE sex and results (#142)", tdeeMaleRes && tdeeSexAfterBmi === "female" && tdeeFemaleRes, JSON.stringify({ tdeeMaleRes, tdeeSexAfterBmi, tdeeFemaleRes }));
+    document.querySelector('[data-bmi-sex="male"]').click();
     document.querySelector('[data-tools-tab="bmi"]').click();
     ok("back on bmi tab: panel visible again", !document.getElementById("toolsPanel-bmi").hidden && document.getElementById("bmiWeight").value === "70");
 
