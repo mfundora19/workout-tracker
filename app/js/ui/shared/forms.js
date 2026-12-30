@@ -311,9 +311,9 @@
   /* Realistic measurement ranges (generous margins around normal values).
      A known type with an unknown/empty unit falls back to a broad sanity range. */
   const MEAS_LIMITS = {
-    Weight: { kg: [30, 300], lb: [66, 660], g: [30000, 300000] },
+    Weight: { kg: [30, 300], lb: [66, 661.5], g: [30000, 300000] },
     "Body Fat %": { "%": [1, 75], "": [1, 75] },
-    Height: { cm: [100, 250], in: [39, 98], mm: [1000, 2500], m: [1, 2.5] },
+    Height: { cm: [100, 250], in: [39, 98.5], mm: [1000, 2500], m: [1, 2.5] },
     Neck: { cm: [20, 60], in: [8, 24] },
     Waist: { cm: [40, 250], in: [16, 98] },
     Chest: { cm: [50, 250], in: [20, 98] },

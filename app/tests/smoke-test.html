@@ -4583,6 +4583,23 @@ async function initStore() {
     document.getElementById("bmiHeightUnit").value = "cm";
     fire("bmiWeight");
     ok("BMI 100kg/175cm = 32.7 obesity class I", document.getElementById("bmiValue").textContent === "32.7" && document.getElementById("bmiCat").textContent === "Obesity class I" && document.getElementById("bmiDesc").textContent.includes("30 – 35"), document.getElementById("bmiCat").textContent + " / " + document.getElementById("bmiDesc").textContent);
+    // #144: valid metric boundary values stay valid after cm->in and kg->lb switches
+    document.getElementById("bmiHeight").value = "250";
+    document.getElementById("bmiHeightUnit").value = "cm";
+    const bmiWUnit = document.getElementById("bmiWeightUnit");
+    bmiWUnit.value = "kg"; bmiWUnit.dispatchEvent(new Event("change", { bubbles: true }));
+    document.getElementById("bmiWeight").value = "300";
+    fire("bmiWeight");
+    const boundaryMetric = document.getElementById("bmiValue").textContent === "48.0";
+    const bmiHUnit = document.getElementById("bmiHeightUnit");
+    bmiHUnit.value = "in"; bmiHUnit.dispatchEvent(new Event("change", { bubbles: true }));
+    const boundaryIn = document.getElementById("bmiHeight").value === "98.4" && document.getElementById("bmiHeightErr").hidden && document.getElementById("bmiValue").textContent === "48.0";
+    bmiHUnit.value = "cm"; bmiHUnit.dispatchEvent(new Event("change", { bubbles: true }));
+    bmiWUnit.value = "lb"; bmiWUnit.dispatchEvent(new Event("change", { bubbles: true }));
+    const boundaryLbDetail = { value: document.getElementById("bmiWeight").value, errHidden: document.getElementById("bmiWeightErr").hidden, err: document.getElementById("bmiWeightErr").textContent, bmi: document.getElementById("bmiValue").textContent };
+    const boundaryLb = boundaryLbDetail.value === "661.4" && boundaryLbDetail.errHidden && boundaryLbDetail.bmi === "48.0";
+    bmiWUnit.value = "kg"; bmiWUnit.dispatchEvent(new Event("change", { bubbles: true }));
+    ok("BMI metric boundary values stay valid after unit switches (#144)", boundaryMetric && boundaryIn && boundaryLb, JSON.stringify({ boundaryMetric, boundaryIn, boundaryLb, detail: boundaryLbDetail }));
     document.getElementById("bmiWeight").value = "";
     fire("bmiWeight");
     ok("BMI empty weight shows prompt", document.getElementById("bmiCat").textContent === "Enter your height and weight");
@@ -6778,7 +6795,7 @@ async function initStore() {
       wf.duration.value = "720";
       const okMax = Focus.UI.readWorkoutForm(wf);
       ok("workout bounds: duration 1-720 whole minutes, calories 0-10000 whole", !!overDur.error && !!overCal.error && !!decDur.error && !!okMax.data && okMax.data.duration === 720 && okMax.data.calories === 10000, JSON.stringify([overDur.error, overCal.error, decDur.error]));
-      ok("measurement limits follow type and unit (weight, waist, height, custom fallback)", Focus.UI.measurementLimits("Weight", "kg").min === 30 && Focus.UI.measurementLimits("Weight", "kg").max === 300 && Focus.UI.measurementLimits("Weight", "lb").max === 660 && Focus.UI.measurementLimits("Waist", "cm").max === 250 && Focus.UI.measurementLimits("Height", "in").min === 39 && Focus.UI.measurementLimits("Custom Thing", "cm").max === 100000, "");
+      ok("measurement limits follow type and unit (weight, waist, height, custom fallback)", Focus.UI.measurementLimits("Weight", "kg").min === 30 && Focus.UI.measurementLimits("Weight", "kg").max === 300 && Focus.UI.measurementLimits("Weight", "lb").max === 661.5 && Focus.UI.measurementLimits("Waist", "cm").max === 250 && Focus.UI.measurementLimits("Height", "in").min === 39 && Focus.UI.measurementLimits("Height", "in").max === 98.5 && Focus.UI.measurementLimits("Custom Thing", "cm").max === 100000, "");
       ok("measurement range error rejects absurd values and accepts normal ones", !!Focus.UI.measurementRangeError("Weight", "301", "kg") && !!Focus.UI.measurementRangeError("Weight", "29", "kg") && !Focus.UI.measurementRangeError("Weight", "80", "kg") && !!Focus.UI.measurementRangeError("Waist", "251", "cm") && !Focus.UI.measurementRangeError("Waist", "85", "cm"), Focus.UI.measurementRangeError("Weight", "301", "kg"));
     }
 
