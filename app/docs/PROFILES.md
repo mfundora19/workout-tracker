@@ -156,15 +156,29 @@ error cannot happen.
 Order: profile creation → optional info → optional goals → optional rest days
 → review/finish → existing guided tour → Dashboard.
 
-- Step 1 (required): profile name and one avatar.
-- Step 2 (optional): age, height + unit, current weight + unit (stored with
-  the existing settings and measurement model).
-- Step 3 (optional): daily calories, daily workout minutes, weekly workouts.
-- Step 4 (optional): planned rest days per week (`setAllowedRest`).
-- Step 5: review summary; Back to edit or Finish.
+- Step 1 (required): language (English/Spanish, applied immediately) and
+  profile name and one avatar.
+- Step 2 (optional): age (10–100), height + unit, current weight + unit
+  (stored with the existing settings and measurement model). Height and weight
+  allow up to 3 integer digits and 2 decimals, and keep their physical value
+  when the unit changes. The onboarding weight measurement is marked in
+  `onboardingWeightMeasurementId` so it alone does not trigger the backup
+  reminder banner.
+- Step 3 (optional): daily calories (50–10000), daily workout minutes
+  (5–720), weekly workouts (1–7) and target weight + unit (stored in
+  `goals.weight` / `goals.goalWeightUnit`).
+- Step 4 (optional): planned rest days per week (`setAllowedRest`). The
+  selection is linked to the weekly workouts goal (`7 - workouts`): entering
+  weekly workouts preselects the matching rest days, and choosing rest days
+  updates the weekly goal preview.
+- Step 5: review summary; Back to edit or Finish. Limit values match
+  `Store.SETTING_LIMITS`.
 
 Every optional step has Back/Next/Skip; a profile with only a name and avatar
-is valid. All strings are localized in English and Spanish. After Finish the
+is valid. All strings are localized in English and Spanish. The setup dialog
+starts at the top on short screens so content scrolls instead of clipping,
+traps Tab/Shift+Tab focus inside it, and marks the background inert until it
+closes. Custom select popups layer above the setup overlay. After Finish the
 first profile has `onboardingSeen = false` for new installs (so the existing
 tour runs once), while a migrated installation keeps its previous
 `onboardingSeen` value.
@@ -198,7 +212,10 @@ New **Users** tab in Settings (Spanish: **Usuarios**, titled "Profiles on this d
 - **Create profile**: name + avatar; empty profile with its own settings and
   starter My Workouts (never copies another profile's records). Hidden with a
   localized limit note at 5 profiles. The avatar picker only shows avatars
-  not used by another profile.
+  not used by another profile. After creation the new profile becomes active
+  and opens the optional setup wizard (About, Goals, Rest days, Review);
+  Finish reloads the app and starts the guided tour once because the new
+  profile starts with `onboardingSeen = false`.
 - **Edit profile**: name and avatar only; ID and records are untouched. The
   profile keeps its own avatar; avatars used by other profiles are rejected.
 - **Delete profile**: warning listing the deleted data types (workouts,

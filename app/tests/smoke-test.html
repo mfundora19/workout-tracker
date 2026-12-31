@@ -6465,8 +6465,8 @@ async function initStore() {
         weight: typeSetup("setupWeight", "12345"),
         weightDecimal: typeSetup("setupWeight", "80.555")
       };
-      ok("setup wizard: About digit caps keep age to 2 digits and height/weight to 3 digits",
-        aboutCaps.age === "12" && aboutCaps.height === "123" && aboutCaps.heightDecimal === "68.7" && aboutCaps.heightDot === "175" && aboutCaps.weight === "123" && aboutCaps.weightDecimal === "80.5",
+      ok("setup wizard: About digit caps keep age to 3 digits and height/weight to 3 integer plus 2 decimal digits",
+        aboutCaps.age === "123" && aboutCaps.height === "123" && aboutCaps.heightDecimal === "68.75" && aboutCaps.heightDot === "175.5" && aboutCaps.weight === "123" && aboutCaps.weightDecimal === "80.55",
         JSON.stringify(aboutCaps));
       const aboutLimits = (() => {
         const h = document.getElementById("setupHeight");
@@ -6493,7 +6493,12 @@ async function initStore() {
         JSON.stringify({ wMinus: keyBlocked("setupWeight", "-"), wPlus: keyBlocked("setupWeight", "+"), wE: keyBlocked("setupWeight", "e"), aDot: keyBlocked("setupAge", "."), w5: keyBlocked("setupWeight", "5"), wDot: keyBlocked("setupWeight", ".") }));
       typeSetup("setupAge", "5");
       clickSetupPrimary();
-      ok("setup wizard: About you names Age when it is out of range", setupError() === "Age must be a whole number from 10 to 99.", JSON.stringify(setupError()));
+      ok("setup wizard: About you names Age when it is out of range", setupError() === "Age must be a whole number from 10 to 100.", JSON.stringify(setupError()));
+      typeSetup("setupAge", "100");
+      typeSetup("setupHeight", "1");
+      typeSetup("setupWeight", "");
+      clickSetupPrimary();
+      ok("setup wizard: About you accepts Age 100 as the upper limit", setupError() === "Height must be between 100 and 250 cm.", JSON.stringify(setupError()));
       typeSetup("setupAge", "30");
       typeSetup("setupHeight", "1");
       typeSetup("setupWeight", "");
@@ -6538,12 +6543,15 @@ async function initStore() {
           up: [Math.round(up.left), Math.round(up.top), Math.round(up.width), Math.round(up.height)], down: [Math.round(down.left), Math.round(down.top), Math.round(down.width), Math.round(down.height)], boxH: Math.round(box.height), boxW: Math.round(box.width) };
       });
       ok("setup wizard: Goals steppers stack up above down at 24x24 inside taller fields", goalsStack.every((g) => g.ok), JSON.stringify(goalsStack));
-      const goalCaps = { cal: typeSetup("setupCal", "12345"), dur: typeSetup("setupDur", "1234"), wk: typeSetup("setupWk", "12") };
-      ok("setup wizard: Goals digit caps keep calories to 4 digits, minutes to 3 and weekly workouts to 1",
-        goalCaps.cal === "1234" && goalCaps.dur === "123" && goalCaps.wk === "1", JSON.stringify(goalCaps));
+      const goalCaps = { cal: typeSetup("setupCal", "123456"), dur: typeSetup("setupDur", "1234"), wk: typeSetup("setupWk", "12") };
+      ok("setup wizard: Goals digit caps keep calories to 5 digits, minutes to 3 and weekly workouts to 1",
+        goalCaps.cal === "12345" && goalCaps.dur === "123" && goalCaps.wk === "1", JSON.stringify(goalCaps));
       typeSetup("setupCal", "20"); typeSetup("setupDur", ""); typeSetup("setupWk", "");
       if (document.getElementById("setupPrimary")) document.getElementById("setupPrimary").click();
-      ok("setup wizard: Goals names Daily calories when it is out of range", setupError() === "Daily calories must be a whole number from 50 to 9999.", JSON.stringify(setupError()));
+      ok("setup wizard: Goals names Daily calories when it is out of range", setupError() === "Daily calories must be a whole number from 50 to 10000.", JSON.stringify(setupError()));
+      typeSetup("setupCal", "10000"); typeSetup("setupDur", "999"); typeSetup("setupWk", "");
+      if (document.getElementById("setupPrimary")) document.getElementById("setupPrimary").click();
+      ok("setup wizard: Goals accepts 10000 calories as the upper limit", setupError() === "Daily workout minutes must be a whole number from 5 to 720.", JSON.stringify(setupError()));
       typeSetup("setupCal", "2500"); typeSetup("setupDur", "999"); typeSetup("setupWk", "");
       if (document.getElementById("setupPrimary")) document.getElementById("setupPrimary").click();
       ok("setup wizard: Goals names Daily workout minutes when it is out of range", setupError() === "Daily workout minutes must be a whole number from 5 to 720.", JSON.stringify(setupError()));
@@ -6689,7 +6697,7 @@ async function initStore() {
       swB.ok === true && Focus.Store.activeProfileId === profB.id && Focus.Store.workouts.length === 0 && Focus.Store.measurements.length === 0 && Focus.Store.rests.length === 0 &&
       !Focus.Store.mwExercises.some((e) => e.id === "legacy-ex-1") && !Focus.Store.mwPlans.some((pl) => pl.id === "legacy-pl-1"),
       JSON.stringify({ w: Focus.Store.workouts.length, m: Focus.Store.measurements.length, r: Focus.Store.rests.length }));
-    ok("profile switch: Beta gets its own starter library and settings", Focus.Store.mwExercises.length >= 71 && Focus.Store.settings.onboardingSeen === true && Focus.Store.settings.language === "en", JSON.stringify({ ex: Focus.Store.mwExercises.length, lang: Focus.Store.settings.language }));
+    ok("profile switch: Beta gets its own starter library and settings and starts with onboarding pending", Focus.Store.mwExercises.length >= 71 && Focus.Store.settings.onboardingSeen === false && Focus.Store.settings.language === "en", JSON.stringify({ ex: Focus.Store.mwExercises.length, lang: Focus.Store.settings.language, seen: Focus.Store.settings.onboardingSeen }));
 
     const bw = await Focus.Store.addWorkout({ date: "2026-08-05", type: "Chest", duration: 30, calories: 200, notes: "beta unique" });
     const bm = await Focus.Store.addMeasurement({ date: "2026-08-05", type: "Waist", value: 32, unit: "in", notes: "beta meas" });
@@ -8120,6 +8128,123 @@ async function initStore() {
       await new Promise((r) => setTimeout(r, 20));
       const undecorated = [...document.querySelectorAll("select:not([data-appselect])")].map((s) => s.id || s.className);
       ok("custom dropdown: no rendered select is left with the native popup", undecorated.length === 0, undecorated.join(","));
+    }
+
+    // --- Onboarding/setup regressions (#176-#185) ---
+    {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const setupNew = () => {
+        Focus.I18n.init("en");
+        Focus.UI.openProfileSetup("new");
+        return document.getElementById("profileSetup");
+      };
+      const typeField = (id, value) => { const el = document.getElementById(id); if (!el) return null; el.value = value; el.dispatchEvent(new Event("input", { bubbles: true })); return el.value; };
+      const changeSelect = (id, value) => { const el = document.getElementById(id); if (!el) return; el.value = value; el.dispatchEvent(new Event("change", { bubbles: true })); };
+      const primary = () => { const b = document.getElementById("setupPrimary"); if (b) b.click(); };
+
+      // #182, #176, #180, #181, #177, #178
+      const root1 = setupNew();
+      ok("#182: setup identity step offers English/Spanish language buttons", !!root1 && !!root1.querySelector('[data-plang="en"]') && !!root1.querySelector('[data-plang="es"]') && root1.querySelector('[data-plang="en"]').getAttribute("aria-pressed") === "true", root1 ? root1.innerHTML.slice(0, 180) : "no root");
+      const esBtn = root1 && root1.querySelector('[data-plang="es"]');
+      if (esBtn) esBtn.click();
+      const esTitle = root1 && root1.querySelector("#profileSetupTitle");
+      ok("#182: choosing Spanish re-renders the setup wizard in Spanish", Focus.I18n.getLanguage() === "es" && document.documentElement.lang === "es" && !!esTitle && esTitle.textContent === "Bienvenido a Focus" && !!root1.querySelector('[data-plang="es"].is-active'), esTitle ? esTitle.textContent + "/" + document.documentElement.lang : "no title");
+      const enBtn = root1 && root1.querySelector('[data-plang="en"]');
+      if (enBtn) enBtn.click();
+      const enTitle = root1 && root1.querySelector("#profileSetupTitle");
+      ok("#182: choosing English restores the setup wizard language", Focus.I18n.getLanguage() === "en" && document.documentElement.lang === "en" && !!enTitle && enTitle.textContent === "Welcome to Focus", enTitle ? enTitle.textContent : "no title");
+      const setupAlign = root1 ? getComputedStyle(root1).alignItems : "";
+      ok("#180: setup overlay aligns to the top and scrolls instead of centering/clipping on short screens", !!root1 && ["flex-start", "start", "flow-start"].indexOf(setupAlign) >= 0 && getComputedStyle(root1).overflowY === "auto", root1 ? setupAlign + "/" + getComputedStyle(root1).overflowY : "no root");
+      const outEl = document.getElementById("out");
+      ok("#181: setup overlay makes background content inert while open", !!outEl && outEl.hasAttribute("inert"), outEl ? outEl.outerHTML.slice(0, 80) : "no out");
+      const focusables1 = Array.from(root1.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter((el) => !el.closest("[hidden]") && el.getClientRects().length > 0);
+      let trapOk = false;
+      if (focusables1.length >= 2) {
+        const firstF = focusables1[0], lastF = focusables1[focusables1.length - 1];
+        lastF.focus();
+        lastF.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+        const forwardWrapped = document.activeElement === firstF;
+        firstF.focus();
+        firstF.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true }));
+        const backWrapped = document.activeElement === lastF;
+        trapOk = forwardWrapped && backWrapped;
+      }
+      ok("#181: Tab and Shift+Tab stay inside the setup dialog", trapOk, "focusables=" + focusables1.length);
+      const name1 = document.getElementById("setupName");
+      if (name1) name1.value = "Regression Probe";
+      const avatar1 = root1 && root1.querySelector("[data-pavatar]");
+      if (avatar1) avatar1.click();
+      primary();
+      ok("setup regressions: reaches About step", !!document.getElementById("setupHeight"));
+      await wait(40);
+      const hTrigger = document.getElementById("setupHeightUnit__trigger");
+      if (hTrigger) hTrigger.click();
+      const ddMenu1 = document.querySelector(".app-select-menu");
+      const setupZ = root1 ? parseInt(getComputedStyle(root1).zIndex, 10) : 0;
+      const menuZ = ddMenu1 ? parseInt(getComputedStyle(ddMenu1).zIndex, 10) : 0;
+      ok("#176: custom select menu renders above the setup overlay", !!ddMenu1 && menuZ > setupZ && setupZ >= 9000, "setupZ=" + setupZ + " menuZ=" + menuZ);
+      if (ddMenu1) document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      changeSelect("setupHeightUnit", "cm");
+      typeField("setupHeight", "175");
+      changeSelect("setupHeightUnit", "in");
+      const heightIn = document.getElementById("setupHeight") ? document.getElementById("setupHeight").value : null;
+      changeSelect("setupHeightUnit", "cm");
+      const heightCm = document.getElementById("setupHeight") ? document.getElementById("setupHeight").value : null;
+      changeSelect("setupWeightUnit", "kg");
+      typeField("setupWeight", "75");
+      changeSelect("setupWeightUnit", "lb");
+      const weightLb = document.getElementById("setupWeight") ? document.getElementById("setupWeight").value : null;
+      changeSelect("setupWeightUnit", "kg");
+      const weightKg = document.getElementById("setupWeight") ? document.getElementById("setupWeight").value : null;
+      ok("#178: setup height/weight values convert when their unit changes", heightIn === "68.9" && heightCm === "175" && weightLb === "165.3" && weightKg === "75", JSON.stringify({ heightIn, heightCm, weightLb, weightKg }));
+      root1.remove();
+      await wait(30);
+      ok("#181: setup removal restores background inert state", !!outEl && !outEl.hasAttribute("inert"));
+
+      // #179, #184, #183, #185: additional profile setup wizard saves all optional data.
+      let doneRes = null;
+      Focus.I18n.init("en");
+      Focus.UI.openProfileSetup("additional", (res) => { doneRes = res; });
+      const root2 = document.getElementById("profileSetup");
+      ok("#183: additional-profile setup skips identity and starts at About you", !!root2 && !document.getElementById("setupName") && !!document.getElementById("setupAge"));
+      changeSelect("setupHeightUnit", "cm");
+      changeSelect("setupWeightUnit", "kg");
+      typeField("setupAge", "100");
+      typeField("setupHeight", "175");
+      typeField("setupWeight", "75");
+      primary();
+      ok("#184: Goals step includes the target weight field", !!document.getElementById("setupGoalWeight") && !!document.getElementById("setupGoalWeightUnit"));
+      changeSelect("setupGoalWeightUnit", "kg");
+      typeField("setupCal", "10000");
+      typeField("setupDur", "60");
+      typeField("setupWk", "5");
+      typeField("setupGoalWeight", "70");
+      primary();
+      const restSelected = () => { const b = root2 && root2.querySelector(".profile-setup-rest .seg-btn.is-active"); return b ? Number(b.dataset.prest) : null; };
+      const restHint = () => { const p = root2 && root2.querySelector(".profile-setup-hint"); return p ? p.textContent : ""; };
+      ok("#179: rest step derives its default from the weekly workouts goal", !!root2 && restSelected() === 2 && restHint().indexOf("5") >= 0, JSON.stringify({ sel: restSelected(), hint: restHint() }));
+      const rest3 = root2 && root2.querySelector('[data-prest="3"]');
+      if (rest3) rest3.click();
+      ok("#179: choosing a rest allowance updates the displayed weekly goal preview", restSelected() === 3 && restHint().indexOf("4") >= 0, JSON.stringify({ sel: restSelected(), hint: restHint() }));
+      const backBtn = root2 && root2.querySelector('[data-pstep="back"]');
+      if (backBtn) backBtn.click();
+      const wkAfterRest = document.getElementById("setupWk") ? document.getElementById("setupWk").value : null;
+      typeField("setupWk", "5");
+      primary();
+      ok("#179: changing the weekly goal after touching rest days re-syncs the rest selection", wkAfterRest === "4" && restSelected() === 2 && restHint().indexOf("5") >= 0, JSON.stringify({ wkAfterRest, sel: restSelected(), hint: restHint() }));
+      primary();
+      const reviewEl = root2 && root2.querySelector(".profile-review-list");
+      const reviewText = reviewEl ? reviewEl.textContent : "";
+      ok("#179/#184: review matches the saved goals, target weight and rest days", reviewText.indexOf("Weekly workouts: 5") >= 0 && reviewText.indexOf("Target weight: 70 kg") >= 0 && reviewText.indexOf("Rest days: 2") >= 0 && reviewText.indexOf("Age: 100") >= 0, reviewText);
+      primary();
+      await wait(150);
+      const markerId = Focus.Store.settings.onboardingWeightMeasurementId;
+      const markerMeasurement = Focus.Store.measurements.find((m) => m.id === markerId);
+      const rec = Focus.Store.getRecovery ? Focus.Store.getRecovery() : {};
+      ok("#183: additional-profile setup finishes without creating another profile and keeps onboarding pending", !!doneRes && doneRes.ok === true && !document.getElementById("profileSetup") && Focus.Store.settings.onboardingSeen === false && Focus.Profiles.getActive().id === doneRes.profile.id, JSON.stringify({ ok: doneRes && doneRes.ok, seen: Focus.Store.settings.onboardingSeen }));
+      ok("#184: setup saves target weight and goal unit into the Goals settings", Focus.Store.settings.goals.calPerDay === 10000 && Focus.Store.settings.goals.durPerDay === 60 && Focus.Store.settings.goals.workoutsPerWeek === 5 && Focus.Store.settings.goals.weight === 70 && Focus.Store.settings.goals.goalWeightUnit === "kg", JSON.stringify(Focus.Store.settings.goals));
+      ok("#178/#184: setup saves the converted About values and rest days", Focus.Store.settings.age === 100 && Focus.Store.settings.height === 175 && Focus.Store.settings.heightUnit === "cm" && Focus.Store.settings.weightUnit === "kg" && rec.allowedPerWeek === 2, JSON.stringify({ age: Focus.Store.settings.age, height: Focus.Store.settings.height, rec, marker: markerId }));
+      ok("#185: onboarding weight measurement is marked so it alone does not trigger the backup banner", !!markerId && !!markerMeasurement && markerMeasurement.value === 75 && markerMeasurement.unit === "kg", JSON.stringify({ markerId, markerMeasurement }));
     }
 
   } catch (e) {

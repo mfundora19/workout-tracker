@@ -25,8 +25,12 @@ ready, and introduces the real features inside each application section.
 - **Offline / `file://`:** Driver.js and its stylesheet stay local in
   `app/vendor/driver.js/` and are lazily loaded only when the tour starts.
   Profiles that already saw the tour never fetch or parse Driver.js.
-- **First-profile wizard:** `openProfileSetup` is a separate onboarding flow
-  and is untouched by the tour.
+- **Profile setup wizard:** `openProfileSetup` is a separate onboarding flow
+  and is untouched by the tour. Creating a profile from Settings activates it,
+  opens the optional setup steps (About, Goals, Rest days, Review) and reloads
+  on Finish; because new profiles start with `onboardingSeen = false`, the
+  tour auto-starts on that first load and its Skip/Close/Finish flows mark it
+  as seen.
 
 ## 2. Included sections and highlights
 

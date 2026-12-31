@@ -144,7 +144,7 @@
       avatar: avatar,
       createdAt: now,
       updatedAt: now,
-      settings: { language: activeLang, onboardingSeen: true }
+      settings: { language: activeLang, onboardingSeen: false }
     };
     try {
       await s.addProfile(profile);
