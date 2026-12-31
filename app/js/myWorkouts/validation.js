@@ -37,7 +37,7 @@
    */
   function normalizeExerciseName(name) {
     var s = String(name == null ? "" : name);
-    if (s.normalize) s = s.normalize("NFC");
+    if (s.normalize) s = s.normalize("NFKC");
     s = s.trim().replace(/\s+/g, " ");
     return s.toLocaleLowerCase("en-US");
   }
@@ -228,6 +228,10 @@
     var name = String((input && input.name) == null ? "" : input.name).trim().replace(/\s+/g, " ");
     if (!name) return fail("GROUP_NAME_REQUIRED", tr("domain1.validation.groupNameRequired", null, "Give the group a name."), "name");
     if (name.length > 120) return fail("GROUP_NAME_TOO_LONG", tr("domain1.validation.groupNameTooLong", null, "Group names are limited to 120 characters."), "name");
+    var nameNorm = normalizeExerciseName(name);
+    if (typeof opts.isDuplicate === "function" && opts.isDuplicate(nameNorm, input && input.id)) {
+      return fail("GROUP_NAME_DUPLICATE", tr("domain1.validation.groupNameDuplicate", null, "A group with this name already exists."), "name");
+    }
     var diff = checkDifficulty(input && input.difficulty);
     if (!diff.ok) return diff;
     var muscles = checkMuscles(input && input.muscles);
@@ -257,10 +261,15 @@
 
   /* ---------------- weekly plans ---------------- */
 
-  function validatePlan(input) {
+  function validatePlan(input, opts) {
+    opts = opts || {};
     var name = String((input && input.name) == null ? "" : input.name).trim().replace(/\s+/g, " ");
     if (!name) return fail("PLAN_NAME_REQUIRED", tr("domain1.validation.planNameRequired", null, "Give the weekly plan a name."), "name");
     if (name.length > 120) return fail("PLAN_NAME_TOO_LONG", tr("domain1.validation.planNameTooLong", null, "Plan names are limited to 120 characters."), "name");
+    var nameNorm = normalizeExerciseName(name);
+    if (typeof opts.isDuplicate === "function" && opts.isDuplicate(nameNorm, input && input.id)) {
+      return fail("PLAN_NAME_DUPLICATE", tr("domain1.validation.planNameDuplicate", null, "A weekly plan with this name already exists."), "name");
+    }
     var diff = checkDifficulty(input && input.difficulty);
     if (!diff.ok) return diff;
     return {

@@ -116,7 +116,10 @@
       Focus.Store.settings.selectedYear = y;
       // A selected day belongs to the year it was picked in: clear it before
       // rendering the new year so the day panel never shows another year.
-      if (Focus.UI && Focus.UI.state) Focus.UI.state.calDay = null;
+      if (Focus.UI && Focus.UI.state) {
+        Focus.UI.state.calDay = null;
+        Focus.UI.state.progOffset = 0;
+      }
       await Focus.Store.setSetting("selectedYear", y);
       populateYearSelect(y);
       renderCurrent();
@@ -759,8 +762,8 @@
         const unitVal = Focus.UI.readMeasurementUnit ? Focus.UI.readMeasurementUnit(e.target, unitCustom) : e.target.value;
         if (measInput && Focus.UI.syncMeasurementLimit) Focus.UI.syncMeasurementLimit(measInput, type, unitVal);
       }
-      if (e.target.id === "anaA") { Focus.UI.state.anaA = Number(e.target.value); renderCurrent(); }
-      if (e.target.id === "anaB") { Focus.UI.state.anaB = Number(e.target.value); renderCurrent(); }
+      if (e.target.id === "anaA") { Focus.UI.setAnalyticsYear("A", e.target.value); renderCurrent(); }
+      if (e.target.id === "anaB") { Focus.UI.setAnalyticsYear("B", e.target.value); renderCurrent(); }
       if (e.target.id === "mwExSort") { Focus.UI.state.mwExSort = e.target.value; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwExMuscle") { Focus.UI.state.mwExMuscle = e.target.value; Focus.UI.refreshMwExList(); }
       if (e.target.id === "mwExArchived") { Focus.UI.state.mwExArchived = e.target.checked; Focus.UI.refreshMwExList(); }
@@ -1902,6 +1905,29 @@
       document.querySelectorAll("details.mw-plan-options[open], details.mw-plan-picker[open]").forEach((menu) => {
         if (!menu.contains(e.target)) menu.open = false;
       });
+    });
+
+    // My Workouts tabs: roving focus with Left/Right/Home/End.
+    document.addEventListener("keydown", (e) => {
+      const tab = e.target && e.target.closest && e.target.closest('.mw-tabs [role="tab"][data-action="mw-tab"]');
+      if (!tab || tab !== e.target) return;
+      const list = tab.closest('[role="tablist"]');
+      if (!list) return;
+      const all = Array.from(list.querySelectorAll('[role="tab"]'));
+      const idx = all.indexOf(tab);
+      let next = -1;
+      if (e.key === "ArrowRight") next = (idx + 1) % all.length;
+      else if (e.key === "ArrowLeft") next = (idx - 1 + all.length) % all.length;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = all.length - 1;
+      if (next < 0 || !all[next]) return;
+      e.preventDefault();
+      const nt = all[next];
+      Focus.UI.state.mwTab = nt.dataset.tab;
+      if (nt.dataset.tab === "daily") Focus.UI.state.mwPlanId = null;
+      renderCurrent();
+      const rebuilt = document.getElementById("mwTab-" + nt.dataset.tab);
+      if (rebuilt) rebuilt.focus();
     });
 
     // Workout group, exercise and plan-day cards expand/collapse from the keyboard too.

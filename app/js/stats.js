@@ -273,8 +273,15 @@
       calories: monthly.reduce((s, m) => s + m.calories, 0),
       duration: monthly.reduce((s, m) => s + m.duration, 0)
     };
-    totals.avgCal = totals.workouts ? totals.calories / totals.workouts : 0;
-    totals.avgDur = totals.workouts ? totals.duration / totals.workouts : 0;
+    // Recorded-only denominators: a workout without calories/duration is not a
+    // zero reading. A recorded 0 still counts as recorded.
+    let calN = 0, durN = 0;
+    for (const w of inYear) {
+      if (validOptionalNumber(w.calories) != null) calN += 1;
+      if (validOptionalNumber(w.duration) != null) durN += 1;
+    }
+    totals.avgCal = calN ? totals.calories / calN : null;
+    totals.avgDur = durN ? totals.duration / durN : null;
     totals.avgWorkoutsPerMonth = totals.workouts / 12;
     totals.avgCalPerMonth = totals.calories / 12;
 
@@ -372,6 +379,16 @@
   function monthlyStats(workouts, year, rests) {
     const agg = dayAggregates(workouts);
     const restDates = restDaySet(rests);
+    // Count workouts with a recorded value per month (missing is not zero).
+    const recorded = new Map();
+    for (const w of workouts) {
+      if (!w || typeof w.date !== "string" || yearOf(w.date) !== year) continue;
+      const prefix = w.date.slice(0, 7);
+      let r = recorded.get(prefix);
+      if (!r) { r = { calN: 0, durN: 0 }; recorded.set(prefix, r); }
+      if (validOptionalNumber(w.calories) != null) r.calN += 1;
+      if (validOptionalNumber(w.duration) != null) r.durN += 1;
+    }
     const out = [];
     for (let m = 1; m <= 12; m++) {
       const prefix = year + "-" + String(m).padStart(2, "0");
@@ -390,6 +407,7 @@
         duration += a.duration;
       }
       const wd = monthDays.length;
+      const rec = recorded.get(prefix) || { calN: 0, durN: 0 };
       out.push({
         month: m,
         label: monthShortName(m - 1),
@@ -399,10 +417,11 @@
         restDays: daysInMonth(year, m) - wd,
         calories,
         duration,
-        // Averages are per WORKOUT (not per workout day) and null when a
-        // month has no workouts, so charts can show gaps instead of 0 dips.
-        avgCal: workoutsN ? calories / workoutsN : null,
-        avgDur: workoutsN ? duration / workoutsN : null,
+        // Averages are per recorded workout (not per workout day) and null
+        // when the month has no recorded value, so charts show gaps instead of
+        // misleading zero dips. A recorded 0 does count.
+        avgCal: rec.calN ? calories / rec.calN : null,
+        avgDur: rec.durN ? duration / rec.durN : null,
         avgCalPerDay: wd ? calories / wd : null,
         avgDurPerDay: wd ? duration / wd : null,
         bestStreak: longestStreakInSet(activityDates)
@@ -609,11 +628,16 @@
     const ta = yearlyStats(workouts, yearA, rests);
     const tb = yearlyStats(workouts, yearB, rests);
     const diffPct = (v) => (v.b === 0 ? (v.a === 0 ? 0 : 100) : ((v.a - v.b) / v.b) * 100);
+    const avgRow = (va, vb) => ({
+      a: va, b: vb,
+      diff: va != null && vb != null ? va - vb : null,
+      pct: va != null && vb != null ? diffPct({ a: va, b: vb }) : null
+    });
     const totals = {
       workouts: { a: ta.workouts, b: tb.workouts, diff: ta.workouts - tb.workouts, pct: diffPct({ a: ta.workouts, b: tb.workouts }) },
       calories: { a: ta.calories, b: tb.calories, diff: ta.calories - tb.calories, pct: diffPct({ a: ta.calories, b: tb.calories }) },
       duration: { a: ta.duration, b: tb.duration, diff: ta.duration - tb.duration, pct: diffPct({ a: ta.duration, b: tb.duration }) },
-      avgCal: { a: ta.avgCal, b: tb.avgCal, diff: ta.avgCal - tb.avgCal, pct: diffPct({ a: ta.avgCal, b: tb.avgCal }) },
+      avgCal: avgRow(ta.avgCal, tb.avgCal),
       days: { a: ta.days, b: tb.days, diff: ta.days - tb.days, pct: diffPct({ a: ta.days, b: tb.days }) },
       activeDays: { a: ta.activeDays, b: tb.activeDays, diff: ta.activeDays - tb.activeDays, pct: diffPct({ a: ta.activeDays, b: tb.activeDays }) }
     };
@@ -935,6 +959,9 @@
       return out("fitFitness", "ok", "Fit / Fitness", "Body fat in the fitness range — a solid, athletic level.");
     }
     if (bf <= healthy) {
+      if (bmi != null && bmi >= 25) {
+        return out("highBmiHealthyBodyFat", "warn", "High BMI / Healthy Body Fat", "Body fat is in the healthy range, but BMI is above the healthy range — BMI can't tell muscle from fat.");
+      }
       return out("normalHealthy", "ok", "Normal / Healthy", "BMI and body fat are both in the healthy range.");
     }
     if (bf <= sHigh) {
@@ -961,7 +988,10 @@
       ["higher", "Higher than recommended", male ? "25 – 30%" : "32 – 37%"],
       ["high", "High", male ? "31%+" : "38%+"]
     ];
-    return rows.map(([key, label, range]) => ({ label: tr("domain2.bfRange." + key, null, label), range }));
+    return rows.map(([key, label, range]) => ({
+      label: tr("domain2.bfRange." + key, null, label),
+      range: tr("domain2.bfRange." + key + (male ? ".male" : ".female"), null, range)
+    }));
   }
 
   /* ---------------- report insights engine ---------------- */
@@ -1848,12 +1878,23 @@
   function compareYearsEquivalent(workouts, yearA, yearB, throughISO, rests) {
     const ref = todayISO();
     const refYear = yearOf(ref);
-    const endA = validISODate(throughISO) ? throughISO
-      : (yearA === refYear ? ref : yearA + "-12-31");
-    const monthA = monthOf(endA);
-    const dayA = dayOf(endA);
-    const endB = String(yearB).padStart(4, "0") + "-" + String(monthA).padStart(2, "0") + "-" +
-      String(Math.min(dayA, daysInMonth(yearB, monthA))).padStart(2, "0");
+    // A current-year side (A or B) caps both ranges at the same month/day;
+    // explicit throughISO overrides it, and completed years use full years.
+    let monthA, dayA;
+    if (validISODate(throughISO)) {
+      monthA = monthOf(throughISO);
+      dayA = dayOf(throughISO);
+    } else if (yearA === refYear || yearB === refYear) {
+      monthA = monthOf(ref);
+      dayA = dayOf(ref);
+    } else {
+      monthA = 12;
+      dayA = 31;
+    }
+    const endFor = (y) => String(y).padStart(4, "0") + "-" + String(monthA).padStart(2, "0") + "-" +
+      String(Math.min(dayA, daysInMonth(y, monthA))).padStart(2, "0");
+    const endA = endFor(yearA);
+    const endB = endFor(yearB);
     const startA = yearA + "-01-01";
     const startB = yearB + "-01-01";
     const monthsToShow = monthA;

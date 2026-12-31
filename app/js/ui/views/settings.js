@@ -108,12 +108,12 @@
    * nothing is dropped, only regrouped. */
   const SETTINGS_TABS = [
     ["profile", "views2.settings.tab.profile"],
+    ["data", "views2.settings.tab.data"],
     ["profiles", "views2.settings.tab.profiles"],
     ["preferences", "views2.settings.tab.preferences"],
     ["goals", "views2.settings.tab.goals"],
     ["recovery", "views2.settings.tab.recovery"],
     ["notifications", "views2.settings.tab.notifications"],
-    ["data", "views2.settings.tab.data"],
     ["about", "views2.settings.tab.about"]
   ];
   function privacyHTML() {
@@ -520,6 +520,12 @@
             <li><b>${esc(tr("views2.settings.about.storageLabel"))}</b> — ${esc(tr("views2.settings.about.storageValue"))}</li>
             <li><b>${esc(tr("views2.settings.about.offlineLabel"))}</b> — ${esc(Focus.Pwa && Focus.Pwa.offlineStatusText ? Focus.Pwa.offlineStatusText() : tr("views2.settings.about.offlineFallback"))}</li>
           </ul>
+          <div class="about-dev">
+            <h3>${esc(tr("views2.settings.about.developerTitle"))}</h3>
+            <a class="about-dev-link" href="https://github.com/mfundora19" target="_blank" rel="noopener noreferrer" aria-label="${esc(tr("views2.settings.about.developerLinkAria"))}">
+              <span>${esc(tr("views2.settings.about.developerLink"))}</span><span class="about-dev-ext" aria-hidden="true">↗</span>
+            </a>
+          </div>
         </div>` : ""}
       </div>`;
     // Keep the active section visible in the single-row phone tab strip.

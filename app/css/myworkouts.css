@@ -69,7 +69,7 @@ html:not(.no-anim) .mw-plan-options[open] > .mw-plan-menu {
 .mw-day-group-head:hover .mw-day-group-chev { color: var(--accent-ink); border-color: var(--accent); background: var(--accent-soft); }
 .mw-day-group-head[aria-expanded="true"] .mw-day-group-chev { transform: rotate(180deg); color: var(--accent-ink); border-color: var(--accent); background: var(--accent-soft); }
 .mw-day-group-details { display: block; max-height: none; opacity: 1; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); overflow: hidden; transition: max-height .3s cubic-bezier(.4, 0, .2, 1), opacity .24s ease, margin-top .3s cubic-bezier(.4, 0, .2, 1), padding-top .3s cubic-bezier(.4, 0, .2, 1), border-color .3s ease, border-top-width .3s cubic-bezier(.4, 0, .2, 1); }
-.mw-day-group-card:not(.is-open) .mw-day-group-details { max-height: 0; opacity: 0; margin-top: 0; padding-top: 0; border-top-width: 0; border-top-color: transparent; pointer-events: none; }
+.mw-day-group-card:not(.is-open) .mw-day-group-details { max-height: 0; opacity: 0; visibility: hidden; margin-top: 0; padding-top: 0; border-top-width: 0; border-top-color: transparent; pointer-events: none; }
 .mw-day-group-details-inner { display: block; }
 .mw-day-group-details .mw-day-inst-list { margin-top: 0; }
 .mw-item-controls { display: flex; gap: 4px; margin-top: 0; flex-wrap: wrap; flex: none; }
@@ -98,7 +98,10 @@ html:not(.no-anim) .mw-plan-options[open] > .mw-plan-menu {
 
 /* Daily Plans: seven horizontal day cards, collapsed until opened. */
 .mw-week { display: flex; flex-direction: column; gap: 8px; }
-.mw-day { padding: 12px 14px; min-width: 0; }
+.mw-day { padding: 12px 14px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: start; }
+.mw-day > .mw-day-head { grid-column: 1; min-width: 0; }
+.mw-day > .mw-day-head-actions { grid-column: 2; }
+.mw-day > .mw-day-details { grid-column: 1 / -1; }
 .mw-day.is-today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 18px -7px var(--accent); }
 .mw-day-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; border-radius: var(--radius-sm); }
 /* Clickable expand/collapse headers and checkbox rows: dragging must not select labels. */
@@ -115,7 +118,7 @@ html:not(.no-anim) .mw-plan-options[open] > .mw-plan-menu {
 .mw-day.is-today .mw-day-name { color: var(--accent); }
 .mw-day-head:hover .mw-day-mark { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
 .mw-day-details { display: block; max-height: none; opacity: 1; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); overflow: hidden; transition: max-height .3s cubic-bezier(.4, 0, .2, 1), opacity .24s ease, margin-top .3s cubic-bezier(.4, 0, .2, 1), padding-top .3s cubic-bezier(.4, 0, .2, 1), border-color .3s ease, border-top-width .3s cubic-bezier(.4, 0, .2, 1); }
-.mw-day:not(.is-open) .mw-day-details { max-height: 0; opacity: 0; margin-top: 0; padding-top: 0; border-top-width: 0; border-top-color: transparent; pointer-events: none; }
+.mw-day:not(.is-open) .mw-day-details { max-height: 0; opacity: 0; visibility: hidden; margin-top: 0; padding-top: 0; border-top-width: 0; border-top-color: transparent; pointer-events: none; }
 .mw-day-details-inner { display: flex; flex-direction: column; gap: 10px; }
 .mw-restday { font-size: 13px; font-weight: 700; color: var(--color-rest-accent, var(--warn)); background: var(--color-rest-background, var(--warn-soft)); border: 1px dashed var(--color-rest-border, var(--border-strong)); border-radius: 10px; padding: 9px 11px; }
 .mw-empty-day { font-size: 12.5px; color: var(--text-faint); margin: 0; text-align: center; background: var(--surface-2); border: 1px dashed var(--border); border-radius: 10px; padding: 12px; }
@@ -146,7 +149,7 @@ html:not(.no-anim) .mw-plan-options[open] > .mw-plan-menu {
 .mw-gr-head:hover .mw-gr-chev, .mw-ex-head:hover .mw-ex-chev, .mw-day-head:hover .mw-day-chev { color: var(--accent-ink); border-color: var(--accent); background: var(--accent-soft); }
 .mw-gr-head[aria-expanded="true"] .mw-gr-chev, .mw-ex-head[aria-expanded="true"] .mw-ex-chev, .mw-day-head[aria-expanded="true"] .mw-day-chev { transform: rotate(180deg); color: var(--accent-ink); border-color: var(--accent); background: var(--accent-soft); }
 .mw-gr-details, .mw-ex-details { display: block; max-height: none; opacity: 1; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); overflow: hidden; transition: max-height .3s cubic-bezier(.4, 0, .2, 1), opacity .24s ease, margin-top .3s cubic-bezier(.4, 0, .2, 1), padding-top .3s cubic-bezier(.4, 0, .2, 1), border-color .3s ease, border-top-width .3s cubic-bezier(.4, 0, .2, 1); }
-.mw-gr-card:not(.is-open) .mw-gr-details, .mw-ex-card:not(.is-open) .mw-ex-details { max-height: 0; opacity: 0; margin-top: 0; padding-top: 0; border-top-width: 0; border-top-color: transparent; pointer-events: none; }
+.mw-gr-card:not(.is-open) .mw-gr-details, .mw-ex-card:not(.is-open) .mw-ex-details { max-height: 0; opacity: 0; visibility: hidden; margin-top: 0; padding-top: 0; border-top-width: 0; border-top-color: transparent; pointer-events: none; }
 .mw-gr-details-inner, .mw-ex-details-inner { display: flex; flex-direction: column; gap: 12px; }
 .mw-gr-detail-meta { margin: 0; font-size: 12.5px; color: var(--text-dim); }
 .mw-gr-detail-title { margin: 0 0 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-faint); }
@@ -351,7 +354,7 @@ html[data-theme="dark"][data-ctheme="focus-classic"] .mw-checkgrid .mw-check:has
 .mw-exentries { max-height: 240px; overflow-y: auto; scrollbar-gutter: stable; padding-right: 2px; }
 
 /* Phone my-workouts controls; desktop (>767px) keeps its compact density. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   .mw-tabs { gap: 6px; margin-bottom: 12px; }
   .mw-tabs .chip { min-height: 44px; display: inline-flex; align-items: center; }
   .mw-daily-head { margin-bottom: 10px; }
@@ -370,17 +373,17 @@ html[data-theme="dark"][data-ctheme="focus-classic"] .mw-checkgrid .mw-check:has
   .mw-row.mw-day { padding: 10px 12px; }
   .mw-day-head, .mw-day-group-head { min-height: 44px; }
   .mw-day-head-actions { gap: 6px; }
-  .mw-day-head-actions .mw-nick-badge { padding: 5px 9px; min-height: 32px; display: inline-flex; align-items: center; }
+  .mw-day-head-actions .mw-nick-badge { padding: 5px 9px; min-height: 44px; display: inline-flex; align-items: center; }
   .mw-gr-head, .mw-ex-head { flex-wrap: wrap; gap: 8px 10px; align-items: center; }
   .mw-gr-head > div:first-child, .mw-ex-head > div:first-child { flex: 1 1 160px; min-width: 0; }
   .mw-gr-head .mw-row-actions, .mw-ex-head .mw-row-actions { flex-wrap: wrap; align-items: center; gap: 4px; margin-left: auto; }
   .mw-gr-head .mw-row-actions .mini-btn, .mw-ex-head .mw-row-actions .mini-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; }
   .mw-day-controls { gap: 8px; margin-top: 4px; align-items: flex-end; flex-wrap: nowrap; }
   .mw-day-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; flex: 1 1 auto; min-width: 0; }
-  .mw-day-actions .mini-btn { width: auto; min-width: 0; min-height: 40px; height: 40px; padding: 0 8px; font-size: 11.5px; border-radius: 9px; }
+  .mw-day-actions .mini-btn { width: auto; min-width: 44px; min-height: 44px; height: 44px; padding: 0 8px; font-size: 11.5px; border-radius: 9px; }
   .mw-day-controls-end { flex: 0 0 auto; margin-left: 4px; gap: 5px; flex-wrap: nowrap; align-items: center; }
   .mw-day-controls-end .mini-btn { width: auto; min-width: 44px; height: 44px; padding: 0 11px; font-size: 12px; }
-  .mw-day-controls-end .mini-btn:not(.mw-day-clear) { min-width: 0; min-height: 40px; height: 40px; padding: 0 8px; font-size: 11.5px; border-radius: 9px; }
+  .mw-day-controls-end .mini-btn:not(.mw-day-clear) { min-width: 44px; min-height: 44px; height: 44px; padding: 0 8px; font-size: 11.5px; border-radius: 9px; }
   .mw-item-controls { gap: 6px; }
   .mw-item-controls .mini-btn { width: auto; min-width: 44px; height: 44px; padding: 0 10px; font-size: 12px; }
   .mw-day-item .mw-item-controls { margin-left: auto; }
@@ -392,5 +395,15 @@ html[data-theme="dark"][data-ctheme="focus-classic"] .mw-checkgrid .mw-check:has
   .mw-addrow-wrap .mini-btn { width: 44px; height: 44px; min-height: 44px; }
   .mw-video-cell .mini-btn { width: 44px; height: 44px; min-height: 44px; }
   .mw-gr-grid .mw-radio { min-height: 44px; }
+  .mw-gr-grid .mw-gr-weight-check { min-height: 44px; }
+  .mw-range { height: 44px; }
+  .modal .mw-range { height: 44px; }
+  .modal input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]),
+  .modal select,
+  .modal textarea { min-height: 44px; }
+  .modal .mw-entry-grid .input,
+  .modal .mw-entry-grid .select { height: 44px; min-height: 44px; }
+  .mw-entry-foot .mini-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; }
+  .modal .linkbtn { min-height: 44px; display: inline-flex; align-items: center; }
 }
 

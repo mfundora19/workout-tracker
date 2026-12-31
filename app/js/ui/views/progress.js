@@ -34,6 +34,21 @@
   const horizonShort = (code) => code ? tr("views1.progress.horizonShort." + code) : tr("views1.progress.viewFallback");
   const relLower = (level) => tr("views1.progress.reliability.lower." + level);
   const HORIZON_MONTHS = { "1M": 1, "3M": 3, "6M": 6, "1Y": 12 };
+  /** Anchor date for Progress windows: today for the current year, or the
+   *  same month/day (clamped) inside the year selected in the year picker. */
+  function progressAnchor() {
+    const today = St().todayISO();
+    const todayYear = Number(today.slice(0, 4));
+    const appYear = Focus.App && typeof Focus.App.year === "function" ? Number(Focus.App.year()) : NaN;
+    if (!Number.isFinite(appYear) || appYear === todayYear) return { year: todayYear, nowISO: today };
+    const month = Number(today.slice(5, 7));
+    const day = Number(today.slice(8, 10));
+    const maxDay = new Date(appYear, month, 0).getDate();
+    return {
+      year: appYear,
+      nowISO: `${appYear}-${String(month).padStart(2, "0")}-${String(Math.min(day, maxDay)).padStart(2, "0")}`
+    };
+  }
   /** Tooltip period label: target N months, with year only when it differs from now. */
   const navPeriodLabel = (win, horizon, nowISO) => {
     if (!win || !win.startISO) return "";
@@ -69,6 +84,7 @@
     const profile = Store().settings;
     const types = existingMeasTypes();
     const horizon = (state.progHorizon || "3M").toUpperCase();
+    const anchor = progressAnchor();
     // Reactive: re-runs from the single source of truth (Store.measurements)
     // on every render, which Store.onChange triggers after each add/update/
     // delete. `now` is injected so midnight rollover refreshes the view
@@ -133,7 +149,15 @@
 
     const analysis = state.progType === "Weight" ? engine.weight : state.progType === "Waist" ? engine.waist : Focus.ProgressEngine.analyzeMetric(all, state.progType, { view: horizon, now: St().todayISO() });
     const statsCard = document.getElementById("progressStatsCard");
-    renderProgressChart(analysis);
+    // Chart-only analysis follows the selected year so its window, trend and
+    // projection never borrow from a later year; the all-time cards stay intact.
+    const todayYear = Number(St().todayISO().slice(0, 4));
+    let chartAnalysis = analysis;
+    if (anchor.year !== todayYear) {
+      const chartRecords = all.filter((r) => r && typeof r.date === "string" && Number(r.date.slice(0, 4)) <= anchor.year);
+      chartAnalysis = Focus.ProgressEngine.analyzeMetric(chartRecords, state.progType, { view: horizon, now: anchor.nowISO, unit: analysis.unit });
+    }
+    renderProgressChart(chartAnalysis, anchor.nowISO);
     if (!analysis.count) {
       const ignoredNone = ignoredRecordsNote(analysis);
       statsCard.innerHTML = `<div class="card"><div class="chart-empty">${esc(tr("views1.progress.noRecords", { type: measLower(state.progType) }))}</div>${ignoredNone}</div>`;
@@ -418,10 +442,10 @@
     </article>`;
   }
 
-  function renderProgressChart(analysis) {
+  function renderProgressChart(analysis, nowISOArg) {
     const card = document.getElementById("progressChartCard");
     const horizon = (Focus.UI.state.progHorizon || "3M").toUpperCase();
-    const nowISO = St().todayISO();
+    const nowISO = nowISOArg || progressAnchor().nowISO;
     const PE = Focus.ProgressEngine;
     const latestISO = analysis.latest ? analysis.latest.date : nowISO;
     const nav = PE.chartNavigation
@@ -601,8 +625,9 @@
       yMax = hi + span * 0.3;
     }
     const currentX = offset === 0 ? monthIdx(nowISO) : -1;
+    const chartPadLeft = 26;
     C().lineChart(plot, chartLabels, series, {
-      height: 235, area: false, fillId: "progress-" + analysis.type.replace(/\W/g, ""),
+      height: 235, area: false, padLeft: chartPadLeft, fillId: "progress-" + analysis.type.replace(/\W/g, ""),
       xValues: points.map((point) => monthIdx(point.date)), xDomain: [0, xMax], xTicks, xMinorTicks: xMinor, xTickGrid: horizon !== "1M",
       valueFmt: (v) => v == null ? "—" : St().fmtNum(v, 1) + (analysis.unit ? " " + esc(analysis.unit) : ""),
       tipFmt: (i, label, sers, cols, fmt) => sers.map((ss, ssI) => {
@@ -621,7 +646,7 @@
       if (svg && projAvailable) {
         const NS = "http://www.w3.org/2000/svg";
         const vb = svg.viewBox && svg.viewBox.baseVal;
-        const W = (vb && vb.width) || 640, pl = 44, pr = 10;
+        const W = (vb && vb.width) || 640, pl = chartPadLeft, pr = 10;
         const xAt = (xv) => pl + ((xv - 0) / Math.max(1e-9, xMax - 0)) * (W - pl - pr);
         const lx = xAt(Math.min(Math.max(monthIdx(analysis.latest.date), 0), xMax));
         const rx = xAt(xMax);

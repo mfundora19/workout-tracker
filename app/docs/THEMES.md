@@ -38,7 +38,10 @@ sidebar, app bar or views.
 
 Monokai's main UI accent is green. Pink (`#F92672`),
 orange (`#FD971F`), cyan (`#66D9EF`), purple (`#AE81FF`) and yellow
-(`#E6DB74`) stay available for semantic/secondary uses only.
+(`#E6DB74`) stay available for semantic/secondary uses only. `--success`
+uses the palette orange (`#FD971F` dark, readable `#B45309` companion in
+light) so comparison series B stays visually distinct from the green
+workouts series.
 
 ## Semantic token contract
 
@@ -87,7 +90,9 @@ Per-theme values (dark canonical):
 
 Workouts always follows the theme primary. Calories is a green that
 stays distinguishable from the primary. Duration is a soft blue. The
-recovery triple is `#f97316` / `#0ea5e9` / `#94a3b8` in every theme.
+recovery triple is `#C2410C` / `#0369A1` / `#64748B` in light appearance
+and `#f97316` / `#0ea5e9` / `#94a3b8` in dark appearance across every
+theme, so each role keeps at least 3:1 non-text contrast on its surface.
 
 Chart roles are plain CSS: in rendering code, pass the
 `var(--chart-*)` string as the series `color` — never a literal hex
@@ -112,9 +117,10 @@ uses the solid token with hover/active/focus-visible/disabled states.
 
 ## Fixed semantic chart colors (not themed)
 
-Analytics `Active / Rest / Missed` keeps
-`#f97316` / `#0ea5e9` / `#94a3b8` so the meaning never flips with
-the theme.
+Analytics `Active / Rest / Missed` keeps its semantic orange / blue /
+gray meaning in every theme: `#C2410C` / `#0369A1` / `#64748B` on light
+surfaces and `#f97316` / `#0ea5e9` / `#94a3b8` on dark surfaces, so the
+meaning never flips and the contrast stays at least 3:1.
 
 ## PDF report theme
 

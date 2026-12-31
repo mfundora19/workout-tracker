@@ -48,6 +48,20 @@
 /* Native date-picker popup follows the app theme instead of staying white. */
 .input[type="date"], .input[type="time"] { color-scheme: light; }
 html[data-theme="dark"] .input[type="date"], html[data-theme="dark"] .input[type="time"] { color-scheme: dark; }
+/* iOS WebKit treats date/time fields as native buttons when width is a
+   percentage: it forces content-box sizing plus its own padding, so a 100%
+   date field becomes wider than its card (visible in Quick Add). Opting out of
+   the native appearance keeps the app's border-box width and lets the field
+   shrink to its column. */
+@supports (-webkit-touch-callout: none) {
+  .input[type="date"], .input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
 /* Native dropdown popups follow the app theme (closed control keeps its own
    surface; the opened menu must never flash plain white in dark themes). */
 .select, .year-select, .prog-horizon select { color-scheme: light; }
@@ -125,7 +139,7 @@ html:not(.no-anim) .app-select-menu { animation: appSelectMenuIn .18s cubic-bezi
 .stepper-btn svg { width: 10px; height: 10px; display: block; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- Chips / seg ---------- */
-.seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 3px; gap: 2px; }
+.seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 11px; padding: 3px; gap: 2px; }
 .seg-btn { border: 0; background: transparent; color: var(--text-dim); font-size: 13px; font-weight: 600; padding: 6px 14px; border-radius: 8px; transition: background .15s, color .15s; }
 .seg-btn.is-active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
 /* Measurement section bar inside the add-measurement modal. */
@@ -134,7 +148,7 @@ html:not(.no-anim) .app-select-menu { animation: appSelectMenuIn .18s cubic-bezi
 .mtab[hidden] { display: none; }
 .chip {
   display: inline-flex; align-items: center; gap: 7px;
-  padding: 6px 13px; border-radius: 99px; border: 1px solid var(--border);
+  padding: 6px 13px; border-radius: 99px; border: 1px solid var(--border-strong);
   background: var(--surface); color: var(--text-dim); font-size: 13px; font-weight: 600;
   transition: all .15s;
 }
