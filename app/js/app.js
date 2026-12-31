@@ -143,8 +143,12 @@
      *  prebuilt My Workouts starter and settings never trigger it. */
     hasBackupData() {
       const st = Focus.Store;
+      // The weight measured by the setup wizard is profile data, not logged
+      // training: it alone must not trigger the backup reminder banner.
+      const setupMeasurementId = st.settings && st.settings.onboardingWeightMeasurementId;
+      const hasMeasurements = !!(st.measurements && st.measurements.some((m) => !setupMeasurementId || m.id !== setupMeasurementId));
       return (st.workouts && st.workouts.length > 0) ||
-        (st.measurements && st.measurements.length > 0) ||
+        hasMeasurements ||
         (st.rests && st.rests.length > 0);
     },
 

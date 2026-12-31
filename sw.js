@@ -22,7 +22,7 @@
 "use strict";
 
 const CACHE_PREFIX = "focus-app-";
-const CACHE_VERSION = "v124";
+const CACHE_VERSION = "v125";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 // Application shell precache list — keep in sync with index.html and lazy
@@ -49,11 +49,11 @@ const PRECACHE = [
   "./app/icons/avatars/avatar-09-shaker.svg",
   "./app/icons/avatars/avatar-10-weight-plate.svg",
 
-  "./app/css/app.css?v=170",
+  "./app/css/app.css?v=171",
   "./app/css/tokens.css?v=37",
   "./app/css/base.css?v=36",
   "./app/css/controls.css?v=38",
-  "./app/css/components.css?v=50",
+  "./app/css/components.css?v=51",
   "./app/css/calendar.css?v=64",
   "./app/css/lists.css?v=37",
   "./app/css/overlays.css?v=40",
@@ -61,7 +61,7 @@ const PRECACHE = [
   "./app/css/data.css?v=40",
   "./app/css/tools.css?v=43",
   "./app/css/progress.css?v=45",
-  "./app/css/settings.css?v=45",
+  "./app/css/settings.css?v=46",
   "./app/css/myworkouts.css?v=59",
   "./app/css/dashboard.css?v=40",
   "./app/css/responsive.css?v=38",
@@ -72,7 +72,7 @@ const PRECACHE = [
   "./app/css/mobile-nav.css?v=4",
 
   "./app/js/onboarding.js?v=7",
-  "./app/js/version.js?v=24",
+  "./app/js/version.js?v=25",
   "./app/js/myWorkouts/exercise-library.js?v=7",
   "./app/js/i18n/i18n.js?v=1",
   "./app/js/i18n/en/terms.js?v=1",
@@ -81,8 +81,8 @@ const PRECACHE = [
   "./app/js/i18n/es/core.js?v=2",
   "./app/js/i18n/en/shell.js?v=10",
   "./app/js/i18n/es/shell.js?v=10",
-  "./app/js/i18n/en/profiles.js?v=6",
-  "./app/js/i18n/es/profiles.js?v=6",
+  "./app/js/i18n/en/profiles.js?v=7",
+  "./app/js/i18n/es/profiles.js?v=7",
   "./app/js/i18n/en/views1.js?v=16",
   "./app/js/i18n/es/views1.js?v=16",
   "./app/js/i18n/en/views2.js?v=12",
@@ -106,7 +106,7 @@ const PRECACHE = [
   "./app/js/recoveryEngine.js?v=6",
   "./app/js/store.js?v=47",
   "./app/js/avatars.js?v=1",
-  "./app/js/profiles.js?v=3",
+  "./app/js/profiles.js?v=4",
   "./app/js/myWorkouts/service.js?v=8",
   "./app/js/myWorkouts/index.js?v=1",
   "./app/js/stats.js?v=26",
@@ -122,14 +122,14 @@ const PRECACHE = [
   "./app/js/ui/views/calendar.js?v=34",
   "./app/js/ui/views/tools.js?v=13",
   "./app/js/ui/views/settings.js?v=16",
-  "./app/js/ui/views/profiles.js?v=9",
+  "./app/js/ui/views/profiles.js?v=10",
   "./app/js/ui/views/progress.js?v=18",
   "./app/js/ui/views/data.js?v=17",
   "./app/js/ui/views/analytics.js?v=14",
   "./app/js/ui/views/myworkouts.js?v=58",
   "./app/js/ui.js?v=45",
   "./app/js/pwa.js?v=5",
-  "./app/js/app.js?v=88",
+  "./app/js/app.js?v=89",
 
   // Lazy-loaded local libraries and modules (optional features offline).
   "./app/lib/xlsx.full.min.js",

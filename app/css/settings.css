@@ -111,8 +111,8 @@
 .avatar-opt .profile-avatar { width: 44px; height: 44px; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
 .profile-delete-list { margin: 0 0 14px; padding-left: 18px; font-size: 12.5px; color: var(--text-dim); line-height: 1.5; }
 
-.profile-setup { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center; padding: 24px; overflow-y: auto; background: var(--bg); background-image: var(--bg-grad); }
-.profile-setup-card { width: min(560px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 26px 28px; box-shadow: var(--shadow-lg); }
+.profile-setup { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: flex-start; justify-content: center; padding: 24px; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); background-image: var(--bg-grad); }
+.profile-setup-card { width: min(560px, 100%); margin: auto 0; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 26px 28px; box-shadow: var(--shadow-lg); }
 .profile-setup-card h2 { margin: 0 0 8px; font-size: 22px; }
 .profile-setup-note { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--text-dim); font-size: 12.5px; line-height: 1.5; }
 .profile-setup-field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; font-size: 12.5px; font-weight: 600; color: var(--text-dim); }
@@ -128,9 +128,19 @@
 .profile-setup-grid-about .profile-setup-field-age { max-width: 96px; }
 .profile-setup-grid-about .input,
 .profile-setup-grid-about .select,
-.profile-setup-grid-goals .input { height: 54px; }
+.profile-setup-grid-goals .input,
+.profile-setup-grid-goals .select { height: 54px; }
 .profile-setup-grid-about .input[type="number"],
 .profile-setup-grid-goals .input[type="number"] { padding-right: 32px; }
+/* Target weight sits on its own full-width row like Settings › Goals. */
+.profile-setup-grid-goals .profile-setup-field-wide { grid-column: 1 / -1; max-width: 280px; }
+.profile-setup-lang { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; align-items: flex-start; }
+.profile-setup-lang .profile-setup-label { margin: 0; }
+.profile-setup-lang .seg { max-width: 100%; }
+@media (max-width: 480px) {
+  .profile-setup { padding: 12px; }
+  .profile-setup-card { padding: 20px 16px; }
+}
 .profile-setup-grid-about .stepper-btn,
 .profile-setup-grid-goals .stepper-btn { transform: none; height: 24px; }
 .profile-setup-grid-about .stepper-btn.up,
