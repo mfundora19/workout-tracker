@@ -108,12 +108,12 @@
    * nothing is dropped, only regrouped. */
   const SETTINGS_TABS = [
     ["profile", "views2.settings.tab.profile"],
+    ["data", "views2.settings.tab.data"],
     ["profiles", "views2.settings.tab.profiles"],
     ["preferences", "views2.settings.tab.preferences"],
     ["goals", "views2.settings.tab.goals"],
     ["recovery", "views2.settings.tab.recovery"],
     ["notifications", "views2.settings.tab.notifications"],
-    ["data", "views2.settings.tab.data"],
     ["about", "views2.settings.tab.about"]
   ];
   function privacyHTML() {

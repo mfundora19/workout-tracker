@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="stylesheet" href="../css/app.css?v=167">
+<link rel="stylesheet" href="../css/app.css?v=170">
 <title>Focus smoke test</title>
 </head>
 <body style="font-family:monospace;font-size:12px">
@@ -37,7 +37,7 @@
 <script src="../js/i18n/es/content.js?v=1"></script>
 <script src="../js/i18n/catalog.js?v=1"></script>
 <script src="../js/onboarding.js?v=7"></script>
-<script src="../js/version.js?v=21"></script>
+<script src="../js/version.js?v=24"></script>
 <script src="../js/recoveryEngine.js?v=6"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=2"></script>
   <script src="../js/myWorkouts/validation.js?v=7"></script>
@@ -67,7 +67,7 @@
 <script src="../js/ui/shared/forms.js?v=20"></script>
 <script src="../js/ui/views/dashboard.js?v=25"></script>
 <script src="../js/ui/views/calendar.js?v=22"></script>
-<script src="../js/ui/views/tools.js?v=12"></script>
+<script src="../js/ui/views/tools.js?v=13"></script>
   <script src="../js/ui/views/settings.js?v=13"></script>
   <script src="../js/ui/views/profiles.js?v=9"></script>
 <script src="../js/ui/views/progress.js?v=18"></script>
@@ -4702,15 +4702,19 @@ async function initStore() {
     const bfWrapPadRight = parseFloat(getComputedStyle(bfWrapEl).paddingRight) || 0;
     const hugOk = getComputedStyle(bmiCatEl).display === "inline-block" && getComputedStyle(bfCatEl).display === "inline-block" && bfCatRect.width < bfWrapRect.width - 1 && Math.abs(bfCatRect.right - (bfWrapRect.right - bfWrapPadRight)) <= 1;
     const isPhoneLayout = matchMedia("(max-width: 767px)").matches;
+    const bfValueEl = document.getElementById("bfValue");
     let alignOk = true;
     if (isPhoneLayout) {
       const bfCardRect = bfResultEl.getBoundingClientRect();
       const bfDescRect = bfDescEl.getBoundingClientRect();
       const bfInfoRect = bfInfoEl.getBoundingClientRect();
+      const bfValueRect = bfValueEl.getBoundingClientRect();
+      const bfCardStyle = getComputedStyle(bfResultEl);
+      const bfContentRight = bfCardRect.right - parseFloat(bfCardStyle.borderRightWidth) - parseFloat(bfCardStyle.paddingRight);
       const hit = (a, b) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
       const infoInside = bfInfoRect.left >= bfCardRect.left && bfInfoRect.right <= bfCardRect.right && bfInfoRect.top >= bfCardRect.top && bfInfoRect.bottom <= bfCardRect.bottom;
-      const infoTopRight = bfInfoRect.top - bfCardRect.top <= 16 && bfCardRect.right - bfInfoRect.right <= 16 && bfInfoRect.left > bfDescRect.right;
-      alignOk = getComputedStyle(bfInfoEl).position === "absolute" && infoInside && infoTopRight && !hit(bfInfoRect, bfCatRect) && !hit(bfInfoRect, bfDescRect) && Math.abs(bfDescRect.right - (bfWrapRect.right - bfWrapPadRight)) <= 1 && bfCardRect.height <= 110;
+      const infoNextToValue = bfInfoEl.parentElement.classList.contains("bmi-value-row") && bfInfoRect.left >= bfValueRect.right - 1 && bfInfoRect.left - bfValueRect.right <= 12 && bfInfoRect.left < bfCatRect.left && Math.abs((bfInfoRect.top + bfInfoRect.bottom) / 2 - (bfValueRect.top + bfValueRect.bottom) / 2) <= 4;
+      alignOk = getComputedStyle(bfInfoEl).position !== "absolute" && infoInside && infoNextToValue && !hit(bfInfoRect, bfCatRect) && !hit(bfInfoRect, bfDescRect) && bfWrapPadRight === 0 && Math.abs(bfWrapRect.right - bfContentRight) <= 1 && Math.abs(bfCatRect.right - bfContentRight) <= 1 && Math.abs(bfDescRect.right - bfContentRight) <= 1 && getComputedStyle(bfWrapEl).textAlign === "right" && bfCardRect.height <= 110;
     } else {
       bfResultEl.style.width = "300px";
       const narrowResultRect = bfResultEl.getBoundingClientRect();
@@ -4718,10 +4722,12 @@ async function initStore() {
       const narrowContentRight = narrowResultRect.right - parseFloat(narrowStyle.borderRightWidth) - parseFloat(narrowStyle.paddingRight);
       const narrowWrapRect = bfWrapEl.getBoundingClientRect();
       const narrowCatRect = bfCatEl.getBoundingClientRect();
+      const narrowInfoRect = bfInfoEl.getBoundingClientRect();
+      const narrowValueRect = bfValueEl.getBoundingClientRect();
       bfResultEl.style.width = "";
-      alignOk = Math.abs(narrowWrapRect.right - narrowContentRight) <= 1 && Math.abs(narrowCatRect.right - narrowWrapRect.right) <= 1;
+      alignOk = Math.abs(narrowWrapRect.right - narrowContentRight) <= 1 && Math.abs(narrowCatRect.right - narrowWrapRect.right) <= 1 && narrowInfoRect.left >= narrowValueRect.right - 1;
     }
-    ok("Tools result pills hug their label and wrapped category aligns right", hugOk && alignOk, JSON.stringify({ hugOk, alignOk, phone: isPhoneLayout, bfCatWidth: Math.round(bfCatRect.width), bfWrapWidth: Math.round(bfWrapRect.width), bfWrapPadRight, bfCardHeight: Math.round(bfResultEl.getBoundingClientRect().height) }));
+    ok("Tools result pills hug label and body-fat info sits beside value with text aligned right like BMI", hugOk && alignOk, JSON.stringify({ hugOk, alignOk, phone: isPhoneLayout, bfCatWidth: Math.round(bfCatRect.width), bfWrapWidth: Math.round(bfWrapRect.width), bfWrapPadRight, bfCardHeight: Math.round(bfResultEl.getBoundingClientRect().height) }));
     document.getElementById("bmiWeight").value = "70";
     document.getElementById("bmiWaist").value = "80";
     fire("bmiWaist");
@@ -5398,6 +5404,10 @@ async function initStore() {
       ok("#82 focusing a hover slot shows its tooltip",
         focus82.active && focus82.visible && squash82(focus82.text) === squash82(names82[0]),
         JSON.stringify({ active: focus82.active, visible: focus82.visible, text: focus82.text.slice(0, 80) }));
+      const style82 = getComputedStyle(slots82[0]);
+      ok("#82 focused hover slot has no rectangular border",
+        style82.outlineStyle === "none" && parseFloat(style82.strokeWidth) === 0,
+        JSON.stringify({ stroke: style82.strokeWidth, outline: style82.outlineStyle }));
       slots82[0].blur();
       ok("#82 blurring a hover slot hides the tooltip", tip82.hidden === true, "hidden=" + tip82.hidden);
       const key82 = (el, k) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
