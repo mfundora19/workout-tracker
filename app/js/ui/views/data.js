@@ -140,13 +140,12 @@
     const meas = Store().measurements;
     const history = St().workoutHistoryStats(all);
     const days = history.workoutDays;
-    const years = new Set(all.map((w) => w.date.slice(0, 4)));
-    meas.forEach((m) => years.add(m.date.slice(0, 4)));
     const set = Store().settings;
-    const sortedYears = [...years].sort();
-    const curYear = set.selectedYear && years.has(set.selectedYear)
-      ? set.selectedYear
-      : (sortedYears.length ? sortedYears[sortedYears.length - 1] : new Date().getFullYear());
+    const appYear = Focus.App && typeof Focus.App.year === "function" ? Number(Focus.App.year()) : NaN;
+    const selected = Number(set.selectedYear);
+    const curYear = Number.isFinite(appYear) && appYear
+      ? appYear
+      : (Number.isFinite(selected) && selected ? selected : new Date().getFullYear());
     const dataSize = Math.max(1, Math.round(JSON.stringify(Store().exportBackup()).length / 1024));
     const lastAct = Math.max(0, ...all.concat(meas).map((r) => new Date(r.updatedAt || 0).getTime()));
     const pretty = (iso) => (iso ? St().prettyDate(iso.slice(0, 10)) : tr("views2.data.never"));

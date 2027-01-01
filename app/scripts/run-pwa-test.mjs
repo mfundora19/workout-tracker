@@ -1077,6 +1077,59 @@ try {
     return out;
   })()`);
   check("320px: Tools, Settings and the profile popover fit inside the viewport; closing Settings returns to the unchanged primary destination", smallScreen.tools.view === "tools" && smallScreen.tools.visible && smallScreen.tools.bodyFits && smallScreen.tools.outside && smallScreen.tools.activeBottom.join(",") === smallScreen.primaryBefore && smallScreen.settings.view === "settings" && smallScreen.settings.visible && smallScreen.settings.outside && smallScreen.settings.segsFit && smallScreen.settings.bottomVisible && smallScreen.profile.open && smallScreen.profile.inside && smallScreen.profile.items === 1 && smallScreen.profile.itemHeights.every((h) => h >= 44) && smallScreen.profile.expanded === "true" && smallScreen.profileClosed && smallScreen.returned.view === smallScreen.primaryBefore && smallScreen.returned.primary === smallScreen.primaryBefore && smallScreen.returned.activeBottom.join(",") === smallScreen.primaryBefore, JSON.stringify(smallScreen));
+  /* Reopening the app always defaults to the real current calendar year,
+   * even when the profile saved a different year in an earlier session. */
+  const yearNow = await evalJS("new Date().getFullYear()");
+  const staleYear = yearNow - 1;
+  await evalJS(`(async () => {
+    await Focus.Store.setSetting("selectedYear", ${staleYear});
+    return Focus.Store.settings.selectedYear;
+  })()`);
+  await reload("reload after saving a previous year");
+  const yearDefault = await evalJS(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    document.querySelector('.nav-item[data-view="dashboard"]').click(); await sleep(100);
+    const currentYear = new Date().getFullYear();
+    const select = document.getElementById("yearSelect");
+    const dash = {
+      appYear: Focus.App.year(),
+      storedYear: Number(Focus.Store.settings.selectedYear),
+      selectYear: Number(select ? select.value : null),
+      recordsSub: ((document.querySelector(".records-card .card-title .sub") || {}).textContent || "").trim(),
+      milestonesTitle: ((document.querySelector(".mile-section .rec-section-title") || {}).textContent || "").trim()
+    };
+    document.querySelector('.nav-item[data-view="analytics"]').click(); await sleep(90);
+    const analytics = {
+      view: Focus.App.currentView,
+      headings: Array.from(document.querySelectorAll("#analyticsCharts h2")).map((h) => h.textContent.trim()),
+      text: document.getElementById("analyticsCharts").textContent
+    };
+    document.querySelector('.nav-item[data-view="calendar"]').click(); await sleep(90);
+    const calendar = { view: Focus.App.currentView, text: document.getElementById("calendarBody").textContent };
+    document.querySelector('.nav-item[data-view="data"]').click(); await sleep(90);
+    const dataYear = ((document.querySelector("#dataBody .data-stats .s:last-child b") || {}).textContent || "").trim();
+    document.querySelector('.nav-item[data-view="dashboard"]').click(); await sleep(70);
+    return {
+      currentYear, staleYear: ${staleYear}, dash, analytics, calendar, dataYear,
+      view: Focus.App.currentView, primary: Focus.App.primaryView, hash: location.hash
+    };
+  })()`);
+  check("reopen: the app defaults the year picker, annual milestones, analytics, calendar and data to the current year",
+    yearDefault.currentYear === yearNow && yearDefault.staleYear !== yearNow &&
+    yearDefault.dash.appYear === yearDefault.currentYear &&
+    yearDefault.dash.storedYear === yearDefault.currentYear &&
+    yearDefault.dash.selectYear === yearDefault.currentYear &&
+    yearDefault.dash.recordsSub.includes(String(yearDefault.currentYear)) &&
+    yearDefault.dash.milestonesTitle.includes(String(yearDefault.currentYear)) &&
+    yearDefault.analytics.view === "analytics" &&
+    yearDefault.analytics.headings.some((h) => h.includes(String(yearDefault.currentYear))) &&
+    yearDefault.analytics.text.includes(String(yearDefault.currentYear)) &&
+    yearDefault.calendar.view === "calendar" &&
+    yearDefault.calendar.text.includes(String(yearDefault.currentYear)) &&
+    yearDefault.dataYear === String(yearDefault.currentYear) &&
+    yearDefault.view === "dashboard" && yearDefault.primary === "dashboard" && yearDefault.hash === "#/dashboard",
+    JSON.stringify(yearDefault));
+
   await evalJS("(async () => { await Focus.Store.setSetting('lastBackupReminderAt', null); if (Focus.UI && Focus.UI.hideBackupBanner) Focus.UI.hideBackupBanner(); return true; })()");
   await cdp.send("Emulation.clearDeviceMetricsOverride");
   await sleep(140);
@@ -1200,7 +1253,7 @@ try {
     await Focus.App.ensureLibs(['xlsx']);
     const backup = Focus.Store.exportBackup();
     const excel = Focus.Excel.exportExcel();
-    const pdf = await Focus.Pdf.exportPdf({ year: 2026 });
+    const pdf = await Focus.Pdf.exportPdf({ year: new Date().getFullYear() });
     return {
       wrappers: !!(Focus.Excel && Focus.Pdf && window.XLSX),
       backup: !!backup.workouts.find(w => w.notes === 'offline add'),
@@ -1275,7 +1328,7 @@ try {
     await Focus.UI.ensureDataWrappers(); await Focus.App.ensureLibs(['xlsx']);
     const xlBlob = Focus.Excel.exportExcel();
     const wb = XLSX.read(await xlBlob.arrayBuffer(), { type: 'array', cellDates: true });
-    const pdf = await Focus.Pdf.exportPdf({ year: 2026, debug: true });
+    const pdf = await Focus.Pdf.exportPdf({ year: new Date().getFullYear(), debug: true });
     const missExports = Focus.I18n.getMissingKeys().es || [];
     return {
       before, afterSwitch, afterRecords, emptyViews, missingViews: missViews, missingExports: missExports,
