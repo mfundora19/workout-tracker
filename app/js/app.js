@@ -205,12 +205,13 @@
         UI.state.anaA = null; UI.state.anaB = null; UI.state.progType = null;
         UI.state.calMonth = new Date().getMonth() + 1;
       }
-      const dataYears = S().availableYears(st.workouts, st.measurements);
-      const pickerYears = S().yearPickerYears(st.workouts, st.measurements);
-      let y = st.settings.selectedYear;
-      if (!y || !pickerYears.includes(Number(y))) y = dataYears[0] || new Date().getFullYear();
-      populateYearSelect(y);
+      // Every profile opens on the real current year, never a year saved in
+      // an earlier session, so milestones and analytics follow today's date.
+      const y = new Date().getFullYear();
+      const savedYear = Number(st.settings.selectedYear);
       st.settings.selectedYear = y;
+      populateYearSelect(y);
+      if (savedYear !== y) Promise.resolve(st.setSetting("selectedYear", y)).catch(() => {});
       App.applyPreferences();
       const s = st.settings;
       const view = (s && typeof s.lastView === "string" && VIEW_META[s.lastView]) ? s.lastView : "dashboard";
@@ -371,13 +372,16 @@
     if (Focus.UI && typeof Focus.UI.initProfilesUI === "function") Focus.UI.initProfilesUI();
     if (Focus.UI && typeof Focus.UI.renderProfileSwitcher === "function") Focus.UI.renderProfileSwitcher();
 
-    // default year: last one in settings, else latest year with data, else this year
-    const dataYears = S().availableYears(Focus.Store.workouts, Focus.Store.measurements);
-    const pickerYears = S().yearPickerYears(Focus.Store.workouts, Focus.Store.measurements);
-    let y = Focus.Store.settings.selectedYear;
-    if (!y || !pickerYears.includes(Number(y))) y = dataYears[0] || new Date().getFullYear();
-    populateYearSelect(y);
+    // Open on the real current year every time so the top-bar year picker,
+    // annual milestones, analytics and every year-scoped view start on today's
+    // year instead of a year saved in an earlier session.
+    const y = new Date().getFullYear();
+    const savedYear = Number(Focus.Store.settings.selectedYear);
     Focus.Store.settings.selectedYear = y;
+    populateYearSelect(y);
+    if (savedYear !== y) {
+      try { await Focus.Store.setSetting("selectedYear", y); } catch (e) { /* best effort */ }
+    }
 
     // view from hash
     const v = location.hash.replace("#/", "");
@@ -417,7 +421,18 @@
     const refocus = () => {
       if (document.hidden || !document.getElementById("modalBackdrop").hidden) return;
       const now = S().todayISO();
-      if (now !== lastSeenDay) { lastSeenDay = now; renderCurrent(); }
+      if (now === lastSeenDay) return;
+      const prevYear = Number(lastSeenDay.slice(0, 4));
+      const nowYear = Number(now.slice(0, 4));
+      lastSeenDay = now;
+      const selected = Number(Focus.Store.settings.selectedYear);
+      // A year rollover while the app stays open moves the default year
+      // forward too, unless the user deliberately chose a historical year.
+      if (nowYear !== prevYear && (!selected || selected === prevYear)) {
+        App.setYear(nowYear).catch(() => renderCurrent());
+      } else {
+        renderCurrent();
+      }
     };
     document.addEventListener("visibilitychange", refocus);
     window.addEventListener("focus", refocus);

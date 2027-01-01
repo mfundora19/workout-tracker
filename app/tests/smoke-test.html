@@ -3615,6 +3615,17 @@ async function initStore() {
     Focus.UI.renderData();
     const dataYour = document.querySelector("#dataBody .data-card");
     ok("Data Your Data separates workout and resting days", !!dataYour && dataYour.textContent.includes("Workout days") && dataYour.textContent.includes("Resting days") && !dataYour.textContent.includes("Workouts"));
+    {
+      const dataAppPrev = Focus.App;
+      Focus.App = Object.assign({}, dataAppPrev, { year: () => 2024 });
+      Focus.UI.renderData();
+      const yearStat = document.querySelector("#dataBody .data-stats .s:last-child");
+      ok("Data Year in focus follows the app's selected year even when that year has no records",
+        !!yearStat && yearStat.querySelector("b").textContent === "2024" && /Year in focus/.test(yearStat.textContent),
+        yearStat ? yearStat.textContent : "missing");
+      Focus.App = dataAppPrev;
+      Focus.UI.renderData();
+    }
     ok("Data backup status retains total record count", document.querySelector("#dataBody .data-status").textContent.includes("Records stored"));
     const expSub = document.querySelector("#dataBody .export-sub");
     const expSubBtns = expSub ? [...expSub.querySelectorAll("button")] : [];

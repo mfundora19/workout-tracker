@@ -179,6 +179,10 @@ Configure goals in **Settings → Goals**; leave a field empty to skip it.
 
 - The year picker (‹ 2026 ›) switches every view to any year — past or future,
   with or without data.
+- Every time the app opens, the year picker starts on the current calendar
+  year, and the Dashboard annual milestones, Analytics, Calendar, Body Progress
+  and Data overview use that year by default. Choosing another year lasts only
+  until the app is reopened.
 - **Settings → Week starts on** controls Monday/Sunday alignment for weekly
   summaries and calendar layouts; new and existing installs default to Monday.
 - **Dashboard** compares the selected year with the previous year and shows

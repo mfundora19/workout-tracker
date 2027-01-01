@@ -194,8 +194,9 @@ tour runs once), while a migrated installation keeps its previous
   Settings → Preferences.
 - `Focus.App.switchProfile(id)` → `Focus.Profiles.switchProfile(id)` activates
   the profile in `appmeta`, loads its settings and data, then
-  `App.refreshAfterProfileChange()` applies its theme, language, units, year
-  and last valid view and re-renders the UI.
+  `App.refreshAfterProfileChange()` applies its theme, language, units and last
+  valid view, resets the year to the current calendar year and re-renders the
+  UI.
 - `lastView` is saved in `showView()` for valid regular views only and
   validated against `VIEW_META`; unknown or missing values fall back to
   `dashboard`.
