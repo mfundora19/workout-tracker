@@ -475,6 +475,19 @@
     document.documentElement.setAttribute("data-ctheme", id);
   }
 
+  /** Pick a color theme. Mouse clicks collapse the picker; arrow-key radio
+   *  navigation keeps it open so focus can move through the remaining cards. */
+  function selectCtheme(next, opts) {
+    if (!next || !COLOR_THEME_IDS.includes(next)) return;
+    applyCtheme(next);
+    Focus.UI.state.cthemeOpen = !!(opts && opts.keepOpen);
+    Focus.Store.setSetting("ctheme", next).then(() => {
+      const meta = Focus.UI.COLOR_THEMES.find((th) => th.id === next);
+      Focus.UI.toast(t("shell.theme.selected", { name: meta ? meta.name : next }));
+    });
+    renderCurrent();
+  }
+
   function applyMotionPref() {
     document.documentElement.classList.toggle("no-anim", Focus.Store.settings.animations === false);
   }
@@ -568,7 +581,6 @@
     App.currentView = name;
     const isPrimary = PRIMARY_VIEWS.indexOf(name) >= 0;
     if (isPrimary) App.primaryView = name;
-    const activePrimary = App.primaryView || "dashboard";
     if (name === "dashboard") Focus.UI.markDashEnter(); // staggered card entrance
     // Entering My Workouts always starts from the configured default plan;
     // picking another plan is a temporary view choice, never a default change.
@@ -587,8 +599,10 @@
       b.classList.toggle("is-active", active);
       if (active) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
+    // Secondary views (Tools, Settings, Data) have their own nav entry; clear
+    // the bottom-nav highlight so the previous primary section is not left active.
     document.querySelectorAll(".bottom-nav-item").forEach((b) => {
-      const active = b.dataset.view === activePrimary;
+      const active = b.dataset.view === name;
       b.classList.toggle("is-active", active);
       if (active) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
@@ -1455,11 +1469,20 @@
             rescheduleWorkoutReminder();
             renderCurrent();
           });
+          const deny = () => Focus.Store.setSetting("workoutReminder", false).then(() => {
+            Focus.UI.toast(t("shell.reminder.blocked"), "warn", 5000);
+            rescheduleWorkoutReminder();
+            renderCurrent();
+          });
+          if (on && "Notification" in window && Notification.permission === "denied") {
+            deny();
+            break;
+          }
           if (on && "Notification" in window && Notification.permission === "default") {
             Notification.requestPermission().then((perm) => {
-              if (perm !== "granted") Focus.UI.toast(t("shell.reminder.blocked"), "warn");
-              apply();
-            }).catch(apply);
+              if (perm !== "granted") deny();
+              else apply();
+            }).catch(deny);
           } else apply();
           break;
         }
@@ -1473,19 +1496,9 @@
           } catch (e) { Focus.UI.toast(t("shell.reminder.unavailable"), "warn"); }
           break;
         }
-        case "set-ctheme": {
-          const next = target.dataset.ctheme;
-          if (next && COLOR_THEME_IDS.includes(next)) {
-            applyCtheme(next);
-            Focus.UI.state.cthemeOpen = false;
-            Focus.Store.setSetting("ctheme", next).then(() => {
-              const meta = Focus.UI.COLOR_THEMES.find((th) => th.id === next);
-              Focus.UI.toast(t("shell.theme.selected", { name: meta ? meta.name : next }));
-            });
-            renderCurrent();
-          }
+        case "set-ctheme":
+          selectCtheme(target.dataset.ctheme, { keepOpen: false });
           break;
-        }
         case "toggle-ctheme": {
           Focus.UI.state.cthemeOpen = !Focus.UI.state.cthemeOpen;
           renderCurrent();
@@ -1566,15 +1579,20 @@
           const hu = huEl && huEl.value === "in" ? "in" : "cm";
           const nu = nuEl && nuEl.value === "in" ? "in" : "cm";
           const errors = [];
-          const fail = (el, msg) => { UI.showFieldError(el, msg); errors.push({ el, msg }); };
+          const fail = (el, msg, key, params) => {
+            UI.showFieldError(el, msg, () => ({ key, params: typeof params === "function" ? params() : params }));
+            errors.push({ el, msg });
+          };
 
           const hRaw = hEl ? hEl.value.trim() : "";
           const hVal = Number(hRaw);
           const hLim = LIM.height[hu];
           if (hRaw === "" || !isFinite(hVal)) {
-            fail(hEl, t("shell.profile.heightRequired", { min: fmtInt(hLim.min), max: fmtInt(hLim.max), unit: hu }));
+            const p = { min: fmtInt(hLim.min), max: fmtInt(hLim.max), unit: hu };
+            fail(hEl, t("shell.profile.heightRequired", p), "shell.profile.heightRequired", p);
           } else if (hVal < hLim.min || hVal > hLim.max) {
-            fail(hEl, t("shell.profile.heightRange", { min: fmtInt(hLim.min), max: fmtInt(hLim.max), unit: hu }));
+            const p = { min: fmtInt(hLim.min), max: fmtInt(hLim.max), unit: hu };
+            fail(hEl, t("shell.profile.heightRange", p), "shell.profile.heightRange", p);
           }
 
           const aRaw = aEl ? aEl.value.trim() : "";
@@ -1582,7 +1600,8 @@
           if (aRaw !== "") {
             const n = Number(aRaw);
             if (!isFinite(n) || !Number.isInteger(n) || n < LIM.age.min || n > LIM.age.max) {
-              fail(aEl, t("shell.profile.ageRange", { min: fmtInt(LIM.age.min), max: fmtInt(LIM.age.max) }));
+              const p = { min: fmtInt(LIM.age.min), max: fmtInt(LIM.age.max) };
+              fail(aEl, t("shell.profile.ageRange", p), "shell.profile.ageRange", p);
             } else ageVal = n;
           }
 
@@ -1592,7 +1611,8 @@
             const n = Number(nRaw);
             const nLim = LIM.neck[nu];
             if (!isFinite(n) || n < nLim.min || n > nLim.max) {
-              fail(nEl, t("shell.profile.neckRange", { min: fmtInt(nLim.min), max: fmtInt(nLim.max), unit: nu }));
+              const p = { min: fmtInt(nLim.min), max: fmtInt(nLim.max), unit: nu };
+              fail(nEl, t("shell.profile.neckRange", p), "shell.profile.neckRange", p);
             } else nVal = n;
           }
 
@@ -1619,21 +1639,25 @@
           const LIM = UI.SETTING_LIMITS;
           UI.clearSettingsErrors();
           const errors = [];
-          const fail = (el, msg) => { UI.showFieldError(el, msg); errors.push({ el, msg }); };
-          const readGoal = (id, label, lim, why) => {
+          const fail = (el, msg, key, params) => {
+            UI.showFieldError(el, msg, () => ({ key, params: typeof params === "function" ? params() : params }));
+            errors.push({ el, msg });
+          };
+          const readGoal = (id, labelKey, lim, whyKey) => {
             const el = document.getElementById(id);
             const raw = el ? el.value.trim() : "";
             if (raw === "") return null; // empty = no goal
             const v = Number(raw);
             if (!isFinite(v) || !Number.isInteger(v) || v < lim.min || v > lim.max) {
-              fail(el, t("shell.goals.wholeNumber", { label, min: fmtInt(lim.min), max: fmtInt(lim.max), why }));
+              const params = () => ({ label: t(labelKey), min: fmtInt(lim.min), max: fmtInt(lim.max), why: t(whyKey) });
+              fail(el, t("shell.goals.wholeNumber", params()), "shell.goals.wholeNumber", params);
               return null;
             }
             return v;
           };
-          const calPerDay = readGoal("goalCal", t("shell.goals.dailyCalories"), LIM.calPerDay, t("shell.goals.whyCalories"));
-          const durPerDay = readGoal("goalDur", t("shell.goals.dailyDuration"), LIM.durPerDay, t("shell.goals.whyDuration"));
-          const workoutsPerWeek = readGoal("goalWk", t("shell.goals.weeklyWorkouts"), LIM.workoutsPerWeek, t("shell.goals.whyWorkouts"));
+          const calPerDay = readGoal("goalCal", "shell.goals.dailyCalories", LIM.calPerDay, "shell.goals.whyCalories");
+          const durPerDay = readGoal("goalDur", "shell.goals.dailyDuration", LIM.durPerDay, "shell.goals.whyDuration");
+          const workoutsPerWeek = readGoal("goalWk", "shell.goals.weeklyWorkouts", LIM.workoutsPerWeek, "shell.goals.whyWorkouts");
           const wEl = document.getElementById("goalWeight");
           const wUnitEl = document.getElementById("goalWeightUnit");
           const wUnit = wUnitEl && wUnitEl.value === "kg" ? "kg" : "lb";
@@ -1645,7 +1669,8 @@
             if (!isFinite(v) || v < wLim.min || v > wLim.max) {
               const altUnit = wUnit === "kg" ? "lb" : "kg";
               const altLim = LIM.weight[altUnit];
-              fail(wEl, t("shell.goals.targetWeight", { min: fmtInt(wLim.min), max: fmtInt(wLim.max), unit: wUnit, altMin: fmtInt(altLim.min), altMax: fmtInt(altLim.max), altUnit }));
+              const params = () => ({ min: fmtInt(wLim.min), max: fmtInt(wLim.max), unit: wUnit, altMin: fmtInt(altLim.min), altMax: fmtInt(altLim.max), altUnit });
+              fail(wEl, t("shell.goals.targetWeight", params()), "shell.goals.targetWeight", params);
             } else weight = v;
           }
           if (errors.length) {
@@ -1818,7 +1843,9 @@
           const blob = new Blob([JSON.stringify(Focus.Store.exportBackup(), null, 2)], { type: "application/json" });
           if (!blob || !blob.size) throw new Error(t("shell.export.emptyBackup"));
           downloadBlob(blob, "focus-workout-" + S().todayISO() + ".json");
-          Focus.App.setSetting("lastBackupAt", new Date().toISOString());
+          Focus.App.setSetting("lastBackupAt", new Date().toISOString())
+            .then(() => Focus.UI.renderData())
+            .catch(() => {});
           Focus.UI.closeModal(); // safety: close any open modal
           Focus.UI.hideBackupBanner(); // "Back up now" on the banner
           Focus.UI.toast(t("shell.export.backupDownloaded"));

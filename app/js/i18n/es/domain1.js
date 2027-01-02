@@ -80,6 +80,21 @@
     "domain1.store.allowedRestInvalid": "Los días de descanso permitidos deben ser un número entero del 0 al 6.",
     "domain1.store.pickValidDate": "Elige una fecha válida.",
     "domain1.store.invalidMyWorkoutsBackup": "Este archivo no es una copia de seguridad válida de Mis entrenamientos.",
-    "domain1.store.invalidFocusBackup": "Este archivo no es una copia de seguridad válida de Focus."
+    "domain1.store.invalidFocusBackup": "Este archivo no es una copia de seguridad válida de Focus.",
+    "domain1.store.importWorkoutNotObject": "La fila de entrenamiento no es un objeto",
+    "domain1.store.importWorkoutBadDate": "Falta la fecha del entrenamiento o no es válida",
+    "domain1.store.importWorkoutDuration": "La duración del entrenamiento debe ser cero o mayor",
+    "domain1.store.importWorkoutCalories": "Las calorías del entrenamiento deben ser cero o mayores",
+    "domain1.store.importWorkoutInvalid": "Fila de entrenamiento no válida",
+    "domain1.store.importMeasurementNotObject": "La fila de medición no es un objeto",
+    "domain1.store.importMeasurementBadDate": "Falta la fecha de la medición o no es válida",
+    "domain1.store.importMeasurementValueRequired": "El valor de la medición es obligatorio",
+    "domain1.store.importMeasurementValuePositive": "El valor de la medición debe ser mayor que 0",
+    "domain1.store.importMeasurementInvalid": "Fila de medición no válida",
+    "domain1.store.importRestNotObject": "La fila de día de descanso no es un objeto",
+    "domain1.store.importRestBadDate": "Falta la fecha del día de descanso o no es válida",
+    "domain1.store.importRestInvalid": "Fila de día de descanso no válida",
+    "domain1.store.importRestConflict": "{date} ya tiene un día de descanso",
+    "domain1.store.importRestOnWorkout": "{date} ya tiene un entrenamiento"
   });
 })(window.Focus.I18n);

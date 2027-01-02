@@ -80,6 +80,21 @@
     "domain1.store.allowedRestInvalid": "Allowed Rest Days must be a whole number from 0 to 6.",
     "domain1.store.pickValidDate": "Pick a valid date.",
     "domain1.store.invalidMyWorkoutsBackup": "This file is not a valid My Workouts backup.",
-    "domain1.store.invalidFocusBackup": "This file is not a valid Focus backup."
+    "domain1.store.invalidFocusBackup": "This file is not a valid Focus backup.",
+    "domain1.store.importWorkoutNotObject": "Workout row is not an object",
+    "domain1.store.importWorkoutBadDate": "Missing or invalid workout date",
+    "domain1.store.importWorkoutDuration": "Workout duration must be zero or greater",
+    "domain1.store.importWorkoutCalories": "Workout calories must be zero or greater",
+    "domain1.store.importWorkoutInvalid": "Invalid workout row",
+    "domain1.store.importMeasurementNotObject": "Measurement row is not an object",
+    "domain1.store.importMeasurementBadDate": "Missing or invalid measurement date",
+    "domain1.store.importMeasurementValueRequired": "Measurement value is required",
+    "domain1.store.importMeasurementValuePositive": "Measurement value must be greater than 0",
+    "domain1.store.importMeasurementInvalid": "Invalid measurement row",
+    "domain1.store.importRestNotObject": "Rest day row is not an object",
+    "domain1.store.importRestBadDate": "Missing or invalid rest day date",
+    "domain1.store.importRestInvalid": "Invalid rest day row",
+    "domain1.store.importRestConflict": "{date} already has a Rest Day",
+    "domain1.store.importRestOnWorkout": "{date} already has a workout"
   });
 })(window.Focus.I18n);

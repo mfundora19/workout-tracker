@@ -15,7 +15,7 @@
     "shell.reminder.body": "Log today's workout in Focus.",
     "shell.reminder.on": "Workout reminder on 🔔",
     "shell.reminder.off": "Workout reminder off",
-    "shell.reminder.blocked": "Browser blocked notifications — reminder saved but can't pop up",
+    "shell.reminder.blocked": "Browser notifications are blocked — the reminder stays off. Allow notifications in your browser to use it.",
     "shell.reminder.testBody": "This is how your daily Focus reminder looks.",
     "shell.reminder.testNoPermission": "Time to train 💪 — enable browser notifications to see pop-ups",
     "shell.reminder.unavailable": "Notifications aren't available here",

@@ -471,12 +471,16 @@
       font: { bold: true, color: { rgb: C.white }, sz: 12 },
       fill: { patternType: "solid", fgColor: { rgb: C.danger } }
     });
-    Object.assign(cell(ws, 6, 0), { s: STYLE_SECTION });
-    Object.assign(cell(ws, 7, 0), { s: STYLE_HEADER });
-    Object.assign(cell(ws, 10 + Focus.Store.workouts.length, 0), { s: STYLE_SECTION });
-    const mHdr = 11 + Focus.Store.workouts.length;
-    Object.assign(cell(ws, mHdr, 0), { s: STYLE_HEADER });
-    for (let r = 2; r <= 4; r++) Object.assign(cell(ws, r, 0), { s: STYLE_META_KEY });
+    const setCellStyle = (r, c, style) => {
+      const x = cell(ws, r, c);
+      if (x) Object.assign(x, style);
+    };
+    const wN = Focus.Store.workouts.length;
+    setCellStyle(6, 0, { s: STYLE_SECTION });
+    setCellStyle(7, 0, { s: STYLE_HEADER });
+    setCellStyle(9 + wN, 0, { s: STYLE_SECTION });
+    setCellStyle(10 + wN, 0, { s: STYLE_HEADER });
+    for (let r = 2; r <= 4; r++) setCellStyle(r, 0, { s: STYLE_META_KEY });
     ws["!cols"] = [
       { wch: 30 }, { wch: 11 }, { wch: 14 }, { wch: 12 }, { wch: 10 },
       { wch: 34 }, { wch: 24 }, { wch: 24 }

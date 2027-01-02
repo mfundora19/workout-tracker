@@ -40,6 +40,20 @@
     backup: { days: { min: 1, max: 365 }, weeks: { min: 1, max: 52 }, years: { min: 1, max: 10 } }
   };
 
+  /** Strict 24-hour HH:MM clock value accepted for workout reminders. */
+  function isValidHHMM(value) {
+    return typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+  }
+
+  /** Optional numeric setting: null when empty/invalid/out of range. */
+  function normalizeSettingNumber(value, range, integer) {
+    if (value == null || value === "") return null;
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < range.min || n > range.max) return null;
+    if (integer && !Number.isInteger(n)) return null;
+    return n;
+  }
+
   let db = null;
   const state = {
     workouts: [],
@@ -737,6 +751,45 @@
       if (state.settings.weekStartsOn !== "sunday" && state.settings.weekStartsOn !== "monday") state.settings.weekStartsOn = "monday";
       if (state.settings.language !== "es" && state.settings.language !== "en") state.settings.language = "en";
       state.settings.goals = Object.assign({}, defaults.goals, s.goals || {});
+      // Normalize persisted Settings values so a hand-edited or legacy profile
+      // never loads out-of-range or malformed preferences into the UI.
+      let settingsNormalized = false;
+      const normEnum = (key, allowed, fallback) => {
+        if (!allowed.includes(state.settings[key])) { state.settings[key] = fallback; settingsNormalized = true; }
+      };
+      normEnum("weightUnit", ["kg", "lb"], defaults.weightUnit);
+      normEnum("sex", ["male", "female"], defaults.sex);
+      normEnum("heightUnit", ["cm", "in"], defaults.heightUnit);
+      normEnum("neckUnit", ["cm", "in"], defaults.neckUnit);
+      normEnum("backupReminderUnit", ["days", "weeks", "years"], "days");
+      const normNum = (key, range, integer) => {
+        const n = normalizeSettingNumber(state.settings[key], range, integer);
+        if (state.settings[key] !== n) { state.settings[key] = n; settingsNormalized = true; }
+      };
+      normNum("height", SETTING_LIMITS.height[state.settings.heightUnit], false);
+      normNum("neck", SETTING_LIMITS.neck[state.settings.neckUnit], false);
+      normNum("age", SETTING_LIMITS.age, true);
+      ["animations", "backupReminder", "workoutReminder"].forEach((key) => {
+        if (typeof state.settings[key] !== "boolean") { state.settings[key] = defaults[key]; settingsNormalized = true; }
+      });
+      const bDays = normalizeSettingNumber(state.settings.backupReminderDays, SETTING_LIMITS.backup[state.settings.backupReminderUnit], true);
+      const bDaysClean = bDays == null ? 10 : bDays;
+      if (state.settings.backupReminderDays !== bDaysClean) { state.settings.backupReminderDays = bDaysClean; settingsNormalized = true; }
+      if (!isValidHHMM(state.settings.workoutReminderTime)) {
+        state.settings.workoutReminderTime = defaults.workoutReminderTime;
+        settingsNormalized = true;
+      }
+      const g = state.settings.goals;
+      const gUnit = (g.goalWeightUnit === "kg" || g.goalWeightUnit === "lb") ? g.goalWeightUnit : state.settings.weightUnit;
+      if (g.goalWeightUnit !== gUnit) { g.goalWeightUnit = gUnit; settingsNormalized = true; }
+      const normGoal = (key, range, integer) => {
+        const n = normalizeSettingNumber(g[key], range, integer);
+        if (g[key] !== n) { g[key] = n; settingsNormalized = true; }
+      };
+      normGoal("calPerDay", SETTING_LIMITS.calPerDay, true);
+      normGoal("durPerDay", SETTING_LIMITS.durPerDay, true);
+      normGoal("workoutsPerWeek", SETTING_LIMITS.workoutsPerWeek, true);
+      normGoal("weight", SETTING_LIMITS.weight[gUnit], false);
       state.settings.dayNotes = sanitizeDayNotes(state.settings.dayNotes);
       if (typeof state.settings.myWorkoutsDefaultPlanId !== "string") state.settings.myWorkoutsDefaultPlanId = null;
       // ----- My Workouts planning data (already filtered to the active profile) -----
@@ -805,7 +858,7 @@
       // legacy record that lacks one, normalize legacy type strings (e.g.
       // an emoji embedded in a custom type → "🚶➡️ Walk" → "Walk"), drop
       // duplicate IDs, then persist only what actually changed.
-      let touched = 0;
+      let touched = settingsNormalized ? 1 : 0;
       const seen = new Set();
       state.workouts = state.workouts.map((rec) => {
         let changed = false;
@@ -1562,14 +1615,17 @@
     /**
      * Plan an import without touching any state. Returns a plan object:
      * { workouts: { added:[], updated:[{existing, norm}], skipped, invalid },
-     *   measurements: { ... }, totals: { added, updated, skipped, invalid } }
+     *   measurements: { ... }, rests: { ... },
+     *   totals: { added, updated, skipped, invalid, conflicts } }
      * Matching precedence: stable ID (with content diff -> update), else
      * date+type+duration+calories (workouts) / date+type+value+unit (measurements).
+     * Rest days match by date; an existing date with different notes is updated.
      */
-        planImport(workoutRows, measurementRows) {
+        planImport(workoutRows, measurementRows, restRows) {
     const plan = {
       workouts: { added: [], updated: [], skipped: 0, invalid: 0, conflicts: [], rejected: [] },
-      measurements: { added: [], updated: [], skipped: 0, invalid: 0, rejected: [] }
+      measurements: { added: [], updated: [], skipped: 0, invalid: 0, rejected: [] },
+      rests: { added: [], updated: [], skipped: 0, invalid: 0, conflicts: [], rejected: [] }
     };
     // A workout and a rest day can never share a date: rows that would
     // create that overlap are conflicts, never silent overwrites. They are
@@ -1577,7 +1633,7 @@
     // Calendar first, then import again.
     const restSet = new Set(state.rests.map((r) => r.date));
     const restConflict = (norm, existing) => restSet.has(norm.date) && (!existing || existing.date !== norm.date)
-      ? { date: norm.date, type: norm.type, reason: `${norm.date} already has a Rest Day` }
+      ? { date: norm.date, type: norm.type, reason: tr("domain1.store.importRestConflict", { date: norm.date }, `${norm.date} already has a Rest Day`) }
       : null;
 
       const wEntries = [];
@@ -1702,12 +1758,54 @@
         mByKey.set(measKey(added), { exists: true });
       }
 
+      // Rest days: match by date against the active profile's rests. Existing
+      // rests with different notes are updated; a rest can never share a date
+      // with a workout (existing or planned in this same batch).
+      const restIn = Array.isArray(restRows) ? restRows : [];
+      if (restIn.length) {
+        const restExisting = new Map(state.rests.map((r) => [r.date, r]));
+        const restPlanned = new Set();
+        const workoutDates = new Set(state.workouts.map((w) => w.date));
+        plan.workouts.added.forEach((w) => workoutDates.add(w.date));
+        plan.workouts.updated.forEach((u) => workoutDates.add(u.norm.date));
+        for (let ri = 0; ri < restIn.length; ri++) {
+          const r = restIn[ri];
+          const norm = normalizeRestRow(r);
+          if (!norm) {
+            plan.rests.invalid++;
+            plan.rests.rejected.push({
+              kind: "rest", index: ri,
+              date: r && r.date != null ? String(r.date) : "",
+              type: "rest",
+              reason: invalidRestReason(r)
+            });
+            continue;
+          }
+          const existing = restExisting.get(norm.date);
+          if (existing) {
+            if ((existing.notes || "") !== norm.notes) plan.rests.updated.push({ existing, norm });
+            else plan.rests.skipped++;
+            continue;
+          }
+          if (restPlanned.has(norm.date)) { plan.rests.skipped++; continue; }
+          if (workoutDates.has(norm.date)) {
+            plan.rests.conflicts.push({
+              date: norm.date, type: "rest",
+              reason: tr("domain1.store.importRestOnWorkout", { date: norm.date }, `${norm.date} already has a workout`)
+            });
+            continue;
+          }
+          plan.rests.added.push(norm);
+          restPlanned.add(norm.date);
+        }
+      }
+
       plan.totals = {
-        added: plan.workouts.added.length + plan.measurements.added.length,
-        updated: plan.workouts.updated.length + plan.measurements.updated.length,
-        skipped: plan.workouts.skipped + plan.measurements.skipped,
-        invalid: plan.workouts.invalid + plan.measurements.invalid,
-        conflicts: plan.workouts.conflicts.length
+        added: plan.workouts.added.length + plan.measurements.added.length + plan.rests.added.length,
+        updated: plan.workouts.updated.length + plan.measurements.updated.length + plan.rests.updated.length,
+        skipped: plan.workouts.skipped + plan.measurements.skipped + plan.rests.skipped,
+        invalid: plan.workouts.invalid + plan.measurements.invalid + plan.rests.invalid,
+        conflicts: plan.workouts.conflicts.length + plan.rests.conflicts.length
       };
       return plan;
     },
@@ -1717,12 +1815,22 @@
      * Never destroys data: identical records are skipped, ID-matched records
      * with different content are updated, everything else is added.
      */
-        async importRecords(workoutRows, measurementRows) {
-    const plan = this.planImport(workoutRows, measurementRows);
-    const result = { added: 0, updated: 0, skipped: 0, invalid: 0, conflicts: plan.workouts.conflicts.length, rejected: plan.workouts.rejected.concat(plan.measurements.rejected), workouts: [], measurements: [] };
+        async importRecords(workoutRows, measurementRows, restRows) {
+    const plan = this.planImport(workoutRows, measurementRows, restRows);
+    const result = { added: 0, updated: 0, skipped: 0, invalid: 0, conflicts: plan.totals.conflicts, rejected: plan.workouts.rejected.concat(plan.measurements.rejected, plan.rests.rejected), workouts: [], measurements: [], rests: [], restsAdded: 0, restsUpdated: 0 };
 
       const addedW = plan.workouts.added.map((n) => makeWorkout(n));
       const addedM = plan.measurements.added.map((n) => makeMeasurement(n));
+      const addedR = plan.rests.added.map((n) => makeRest({ date: n.date, notes: n.notes }));
+      const updatedW = plan.workouts.updated.map(({ existing, norm }) => ({
+        existing, next: Object.assign({}, existing, pickWorkout(norm), { updatedAt: nowIso() })
+      }));
+      const updatedM = plan.measurements.updated.map(({ existing, norm }) => ({
+        existing, next: Object.assign({}, existing, pickMeasurement(norm), { updatedAt: nowIso() })
+      }));
+      const updatedR = plan.rests.updated.map(({ existing, norm }) => ({
+        existing, next: Object.assign({}, existing, { notes: norm.notes, updatedAt: nowIso() })
+      }));
       // Imported rows always belong to the active profile. Every added record
       // gets a fresh id when its id is already used in storage (another
       // profile) or earlier in this same batch, so an import can never replace
@@ -1739,35 +1847,64 @@
       await ensureUniqueAddedIds(addedW, "workouts");
       await ensureUniqueAddedIds(addedM, "measurements");
 
-      // Persist first, then touch memory, so a storage failure never leaves
-      // the two out of sync.
-      if (addedW.length) await bulkPut("workouts", addedW);
-      if (addedM.length) await bulkPut("measurements", addedM);
-
-      if (plan.workouts.updated.length) {
-        plan.workouts.updated.forEach(({ existing, norm }) => {
-          Object.assign(existing, pickWorkout(norm), { updatedAt: nowIso() });
+      // Persist every record change (workouts, measurements, rest days) in a
+      // single IndexedDB transaction, then update memory only after it commits.
+      // A failure anywhere aborts the whole batch: no partial records on disk
+      // and no memory state that differs from storage.
+      const stores = ["workouts", "measurements"];
+      if (addedR.length || updatedR.length) stores.push("rests_p");
+      if (addedW.length || addedM.length || updatedW.length || updatedM.length || addedR.length || updatedR.length) {
+        await new Promise((resolve, reject) => {
+          let t;
+          try { t = dbTransaction(stores, "readwrite"); } catch (e) { reject(e); return; }
+          const done = txDone(t);
+          let settled = false;
+          const fail = (err) => { if (settled) return; settled = true; reject(err); };
+          const okDone = () => { if (settled) return; settled = true; resolve(); };
+          done.then(okDone, fail);
+          try {
+            if (addedW.length || updatedW.length) {
+              const wo = t.objectStore("workouts");
+              addedW.forEach((r) => wo.put(r));
+              updatedW.forEach((u) => wo.put(u.next));
+            }
+            if (addedM.length || updatedM.length) {
+              const mo = t.objectStore("measurements");
+              addedM.forEach((r) => mo.put(r));
+              updatedM.forEach((u) => mo.put(u.next));
+            }
+            if (addedR.length || updatedR.length) {
+              const ro = t.objectStore("rests_p");
+              addedR.forEach((r) => ro.put(r));
+              updatedR.forEach((u) => ro.put(u.next));
+            }
+          } catch (e) {
+            try { t.abort(); } catch (e2) { /* transaction already aborted */ }
+            fail(storageError(e));
+          }
         });
-        await bulkPut("workouts", plan.workouts.updated.map((u) => u.existing));
-      }
-      if (plan.measurements.updated.length) {
-        plan.measurements.updated.forEach(({ existing, norm }) => {
-          Object.assign(existing, pickMeasurement(norm), { updatedAt: nowIso() });
-        });
-        await bulkPut("measurements", plan.measurements.updated.map((u) => u.existing));
       }
 
+      if (updatedW.length) updatedW.forEach(({ existing, next }) => Object.assign(existing, next));
+      if (updatedM.length) updatedM.forEach(({ existing, next }) => Object.assign(existing, next));
+      if (updatedR.length) updatedR.forEach(({ existing, next }) => Object.assign(existing, next));
       if (addedW.length || addedM.length) {
         state.workouts = state.workouts.concat(addedW).sort(byDateThenId);
         state.measurements = state.measurements.concat(addedM).sort(byDateThenId);
       }
+      if (addedR.length) {
+        state.rests = state.rests.concat(addedR).sort((a, b) => a.date < b.date ? -1 : 1);
+      }
 
       result.added = addedW.length + addedM.length;
-      result.updated = plan.workouts.updated.length + plan.measurements.updated.length;
+      result.updated = updatedW.length + updatedM.length;
       result.skipped = plan.totals.skipped;
       result.invalid = plan.totals.invalid;
       result.workouts = addedW;
       result.measurements = addedM;
+      result.rests = addedR;
+      result.restsAdded = addedR.length;
+      result.restsUpdated = updatedR.length;
       this.notify();
       return result;
     },
@@ -1878,17 +2015,7 @@
         throw new Error(tr("domain1.store.invalidFocusBackup", null, "This file is not a valid Focus backup."));
       }
       const prefs = this.planBackupSettings(obj.settings);
-      const result = await this.importRecords(obj.workouts, obj.measurements);
-      if (Array.isArray(obj.rests)) {
-        for (const r of obj.rests) {
-          if (!r || typeof r.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(r.date)) continue;
-          if (state.rests.some((x) => x.date === r.date)) continue;
-          if (state.workouts.some((w) => w.date === r.date)) continue; // never coexist
-          const rec = makeRest(Object.assign({}, r, { profileId: state.activeProfileId, key: undefined }));
-          try { await put("rests_p", rec); state.rests.push(rec); } catch (e) { /* keep going */ }
-        }
-        state.rests.sort((a, b) => a.date < b.date ? -1 : 1);
-      }
+      const result = await this.importRecords(obj.workouts, obj.measurements, Array.isArray(obj.rests) ? obj.rests : []);
       if (prefs.changed.length) {
         Object.assign(state.settings, prefs.values);
         enforceGoalRecoveryLink();
@@ -2038,7 +2165,7 @@
     putEnum("weekStartsOn", ["monday", "sunday"]);
     putEnum("language", ["en", "es"]);
     putEnum("backupReminderUnit", ["days", "weeks", "years"]);
-    if (/^\d{2}:\d{2}$/.test(raw.workoutReminderTime || "")) put("workoutReminderTime", raw.workoutReminderTime);
+    if (isValidHHMM(raw.workoutReminderTime)) put("workoutReminderTime", raw.workoutReminderTime);
     const current = state.settings || {};
     const hUnit = ["cm", "in"].includes(raw.heightUnit) ? raw.heightUnit : (["cm", "in"].includes(current.heightUnit) ? current.heightUnit : "cm");
     const nUnit = ["cm", "in"].includes(raw.neckUnit) ? raw.neckUnit : (["cm", "in"].includes(current.neckUnit) ? current.neckUnit : "cm");
@@ -2378,26 +2505,40 @@
   }
 
   function invalidWorkoutReason(r) {
-    if (!r || typeof r !== "object") return "Workout row is not an object";
-    if (!normalizeDate(r.date)) return "Missing or invalid workout date";
+    if (!r || typeof r !== "object") return tr("domain1.store.importWorkoutNotObject", null, "Workout row is not an object");
+    if (!normalizeDate(r.date)) return tr("domain1.store.importWorkoutBadDate", null, "Missing or invalid workout date");
     if (r.duration != null && r.duration !== "") {
       const d = Number(r.duration);
-      if (!isFinite(d) || d < 0) return "Workout duration must be zero or greater";
+      if (!isFinite(d) || d < 0) return tr("domain1.store.importWorkoutDuration", null, "Workout duration must be zero or greater");
     }
     if (r.calories != null && r.calories !== "") {
       const c = Number(r.calories);
-      if (!isFinite(c) || c < 0) return "Workout calories must be zero or greater";
+      if (!isFinite(c) || c < 0) return tr("domain1.store.importWorkoutCalories", null, "Workout calories must be zero or greater");
     }
-    return "Invalid workout row";
+    return tr("domain1.store.importWorkoutInvalid", null, "Invalid workout row");
   }
 
   function invalidMeasurementReason(r) {
-    if (!r || typeof r !== "object") return "Measurement row is not an object";
-    if (!normalizeDate(r.date)) return "Missing or invalid measurement date";
-    if (r.value == null || r.value === "") return "Measurement value is required";
+    if (!r || typeof r !== "object") return tr("domain1.store.importMeasurementNotObject", null, "Measurement row is not an object");
+    if (!normalizeDate(r.date)) return tr("domain1.store.importMeasurementBadDate", null, "Missing or invalid measurement date");
+    if (r.value == null || r.value === "") return tr("domain1.store.importMeasurementValueRequired", null, "Measurement value is required");
     const v = Number(r.value);
-    if (!isFinite(v) || v <= 0) return "Measurement value must be greater than 0";
-    return "Invalid measurement row";
+    if (!isFinite(v) || v <= 0) return tr("domain1.store.importMeasurementValuePositive", null, "Measurement value must be greater than 0");
+    return tr("domain1.store.importMeasurementInvalid", null, "Invalid measurement row");
+  }
+
+  /** Validate + normalize a backup rest-day row. */
+  function normalizeRestRow(r) {
+    if (!r || typeof r !== "object") return null;
+    const date = normalizeDate(r.date);
+    if (!date) return null;
+    return { date, notes: r.notes != null ? String(r.notes).slice(0, 500) : "" };
+  }
+
+  function invalidRestReason(r) {
+    if (!r || typeof r !== "object") return tr("domain1.store.importRestNotObject", null, "Rest day row is not an object");
+    if (!normalizeDate(r.date)) return tr("domain1.store.importRestBadDate", null, "Missing or invalid rest day date");
+    return tr("domain1.store.importRestInvalid", null, "Invalid rest day row");
   }
 
   function normalizeMeasurementRow(r) {

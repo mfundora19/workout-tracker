@@ -77,17 +77,36 @@ compare suffix only when compare year is valid (different, in
 
 ## 4. JSON Backup (full fidelity)
 
-`exportBackup()` returns
-`{app:"focus", kind:"backup", version:1, exportedAt, settings(cloned),
-workouts[copies], measurements[copies]}`. Pretty-print `JSON.stringify(...,2)`.
+`exportBackup()` returns `version:2` with the top-level keys
+`{app:"focus", kind:"backup", version:2, exportedAt, profile, settings(cloned),
+workouts[copies], measurements[copies], rests[copies], myworkouts}` where
+`profile` is `{name, avatar}` for the active profile (or `null`), and
+`myworkouts` carries `{exercises[copies], groups[copies], plans[copies with
+day items], overrides[copies]}`. Pretty-print `JSON.stringify(...,2)`.
 Never round, stringify, drop IDs/units/notes/timestamps, or zero-fill missing.
 Import accepts `app "focus"|"pulse"`, dedups (ID → identical content →
-partial key), never deletes. `selectedYear`, reminder/import timestamps,
-`seedVersion` stay local on restore. The single Data → Import "Restore JSON
-backup" control detects the file first via `detectJsonKind()`: a full
-backup opens the records/settings preview, while a My Workouts JSON opens the
-My Workouts preview and calls `importMyWorkouts()`. `importBackup()` also
-routes a My Workouts JSON to `importMyWorkouts()` for direct callers.
+partial key), never deletes. Workouts and measurements are persisted together
+with rest-day changes in one IndexedDB transaction: a failed write aborts the
+whole record batch, leaving storage and the UI at the pre-import state.
+
+Rest days restore for the active profile and match by date: new dates are
+added, an existing rest day with different notes is updated, and a rest day
+that shares a date with an existing workout (or a workout added by the same
+backup) is skipped as a conflict. Imported `profile` metadata does not rename
+the active profile. `myworkouts` merges by ID after preferences and the
+exported `myWorkoutsDefaultPlanId` is restored only when that plan exists
+after the merge. Import validation/conflict reasons are localized in the
+active language. The preview counts and lists rest-day additions, updates,
+invalid rows and conflicts alongside workouts and measurements, and counts
+them in the import total; an import with no valid rows, no rest changes and
+no settings changes offers no enabled import action and reports no success.
+
+`selectedYear`, reminder/import timestamps, `seedVersion` stay local on
+restore. The single Data → Import "Restore JSON backup" control detects the
+file first via `detectJsonKind()`: a full backup opens the records/settings
+preview, while a My Workouts JSON opens the My Workouts preview and calls
+`importMyWorkouts()`. `importBackup()` also routes a My Workouts JSON to
+`importMyWorkouts()` for direct callers.
 
 ## 4.1 My Workouts JSON (My Workouts only)
 
@@ -130,9 +149,10 @@ Analytics | _AppData`; Spanish labels follow the active language (see §1).
 - `_AppData`: `INTERNAL…DO NOT EDIT`, Schema/Application/Export Date,
   `[Workouts]` + full columns with IDs + timestamps, `[Measurements]` same.
   Authoritative for import. Never rename fields without migration.
-- Empty store: export a valid workbook with headers + About note; never
-  throw (`Math.max(...[])` guarded). Numbers stay numbers, dates stay dates,
-  no formulas. Only SheetJS features actually bundled.
+- Empty store or zero measurements/workouts: export a valid 7-sheet workbook
+  with empty tables and the About note; never throw (`Math.max(...[])`
+  guarded and `_AppData` rows/styles are guarded). Numbers stay numbers,
+  dates stay dates, no formulas. Only SheetJS features actually bundled.
 
 Import: `_AppData` valid → `source:"appdata"` exact; else human sheets with
 tolerant localized sheet names and header aliases (EN/ES), date
