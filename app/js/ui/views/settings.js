@@ -41,8 +41,11 @@
     return input.closest(".goal-field") || input.closest(".setting-row") || (input.closest(".input-with-unit") || input).parentElement;
   }
 
-  /** Mark a field invalid and show the explanation right under it. */
-  function showFieldError(input, message) {
+  /* Validation errors survive Settings re-renders (language switch) and are
+   * re-translated when the text is resolved: field id -> spec/factory for t(). */
+  const fieldErrors = new Map();
+
+  function paintFieldError(input, message) {
     if (!input) return;
     input.classList.add("is-invalid");
     input.setAttribute("aria-invalid", "true");
@@ -59,8 +62,18 @@
     el.textContent = message;
   }
 
+  /** Mark a field invalid and show the explanation right under it. `spec` is
+   *  an i18n key/params object or a factory returning one, so a language switch
+   *  can rebuild the same error in the new language. */
+  function showFieldError(input, message, spec) {
+    if (!input) return;
+    if (input.id) fieldErrors.set(input.id, spec != null ? spec : message);
+    paintFieldError(input, message);
+  }
+
   function clearFieldError(input) {
     if (!input) return;
+    if (input.id) fieldErrors.delete(input.id);
     input.classList.remove("is-invalid");
     input.removeAttribute("aria-invalid");
     const host = fieldErrorHost(input);
@@ -70,6 +83,7 @@
   }
 
   function clearSettingsErrors() {
+    fieldErrors.clear();
     const root = document.getElementById("settingsBody");
     if (!root) return;
     root.querySelectorAll(".field-error").forEach((el) => el.remove());
@@ -77,6 +91,67 @@
       el.classList.remove("is-invalid");
       el.removeAttribute("aria-invalid");
     });
+  }
+
+  function reapplyFieldErrors() {
+    const root = document.getElementById("settingsBody");
+    if (!root) return;
+    fieldErrors.forEach((spec, id) => {
+      const input = document.getElementById(id);
+      if (!input || !root.contains(input)) return;
+      const rec = typeof spec === "function" ? spec() : spec;
+      const msg = rec && typeof rec === "object" && rec.key ? tr(rec.key, rec.params) : (typeof rec === "string" ? rec : "");
+      if (msg) paintFieldError(input, msg);
+    });
+  }
+
+  /* Keep keyboard focus on the equivalent Settings control after a re-render. */
+  function captureSettingsFocus(el) {
+    const root = document.getElementById("settingsBody");
+    if (!el || el === document.body || !root || !root.contains(el)) return null;
+    return { id: el.id || "", action: (el.dataset && el.dataset.action) || "", dataset: Object.assign({}, el.dataset || {}) };
+  }
+
+  function restoreSettingsFocus(snap) {
+    if (!snap) return;
+    const root = document.getElementById("settingsBody");
+    if (!root) return;
+    let target = null;
+    if (snap.id) {
+      const byId = document.getElementById(snap.id);
+      if (byId && root.contains(byId)) target = byId;
+    }
+    if (!target && snap.action) {
+      const same = Array.from(root.querySelectorAll('[data-action="' + snap.action + '"]'));
+      const keys = Object.keys(snap.dataset);
+      target = same.find((el) => {
+        if (!el.dataset || !el.getClientRects().length) return false;
+        const ek = Object.keys(el.dataset);
+        return ek.length === keys.length && keys.every((k) => el.dataset[k] === snap.dataset[k]);
+      }) || null;
+    }
+    if (!target && snap.action === "set-ctheme") target = root.querySelector('[data-action="toggle-ctheme"]');
+    if (!target) target = root.querySelector(".settings-tabs .chip.is-active");
+    if (target && typeof target.focus === "function") {
+      try { target.focus({ preventScroll: true }); } catch (e) { try { target.focus(); } catch (e2) { /* ignore */ } }
+    }
+  }
+
+  /** Convert a typed setting value to another unit, rounding to one decimal
+   *  and clamping only when the source value is valid in its current unit, so
+   *  an accepted boundary stays valid across profile and goal unit switches. */
+  function convertSettingValue(value, from, to, limKey) {
+    const v = Number(value);
+    if (!isFinite(v) || v <= 0 || from === to) return null;
+    const converted = St().convertTo(v, from, to);
+    if (converted == null) return null;
+    let rounded = Math.round(converted * 10) / 10;
+    const fromLim = SETTING_LIMITS[limKey] && SETTING_LIMITS[limKey][from];
+    const toLim = SETTING_LIMITS[limKey] && SETTING_LIMITS[limKey][to];
+    if (toLim && (!fromLim || (v >= fromLim.min && v <= fromLim.max))) {
+      rounded = Math.max(toLim.min, Math.min(toLim.max, rounded));
+    }
+    return rounded;
   }
 
   /* =====================================================================
@@ -92,7 +167,7 @@
     const p = t.preview;
     const active = t.id === current;
     const tag = tr("views2.settings.theme.tag." + t.id);
-    return `<button type="button" class="theme-card${active ? " is-active" : ""}" data-action="${action || "set-ctheme"}" data-ctheme="${t.id}" role="radio" aria-checked="${active ? "true" : "false"}" aria-label="${esc(tr("views2.settings.theme.aria", { name: t.name }))}">` +
+    return `<button type="button" class="theme-card${active ? " is-active" : ""}" data-action="${action || "set-ctheme"}" data-ctheme="${t.id}" role="radio" aria-checked="${active ? "true" : "false"}" tabindex="${active ? "0" : "-1"}" aria-label="${esc(tr("views2.settings.theme.aria", { name: t.name }))}">` +
       `<span class="tc-check" aria-hidden="true">✓</span>` +
       `<span class="theme-preview" aria-hidden="true" style="--pv-bg:${p.bg};--pv-surface:${p.surface};--pv-text:${p.text};--pv-accent:${p.accent};--pv-accent2:${p.accent2}">` +
       `<span class="pv-nav"><span class="pv-dot"></span><span class="pv-line" style="width:55%"></span></span>` +
@@ -167,18 +242,24 @@
     const input = document.getElementById(inputId);
     const unit = document.getElementById(unitId);
     if (!input || !unit) return;
+    const unitVal = () => unit.value === "in" ? "in" : "cm";
     const syncLimits = () => {
-      const lim = SETTING_LIMITS[limKey][unit.value === "in" ? "in" : "cm"];
+      const lim = SETTING_LIMITS[limKey][unitVal()];
       input.min = String(lim.min);
       input.max = String(lim.max);
-      input.title = tr("views2.settings.limit.between", { min: fmtNum(lim.min), max: fmtNum(lim.max), unit: unit.value });
+      input.title = tr("views2.settings.limit.between", { min: fmtNum(lim.min), max: fmtNum(lim.max), unit: unitVal() });
     };
+    unit.dataset.prev = unitVal();
     syncLimits();
     unit.addEventListener("change", () => {
+      const from = unit.dataset.prev === "in" ? "in" : "cm";
+      const to = unitVal();
       const v = parseFloat(input.value);
-      if (isFinite(v) && v > 0) {
-        input.value = unit.value === "in" ? Math.round(v / 2.54 * 10) / 10 : Math.round(v * 2.54 * 10) / 10;
+      if (isFinite(v) && v > 0 && from !== to) {
+        const converted = convertSettingValue(v, from, to, limKey);
+        if (converted != null) input.value = String(converted);
       }
+      unit.dataset.prev = to;
       syncLimits();
       clearFieldError(input);
     });
@@ -203,8 +284,8 @@
       const to = unit.value === "kg" ? "kg" : "lb";
       const v = parseFloat(input.value);
       if (isFinite(v) && v > 0 && from !== to) {
-        const converted = St().convertTo(v, from, to);
-        if (converted != null) input.value = String(Math.round(converted * 10) / 10);
+        const converted = convertSettingValue(v, from, to, "weight");
+        if (converted != null) input.value = String(converted);
       }
       unit.dataset.prev = to;
       syncLimits();
@@ -275,8 +356,12 @@
     const sex = s.sex || "male";
     const g = s.goals || {};
     const linkedRest = g.workoutsPerWeek != null && g.workoutsPerWeek !== "" && Number.isInteger(Number(g.workoutsPerWeek)) && Number(g.workoutsPerWeek) >= SETTING_LIMITS.workoutsPerWeek.min && Number(g.workoutsPerWeek) <= SETTING_LIMITS.workoutsPerWeek.max ? 7 - Number(g.workoutsPerWeek) : "";
-    const goalWeightUnit = g.goalWeightUnit || wt;
-    const targetWeightValue = g.weight == null ? "" : (St().convertTo(g.weight, goalWeightUnit, wt) ?? "");
+    const goalWeightUnit = (g.goalWeightUnit === "kg" || g.goalWeightUnit === "lb") ? g.goalWeightUnit : wt;
+    const targetWeightValue = g.weight == null
+      ? ""
+      : (goalWeightUnit === wt
+        ? String(Math.round(Number(g.weight) * 10) / 10)
+        : (convertSettingValue(g.weight, goalWeightUnit, wt, "weight") ?? ""));
     // Profile lengths are always shown in their own stored unit (cm or in) —
     // never silently rewritten into another unit — and a stored number with
     // an unknown unit still shows raw, so a saved value is never invisible.
@@ -308,11 +393,12 @@
     // at render time so a new build is picked up without a hard refresh.
     const ver = window.FOCUS_VERSION || { major: 1, minor: 0, patch: 0 };
     const versionStr = String(ver.major) + "." + String(ver.minor) + "." + String(ver.patch);
+    const focusSnap = captureSettingsFocus(document.activeElement);
     document.getElementById("settingsBody").innerHTML = `
       <div class="chip-row settings-tabs" role="tablist" data-tour-target="settings-tabs" aria-label="${esc(tr("views2.settings.tabsAria"))}">
-        ${SETTINGS_TABS.map(([id, labelKey]) => `<button type="button" class="chip ${tab === id ? "is-active" : ""}" role="tab" aria-selected="${tab === id}" data-action="settings-tab" data-tab="${id}">${esc(tr(labelKey))}</button>`).join("")}
+        ${SETTINGS_TABS.map(([id, labelKey]) => `<button type="button" class="chip ${tab === id ? "is-active" : ""}" role="tab" id="settingsTab-${id}" aria-controls="settingsPanel" aria-selected="${tab === id}" tabindex="${tab === id ? "0" : "-1"}" data-action="settings-tab" data-tab="${id}">${esc(tr(labelKey))}</button>`).join("")}
       </div>
-      <div class="settings-grid">
+      <div class="settings-grid" id="settingsPanel" role="tabpanel" aria-labelledby="settingsTab-${tab}">
         ${tab === "profiles" && typeof Focus.UI.profilesSettingsHTML === "function" ? Focus.UI.profilesSettingsHTML() : ""}
         ${tab === "preferences" ? `<div class="card data-card" data-tour-target="settings-preferences">
           <h2>${esc(tr("views2.settings.preferences.title"))}</h2>
@@ -339,8 +425,8 @@
           <div class="setting-row">
             <div class="setting-label"><b>${esc(tr("views2.settings.preferences.animations"))}</b><span>${esc(tr("views2.settings.preferences.animationsDesc"))}</span></div>
             <div class="seg" role="group" aria-label="${esc(tr("views2.settings.preferences.animations"))}">
-              <button class="seg-btn ${anim ? "is-active" : ""}" data-action="set-animations" data-set-animations="on">✨ ${esc(tr("views2.settings.common.on"))}</button>
-              <button class="seg-btn ${!anim ? "is-active" : ""}" data-action="set-animations" data-set-animations="off">${esc(tr("views2.settings.common.off"))}</button>
+              <button type="button" class="seg-btn ${anim ? "is-active" : ""}" data-action="set-animations" data-set-animations="on" aria-pressed="${anim}">✨ ${esc(tr("views2.settings.common.on"))}</button>
+              <button type="button" class="seg-btn ${!anim ? "is-active" : ""}" data-action="set-animations" data-set-animations="off" aria-pressed="${!anim}">${esc(tr("views2.settings.common.off"))}</button>
             </div>
           </div>
           <div class="setting-row">
@@ -353,8 +439,8 @@
           <div class="setting-row">
             <div class="setting-label"><b>${esc(tr("views2.settings.preferences.weightUnit"))}</b><span>${esc(tr("views2.settings.preferences.weightUnitDesc"))}</span></div>
             <div class="seg" role="group" aria-label="${esc(tr("views2.settings.preferences.weightUnit"))}">
-              <button class="seg-btn ${wt === "kg" ? "is-active" : ""}" data-action="set-weightunit" data-set-weightunit="kg">kg</button>
-              <button class="seg-btn ${wt === "lb" ? "is-active" : ""}" data-action="set-weightunit" data-set-weightunit="lb">lb</button>
+              <button type="button" class="seg-btn ${wt === "kg" ? "is-active" : ""}" data-action="set-weightunit" data-set-weightunit="kg" aria-pressed="${wt === "kg"}">kg</button>
+              <button type="button" class="seg-btn ${wt === "lb" ? "is-active" : ""}" data-action="set-weightunit" data-set-weightunit="lb" aria-pressed="${wt === "lb"}">lb</button>
             </div>
           </div>
           <div class="setting-row">
@@ -375,8 +461,8 @@
           <div class="setting-row">
             <div class="setting-label"><b>${esc(tr("views2.settings.profile.bodyProfile"))}</b><span>${esc(tr("views2.settings.profile.bodyProfileDesc"))}</span></div>
             <div class="seg" role="group" aria-label="${esc(tr("views2.settings.profile.bodyProfile"))}">
-              <button class="seg-btn ${sex === "male" ? "is-active" : ""}" data-action="set-sex" data-set-sex="male">${esc(tr("views2.settings.common.male"))}</button>
-              <button class="seg-btn ${sex === "female" ? "is-active" : ""}" data-action="set-sex" data-set-sex="female">${esc(tr("views2.settings.common.female"))}</button>
+              <button type="button" class="seg-btn ${sex === "male" ? "is-active" : ""}" data-action="set-sex" data-set-sex="male" aria-pressed="${sex === "male"}">${esc(tr("views2.settings.common.male"))}</button>
+              <button type="button" class="seg-btn ${sex === "female" ? "is-active" : ""}" data-action="set-sex" data-set-sex="female" aria-pressed="${sex === "female"}">${esc(tr("views2.settings.common.female"))}</button>
             </div>
           </div>
           <div class="setting-row">
@@ -476,8 +562,8 @@
           <div class="setting-row">
             <div class="setting-label"><b>${esc(tr("views2.settings.notifications.backupReminder"))}</b><span>${esc(tr("views2.settings.notifications.backupReminderDesc"))}</span></div>
             <div class="seg" role="group" aria-label="${esc(tr("views2.settings.notifications.backupReminder"))}">
-              <button class="seg-btn ${rem ? "is-active" : ""}" data-action="set-backup-reminder" data-set-backup-reminder="on">✨ ${esc(tr("views2.settings.common.on"))}</button>
-              <button class="seg-btn ${!rem ? "is-active" : ""}" data-action="set-backup-reminder" data-set-backup-reminder="off">${esc(tr("views2.settings.common.off"))}</button>
+              <button type="button" class="seg-btn ${rem ? "is-active" : ""}" data-action="set-backup-reminder" data-set-backup-reminder="on" aria-pressed="${rem}">✨ ${esc(tr("views2.settings.common.on"))}</button>
+              <button type="button" class="seg-btn ${!rem ? "is-active" : ""}" data-action="set-backup-reminder" data-set-backup-reminder="off" aria-pressed="${!rem}">${esc(tr("views2.settings.common.off"))}</button>
             </div>
           </div>
           <div class="setting-row ${rem ? "" : "is-disabled"}">
@@ -528,6 +614,7 @@
           </div>
         </div>` : ""}
       </div>`;
+    reapplyFieldErrors();
     // Keep the active section visible in the single-row phone tab strip.
     (() => {
       const row = document.querySelector("#settingsBody .settings-tabs");
@@ -545,6 +632,56 @@
     bindLengthUnitConversion("setNeck", "setNeckUnit", "neck");
     bindGoalWeightUnit();
     bindGoalRestPreview();
+    // Settings tabs: arrow keys, Home/End and roving tabindex.
+    const tabsRow = document.querySelector("#settingsBody .settings-tabs");
+    if (tabsRow) {
+      tabsRow.addEventListener("keydown", (e) => {
+        const tabBtn = e.target && e.target.closest && e.target.closest('[role="tab"][data-action="settings-tab"]');
+        if (!tabBtn || tabBtn !== e.target) return;
+        const all = Array.from(tabsRow.querySelectorAll('[role="tab"]'));
+        const idx = all.indexOf(tabBtn);
+        let next = -1;
+        if (e.key === "ArrowRight") next = (idx + 1) % all.length;
+        else if (e.key === "ArrowLeft") next = (idx - 1 + all.length) % all.length;
+        else if (e.key === "Home") next = 0;
+        else if (e.key === "End") next = all.length - 1;
+        if (next < 0 || !all[next]) return;
+        e.preventDefault();
+        const nextId = all[next].dataset.tab;
+        state.settingsTab = nextId;
+        renderSettings();
+        const rebuilt = document.getElementById("settingsTab-" + nextId);
+        if (rebuilt) rebuilt.focus();
+      });
+    }
+    // Theme cards: arrow keys/Home/End with roving tabindex; keep the picker
+    // open while moving through the radio group.
+    const themeGroup = document.querySelector("#settingsBody .theme-grid");
+    if (themeGroup) {
+      themeGroup.addEventListener("keydown", (e) => {
+        const card = e.target && e.target.closest && e.target.closest('[role="radio"]');
+        if (!card || card !== e.target) return;
+        const all = Array.from(themeGroup.querySelectorAll('[role="radio"]'));
+        const idx = all.indexOf(card);
+        let next = -1;
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (idx + 1) % all.length;
+        else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (idx - 1 + all.length) % all.length;
+        else if (e.key === "Home") next = 0;
+        else if (e.key === "End") next = all.length - 1;
+        if (next < 0 || !all[next]) return;
+        e.preventDefault();
+        const nextId = all[next].dataset.ctheme;
+        document.documentElement.setAttribute("data-ctheme", nextId);
+        state.cthemeOpen = true;
+        Focus.Store.setSetting("ctheme", nextId).then(() => {
+          const meta = COLOR_THEMES.find((th) => th.id === nextId);
+          toast(tr("shell.theme.selected", { name: meta ? meta.name : nextId }));
+        });
+        renderSettings();
+        const rebuilt = document.querySelector('#settingsBody .theme-card[data-ctheme="' + nextId + '"]');
+        if (rebuilt) rebuilt.focus();
+      });
+    }
     // Privacy details live behind the ⓘ button to keep the card compact.
     const privacyBtn = document.getElementById("privacyInfoBtn");
     if (privacyBtn) {
@@ -575,9 +712,9 @@
         const raw = daysInp.value.trim();
         const v = Number(raw);
         if (raw === "" || !isFinite(v) || !Number.isInteger(v) || v < 1 || v > max) {
-          const unitWord = reminderUnitLabel(unit);
-          const msg = tr("views2.settings.reminder.invalid", { max: fmtNum(max), unit: unitWord });
-          showFieldError(daysInp, msg);
+          const spec = () => ({ key: "views2.settings.reminder.invalid", params: { max: fmtNum(max), unit: reminderUnitLabel(unit) } });
+          const msg = tr(spec().key, spec().params);
+          showFieldError(daysInp, msg, spec);
           toast(msg, "warn", 5500);
           daysInp.value = daysInp.dataset.last || String(remVal);
           return;
@@ -608,7 +745,7 @@
         const mt = /^(\d{2}):(\d{2})$/.exec(t);
         if (!mt || Number(mt[1]) > 23 || Number(mt[2]) > 59) {
           const msg = tr("views2.settings.workoutReminder.invalid");
-          showFieldError(wTimeInp, msg);
+          showFieldError(wTimeInp, msg, { key: "views2.settings.workoutReminder.invalid" });
           toast(msg, "warn", 5500);
           return;
         }
@@ -619,6 +756,7 @@
         });
       });
     }
+    restoreSettingsFocus(focusSnap);
   }
 
   /* ---------------- public ---------------- */

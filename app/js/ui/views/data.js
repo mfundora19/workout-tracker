@@ -45,7 +45,7 @@
    * Export buttons only exist in this view, so the load starts before the
    * user can click them. */
   var DATA_WRAPPER_URLS = [
-    "app/js/excel.js?v=3",
+    "app/js/excel.js?v=4",
     "app/js/pdf/pdf-options.js?v=1",
     "app/js/pdf/pdf-theme.js?v=3",
     "app/js/pdf/pdf-loader.js?v=3",
@@ -458,7 +458,10 @@
 
   function showImportPreview(workoutRows, measurementRows, errors = [], extra = {}) {
     const N = Focus.Store;
-    const plan = N.planImport(workoutRows, measurementRows);
+    const restRows = extra.source === "json" && extra.backupData && Array.isArray(extra.backupData.rests)
+      ? extra.backupData.rests
+      : [];
+    const plan = N.planImport(workoutRows, measurementRows, restRows);
     const t = plan.totals;
     // A JSON backup also carries preferences. Plan them so a settings-only
     // restore is possible and the preview can say what will change.
@@ -471,23 +474,32 @@
     }
 
     const pW = plan.workouts, pM = plan.measurements;
+    const pR = plan.rests || { added: [], updated: [], skipped: 0, invalid: 0, conflicts: [], rejected: [] };
+    const hasRestInfo = !!(pR.added.length || pR.updated.length || pR.skipped || pR.invalid || pR.conflicts.length);
+    const hasRecords = t.added + t.updated > 0;
+    const hasPrefs = prefs.changed.length > 0;
+    const hasImportable = hasRecords || hasPrefs;
     const srcLabel = extra.source === "appdata"
       ? tr("views2.data.preview.sourceAppData")
       : extra.source === "json"
         ? tr("views2.data.preview.sourceJson")
         : tr("views2.data.preview.sourceSheets");
-    const confirmLabel = (t.added + t.updated)
+    const confirmLabel = hasRecords
       ? tr("views2.data.preview.importBtn", { count: t.added + t.updated })
-      : (t.conflicts ? tr("views2.data.preview.close") : tr("views2.data.preview.restoreSettings"));
+      : (hasPrefs ? tr("views2.data.preview.restoreSettings") : tr("views2.data.preview.nothingImportableBtn"));
 
     const sample = [
       ...(pW.rejected || []).slice(0, 4).map((r) => ({ ...r, state: "invalid" })),
       ...(pM.rejected || []).slice(0, 4).map((r) => ({ ...r, state: "invalid" })),
+      ...(pR.rejected || []).slice(0, 4).map((r) => ({ ...r, kind: "rest", state: "invalid" })),
       ...pW.added.slice(0, 5).map((r) => ({ ...r, kind: "workout", state: "new" })),
       ...pM.added.slice(0, 5).map((r) => ({ ...r, kind: "measurement", state: "new" })),
+      ...pR.added.slice(0, 5).map((r) => ({ date: r.date, notes: r.notes, kind: "rest", state: "new" })),
       ...pW.updated.slice(0, 4).map((u) => ({ ...u.norm, kind: "workout", state: "update" })),
       ...pM.updated.slice(0, 4).map((u) => ({ ...u.norm, kind: "measurement", state: "update" })),
-      ...pW.conflicts.slice(0, 4).map((c) => ({ date: c.date, type: c.type, kind: "workout", state: "conflict", reason: c.reason }))
+      ...pR.updated.slice(0, 4).map((u) => ({ ...u.norm, kind: "rest", state: "update" })),
+      ...pW.conflicts.slice(0, 4).map((c) => ({ date: c.date, type: c.type, kind: "workout", state: "conflict", reason: c.reason })),
+      ...pR.conflicts.slice(0, 4).map((c) => ({ date: c.date, type: c.type, kind: "rest", state: "conflict", reason: c.reason }))
     ].slice(0, 12);
 
     openModal(`
@@ -498,7 +510,9 @@
       <div class="imp-kind">
         <div class="ik"><span>${esc(tr("views2.data.preview.workouts"))}</span><b class="add">+${pW.added.length}</b><b class="upd">↻${pW.updated.length}</b><b class="same">=${pW.skipped}</b><b class="bad">⚠${pW.invalid}</b>${pW.conflicts.length ? `<b class="bad">⛔${pW.conflicts.length}</b>` : ""}</div>
         <div class="ik"><span>${esc(tr("views2.data.preview.measurements"))}</span><b class="add">+${pM.added.length}</b><b class="upd">↻${pM.updated.length}</b><b class="same">=${pM.skipped}</b><b class="bad">⚠${pM.invalid}</b></div>
+        ${hasRestInfo ? `<div class="ik"><span>${esc(tr("views2.data.preview.rests"))}</span><b class="add">+${pR.added.length}</b><b class="upd">↻${pR.updated.length}</b><b class="same">=${pR.skipped}</b><b class="bad">⚠${pR.invalid}</b>${pR.conflicts.length ? `<b class="bad">⛔${pR.conflicts.length}</b>` : ""}</div>` : ""}
       </div>
+      ${hasImportable ? "" : `<p class="modal-sub" style="margin:0 0 14px">${esc(tr("views2.data.preview.nothingImportable"))}</p>`}
       ${prefs.changed.length ? `<p class="modal-sub" style="margin:0 0 14px">${tr("views2.data.preview.prefs", { count: prefs.changed.length })}</p>` : ""}
       ${errors.length ? `
         <div class="imp-errors">
@@ -513,37 +527,50 @@
             <tbody>${sample.map((r) => `
               <tr>
                 <td>${r.state === "update" ? "↻" : r.state === "conflict" ? "⛔" : r.state === "invalid" ? "⚠" : "+"}</td>
-                <td>${r.kind === "workout" ? esc(tr("views2.data.preview.kindWorkout")) : "📏 " + esc(typeLabel(r.type || ""))}</td>
+                <td>${r.kind === "rest" ? esc(tr("views2.data.preview.kindRest")) : r.kind === "workout" ? esc(tr("views2.data.preview.kindWorkout")) : "📏 " + esc(typeLabel(r.type || ""))}</td>
                 <td>${esc(shortDate(r.date) || r.date || "—")}</td>
-                <td>${r.state === "conflict" ? esc(r.reason || tr("views2.data.preview.restConflict")) : r.state === "invalid" ? esc(r.reason || tr("views2.data.preview.errors", { count: 1 })) : r.kind === "workout" ? esc(workoutTypeLabel(r.type || "")) + (r.calories != null ? " · " + esc(fmtNum(r.calories)) + " kcal" : "") : esc(fmtNum(r.value, { maximumFractionDigits: 3 })) + " " + esc(r.unit || "")}</td>
+                <td>${r.state === "conflict" ? esc(r.reason || tr("views2.data.preview.restConflict")) : r.state === "invalid" ? esc(r.reason || tr("views2.data.preview.errors", { count: 1 })) : r.kind === "rest" ? esc(r.notes || "—") : r.kind === "workout" ? esc(workoutTypeLabel(r.type || "")) + (r.calories != null ? " · " + esc(fmtNum(r.calories)) + " kcal" : "") : esc(fmtNum(r.value, { maximumFractionDigits: 3 })) + " " + esc(r.unit || "")}</td>
               </tr>`).join("")}
             </tbody>
           </table>
         </div>` : `<p class="modal-sub">${esc(tr("views2.data.preview.nothing"))}</p>`}
       <div class="modal-actions">
-        <button class="btn btn-ghost" data-close>${esc(tr("views2.data.cancel"))}</button>
-        <button class="btn btn-primary" id="confirmImport">${esc(confirmLabel)}</button>
+        <button class="btn btn-ghost" data-close>${esc(tr(hasImportable ? "views2.data.cancel" : "views2.data.preview.close"))}</button>
+        <button class="btn btn-primary" id="confirmImport"${hasImportable ? "" : " disabled"}>${esc(confirmLabel)}</button>
       </div>`, {
       onOpen: (m) => {
-        m.querySelector("#confirmImport").addEventListener("click", async () => {
+        const confirmBtn = m.querySelector("#confirmImport");
+        if (!confirmBtn) return;
+        confirmBtn.addEventListener("click", async () => {
+          if (!hasImportable) return;
           closeModal();
           try {
             const res = extra.source === "json" && extra.backupData
               ? await N.importBackup(extra.backupData)
               : await N.importRecords(workoutRows, measurementRows);
-            await N.setSetting("lastImportAt", new Date().toISOString());
-            // Restored preferences take effect at once (theme, palette, motion).
-            if (res.settingsRestored && res.settingsRestored.length && Focus.App && Focus.App.applyPreferences) {
-              Focus.App.applyPreferences();
-            }
-            Focus.UI.renderData();
             const bits = [];
             if (res.added) bits.push(tr("views2.data.preview.result.added", { count: res.added }));
             if (res.updated) bits.push(tr("views2.data.preview.result.updated", { count: res.updated }));
+            if (res.restsAdded) bits.push(tr("views2.data.preview.result.restsAdded", { count: res.restsAdded }));
+            if (res.restsUpdated) bits.push(tr("views2.data.preview.result.restsUpdated", { count: res.restsUpdated }));
             if (res.invalid) bits.push(tr("views2.data.preview.result.invalid", { count: res.invalid }));
             if (res.conflicts) bits.push(tr("views2.data.preview.result.conflicts", { count: res.conflicts }));
             if (res.settingsRestored && res.settingsRestored.length) bits.push(tr("views2.data.preview.result.settingsRestored", { count: res.settingsRestored.length }));
-            toast(tr("views2.data.preview.importDone", { summary: bits.join(", ") || tr("views2.data.nothingToDo") }), "success", 5500);
+            const hasChanges = !!(res.added || res.updated || res.restsAdded || res.restsUpdated ||
+              (res.settingsRestored && res.settingsRestored.length) ||
+              (res.mwRestored && (res.mwRestored.added || res.mwRestored.updated)));
+            if (hasChanges) {
+              await N.setSetting("lastImportAt", new Date().toISOString());
+              // Restored preferences take effect at once (theme, palette, motion).
+              if (res.settingsRestored && res.settingsRestored.length && Focus.App && Focus.App.applyPreferences) {
+                Focus.App.applyPreferences();
+              }
+              Focus.UI.renderData();
+              toast(tr("views2.data.preview.importDone", { summary: bits.join(", ") || tr("views2.data.nothingToDo") }), "success", 5500);
+            } else {
+              Focus.UI.renderData();
+              toast(tr("views2.data.preview.nothingImported", { summary: bits.join(", ") || tr("views2.data.nothingToDo") }), "warn", 5000);
+            }
           } catch (e) {
             toast(tr("views2.data.toast.importFailed", { error: e.message }), "error", 5000);
           }

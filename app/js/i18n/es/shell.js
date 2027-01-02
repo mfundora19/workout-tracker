@@ -15,7 +15,7 @@
     "shell.reminder.body": "Registra el entrenamiento de hoy en Focus.",
     "shell.reminder.on": "Recordatorio de entrenamiento activado 🔔",
     "shell.reminder.off": "Recordatorio de entrenamiento desactivado",
-    "shell.reminder.blocked": "El navegador bloqueó las notificaciones: el recordatorio se guardó, pero no puede mostrarse",
+    "shell.reminder.blocked": "El navegador bloqueó las notificaciones: el recordatorio sigue desactivado. Permite las notificaciones en el navegador para usarlo.",
     "shell.reminder.testBody": "Así se ve tu recordatorio diario de Focus.",
     "shell.reminder.testNoPermission": "Hora de entrenar 💪: activa las notificaciones del navegador para ver ventanas emergentes",
     "shell.reminder.unavailable": "Las notificaciones no están disponibles aquí",

@@ -237,6 +237,21 @@
   .bottom-nav-inner { padding-top: 5px; padding-bottom: 5px; }
   .bottom-nav-item { min-height: 48px; }
   .profile-pop { top: calc(env(safe-area-inset-top, 0px) + 56px); max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 56px - 12px - env(safe-area-inset-bottom, 0px)); }
+  /* Short landscape dialogs stay inside the viewport and scroll internally. */
+  .modal-backdrop {
+    align-items: center;
+    padding-top: max(8px, env(safe-area-inset-top, 0px));
+    padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+  }
+  .modal {
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px 18px;
+  }
+  .modal > h2 { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+  .modal > .modal-actions { position: sticky; bottom: 0; z-index: 2; background: var(--surface); }
 }
 
 /* Coarse pointers: never shrink the profile menu targets, even on a large tablet. */

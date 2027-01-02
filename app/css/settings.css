@@ -95,6 +95,7 @@
 .profile-row-main { flex: 1 1 140px; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .profile-row-main b { font-size: 14px; overflow-wrap: anywhere; }
 .profile-row-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.profile-row-actions .btn-sm { min-width: 44px; }
 .profile-active-pill { font-size: 11px; padding: 2px 9px; }
 .profile-create-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
 .profile-count, .profile-limit-note { font-size: 12.5px; color: var(--text-dim); }

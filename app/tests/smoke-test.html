@@ -21,12 +21,12 @@
   <script src="../js/i18n/es/profiles.js?v=6"></script>
 <script src="../js/i18n/en/views1.js?v=16"></script>
 <script src="../js/i18n/es/views1.js?v=16"></script>
-    <script src="../js/i18n/en/views2.js?v=12"></script>
-<script src="../js/i18n/es/views2.js?v=12"></script>
+    <script src="../js/i18n/en/views2.js?v=13"></script>
+<script src="../js/i18n/es/views2.js?v=13"></script>
   <script src="../js/i18n/en/myworkouts.js?v=4"></script>
   <script src="../js/i18n/es/myworkouts.js?v=4"></script>
-  <script src="../js/i18n/en/domain1.js?v=3"></script>
-<script src="../js/i18n/es/domain1.js?v=3"></script>
+  <script src="../js/i18n/en/domain1.js?v=5"></script>
+<script src="../js/i18n/es/domain1.js?v=5"></script>
 <script src="../js/i18n/en/domain2.js?v=4"></script>
 <script src="../js/i18n/es/domain2.js?v=4"></script>
 <script src="../js/i18n/en/excel.js?v=2"></script>
@@ -37,12 +37,12 @@
 <script src="../js/i18n/es/content.js?v=1"></script>
 <script src="../js/i18n/catalog.js?v=1"></script>
 <script src="../js/onboarding.js?v=7"></script>
-<script src="../js/version.js?v=24"></script>
+<script src="../js/version.js?v=25"></script>
 <script src="../js/recoveryEngine.js?v=6"></script>
 <script src="../js/myWorkouts/dateUtils.js?v=2"></script>
   <script src="../js/myWorkouts/validation.js?v=7"></script>
   <script src="../js/myWorkouts/models.js?v=6"></script>
-  <script src="../js/store.js?v=46"></script>
+  <script src="../js/store.js?v=48"></script>
   <script src="../js/avatars.js?v=1"></script>
   <script src="../js/profiles.js?v=3"></script>
   <script src="../js/myWorkouts/service.js?v=7"></script>
@@ -52,7 +52,7 @@
 <script src="../js/progressEngine.js?v=13"></script>
 <script src="../js/tdeeEngine.js?v=2"></script>
   <script src="../js/charts.js?v=40"></script>
-<script src="../js/excel.js?v=3"></script>
+<script src="../js/excel.js?v=4"></script>
 <script src="../js/pdf/pdf-options.js?v=1"></script>
 <script src="../js/pdf/pdf-theme.js?v=3"></script>
 <script src="../js/pdf/pdf-loader.js?v=3"></script>
@@ -61,7 +61,7 @@
 <script src="../js/pdf/pdf-layout.js?v=4"></script>
 <script src="../js/pdf/pdf-document.js?v=5"></script>
 <script src="../js/pdf.js?v=6"></script>
-<script src="../js/ui/core.js?v=11"></script>
+<script src="../js/ui/core.js?v=12"></script>
 <script src="../js/ui/shared/components.js?v=9"></script>
 <script src="../js/ui/shared/dialogs.js?v=3"></script>
 <script src="../js/ui/shared/forms.js?v=20"></script>
@@ -71,7 +71,7 @@
   <script src="../js/ui/views/settings.js?v=13"></script>
   <script src="../js/ui/views/profiles.js?v=9"></script>
 <script src="../js/ui/views/progress.js?v=18"></script>
-  <script src="../js/ui/views/data.js?v=17"></script>
+  <script src="../js/ui/views/data.js?v=18"></script>
   <script src="../js/ui/views/analytics.js?v=14"></script>
   <script src="../js/ui/views/myworkouts.js?v=56"></script>
 <script src="../js/ui.js?v=45"></script>
@@ -3811,6 +3811,179 @@ async function initStore() {
     await Focus.MyWorkouts.deleteExercise(emwEx.exercise.id);
     const bestDayPill = bestDayTileEl && bestDayTileEl.v.querySelector(".delta");
     ok("best day tile shows only the date; kcal data rides on the pill tooltip", bestDayTileEl && bestDayTileEl.v.textContent.replace(/\s+/g, " ").trim() === "Aug 1 ▲ +6.7%" && bestDayPill && bestDayPill.getAttribute("data-prev-label") === "This month:" && bestDayPill.getAttribute("data-prev").includes("Aug 1") && bestDayPill.getAttribute("data-prev").includes("320") && bestDayPill.getAttribute("data-prev").includes("Jul 6"), bestDayTileEl && bestDayTileEl.v.textContent.replace(/\s+/g, " ") + " | " + (bestDayPill ? bestDayPill.getAttribute("data-prev") : ""));
+
+    // --- Data repair regressions (#155-#162) ---
+    {
+      const toastRegion = document.getElementById("toastRegion");
+
+      // #155: rest-only backups are planned, previewed and restored.
+      const restBk = { app: "focus", kind: "backup", version: 2, settings: {}, workouts: [], measurements: [], rests: [{ date: "2024-03-01", notes: "rest only probe" }] };
+      const restPlanOnly = Focus.Store.planImport([], [], restBk.rests);
+      ok("#155: rest-only backup plans a rest addition and counts it in totals",
+        restPlanOnly.rests.added.length === 1 && restPlanOnly.totals.added === 1,
+        JSON.stringify({ rests: restPlanOnly.rests.added.length, totals: restPlanOnly.totals }));
+      const restImported = await Focus.Store.importBackup(JSON.parse(JSON.stringify(restBk)));
+      ok("#155: rest-only backup restores the rest day",
+        restImported.added === 0 && restImported.restsAdded === 1 && Focus.Store.rests.some((r) => r.date === "2024-03-01" && r.notes === "rest only probe"),
+        JSON.stringify({ added: restImported.added, restsAdded: restImported.restsAdded, rests: Focus.Store.rests.map((r) => r.date) }));
+      const restAgain = await Focus.Store.importBackup(JSON.parse(JSON.stringify(restBk)));
+      ok("#155: re-importing the same rest day is a clean skip",
+        restAgain.added === 0 && restAgain.restsAdded === 0 && restAgain.skipped === 1 && Focus.Store.rests.filter((r) => r.date === "2024-03-01").length === 1,
+        JSON.stringify({ added: restAgain.added, skipped: restAgain.skipped }));
+      const restPreviewBk = { app: "focus", kind: "backup", version: 2, settings: {}, workouts: [], measurements: [], rests: [{ date: "2024-03-02", notes: "preview rest" }] };
+      const savedLastImport = Focus.Store.settings.lastImportAt;
+      Focus.UI.showImportPreview([], [], [], { source: "json", backupData: restPreviewBk });
+      const restModal = document.getElementById("modal");
+      const restConfirm = restModal.querySelector("#confirmImport");
+      ok("#155: rest-only preview opens, discloses rest days and enables import",
+        document.getElementById("modalBackdrop").hidden === false && /Rest days?/.test(restModal.textContent) && !!restConfirm && !restConfirm.disabled && /Import 1 record/.test(restConfirm.textContent),
+        restModal.textContent.replace(/\s+/g, " ").slice(0, 180));
+      if (restConfirm && !restConfirm.disabled) restConfirm.click();
+      let restUiDone = false;
+      for (let i = 0; i < 80 && !restUiDone; i++) {
+        await new Promise((r) => setTimeout(r, 25));
+        restUiDone = Focus.Store.rests.some((r) => r.date === "2024-03-02");
+      }
+      ok("#155: confirming the rest preview imports the rest day",
+        restUiDone && Focus.Store.rests.some((r) => r.date === "2024-03-02" && r.notes === "preview rest"),
+        JSON.stringify(Focus.Store.rests.map((r) => r.date)));
+      await Focus.Store.deleteRest("2024-03-01");
+      await Focus.Store.deleteRest("2024-03-02");
+      Focus.Store.settings.lastImportAt = savedLastImport;
+
+      // #156: a failed record write aborts the whole batch (no partial records).
+      const atomicBk = { app: "focus", kind: "backup", version: 2, settings: {}, workouts: [{ id: "syn-atomic-w", date: "2026-08-03", type: "Other", duration: 20, calories: 100, notes: "" }], measurements: [{ id: "syn-atomic-m", date: "2026-08-03", type: "Weight", value: 80, unit: "kg", notes: "" }], rests: [] };
+      const wBeforeAtomic = Focus.Store.workouts.length;
+      const mBeforeAtomic = Focus.Store.measurements.length;
+      const origIDBPut = IDBObjectStore.prototype.put;
+      let injectedPuts = 0;
+      let atomicError = "";
+      IDBObjectStore.prototype.put = function (val, key) {
+        if (this.name === "measurements") {
+          injectedPuts++;
+          throw new DOMException("Simulated quota failure", "QuotaExceededError");
+        }
+        return origIDBPut.call(this, val, key);
+      };
+      try { await Focus.Store.importBackup(JSON.parse(JSON.stringify(atomicBk))); }
+      catch (e) { atomicError = e && e.message ? e.message : String(e); }
+      finally { IDBObjectStore.prototype.put = origIDBPut; }
+      const rawAtomic = await new Promise((resolve, reject) => {
+        const req = indexedDB.open("focus-tracker");
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction(["workouts", "measurements"], "readonly");
+          const out = {};
+          const wReq = tx.objectStore("workouts").get("syn-atomic-w");
+          wReq.onsuccess = () => { out.w = wReq.result || null; };
+          const mReq = tx.objectStore("measurements").get("syn-atomic-m");
+          mReq.onsuccess = () => { out.m = mReq.result || null; };
+          tx.oncomplete = () => { db.close(); resolve(out); };
+          tx.onerror = () => { db.close(); reject(tx.error); };
+        };
+        req.onerror = () => reject(req.error);
+      });
+      ok("#156: failed restore rejects and leaves memory unchanged",
+        atomicError !== "" && injectedPuts >= 1 && Focus.Store.workouts.length === wBeforeAtomic && Focus.Store.measurements.length === mBeforeAtomic && !Focus.Store.workouts.some((w) => w.id === "syn-atomic-w"),
+        JSON.stringify({ atomicError, injectedPuts, w: Focus.Store.workouts.length, m: Focus.Store.measurements.length }));
+      ok("#156: failed restore commits neither workout nor measurement to IndexedDB",
+        rawAtomic.w === null && rawAtomic.m === null,
+        JSON.stringify(rawAtomic));
+
+      // #157: Excel export works with zero measurements and with an empty profile.
+      const wsSnap = Focus.Store.workouts.slice();
+      const msSnap = Focus.Store.measurements.slice();
+      try {
+        Focus.Store.measurements.splice(0, Focus.Store.measurements.length);
+        const blobNoMeas = Focus.Excel.exportExcel();
+        const bufNoMeas = await blobNoMeas.arrayBuffer();
+        const wbNoMeas = XLSX.read(bufNoMeas, { type: "array" });
+        const parsedNoMeas = Focus.Excel.parseWorkbook(bufNoMeas);
+        ok("#157: Excel export succeeds for a workout-only profile with zero measurements",
+          blobNoMeas.size > 0 && wbNoMeas.SheetNames.length === 7 && wbNoMeas.SheetNames[6] === "_AppData" && parsedNoMeas.workouts.length === TD.totals.workouts && parsedNoMeas.measurements.length === 0,
+          JSON.stringify({ size: blobNoMeas.size, sheets: wbNoMeas.SheetNames, w: parsedNoMeas.workouts.length, m: parsedNoMeas.measurements.length }));
+        Focus.Store.workouts.splice(0, Focus.Store.workouts.length);
+        const blobEmpty = Focus.Excel.exportExcel();
+        const bufEmpty = await blobEmpty.arrayBuffer();
+        const wbEmpty = XLSX.read(bufEmpty, { type: "array" });
+        const parsedEmpty = Focus.Excel.parseWorkbook(bufEmpty);
+        ok("#157: Excel export succeeds for an empty profile",
+          blobEmpty.size > 0 && wbEmpty.SheetNames.length === 7 && wbEmpty.SheetNames[6] === "_AppData" && parsedEmpty.workouts.length === 0 && parsedEmpty.measurements.length === 0,
+          JSON.stringify({ size: blobEmpty.size, sheets: wbEmpty.SheetNames }));
+      } finally {
+        Focus.Store.workouts.splice(0, Focus.Store.workouts.length, ...wsSnap);
+        Focus.Store.measurements.splice(0, Focus.Store.measurements.length, ...msSnap);
+      }
+
+      // #158: invalid-only preview offers no import action and reports no success.
+      toastRegion.innerHTML = "";
+      const invalidBk = { app: "focus", kind: "backup", version: 2, settings: {}, workouts: [], measurements: [{ date: "2026-03-03", type: "Weight", value: -5, unit: "kg", notes: "bad" }], rests: [] };
+      const wBeforeInv = Focus.Store.workouts.length;
+      const mBeforeInv = Focus.Store.measurements.length;
+      Focus.UI.showImportPreview([], invalidBk.measurements, [], { source: "json", backupData: invalidBk });
+      const invModal = document.getElementById("modal");
+      const invBtn = invModal.querySelector("#confirmImport");
+      ok("#158: invalid-only preview explains nothing is importable and disables the import action",
+        document.getElementById("modalBackdrop").hidden === false && !!invBtn && invBtn.disabled === true && !/Restore settings/.test(invModal.textContent) && /No valid records or settings/.test(invModal.textContent),
+        invModal.textContent.replace(/\s+/g, " ").slice(0, 180));
+      if (invBtn) invBtn.click();
+      await new Promise((r) => setTimeout(r, 80));
+      ok("#158: invalid-only preview never reports a successful import and writes nothing",
+        !/Import complete/i.test(toastRegion.textContent) && Focus.Store.workouts.length === wBeforeInv && Focus.Store.measurements.length === mBeforeInv,
+        toastRegion.textContent.slice(0, 160));
+      Focus.UI.closeModal();
+      ok("#158: invalid-only preview closes without changing data", document.getElementById("modalBackdrop").hidden === true && Focus.Store.measurements.length === mBeforeInv);
+
+      // #159: Spanish import reasons are localized.
+      const prevLang = Focus.I18n.getLanguage();
+      try {
+        Focus.I18n.init("es"); Focus.I18n.clearMissingKeys();
+        await Focus.Store.importBackup({ app: "focus", kind: "backup", version: 2, settings: {}, workouts: [], measurements: [], rests: [{ date: "2026-08-04", notes: "conflict probe" }] });
+        const esPlan = Focus.Store.planImport([{ date: "2026-08-04", type: "Other", duration: 20, calories: 100 }], [{ date: "2026-03-03", type: "Weight", value: -1, unit: "kg" }]);
+        const esReasons = esPlan.workouts.conflicts.map((c) => c.reason).concat(esPlan.measurements.rejected.map((r) => r.reason));
+        ok("#159: Spanish import preview reasons are localized, not hardcoded English",
+          esReasons.length === 2 && esReasons.every((r) => !/Rest Day|greater than 0/.test(r) && /día de descanso|descanso|mayor que 0/.test(r)),
+          JSON.stringify(esReasons));
+        await Focus.Store.deleteRest("2026-08-04");
+      } finally {
+        Focus.I18n.init(prevLang || "en"); Focus.I18n.clearMissingKeys();
+      }
+
+      // #160: Backup Status card reflects lastBackupAt on render and app.js refreshes Data after export.
+      const prevBackupStamp = Focus.Store.settings.lastBackupAt;
+      Focus.Store.settings.lastBackupAt = "2026-08-12T10:00:00.000Z";
+      Focus.UI.renderData();
+      const backupStatusCard = document.querySelectorAll("#dataBody .data-card")[1];
+      const backupDateEl = backupStatusCard ? backupStatusCard.querySelector(".data-status .st b") : null;
+      const backupDateText = backupDateEl ? backupDateEl.textContent.trim() : "";
+      ok("#160: Backup Status shows the restored last-backup stamp instead of Never",
+        !!backupDateEl && backupDateText === "August 12, 2026",
+        backupDateText);
+      Focus.Store.settings.lastBackupAt = prevBackupStamp;
+      Focus.UI.renderData();
+      const appSource = await (await fetch("../js/app.js")).text();
+      const exportBackupBlock = appSource.slice(appSource.indexOf('case "export-backup"'), appSource.indexOf('case "export-myworkouts"'));
+      ok("#160: JSON backup export refreshes the Data view after saving lastBackupAt",
+        /lastBackupAt/.test(exportBackupBlock) && /\.then\(\(\) => Focus\.UI\.renderData\(\)\)/.test(exportBackupBlock),
+        exportBackupBlock.replace(/\s+/g, " ").slice(0, 200));
+
+      // #161: decorative SVG icons are hidden from assistive technology.
+      const iconValues = Object.values(Focus.UI.ICONS);
+      Focus.UI.renderData();
+      const dataCardSvgs = [...document.querySelectorAll("#dataBody .data-card svg")];
+      ok("#161: all UI icons are decorative (aria-hidden + focusable false)",
+        iconValues.length > 0 && iconValues.every((s) => /aria-hidden="true"/.test(s) && /focusable="false"/.test(s)) && /aria-hidden="true"/.test(Focus.UI.icon("activity")),
+        JSON.stringify(iconValues.filter((s) => !/aria-hidden="true"/.test(s)).length));
+      ok("#161: every SVG rendered in Data cards is hidden from screen readers",
+        dataCardSvgs.length >= 13 && dataCardSvgs.every((s) => s.getAttribute("aria-hidden") === "true"),
+        JSON.stringify({ count: dataCardSvgs.length, missing: dataCardSvgs.filter((s) => s.getAttribute("aria-hidden") !== "true").length }));
+
+      // #162: export guidelines match the version 2 JSON backup schema.
+      const guidelines = await (await fetch("../docs/EXPORT-GUIDELINES.md")).text();
+      ok("#162: export guidelines document JSON backup version 2 with profile, rests and myworkouts",
+        guidelines.includes("version:2") && guidelines.includes("`exportBackup()` returns `version:2`") && guidelines.includes("profile") && guidelines.includes("rests[copies]") && guidelines.includes("myworkouts") && !guidelines.includes("version:1, exportedAt, settings(cloned)"),
+        guidelines.slice(guidelines.indexOf("## 4."), guidelines.indexOf("## 4.") + 160));
+    }
 
     // --- hover-to-reveal: previous-period value after a 0.3s hover on a pill ---
     Focus.UI.renderDashboard();
@@ -7556,6 +7729,11 @@ async function initStore() {
         (sideWrench ? sideWrench.getAttribute("d").slice(0, 44) : "no sidebar svg") + " / " + (barWrench ? barWrench.getAttribute("d").slice(0, 44) : "no bar svg"));
       ok("mobile: top app bar Tools button toggles the tools view",
         /getElementById\("appbarToolsBtn"\)[\s\S]{0,180}toggleSecondaryView\("tools"\)/.test(appSrc), "handler");
+      const showViewBlock = appSrc.slice(appSrc.indexOf("function showView("), appSrc.indexOf("function renderCurrent(", appSrc.indexOf("function showView(")));
+      const bottomNavBlock = showViewBlock.slice(showViewBlock.indexOf('querySelectorAll(".bottom-nav-item")'));
+      ok("mobile: Tools or Settings clears the previous bottom-nav active highlight",
+        /const active = b\.dataset\.view === name;/.test(bottomNavBlock) && !/activePrimary/.test(bottomNavBlock),
+        bottomNavBlock.replace(/\s+/g, " ").slice(0, 180));
 
       // Desktop isolation: every phone-only rule lives inside a max-width media query.
       const ruleIndex = [];
@@ -8258,6 +8436,212 @@ async function initStore() {
       await new Promise((r) => setTimeout(r, 20));
       const undecorated = [...document.querySelectorAll("select:not([data-appselect])")].map((s) => s.id || s.className);
       ok("custom dropdown: no rendered select is left with the native popup", undecorated.length === 0, undecorated.join(","));
+    }
+
+    // --- Settings repair regression: #163-#173 ---
+    {
+      const fireEv = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+      const keyEv = (el, k) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const prefsRepair = JSON.parse(JSON.stringify(Focus.Store.settings));
+      const prevTabRepair = Focus.UI.state.settingsTab;
+      const prevCthemeOpenRepair = Focus.UI.state.cthemeOpen;
+      const prevLangRepair = Focus.I18n.getLanguage();
+      const prevThemeAttrRepair = document.documentElement.getAttribute("data-theme");
+      const prevCthemeAttrRepair = document.documentElement.getAttribute("data-ctheme");
+      const notifDescRepair = Object.getOwnPropertyDescriptor(window, "Notification");
+      try {
+        // #163: boundary unit conversions stay inside the destination bounds.
+        await Focus.Store.setSettings({
+          height: null, neck: null, heightUnit: "cm", neckUnit: "cm", age: null, weightUnit: "kg",
+          goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null, weight: null, goalWeightUnit: "kg" }
+        });
+        Focus.UI.state.settingsTab = "profile";
+        Focus.UI.renderSettings();
+        const h163 = document.getElementById("setHeight"), hu163 = document.getElementById("setHeightUnit");
+        h163.value = "250"; hu163.value = "in"; fireEv(hu163, "change");
+        const heightMax163 = h163.value;
+        h163.value = "39"; hu163.value = "cm"; fireEv(hu163, "change");
+        const heightMin163 = h163.value;
+        const n163 = document.getElementById("setNeck"), nu163 = document.getElementById("setNeckUnit");
+        nu163.value = "in"; fireEv(nu163, "change");
+        n163.value = "24"; nu163.value = "cm"; fireEv(nu163, "change");
+        const neckMax163 = n163.value;
+        ok("#163: profile height/neck boundary conversions are rounded and clamped to valid bounds",
+          heightMax163 === "98" && heightMin163 === "100" && neckMax163 === "60" && h163.checkValidity() && n163.checkValidity(),
+          JSON.stringify({ heightMax163, heightMin163, neckMax163 }));
+        Focus.UI.state.settingsTab = "goals";
+        await Focus.Store.setSettings({ weightUnit: "kg", goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null, weight: 300, goalWeightUnit: "kg" } });
+        Focus.UI.renderSettings();
+        const gw163 = document.getElementById("goalWeight"), gwu163 = document.getElementById("goalWeightUnit");
+        gwu163.value = "lb"; fireEv(gwu163, "change");
+        const goalSwitch163 = gw163.value;
+        await Focus.Store.setSettings({ weightUnit: "lb", goals: { calPerDay: null, durPerDay: null, workoutsPerWeek: null, weight: 300, goalWeightUnit: "kg" } });
+        Focus.UI.renderSettings();
+        const gwRendered163 = document.getElementById("goalWeight");
+        ok("#163: target weight 300 kg converts to valid 660 lb on unit switch and on render",
+          goalSwitch163 === "660" && gwRendered163.value === "660" && gwRendered163.checkValidity(),
+          JSON.stringify({ goalSwitch163, rendered: gwRendered163.value }));
+
+        // #164: validation errors survive language re-render and are translated.
+        Focus.UI.clearSettingsErrors();
+        if (Focus.I18n.getLanguage() !== "en") Focus.I18n.setLanguage("en", { persist: false });
+        Focus.UI.state.settingsTab = "profile";
+        Focus.UI.renderSettings();
+        const h164 = document.getElementById("setHeight");
+        h164.value = "";
+        const params164 = () => ({ min: 100, max: 250, unit: "cm" });
+        Focus.UI.showFieldError(h164, Focus.I18n.t("shell.profile.heightRequired", params164()), () => ({ key: "shell.profile.heightRequired", params: params164() }));
+        const errEn164 = document.querySelector('#settingsBody .field-error[data-for="setHeight"]');
+        const enText164 = errEn164 ? errEn164.textContent : "";
+        Focus.I18n.setLanguage("es", { persist: false });
+        Focus.UI.renderSettings();
+        const errEs164 = document.querySelector('#settingsBody .field-error[data-for="setHeight"]');
+        const esText164 = errEs164 ? errEs164.textContent : "";
+        const invalidEs164 = document.getElementById("setHeight") && document.getElementById("setHeight").getAttribute("aria-invalid") === "true";
+        ok("#164: body-profile validation error stays visible and translates after switching language",
+          /Enter your height/.test(enText164) && /Escribe tu altura/.test(esText164) && invalidEs164,
+          JSON.stringify({ enText164, esText164, invalidEs164 }));
+        Focus.UI.clearSettingsErrors();
+        Focus.I18n.setLanguage("en", { persist: false });
+        Focus.UI.renderSettings();
+
+        // #165: denied notification permission warns and stores Off (app.js delegation).
+        const appSrc165 = await (await fetch("../js/app.js")).text();
+        const remBlock165 = appSrc165.slice(appSrc165.indexOf('case "set-workout-reminder"'), appSrc165.indexOf('case "test-reminder"'));
+        ok("#165: denied notification permission cannot leave Workout reminder On",
+          /Notification\.permission === "denied"/.test(remBlock165) && /setSetting\("workoutReminder", false\)/.test(remBlock165) &&
+          /shell\.reminder\.blocked/.test(remBlock165) && !/\.catch\(apply\)/.test(remBlock165),
+          remBlock165.replace(/\s+/g, " ").slice(0, 240));
+
+        // #166: every Settings segmented control exposes aria-pressed.
+        let pressed166 = true;
+        const seg166 = [];
+        [["profile", "set-sex"], ["preferences", "set-animations"], ["preferences", "set-weightunit"], ["notifications", "set-backup-reminder"]].forEach(([tabId, action]) => {
+          Focus.UI.state.settingsTab = tabId;
+          Focus.UI.renderSettings();
+          const btns = Array.from(document.querySelectorAll('#settingsBody [data-action="' + action + '"]'));
+          const hasAll = btns.length > 0 && btns.every((b) => b.hasAttribute("aria-pressed"));
+          const onePressed = btns.filter((b) => b.getAttribute("aria-pressed") === "true").length === 1;
+          if (!hasAll || !onePressed) pressed166 = false;
+          seg166.push(action + ":" + btns.length + ":" + hasAll + ":" + onePressed);
+        });
+        ok("#166: sex, animations, weight unit and backup reminder segmented controls expose aria-pressed", pressed166, seg166.join(" "));
+
+        // #167: Settings tabs are a roving tablist wired to a tabpanel.
+        Focus.UI.state.settingsTab = "profile";
+        Focus.UI.renderSettings();
+        const tabs167 = Array.from(document.querySelectorAll('#settingsBody .settings-tabs [role="tab"]'));
+        const panel167 = document.getElementById("settingsPanel");
+        const tabsWired167 = tabs167.length === 8 && tabs167.every((t) => t.id && t.getAttribute("aria-controls") === "settingsPanel" && t.getAttribute("tabindex") !== null) &&
+          tabs167.filter((t) => t.getAttribute("tabindex") === "0").length === 1 && tabs167.filter((t) => t.getAttribute("tabindex") === "-1").length === 7 &&
+          !!panel167 && panel167.getAttribute("role") === "tabpanel" && panel167.getAttribute("aria-labelledby") === "settingsTab-profile";
+        tabs167[0].focus();
+        keyEv(tabs167[0], "ArrowRight");
+        const activeTab167 = document.activeElement;
+        ok("#167: Settings tabs support arrow-key navigation, roving tabindex and tabpanel association",
+          tabsWired167 && Focus.UI.state.settingsTab === "data" && activeTab167 && activeTab167.id === "settingsTab-data" && activeTab167.getAttribute("aria-selected") === "true",
+          JSON.stringify({ tabsWired167, state: Focus.UI.state.settingsTab, active: activeTab167 && activeTab167.id }));
+
+        // #168: Theme radio group has one tab stop and arrow navigation keeps the picker open.
+        await Focus.Store.setSetting("ctheme", "ember");
+        document.documentElement.setAttribute("data-ctheme", "ember");
+        Focus.UI.state.settingsTab = "preferences";
+        Focus.UI.state.cthemeOpen = true;
+        Focus.UI.renderSettings();
+        const cards168 = Array.from(document.querySelectorAll('#settingsBody .theme-grid [role="radio"]'));
+        const roving168 = cards168.length === 6 && cards168.filter((c) => c.getAttribute("tabindex") === "0").length === 1 && cards168.filter((c) => c.getAttribute("tabindex") === "-1").length === 5 &&
+          cards168.find((c) => c.getAttribute("tabindex") === "0").dataset.ctheme === "ember";
+        cards168[0].focus();
+        keyEv(cards168[0], "ArrowRight");
+        await wait(30);
+        const activeCard168 = document.activeElement;
+        const cardsAfter168 = Array.from(document.querySelectorAll('#settingsBody .theme-grid [role="radio"]'));
+        ok("#168: theme picker supports arrow navigation with roving tabindex",
+          roving168 && Focus.UI.state.cthemeOpen === true && Focus.Store.settings.ctheme === "focus-classic" &&
+          cardsAfter168.length === 6 && activeCard168 && activeCard168.dataset.ctheme === "focus-classic" &&
+          activeCard168.getAttribute("aria-checked") === "true" && activeCard168.getAttribute("tabindex") === "0",
+          JSON.stringify({ roving168, open: Focus.UI.state.cthemeOpen, stored: Focus.Store.settings.ctheme, active: activeCard168 && activeCard168.dataset.ctheme }));
+
+        // #169: focus stays on the equivalent Settings control after re-renders.
+        const focusLost169 = [];
+        const cases169 = [
+          ["tab", "profile", '#settingsBody [data-action="settings-tab"][data-tab="preferences"]'],
+          ["theme", "preferences", '#settingsBody [data-action="set-theme"][data-set-theme="light"]'],
+          ["animations", "preferences", '#settingsBody [data-action="set-animations"][data-set-animations="off"]'],
+          ["weight", "preferences", '#settingsBody [data-action="set-weightunit"][data-set-weightunit="lb"]'],
+          ["sex", "profile", '#settingsBody [data-action="set-sex"][data-set-sex="female"]'],
+          ["recovery", "recovery", '#settingsBody [data-action="set-allowed-rest"][data-limit="4"]'],
+          ["backup", "notifications", '#settingsBody [data-action="set-backup-reminder"][data-set-backup-reminder="off"]']
+        ];
+        for (const [name, tabId, sel] of cases169) {
+          Focus.UI.state.settingsTab = tabId;
+          Focus.UI.renderSettings();
+          const el = document.querySelector(sel);
+          if (!el) { focusLost169.push(name + ":missing"); continue; }
+          el.focus();
+          el.click();
+          await wait(60);
+          const after = document.activeElement;
+          if (!after || after === document.body || !after.dataset || !after.dataset.action) focusLost169.push(name + ":" + (after ? after.tagName : "null"));
+        }
+        ok("#169: Settings tab/preference changes keep focus on a live Settings control", focusLost169.length === 0, focusLost169.join(" "));
+
+        // #170: invalid persisted settings are normalized on profile load.
+        await Focus.Store.setSettings({
+          weightUnit: "stone", sex: "other", heightUnit: "ft", neckUnit: "yd", height: 999, neck: 999, age: 5,
+          animations: "yes", backupReminder: "yes", backupReminderUnit: "months", backupReminderDays: 0,
+          workoutReminder: true, workoutReminderTime: "99:99",
+          goals: { calPerDay: 10, durPerDay: 9999, workoutsPerWeek: 99, weight: -5, goalWeightUnit: "stone" }
+        });
+        await Focus.Store._loadProfileData();
+        const s170 = Focus.Store.settings;
+        const norm170 = (s170.weightUnit === "kg" || s170.weightUnit === "lb") && (s170.sex === "male" || s170.sex === "female") &&
+          (s170.heightUnit === "cm" || s170.heightUnit === "in") && (s170.neckUnit === "cm" || s170.neckUnit === "in") &&
+          s170.height === null && s170.neck === null && s170.age === null &&
+          typeof s170.animations === "boolean" && typeof s170.backupReminder === "boolean" && typeof s170.workoutReminder === "boolean" &&
+          ["days", "weeks", "years"].includes(s170.backupReminderUnit) && Number.isInteger(s170.backupReminderDays) && s170.backupReminderDays >= 1 && s170.backupReminderDays <= 365 &&
+          /^([01]\d|2[0-3]):[0-5]\d$/.test(s170.workoutReminderTime) &&
+          s170.goals.calPerDay === null && s170.goals.durPerDay === null && s170.goals.workoutsPerWeek === null && s170.goals.weight === null &&
+          ["kg", "lb"].includes(s170.goals.goalWeightUnit);
+        ok("#170: invalid persisted preference values are normalized on load", norm170, JSON.stringify({ weightUnit: s170.weightUnit, sex: s170.sex, heightUnit: s170.heightUnit, height: s170.height, time: s170.workoutReminderTime, goals: s170.goals }));
+
+        // #171: backup import rejects impossible workout reminder times.
+        const badTime171 = Focus.Store.planBackupSettings({ workoutReminderTime: "99:99" });
+        const goodTime171 = Focus.Store.planBackupSettings({ workoutReminderTime: "23:59" });
+        const timeBefore171 = Focus.Store.settings.workoutReminderTime;
+        await Focus.Store.importBackup({ app: "focus", kind: "backup", version: 2, settings: { workoutReminderTime: "99:99" }, workouts: [], measurements: [], rests: [] });
+        ok("#171: backup import rejects out-of-range workout reminder time",
+          !("workoutReminderTime" in badTime171.values) && goodTime171.values.workoutReminderTime === "23:59" && Focus.Store.settings.workoutReminderTime === timeBefore171,
+          JSON.stringify({ bad: badTime171.values, good: goodTime171.values, after: Focus.Store.settings.workoutReminderTime }));
+
+        // #172: short landscape dialogs fit the viewport and scroll internally.
+        const mobileCss172 = await (await fetch("../css/mobile-nav.css")).text();
+        const landscape172 = mobileCss172.slice(mobileCss172.indexOf("max-height: 480px"), mobileCss172.indexOf("@media (pointer: coarse)"));
+        ok("#172: landscape modal rules constrain height, scroll internally and lock backdrop scroll",
+          /max-height:\s*calc\(100dvh/.test(landscape172) && /overflow-y:\s*auto/.test(landscape172) && /\.modal-backdrop\s*\{[^}]*overflow:\s*hidden/.test(landscape172),
+          landscape172.replace(/\s+/g, " ").slice(0, 240));
+
+        // #173: profile Edit button meets the 44px minimum touch target.
+        document.documentElement.lang = "en";
+        Focus.UI.state.settingsTab = "profiles";
+        Focus.UI.renderSettings();
+        const editBtn173 = document.querySelector('#settingsBody [data-action="profile-edit"]');
+        const editRect173 = editBtn173 ? editBtn173.getBoundingClientRect() : { width: 0, height: 0 };
+        ok("#173: profile Edit button is at least 44x44 px",
+          !!editBtn173 && editBtn173.textContent.trim() === "Edit" && editRect173.width >= 44 && editRect173.height >= 44,
+          JSON.stringify({ text: editBtn173 && editBtn173.textContent.trim(), w: Math.round(editRect173.width), h: Math.round(editRect173.height) }));
+      } finally {
+        Focus.UI.clearSettingsErrors();
+        if (Focus.I18n.getLanguage() !== prevLangRepair) Focus.I18n.setLanguage(prevLangRepair || "en", { persist: false });
+        await Focus.Store.setSettings(prefsRepair);
+        if (prevThemeAttrRepair) document.documentElement.setAttribute("data-theme", prevThemeAttrRepair); else document.documentElement.removeAttribute("data-theme");
+        if (prevCthemeAttrRepair) document.documentElement.setAttribute("data-ctheme", prevCthemeAttrRepair); else document.documentElement.removeAttribute("data-ctheme");
+        document.documentElement.classList.toggle("no-anim", prefsRepair.animations === false);
+        Focus.UI.state.settingsTab = prevTabRepair;
+        Focus.UI.state.cthemeOpen = prevCthemeOpenRepair;
+        Focus.UI.renderSettings();
+      }
     }
 
     // --- Onboarding/setup regressions (#176-#185) ---
