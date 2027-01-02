@@ -124,6 +124,7 @@
     "views1.dashboard.vsLabel": "vs {label}",
     "views1.dashboard.weekStreak": "Week streak",
     "views1.dashboard.yearVs": "{year} vs {prevYear}",
+    "views1.dashboard.yearVsTip": "Compares both years cumulatively from January 1 through the end of the current half-month (days 1\u201315 or 16 to month end). Both years use the same cutoff date so they stay comparable; a completed year shows its full-year total.",
 
     "views1.quick.title": "Quick add",
     "views1.quick.typeAria": "Quick add type",

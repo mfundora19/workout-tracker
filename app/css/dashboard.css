@@ -12,9 +12,10 @@
    repeating the same inline styles on every row. */
 .stat-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; padding: 5px 0; border-bottom: 1px dashed var(--border); }
 .stat-row .l { min-width: 0; font-size: 12.5px; color: var(--text-dim); line-height: 1.3; overflow-wrap: normal; word-break: normal; hyphens: none; }
-/* Smaller info buttons inside stat-row labels; mirror the stat-mini sizing. */
-.stat-row .l .info-btn { width: 24px; height: 24px; margin-left: 4px; vertical-align: -5px; }
-.stat-row .l .info-btn svg { width: 12px; height: 12px; }
+/* Card-level info button (year comparison card footer); mirror the stat-mini sizing. */
+.stat-foot { display: flex; justify-content: flex-end; padding-top: 6px; }
+.stat-foot .info-btn { width: 24px; height: 24px; margin-left: 0; vertical-align: 0; }
+.stat-foot .info-btn svg { width: 12px; height: 12px; }
 .stat-row .v { min-width: 0; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 13.5px; line-height: 1.3; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .sr-emoji { margin-right: .35ch; }
 .sr-status { margin-left: .35ch; }

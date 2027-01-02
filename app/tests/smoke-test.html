@@ -3682,6 +3682,19 @@ async function initStore() {
       ok("dashboard 2026 vs 2025 card uses cumulative quincena totals, not full-year totals",
         !!yearCard && rowText("Active days") === "3 vs 1" && rowText("Calories") === "360 vs 100" && !yearCard.textContent.includes("999"),
         yearCard ? yearCard.textContent.replace(/\s+/g, " ").trim() : "no 2026 vs 2025 card");
+      const yearInfoBtn = yearCard ? yearCard.querySelector(".stat-foot .info-btn") : null;
+      ok("year comparison card shows a footer info button and no inline row icons",
+        !!yearInfoBtn && yearCard.querySelectorAll(".stat-row .info-btn").length === 0,
+        yearInfoBtn ? yearInfoBtn.outerHTML.slice(0, 180) : "none");
+      if (yearInfoBtn) {
+        yearInfoBtn.click();
+        const yearPop = document.querySelector(".info-pop[role='tooltip']");
+        ok("year comparison info explains the cumulative current half-month window",
+          !!yearPop && /Cumulative/i.test(yearPop.textContent) && /half-month/i.test(yearPop.textContent) && /January 1/.test(yearPop.textContent),
+          yearPop ? yearPop.textContent.replace(/\s+/g, " ").slice(0, 200) : "none");
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        ok("year comparison info closes on Escape", !document.querySelector(".info-pop"), "still open");
+      }
       Focus.Store.workouts.length = 0;
       savedWorkouts.forEach((w) => Focus.Store.workouts.push(w));
       if (savedRests) { Focus.Store.rests.length = 0; savedRests.forEach((r) => Focus.Store.rests.push(r)); }
@@ -4021,13 +4034,31 @@ async function initStore() {
     ok("totals card swaps calories for avg session duration", totalsText.includes("Avg session duration") && !totalsText.includes("Calories"), totalsText.replace(/\s+/g, " ").slice(0, 220));
     const streaksText = statCards[1] ? statCards[1].textContent : "";
     ok("streaks card swaps year best for consistency rate", streaksText.includes("Consistency rate") && !streaksText.includes("Year best"), streaksText.replace(/\s+/g, " ").slice(0, 220));
-    const tipBtn = document.querySelector('#dashGrid [data-stat-tip]');
-    ok("stat rows carry accessible info buttons", !!tipBtn && (tipBtn.getAttribute("aria-label") || "").length > 0, tipBtn ? tipBtn.outerHTML.slice(0, 200) : "none");
-    ok("info button explains consistency rate", document.querySelector('#dashGrid [data-stat-title="Consistency rate"]') != null && (document.querySelector('#dashGrid [data-stat-title="Consistency rate"]').dataset.statText || "").includes("elapsed weeks"), "tip present");
-    tipBtn.dispatchEvent(new FocusEvent("focus"));
-    ok("keyboard focus opens the explanation popover", !!document.querySelector(".info-pop[role='tooltip']"), document.querySelector(".info-pop") ? document.querySelector(".info-pop").textContent.slice(0, 140) : "none");
-    tipBtn.dispatchEvent(new FocusEvent("blur"));
-    ok("popover closes on blur", !document.querySelector(".info-pop"), "closed");
+    const tipRow = document.querySelector('#dashGrid .stat-row[data-stat-title="Consistency rate"]');
+    ok("stat rows explain metrics on hover without inline info buttons",
+      !!tipRow && tipRow.tabIndex === 0 && document.querySelectorAll("#dashGrid .stat-row .info-btn").length === 0 &&
+      (tipRow.dataset.statText || "").includes("elapsed weeks") && !!tipRow.querySelector(".sr-label") && !!tipRow.querySelector(".sr-value"),
+      tipRow ? tipRow.outerHTML.slice(0, 220) : "none");
+    Focus.UI.closeInfoPopover();
+    tipRow.dispatchEvent(new MouseEvent("mouseenter"));
+    await new Promise((r) => setTimeout(r, 400));
+    ok("row explanation stays hidden before 0.8s hover", !document.querySelector(".info-pop"), "shown early");
+    await new Promise((r) => setTimeout(r, 480));
+    const rowPop = document.querySelector(".info-pop[role='tooltip']");
+    const rowRect = tipRow.getBoundingClientRect();
+    const valRect = tipRow.querySelector(".sr-value").getBoundingClientRect();
+    const popRect = rowPop ? rowPop.getBoundingClientRect() : null;
+    ok("row explanation appears after 0.8s hover", !!rowPop && /elapsed weeks/.test(rowPop.textContent), rowPop ? rowPop.textContent.replace(/\s+/g, " ").slice(0, 140) : "none");
+    ok("row explanation is anchored off its own row and does not cover its value",
+      !!popRect && (popRect.top >= rowRect.bottom - 0.5 || popRect.bottom <= rowRect.top + 0.5) &&
+      !(popRect.left < valRect.right && popRect.right > valRect.left && popRect.top < valRect.bottom && popRect.bottom > valRect.top),
+      popRect ? `pop top=${Math.round(popRect.top)} bottom=${Math.round(popRect.bottom)} row=${Math.round(rowRect.top)}-${Math.round(rowRect.bottom)}` : "none");
+    tipRow.dispatchEvent(new MouseEvent("mouseleave"));
+    ok("row explanation closes when hover ends", !document.querySelector(".info-pop"), "still open");
+    tipRow.dispatchEvent(new FocusEvent("focus"));
+    ok("keyboard focus opens the row explanation popover", !!document.querySelector(".info-pop[role='tooltip']"), "missing");
+    tipRow.dispatchEvent(new FocusEvent("blur"));
+    ok("row popover closes on blur", !document.querySelector(".info-pop"), "still open");
     ok("milestone bars have no overflow", [...document.querySelectorAll(".records-card .mile-fill")].every((el)=>parseFloat(el.style.width) <= 100), "widths ok");
     // --- milestone celebration: only the newly reached card gets .mile-hit ---
     const mileDom = (html) => { const d = document.createElement("div"); d.innerHTML = html; return d; };
