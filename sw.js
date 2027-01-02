@@ -22,7 +22,7 @@
 "use strict";
 
 const CACHE_PREFIX = "focus-app-";
-const CACHE_VERSION = "v127";
+const CACHE_VERSION = "v128";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 // Application shell precache list — keep in sync with index.html and lazy
@@ -49,7 +49,7 @@ const PRECACHE = [
   "./app/icons/avatars/avatar-09-shaker.svg",
   "./app/icons/avatars/avatar-10-weight-plate.svg",
 
-  "./app/css/app.css?v=171",
+  "./app/css/app.css?v=172",
   "./app/css/tokens.css?v=37",
   "./app/css/base.css?v=36",
   "./app/css/controls.css?v=38",
@@ -63,7 +63,7 @@ const PRECACHE = [
   "./app/css/progress.css?v=45",
   "./app/css/settings.css?v=46",
   "./app/css/myworkouts.css?v=59",
-  "./app/css/dashboard.css?v=40",
+  "./app/css/dashboard.css?v=41",
   "./app/css/responsive.css?v=38",
   "./app/css/milestones.css?v=1",
   "./app/css/motion.css?v=36",
@@ -72,7 +72,7 @@ const PRECACHE = [
   "./app/css/mobile-nav.css?v=4",
 
   "./app/js/onboarding.js?v=7",
-  "./app/js/version.js?v=27",
+  "./app/js/version.js?v=28",
   "./app/js/myWorkouts/exercise-library.js?v=7",
   "./app/js/i18n/i18n.js?v=1",
   "./app/js/i18n/en/terms.js?v=1",
@@ -83,8 +83,8 @@ const PRECACHE = [
   "./app/js/i18n/es/shell.js?v=10",
   "./app/js/i18n/en/profiles.js?v=7",
   "./app/js/i18n/es/profiles.js?v=7",
-  "./app/js/i18n/en/views1.js?v=16",
-  "./app/js/i18n/es/views1.js?v=16",
+  "./app/js/i18n/en/views1.js?v=17",
+  "./app/js/i18n/es/views1.js?v=17",
   "./app/js/i18n/en/views2.js?v=12",
   "./app/js/i18n/es/views2.js?v=12",
   "./app/js/i18n/en/myworkouts.js?v=5",
@@ -118,7 +118,7 @@ const PRECACHE = [
   "./app/js/ui/shared/components.js?v=9",
   "./app/js/ui/shared/dialogs.js?v=5",
   "./app/js/ui/shared/forms.js?v=20",
-  "./app/js/ui/views/dashboard.js?v=26",
+  "./app/js/ui/views/dashboard.js?v=27",
   "./app/js/ui/views/calendar.js?v=34",
   "./app/js/ui/views/tools.js?v=13",
   "./app/js/ui/views/settings.js?v=16",
