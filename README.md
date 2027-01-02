@@ -22,6 +22,8 @@ Focus is a private, local-first fitness tracker designed to help you manage work
 
 ## 🖼️ Screenshots
 
+*All screenshots use synthetic demonstration data for illustrative purposes.*
+
 | | |
 |---|---|
 | ![Dashboard](app/screenshots/dashboard-dark.png) | ![Analytics](app/screenshots/analytics-dark.png) |
