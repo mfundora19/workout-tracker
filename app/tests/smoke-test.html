@@ -4039,6 +4039,19 @@ async function initStore() {
       !!tipRow && tipRow.tabIndex === 0 && document.querySelectorAll("#dashGrid .stat-row .info-btn").length === 0 &&
       (tipRow.dataset.statText || "").includes("elapsed weeks") && !!tipRow.querySelector(".sr-label") && !!tipRow.querySelector(".sr-value"),
       tipRow ? tipRow.outerHTML.slice(0, 220) : "none");
+    const tipRowLabel = tipRow.querySelector(".sr-label");
+    ok("rows with info use a help cursor and prepare the label color transition",
+      getComputedStyle(tipRow).cursor === "help" && getComputedStyle(tipRowLabel).transition.includes("color"),
+      getComputedStyle(tipRow).cursor + " / " + getComputedStyle(tipRowLabel).transition);
+    const hasCssSelector = (sheets, re) => [...sheets].some((sh) => {
+      try {
+        return [...sh.cssRules].some((r) => (r.selectorText && re.test(r.selectorText)) ||
+          (r.styleSheet && hasCssSelector([r.styleSheet], re)) ||
+          (r.cssRules && hasCssSelector([{ cssRules: r.cssRules }], re)));
+      } catch (e) { return false; }
+    });
+    const tipHoverCue = hasCssSelector(document.styleSheets, /\.stat-row\[data-stat-tip\]:hover \.sr-label/);
+    ok("hovering an info row highlights its label", tipHoverCue, "missing hover label rule");
     Focus.UI.closeInfoPopover();
     tipRow.dispatchEvent(new MouseEvent("mouseenter"));
     await new Promise((r) => setTimeout(r, 400));

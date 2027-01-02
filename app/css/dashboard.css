@@ -12,6 +12,12 @@
    repeating the same inline styles on every row. */
 .stat-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; padding: 5px 0; border-bottom: 1px dashed var(--border); }
 .stat-row .l { min-width: 0; font-size: 12.5px; color: var(--text-dim); line-height: 1.3; overflow-wrap: normal; word-break: normal; hyphens: none; }
+/* Rows with a hidden explanation show a help cursor, and hovering or focusing
+   them highlights their label so the user knows there is info to reveal. */
+.stat-row[data-stat-tip] { cursor: help; }
+.stat-row[data-stat-tip] .sr-label { transition: color .15s; }
+.stat-row[data-stat-tip]:hover .sr-label,
+.stat-row[data-stat-tip]:focus-visible .sr-label { color: var(--accent); }
 /* Card-level info button (year comparison card footer); mirror the stat-mini sizing. */
 .stat-foot { display: flex; justify-content: flex-end; padding-top: 6px; }
 .stat-foot .info-btn { width: 24px; height: 24px; margin-left: 0; vertical-align: 0; }
