@@ -390,6 +390,52 @@ async function initStore() {
     const cmp = S.compareYears(Focus.Store.workouts, 2026, 2025);
     ok("compare: 2026 workouts=" + TD.totals.workouts + ", 2025=0", cmp.totals.workouts.a === TD.totals.workouts && cmp.totals.workouts.b === 0, JSON.stringify(cmp.totals.workouts));
 
+    // --- compareYearsCumulative: Jan 1 through current quincena ---
+    ok("quincena end caps first half at day 15 and second half at month end",
+      S.quincenaEndISO("2027-01-01") === "2027-01-15" && S.quincenaEndISO("2027-01-20") === "2027-01-31" &&
+      S.quincenaEndISO("2027-02-10") === "2027-02-15" && S.quincenaEndISO("2027-02-20") === "2027-02-28" &&
+      S.quincenaEndISO("2028-02-20") === "2028-02-29",
+      [S.quincenaEndISO("2027-01-01"), S.quincenaEndISO("2027-01-20"), S.quincenaEndISO("2027-02-20"), S.quincenaEndISO("2028-02-20")].join(","));
+    const cumW = [
+      { id: "c27-1", date: "2027-01-10", type: "Run", duration: 20, calories: 100 },
+      { id: "c27-2", date: "2027-01-25", type: "Run", duration: 30, calories: 200 },
+      { id: "c27-3", date: "2027-02-05", type: "Run", duration: 40, calories: 300 },
+      { id: "c26-1", date: "2026-01-05", type: "Run", duration: 10, calories: 50 },
+      { id: "c26-2", date: "2026-01-20", type: "Run", duration: 10, calories: 50 },
+      { id: "c26-3", date: "2026-02-10", type: "Run", duration: 10, calories: 50 },
+      { id: "c26-4", date: "2026-03-01", type: "Run", duration: 10, calories: 50 },
+      { id: "c26-5", date: "2026-12-20", type: "Run", duration: 10, calories: 50 }
+    ];
+    const cumJan15 = S.compareYearsCumulative(cumW, 2027, 2026, "2027-01-10", ["2027-01-11"]);
+    ok("cumulative comparison stops at Jan 15 and counts rest days in active days",
+      cumJan15.rangeA.end === "2027-01-15" && cumJan15.rangeB.end === "2026-01-15" &&
+      cumJan15.totals.activeDays.a === 2 && cumJan15.totals.activeDays.b === 1 && cumJan15.totals.activeDays.diff === 1 &&
+      cumJan15.totals.calories.a === 100 && cumJan15.totals.calories.b === 50 &&
+      cumJan15.totals.longestStreak.a === 2 && cumJan15.totals.longestStreak.b === 1,
+      JSON.stringify({ ra: cumJan15.rangeA, rb: cumJan15.rangeB, totals: cumJan15.totals }));
+    const cumJan31 = S.compareYearsCumulative(cumW, 2027, 2026, "2027-01-20", []);
+    ok("second Jan quincena accumulates Jan 1-31 for both years",
+      cumJan31.rangeA.end === "2027-01-31" && cumJan31.rangeB.end === "2026-01-31" &&
+      cumJan31.totals.activeDays.a === 2 && cumJan31.totals.activeDays.b === 2,
+      JSON.stringify(cumJan31.totals.activeDays));
+    const cumMar = S.compareYearsCumulative(cumW, 2027, 2026, "2027-03-10", []);
+    ok("March quincena accumulates Jan-Mar and excludes later records from both years",
+      cumMar.rangeA.end === "2027-03-15" && cumMar.rangeB.end === "2026-03-15" &&
+      cumMar.totals.activeDays.a === 3 && cumMar.totals.activeDays.b === 4 &&
+      cumMar.totals.longestStreak.b === 1,
+      JSON.stringify({ totals: cumMar.totals.activeDays, rb: cumMar.rangeB }));
+    const cumDec = S.compareYearsCumulative(cumW, 2027, 2026, "2027-12-20", []);
+    ok("final quincena of the year compares full cumulative years",
+      cumDec.rangeA.end === "2027-12-31" && cumDec.rangeB.end === "2026-12-31" &&
+      cumDec.totals.activeDays.a === 3 && cumDec.totals.activeDays.b === 5 &&
+      cumDec.partialA === false && cumDec.partialB === false,
+      JSON.stringify({ totals: cumDec.totals.activeDays, ra: cumDec.rangeA, rb: cumDec.rangeB }));
+    const cumPast = S.compareYearsCumulative(cumW, 2026, 2025, "2027-01-10", []);
+    ok("completed non-current year pairs keep full calendar-year comparisons",
+      cumPast.rangeA.end === "2026-12-31" && cumPast.rangeB.end === "2025-12-31" &&
+      cumPast.totals.activeDays.a === 5 && cumPast.totals.activeDays.b === 0,
+      JSON.stringify({ totals: cumPast.totals.activeDays, ra: cumPast.rangeA, rb: cumPast.rangeB }));
+
     // --- period comparison (dashboard This week / This month) ---
     ok("pctVsPrev 8 vs 6 = +33.3", Math.abs(S.pctVsPrev(8, 6) - 33.333) < 0.001, "got " + S.pctVsPrev(8, 6));
     ok("pctVsPrev 24 vs 20 = +20", S.pctVsPrev(24, 20) === 20, "got " + S.pctVsPrev(24, 20));
@@ -3612,6 +3658,35 @@ async function initStore() {
     ok("3-column period grid leaves the last tile in its normal cell", wideCss.gridColumnStart === "auto" && wideCss.justifySelf !== "center", "col=" + wideCss.gridColumnStart + " justify=" + wideCss.justifySelf);
     narrowProbe.remove();
     wideProbe.remove();
+    // --- dashboard 2026 vs 2025 card: cumulative through the current quincena ---
+    {
+      const savedWorkouts = Focus.Store.workouts.slice();
+      const savedRests = Array.isArray(Focus.Store.rests) ? Focus.Store.rests.slice() : null;
+      Focus.Store.workouts.length = 0;
+      if (savedRests) Focus.Store.rests.length = 0;
+      Focus.Store.workouts.push(
+        { id: "dom-26-jan", date: "2026-01-10", type: "Run", duration: 20, calories: 120, notes: "" },
+        { id: "dom-26-jan2", date: "2026-01-20", type: "Run", duration: 20, calories: 120, notes: "" },
+        { id: "dom-26-aug", date: "2026-08-10", type: "Run", duration: 20, calories: 120, notes: "" },
+        { id: "dom-26-dec", date: "2026-12-20", type: "Run", duration: 20, calories: 999, notes: "" },
+        { id: "dom-25-jan", date: "2025-01-10", type: "Run", duration: 10, calories: 100, notes: "" },
+        { id: "dom-25-dec", date: "2025-12-20", type: "Run", duration: 10, calories: 999, notes: "" }
+      );
+      Focus.UI.renderDashboard();
+      const yearCard = [...document.querySelectorAll("#dashGrid .stat")].find((c) => ((c.querySelector(".stat-label") || {}).textContent || "").trim() === "2026 vs 2025");
+      const rowText = (label) => {
+        const row = yearCard && [...yearCard.querySelectorAll(".stat-row")].find((r) => ((r.querySelector(".sr-label") || {}).textContent || "").trim() === label);
+        const val = row && row.querySelector(".sr-value");
+        return val ? val.textContent.trim() : "";
+      };
+      ok("dashboard 2026 vs 2025 card uses cumulative quincena totals, not full-year totals",
+        !!yearCard && rowText("Active days") === "3 vs 1" && rowText("Calories") === "360 vs 100" && !yearCard.textContent.includes("999"),
+        yearCard ? yearCard.textContent.replace(/\s+/g, " ").trim() : "no 2026 vs 2025 card");
+      Focus.Store.workouts.length = 0;
+      savedWorkouts.forEach((w) => Focus.Store.workouts.push(w));
+      if (savedRests) { Focus.Store.rests.length = 0; savedRests.forEach((r) => Focus.Store.rests.push(r)); }
+      Focus.UI.renderDashboard();
+    }
     Focus.UI.renderData();
     const dataYour = document.querySelector("#dataBody .data-card");
     ok("Data Your Data separates workout and resting days", !!dataYour && dataYour.textContent.includes("Workout days") && dataYour.textContent.includes("Resting days") && !dataYour.textContent.includes("Workouts"));

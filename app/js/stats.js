@@ -1864,6 +1864,7 @@
       end: endISO,
       workouts: rows.length,
       activeDays: days.size,
+      longestStreak: longestStreakInSet(days),
       duration: { sum: dCount ? dSum : null, recorded: dCount, avg: dCount ? dSum / dCount : null },
       calories: { sum: cCount ? cSum : null, recorded: cCount, avg: cCount ? cSum / cCount : null },
       months
@@ -1943,6 +1944,62 @@
       totals,
       coverageA: { duration: a.duration.recorded, calories: a.calories.recorded, workouts: a.workouts },
       coverageB: { duration: b.duration.recorded, calories: b.calories.recorded, workouts: b.workouts }
+    };
+  }
+
+  /** End of the half-month (quincena) that contains iso: day 15 or last day. */
+  function quincenaEndISO(iso) {
+    if (!validISODate(iso)) return null;
+    const y = yearOf(iso), m = monthOf(iso), d = dayOf(iso);
+    return isoDate(y, m, d <= 15 ? 15 : daysInMonth(y, m));
+  }
+
+  /**
+   * Compare two years cumulatively from Jan 1 through the end of the current
+   * half-month (quincena). When one side is the reference year, both sides stop
+   * at the same month/day, so each quincena compares equal cumulative periods;
+   * completed year pairs compare full calendar years. Rest days count as active
+   * days and longestStreak is measured inside each bounded range.
+   */
+  function compareYearsCumulative(workouts, yearA, yearB, throughISO, rests) {
+    const ref = validISODate(throughISO) ? throughISO : todayISO();
+    const refYear = yearOf(ref);
+    let endA, endB;
+    if (yearA === refYear || yearB === refYear) {
+      const cutoff = quincenaEndISO(ref);
+      const m = monthOf(cutoff), d = dayOf(cutoff);
+      const endFor = (y) => isoDate(y, m, Math.min(d, daysInMonth(y, m)));
+      endA = endFor(yearA);
+      endB = endFor(yearB);
+    } else {
+      endA = yearA + "-12-31";
+      endB = yearB + "-12-31";
+    }
+    const startA = yearA + "-01-01";
+    const startB = yearB + "-01-01";
+    const monthCount = monthOf(endA);
+    const a = summarizeWorkoutRange(workouts, yearA, startA, endA, monthCount, rests);
+    const b = summarizeWorkoutRange(workouts, yearB, startB, endB, monthCount, rests);
+    const row = (va, vb) => {
+      const diff = va != null && vb != null ? va - vb : null;
+      const pct = va != null && vb != null ? pctChange(va, vb) : null;
+      return { a: va, b: vb, diff, pct };
+    };
+    return {
+      yearA,
+      yearB,
+      cutoff: { month: monthOf(endA), day: dayOf(endA) },
+      rangeA: { start: startA, end: endA },
+      rangeB: { start: startB, end: endB },
+      partialA: endA < yearA + "-12-31",
+      partialB: endB < yearB + "-12-31",
+      totals: {
+        workouts: row(a.workouts, b.workouts),
+        activeDays: row(a.activeDays, b.activeDays),
+        calories: row(a.calories.sum, b.calories.sum),
+        duration: row(a.duration.sum, b.duration.sum),
+        longestStreak: row(a.longestStreak, b.longestStreak)
+      }
     };
   }
 
@@ -2034,7 +2091,7 @@
     measurementInsights, consistencyInsights, chartCaptions, execSummary, keyTakeaways, yearActivityGrid,
     monthDayMap, availableYears, yearPickerYears, adjacentYear, workoutYears, longestStreakInSet, longestRestStreak, restStreakEnd, backupReminderDue, REMINDER_UNIT_DAYS, dailyGoalStatus,
     weekStartIndex, weekStartOffset, weekdayLabels,
-    workoutReportAnalytics, compareYearsEquivalent, bodyCompositionSnapshot,
+    workoutReportAnalytics, compareYearsEquivalent, compareYearsCumulative, quincenaEndISO, bodyCompositionSnapshot,
     fmtNum, fmtDuration, fmtCal, fmtDelta, prettyDate, shortDate, weekdayName
   };
 })();

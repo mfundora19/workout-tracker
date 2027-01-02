@@ -256,7 +256,14 @@
     const best = yStats.bestMonth;
     const prevYear = year - 1;
     const prev = St().yearlyStats(all, prevYear, restSetNow);
-    const cmpDelta = yStats.activeDays - prev.activeDays;
+    const yearCmp = St().compareYearsCumulative(all, year, prevYear, today, restSetNow);
+    const cmpActiveA = yearCmp.totals.activeDays.a;
+    const cmpActiveB = yearCmp.totals.activeDays.b;
+    const cmpDelta = cmpActiveA - cmpActiveB;
+    const cmpCalA = yearCmp.totals.calories.a != null ? yearCmp.totals.calories.a : 0;
+    const cmpCalB = yearCmp.totals.calories.b != null ? yearCmp.totals.calories.b : 0;
+    const cmpDurA = yearCmp.totals.duration.a;
+    const cmpDurB = yearCmp.totals.duration.b;
     const avgDur = In().avgSessionDuration(all, year);
     const consistency = (R && recCtx) ? consistencyR : In().consistencyRate(all, year, { weekStartsOn: recWeekStartsOn, refISO: today, rests: restSetNow });
     const freq = recoveryFrequency(all, restSetNow, year, today, recActivation);
@@ -289,10 +296,10 @@
       ${hasPrev ? statCard({
         title: tr("views1.dashboard.yearVs", { year, prevYear }), icon: "activity", cls: "",
         rows: [
-          { label: tr("views1.dashboard.activeDays"), value: tr("views1.dashboard.compareValue", { a: St().fmtNum(yStats.activeDays), b: St().fmtNum(prev.activeDays) }), delta: cmpDelta },
-          { label: tr("views1.dashboard.calories"), value: tr("views1.dashboard.compareValue", { a: St().fmtNum(yStats.calories), b: St().fmtNum(prev.calories) }), delta: yStats.calories - prev.calories },
-          { label: tr("views1.dashboard.duration"), value: tr("views1.dashboard.compareValue", { a: yStats.duration ? St().fmtDuration(yStats.duration) : "—", b: prev.duration ? St().fmtDuration(prev.duration) : "—" }) },
-          { label: tr("views1.dashboard.longestStreak"), value: tr("views1.dashboard.compareValue", { a: St().fmtNum(yStats.longestStreak), b: St().fmtNum(prev.longestStreak) }) },
+          { label: tr("views1.dashboard.activeDays"), value: tr("views1.dashboard.compareValue", { a: St().fmtNum(cmpActiveA), b: St().fmtNum(cmpActiveB) }), delta: cmpDelta },
+          { label: tr("views1.dashboard.calories"), value: tr("views1.dashboard.compareValue", { a: St().fmtNum(cmpCalA), b: St().fmtNum(cmpCalB) }), delta: cmpCalA - cmpCalB },
+          { label: tr("views1.dashboard.duration"), value: tr("views1.dashboard.compareValue", { a: cmpDurA ? St().fmtDuration(cmpDurA) : "—", b: cmpDurB ? St().fmtDuration(cmpDurB) : "—" }) },
+          { label: tr("views1.dashboard.longestStreak"), value: tr("views1.dashboard.compareValue", { a: St().fmtNum(yearCmp.totals.longestStreak.a), b: St().fmtNum(yearCmp.totals.longestStreak.b) }) },
         ]
       }) : ""}
       ${goalsCardHTML()}
