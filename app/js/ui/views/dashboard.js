@@ -295,6 +295,7 @@
       })}
       ${hasPrev ? statCard({
         title: tr("views1.dashboard.yearVs", { year, prevYear }), icon: "activity", cls: "",
+        tip: tr("views1.dashboard.yearVsTip"),
         rows: [
           { label: tr("views1.dashboard.activeDays"), value: tr("views1.dashboard.compareValue", { a: St().fmtNum(cmpActiveA), b: St().fmtNum(cmpActiveB) }), delta: cmpDelta },
           { label: tr("views1.dashboard.calories"), value: tr("views1.dashboard.compareValue", { a: St().fmtNum(cmpCalA), b: St().fmtNum(cmpCalB) }), delta: cmpCalA - cmpCalB },
@@ -583,7 +584,7 @@
       </div>`;
   }
 
-  function statCard({ title, icon: iconName, cls, rows }) {
+  function statCard({ title, icon: iconName, cls, rows, tip }) {
     const hasStatus = rows.some((r) => r.status);
     return `
       <div class="card stat${hasStatus ? " has-status" : ""}">
@@ -592,26 +593,66 @@
           ${icon(iconName, "stat-icon " + cls)}
         </div>
         ${rows.map((r) => `
-          <div class="stat-row">
-            <span class="l">${r.emoji ? `<span class="sr-emoji" aria-hidden="true">${r.emoji}</span>` : ""}<span class="sr-label">${esc(r.label)}</span>${r.tip ? ` <button type="button" class="info-btn" data-stat-tip data-stat-title="${esc(r.label)}" data-stat-text="${esc(r.tip)}" aria-label="${esc(tr("views1.info.about", { label: r.label }))}">${ICONS.info}</button>` : ""}</span>
+          <div class="stat-row"${r.tip ? ` data-stat-tip data-stat-title="${esc(r.label)}" data-stat-text="${esc(r.tip)}" tabindex="0"` : ""}>
+            <span class="l">${r.emoji ? `<span class="sr-emoji" aria-hidden="true">${r.emoji}</span>` : ""}<span class="sr-label">${esc(r.label)}</span></span>
             <span class="v">${r.value != null && r.value !== "" ? `<span class="sr-value">${esc(r.value)}</span>` : ""}${r.status ? ` <span class="sr-status" aria-hidden="true">${r.status}</span>` : ""}${r.delta != null ? ` ${deltaPill(r.delta)}` : ""}</span>
           </div>`).join("")}
+        ${tip ? `<div class="stat-foot"><button type="button" class="info-btn" data-stat-tip data-stat-title="${esc(title)}" data-stat-text="${esc(tip)}" aria-label="${esc(tr("views1.info.about", { label: title }))}">${ICONS.info}</button></div>` : ""}
       </div>`;
   }
 
-  /** Explanatory popovers for stat-row info buttons (totals + streaks).
-   *  Click, hover, and keyboard focus all open the shared info popover;
-   *  leaving, blurring, outside click, or Escape closes it. Bound after
-   *  every render because the rows are recreated each time. */
+  /** Explanatory popovers for stat cards. A card-level info button opens on
+   *  click, hover, and keyboard focus. A stat row with a tip reveals its
+   *  explanation after hovering 0.8s (or on click / keyboard focus), anchored
+   *  to that row so the popover never covers its value. Leaving, blurring,
+   *  outside click, or Escape closes it. Bound after every render because the
+   *  rows are recreated each time. */
+  const STAT_TIP_HOVER_MS = 800;
+  let statTipTimer = null;
+
   function bindStatTips(root) {
-    let hoverOpen = false;
-    root.querySelectorAll("[data-stat-tip]").forEach((btn) => {
-      const html = `<b>${esc(btn.dataset.statTitle || tr("views1.info.aboutMetric"))}</b><p>${esc(btn.dataset.statText || "")}</p>`;
-      btn.addEventListener("click", (e) => { e.stopPropagation(); hoverOpen = false; UI().openInfoPop(btn, html); });
-      btn.addEventListener("mouseenter", () => { hoverOpen = true; UI().openInfoPop(btn, html); });
-      btn.addEventListener("mouseleave", () => { if (hoverOpen) { UI().closeInfoPopover(); hoverOpen = false; } });
-      btn.addEventListener("focus", () => { hoverOpen = false; UI().openInfoPop(btn, html); });
-      btn.addEventListener("blur", () => { UI().closeInfoPopover(); });
+    clearTimeout(statTipTimer);
+    statTipTimer = null;
+    root.querySelectorAll("[data-stat-tip]").forEach((el) => {
+      const html = `<b>${esc(el.dataset.statTitle || tr("views1.info.aboutMetric"))}</b><p>${esc(el.dataset.statText || "")}</p>`;
+      if (el.classList.contains("info-btn")) {
+        let hoverOpen = false;
+        el.addEventListener("click", (e) => { e.stopPropagation(); hoverOpen = false; UI().openInfoPop(el, html); });
+        el.addEventListener("mouseenter", () => { hoverOpen = true; UI().openInfoPop(el, html); });
+        el.addEventListener("mouseleave", () => { if (hoverOpen) { UI().closeInfoPopover(); hoverOpen = false; } });
+        el.addEventListener("focus", () => { hoverOpen = false; UI().openInfoPop(el, html); });
+        el.addEventListener("blur", () => { UI().closeInfoPopover(); });
+        return;
+      }
+      let hoverOpen = false;
+      const open = () => { if (el.isConnected) UI().openInfoPop(el, html); };
+      el.addEventListener("mouseenter", () => {
+        hoverOpen = true;
+        clearTimeout(statTipTimer);
+        statTipTimer = setTimeout(() => {
+          statTipTimer = null;
+          if (hoverOpen) open();
+        }, STAT_TIP_HOVER_MS);
+      });
+      el.addEventListener("mouseleave", () => {
+        clearTimeout(statTipTimer);
+        statTipTimer = null;
+        if (hoverOpen) { UI().closeInfoPopover(); hoverOpen = false; }
+      });
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        clearTimeout(statTipTimer);
+        statTipTimer = null;
+        hoverOpen = false;
+        open();
+      });
+      el.addEventListener("focus", () => {
+        clearTimeout(statTipTimer);
+        statTipTimer = null;
+        hoverOpen = false;
+        open();
+      });
+      el.addEventListener("blur", () => { UI().closeInfoPopover(); });
     });
   }
 

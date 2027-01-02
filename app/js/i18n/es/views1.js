@@ -124,6 +124,7 @@
     "views1.dashboard.vsLabel": "frente a {label}",
     "views1.dashboard.weekStreak": "Racha semanal",
     "views1.dashboard.yearVs": "{year} frente a {prevYear}",
+    "views1.dashboard.yearVsTip": "Compara ambos años de forma acumulada del 1 de enero al final de la quincena actual (días 1\u201315 o del 16 al final del mes). Ambos años usan la misma fecha de corte para seguir siendo comparables; un año cerrado muestra su total anual completo.",
 
     "views1.quick.title": "Registro rápido",
     "views1.quick.typeAria": "Tipo de registro rápido",
