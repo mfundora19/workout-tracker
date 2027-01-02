@@ -185,10 +185,13 @@ Configure goals in **Settings → Goals**; leave a field empty to skip it.
   until the app is reopened.
 - **Settings → Week starts on** controls Monday/Sunday alignment for weekly
   summaries and calendar layouts; new and existing installs default to Monday.
-- **Dashboard** compares the selected year with the previous year and shows
-  annual milestones (active days, training hours, active weeks) and personal
-  records (longest session, best week time, peak intensity, best session
-  calories).
+- **Dashboard** compares the selected year with the previous year over the
+  same cumulative period: from Jan 1 through the end of the current half-month
+  (day 15 or the last day of the month), so the comparison advances quincena by
+  quincena and covers the full year at year end; completed years compare full
+  calendar years. It also shows annual milestones (active days, training hours,
+  active weeks) and personal records (longest session, best week time, peak
+  intensity, best session calories).
 - **Analytics** shows monthly workout counts, duration and calories, average
   calories per workout, average workout duration, workouts by day of week,
   workout types, Active / Rest / Missed, daily goal hit rates, and lets you
